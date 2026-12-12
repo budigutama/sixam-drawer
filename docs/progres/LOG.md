@@ -2,6 +2,25 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-12 — agen utama — Port redesign form event ke auth server-side (F1)
+- Rencana: tidak ada file rencana (integrasi pekerjaan yang sudah ada, bukan fitur baru; dikerjakan langsung oleh agen utama, tanpa subagen)
+- Konteks: redesign form event adalah pekerjaan belum di-commit sejak 2026-03-28 di checkout `main` lokal pemilik. Disimpan sebagai commit `78e097e` di branch `feat/event-form-redesign` (sudah di-push ke origin). Isinya pada form event: warna jersey, kiper per tim, pot pemain yang menyesuaikan jumlah tim, dan memuat `/config` lengkap.
+- Yang dikerjakan:
+  1. Merge `origin/main` (`54f164f`, sudah memuat F1 PR #1 dan #2) ke branch.
+  2. Konflik di `frontend/src/EventManagementPage.jsx` diselesaikan dengan mempertahankan redesign lalu menerapkan ulang perubahan auth dari `main`:
+     1. Ke-15 panggilan API memakai `apiFetch` dan `API_URL` bersama dari `./api`.
+     2. Kontrol khusus admin disembunyikan lewat `useIsAdmin` (buat/edit/acak/hapus event, tambah/hapus peserta), sama seperti `main`.
+     3. `fetchEvents` / `fetchPlayers` dibungkus `useCallback`.
+  3. Bundle `backend/public` di-build ulang (`index-CTMklPTl.js`).
+- File berubah: `frontend/src/EventManagementPage.jsx`, `backend/public/*` (hasil build)
+- Tes / lint / build: lulus (lint frontend 0 error 0 warning; build frontend OK; backend `npm test` 10 file / 395 tes lulus). Belum dites di browser.
+- Status: sebagian (merge commit `d59436b`, belum di-push; PR belum dibuat)
+- Tindak lanjut:
+  1. Push branch dan buat PR ke `main` (oleh pemilik); uji manual di browser.
+  2. Untuk review (perilaku redesign sendiri, tidak diubah oleh port):
+     1. Menyimpan event juga menimpa config global (`POST /api/config`).
+     2. `formasi` di-hardcode `"4-4-2"` pada payload event.
+
 ### 2026-12-12 — agen utama — Perbaikan warning lint frontend (react-hooks/exhaustive-deps)
 - Rencana: tidak ada file rencana (perbaikan lint di branch `feat/auth-f1`; dikerjakan langsung oleh agen utama, tanpa subagen web-dev)
 - Konteks: sebelumnya pada hari yang sama tes/lint/build sudah diverifikasi pada `4b0ba04` dan PR `feat/auth-f1` -> `main` disiapkan (link compare diberikan ke pemilik; `gh` CLI tidak terpasang sehingga PR belum dibuat oleh agen).
