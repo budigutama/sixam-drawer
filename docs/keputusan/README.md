@@ -19,6 +19,7 @@ Satu file per keputusan penting (arsitektur, keamanan, model data, proses).
 | 2026-12-13 | [2026-12-13-leaderboard.md](2026-12-13-leaderboard.md) | F4 (Q2): semua member boleh lihat; semua waktu + per tahun; hanya pemain aktif; tanpa `noHp`; urut `totalPoin`, `jumlahHadir`, `nama`; seri = rank sama | diterima |
 | 2026-12-13 | [2026-12-13-poin-event-lama.md](2026-12-13-poin-event-lama.md) | F4 (Q3): tanpa poin retroaktif otomatis / skrip massal; admin isi `nilaiPoin` lalu konfirmasi kehadiran per event | diterima |
 | 2026-12-13 | [2026-12-13-bonus-poin-manual.md](2026-12-13-bonus-poin-manual.md) | F4 (Q4): bonus poin manual ditunda; ledger sudah mendukung `jenis = 'manual'` | diterima (ditunda) |
+| 2026-12-13 | [2026-12-13-kunci-setelah-konfirmasi.md](2026-12-13-kunci-setelah-konfirmasi.md) | F4: setelah konfirmasi kehadiran `tglEvent` dan status dikunci, `nilaiPoin` boleh diubah (rekonsiliasi + peringatan UI), konfirmasi tidak bisa dibatalkan, konfirmasi tanpa peserta ditolak, hapus peserta hanya bila belum hadir dan tanpa ledger, drawing ulang dibiarkan | diusulkan (default aman oleh Claude; menunggu pemilik) |
 
 ## Nama file
 

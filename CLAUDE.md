@@ -27,12 +27,12 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
    1. Registrasi member: nama, no. HP, tanggal bergabung, posisi favorit, skill pot. [ada: data pemain; akun login dibuat admin per pemain]
    2. Setiap member memiliki akun user untuk login dengan tampilan member, termasuk halaman Profil Saya (data diri + riwayat event). [ada: `User.playerId`, `/profile`]
    3. Member dapat mendaftar (join) dan membatalkan pendaftaran event. [ada: `/api/events/:id/registration`, selama pendaftaran dibuka]
-   4. Poin member bertambah setiap kali hadir di event; riwayat poin per event dapat dilihat. [rencana]
-   5. Leaderboard poin member. [rencana]
+   4. Poin member bertambah setiap kali hadir di event; riwayat poin per event dapat dilihat. [ada: `services/pointService.js`, ledger `point_transactions`, poin di `/profile`]
+   5. Leaderboard poin member. [ada: `GET /api/points/leaderboard`, halaman `/leaderboard`]
 3. **Event komunitas** [sebagian]
    Setiap event memiliki nilai poin bagi member yang menjadi peserta. Ada dua jenis event:
    1. **Event fun football (rutin)**
-      1. Data event: tanggal, nama event, jumlah tim, formasi tim, nilai poin, status, batas daftar. [ada; poin baru disimpan, diberikan di F4]
+      1. Data event: tanggal, nama event, jumlah tim, formasi tim, nilai poin, status, batas daftar. [ada; poin diberikan setelah kehadiran dikonfirmasi, lihat 3.3]
       2. Kuota peserta per posisi dihitung dari formasi x jumlah tim. [ada: `services/registrationService.js`]
       3. Member mendaftar dengan memilih posisi yang diinginkan; pendaftaran posisi yang sudah penuh ditolak. [ada]
       4. Setelah kuota terpenuhi, admin melakukan drawing tim: menentukan pot pemain dan warna jersey. [ada]
@@ -44,7 +44,7 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
       1. Data event: tanggal, nama event, jenis kegiatan, nilai poin, dan kuota peserta (opsional). [ada: `jenis = non_football`]
       2. Member dapat mendaftar. [ada]
       3. Menyimpan link dokumentasi event. [rencana]
-   3. Setelah event selesai, admin menandai kehadiran peserta, lalu poin diberikan otomatis. [rencana]
+   3. Setelah event selesai, admin menandai kehadiran peserta, lalu poin diberikan otomatis. [ada: `/api/events/:id/attendance`, poin diberikan saat admin konfirmasi]
 4. **Pengacakan tim generik** [ada]
    Mengacak pemain ke tim secara adil berdasarkan posisi dan skill pot, tanpa harus membuat event.
 5. **Pre-order merchandise** [rencana]
@@ -107,10 +107,18 @@ Install dependency backend dengan `npm install --ignore-scripts` lalu `npx prism
   - Member juga boleh mendaftar/membatalkan DIRI SENDIRI: `POST/DELETE /api/events/:id/registration`, dan melihat
     `GET /api/events/:id/quota`. `playerId` selalu dari akun, bukan dari body. Event `draft` tidak terlihat oleh member.
   - Saat `mustChangePassword` true, hanya `GET /api/me`, `POST /api/me/password`, `POST /api/logout` yang diizinkan (403 `MUST_CHANGE_PASSWORD`).
-  - Admin: semua perubahan data, pengacakan, `/api/config`, `/api/users`, dan `POST /api/players/:id/account`.
+  - Member juga boleh `GET /api/points/leaderboard` (tanpa `noHp`, hanya pemain aktif).
+  - Admin: semua perubahan data, pengacakan, `/api/config`, `/api/users`, `POST /api/players/:id/account`,
+    dan `GET/PUT /api/events/:id/attendance`, `POST /api/events/:id/attendance/confirm`.
 - Pendaftaran event: hanya bila status `open`, sebelum `batasDaftar ?? tglEvent`, dan sebelum tim diacak/disimpan.
   Kuota dicek di dalam transaksi dengan `SELECT ... FOR UPDATE` pada baris event; admin juga tidak boleh melebihi kuota.
   Status event: `draft` -> `open` -> `closed` -> `completed`. Event `non_football` tidak bisa diacak.
+- Poin (F4, `services/pointService.js`): total = `SUM(poin)` ledger `point_transactions`; ditulis lewat rekonsiliasi delta
+  dalam transaksi + `lockEvent`. Kehadiran hanya untuk event `closed`/`completed` yang `tglEvent`-nya sudah lewat.
+  Setelah konfirmasi (`kehadiranDikonfirmasiPada`, tidak bisa dibatalkan): `tglEvent` dan status kembali ke `draft`/`open`
+  ditolak 409, hapus event dan batal daftar member 409, ubah `nilaiPoin` menulis baris selisih; admin hanya boleh hapus
+  peserta yang `hadir !== true` dan tanpa baris ledger. Non-admin tidak melihat `hadir` sebelum konfirmasi
+  (`services/attendancePrivacy.js`). Rincian: `docs/keputusan/2026-12-13-kunci-setelah-konfirmasi.md`.
 - Menonaktifkan pemain ikut menonaktifkan akun terkait; admin tidak bisa menonaktifkan pemain miliknya sendiri.
 - Setiap route baru wajib diberi middleware akses dan ditambahkan ke tabel `ROUTES` di `backend/tests/accessControl.test.js`.
 - `noHp` pemain tidak boleh dikirim ke non-admin (`services/playerPrivacy.js`), kecuali milik sendiri lewat `/api/me/profile`.

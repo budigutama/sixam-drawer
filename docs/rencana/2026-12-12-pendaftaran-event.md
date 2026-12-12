@@ -132,7 +132,7 @@ Pertanyaan terbuka untuk pemilik (2026-12-13):
 - [x] T7 review (reviewer) — temuan HARUS ditangani di `58a4b5f` (merge `origin/main`), `a163ffd`, `01f49fc` (CLAUDE.md); `directUrl` menunggu pemilik (checklist deploy no. 1)
 - [x] T8 dokumentasi (dokumentator) — 2026-12-13 (entri LOG 2026-12-13)
 - [ ] Uji migrasi oleh pemilik (Neon dev + snapshot produksi) — lihat checklist deploy F3
-- [ ] PR ke `main` (menunggu pemilik)
+- [x] PR ke `main` — di-merge pemilik lewat PR #7 (`2866fb8`); dicentang dokumentator 2026-12-13
 
 Hasil tes terakhir: 1018 tes lulus (`a163ffd`; diverifikasi ulang dokumentator 2026-12-13, 16 file).
 
@@ -143,7 +143,7 @@ Hasil tes terakhir: 1018 tes lulus (`a163ffd`; diverifikasi ulang dokumentator 2
 3. [ ] Uji migrasi `20261213090000_event_registration` di Neon dev dan di branch Neon dari snapshot produksi. Cek data lama: semua event `jenis = 'football'`, `nilai_poin = 0`; semua peserta `didaftarkan_oleh = 'admin'`.
 4. [ ] Uji penguncian di Neon dev: dua pendaftaran bersamaan untuk tempat terakhir; hanya satu yang berhasil, yang lain 409.
 5. [ ] Uji manual: daftar/batal oleh member, posisi penuh (409), batas daftar lewat, admin pindah posisi peserta, event non-football (daftar, kuota, tidak bisa diacak).
-6. [ ] PR `feat/event-f3` ke `main`; pemilik yang review dan merge.
+6. [x] PR `feat/event-f3` ke `main`; pemilik yang review dan merge. (PR #7, `2866fb8`)
 
 ## Riwayat perubahan
 
@@ -151,3 +151,4 @@ Hasil tes terakhir: 1018 tes lulus (`a163ffd`; diverifikasi ulang dokumentator 2
 | --- | --- | --- |
 | 2026-12-12 | Rencana dibuat dan disetujui | perencana (dicatat dokumentator) |
 | 2026-12-13 | T1-T8 dicentang dengan commit; checklist deploy F3; pertanyaan terbuka (a)-(d) untuk pemilik; jawaban pertanyaan no. 1-2 | dokumentator |
+| 2026-12-13 | "PR ke `main`" dicentang: PR #7 di-merge (`2866fb8`). Status uji migrasi dan checklist deploy F3 no. 1-5: belum diketahui (tidak dicentang) | dokumentator |

@@ -6,9 +6,9 @@
 | Perencana | perencana (agen) |
 | Rujukan | BR-07, BR-08, BR-18; FR-50, FR-51, FR-52, FR-53, FR-54 |
 | Status persetujuan | disetujui (2026-12-13, oleh pemilik) |
-| Progres | T1-T7 belum dimulai |
+| Progres | T1-T7 belum dimulai. Update 2026-12-13: T1-T7 selesai di branch (s.d. `168668f`; 1282 tes lulus, lint 0, build sukses); belum diuji di browser; migrasi belum dijalankan ke DB mana pun; PR ke `main` belum |
 | Branch | `feat/points-f4` (dari `main` = `3144ae8`) |
-| Keputusan terkait | [keputusan/2026-12-13-waktu-pemberian-poin.md](../keputusan/2026-12-13-waktu-pemberian-poin.md), [keputusan/2026-12-13-leaderboard.md](../keputusan/2026-12-13-leaderboard.md), [keputusan/2026-12-13-poin-event-lama.md](../keputusan/2026-12-13-poin-event-lama.md), [keputusan/2026-12-13-bonus-poin-manual.md](../keputusan/2026-12-13-bonus-poin-manual.md) |
+| Keputusan terkait | [keputusan/2026-12-13-waktu-pemberian-poin.md](../keputusan/2026-12-13-waktu-pemberian-poin.md), [keputusan/2026-12-13-leaderboard.md](../keputusan/2026-12-13-leaderboard.md), [keputusan/2026-12-13-poin-event-lama.md](../keputusan/2026-12-13-poin-event-lama.md), [keputusan/2026-12-13-bonus-poin-manual.md](../keputusan/2026-12-13-bonus-poin-manual.md), [keputusan/2026-12-13-kunci-setelah-konfirmasi.md](../keputusan/2026-12-13-kunci-setelah-konfirmasi.md) (diusulkan, menunggu pemilik) |
 
 ## Tujuan
 
@@ -48,6 +48,8 @@
 | `point_transactions` | `created_at` | DateTime | Waktu baris ledger |
 
 Nama kolom lain, default, indeks, dan nama migrasi pasti: belum diketahui (ditetapkan api-dev di T1). Migrasi baru, migrasi lama tidak diedit.
+
+Update 2026-12-13 (hasil T1, `1de4ca6`): migrasi `20261214090000_points_attendance`. Beda dengan tabel di atas: kolom jumlah bernama `poin` (bukan `jumlah`); `event_id` nullable (untuk `jenis = 'manual'` kelak); ada kolom `alasan` (Text?); `hadir` Boolean? (`null` = belum ditandai); `hadir_ditandai_oleh` dan `kehadiran_dikonfirmasi_oleh` tanpa FK. Indeks: `point_transactions(player_id)` dan `(event_id, player_id, jenis)`.
 
 ## Endpoint
 
@@ -89,6 +91,8 @@ Nama file pasti di luar yang disebut di atas: belum diketahui (ditetapkan agen p
 
 1. Nama migrasi, indeks, dan bentuk respons rinci: belum diketahui (ditetapkan di T1-T3).
 2. Perilaku `DELETE /api/players/:id` untuk pemain yang punya baris ledger (FK `RESTRICT`): pesan 409 atau cukup nonaktifkan: belum diketahui (diputuskan di T3).
+   Jawaban 2026-12-13: `DELETE /api/players/:id` sudah soft delete (`isActive = false`, `playerService`), jadi FK `RESTRICT` tidak terpicu.
+3. (2026-12-13) Aturan kunci setelah konfirmasi diambil Claude sebagai default aman; menunggu konfirmasi pemilik ([keputusan](../keputusan/2026-12-13-kunci-setelah-konfirmasi.md)).
 
 Keputusan yang sudah diambil pemilik (2026-12-13): Q1 waktu pemberian poin, Q2 leaderboard, Q3 poin event lama, Q4 bonus poin manual (lihat "Keputusan terkait").
 
@@ -100,12 +104,35 @@ Keputusan yang sudah diambil pemilik (2026-12-13): Q1 waktu pemberian poin, Q2 l
 4. [ ] Uji manual: tandai hadir, konfirmasi dua kali (poin tidak dobel), koreksi tidak hadir (baris negatif), ubah `nilaiPoin`, hapus event berpoin (409), leaderboard semua waktu / per tahun.
 5. [ ] PR ke `main`; pemilik yang merge.
 
+Tambahan 2026-12-13 (dari reviewer F4; melengkapi daftar di atas, wajib sebelum merge):
+
+6. [ ] **Cek env Preview di Vercel.** `vercel.json` `buildCommand` dan `backend/package.json` `postinstall`/`build` menjalankan `prisma migrate deploy` setiap build. Bila `DATABASE_URL` untuk Preview = produksi, push branch (sebelum merge) sudah memigrasi produksi. Pastikan Preview memakai DB dev; cek juga apakah migrasi F2/F3 sudah jalan ke produksi saat branch-nya di-push.
+7. [ ] Snapshot Neon produksi tepat sebelum merge (no. 1) dan sebelum push berikutnya bila Preview ternyata memakai produksi.
+8. [ ] Uji migrasi `20261214090000_points_attendance` di branch Neon dev; cek kolom baru `NULL` pada data lama dan tabel `point_transactions` kosong.
+9. [ ] Deploy (merge) di jam sepi: migrasi tanpa `lock_timeout` (R1), `ALTER TABLE events` / `event_participants` mengambil lock.
+10. [ ] Cek log build/migrasi di Vercel setelah deploy (migrasi `20261214090000_points_attendance` tercatat sukses).
+11. [ ] Smoke test di DB dev, **bukan produksi**: event yang sudah dikonfirmasi tidak bisa dihapus (409) dan baris ledger tidak bisa dihapus dari aplikasi.
+12. [ ] Rollback: kode boleh dikembalikan ke pra-F4, tetapi skema dibiarkan; **jangan drop `point_transactions`** (ledger). Catatan R2: kode pra-F4 membalas 500 saat hapus event yang punya baris ledger (FK `RESTRICT`).
+13. [ ] Beri tahu admin: event lama punya `nilaiPoin = 0`; isi `nilaiPoin` lalu konfirmasi kehadiran per event secara manual (tanpa skrip massal, [keputusan Q3](../keputusan/2026-12-13-poin-event-lama.md)).
+
 ## Checklist progres
 
-- [ ] T1 skema + migrasi (api-dev) — belum mulai
-- [ ] T2 `pointService` (api-dev) — belum mulai
-- [ ] T3 route (api-dev) — belum mulai
-- [ ] T4 tes akses (penguji) — belum mulai
-- [ ] T5 UI kehadiran admin (web-dev) — belum mulai
-- [ ] T6 profil poin + halaman leaderboard (web-dev) — belum mulai
-- [ ] T7 review + dokumentasi (reviewer, dokumentator) — belum mulai
+- [x] T1 skema + migrasi (api-dev) — `1de4ca6` (migrasi `20261214090000_points_attendance`, aditif)
+- [x] T2 `pointService` (api-dev) — `1de4ca6`; perbaikan `85f2202` (`attendancePrivacy`), `168668f` (S2, R4, R6)
+- [x] T3 route (api-dev) — `1de4ca6`; `tglEvent` dikunci setelah konfirmasi `85f2202`
+- [x] T4 tes akses + tes celah (penguji) — `751a6d2` (82 tes celah: transaksi bersamaan, batas tahun WIB, injeksi query); menemukan 2 bug, diperbaiki `85f2202`
+- [x] T5 UI kehadiran admin (web-dev) — `efd8c9e` (`AttendancePanel.jsx`); perbaikan review `7dd3306` (S1, R3, kunci input tanggal)
+- [x] T6 profil poin + halaman leaderboard (web-dev) — `efd8c9e` (`ProfilePage.jsx`, `LeaderboardPage.jsx`, `/leaderboard`); R8 tahun WIB `7dd3306`
+- [x] T7 review + dokumentasi (reviewer, dokumentator) — review: tidak ada temuan kritis/tinggi; S1, S2, R3, R4, R6, R7, R8 ditangani; R1, R2 masuk checklist deploy; R5 dibiarkan. Dokumentasi 2026-12-13
+- [ ] Uji di browser (belum)
+- [ ] Checklist deploy F4 no. 1-4 dan 6-13 (pemilik)
+- [ ] PR `feat/points-f4` ke `main` (pemilik yang merge)
+
+Hasil tes terakhir (`168668f`, menurut ringkasan agen): backend 1282 tes lulus (19 file), lint frontend 0 error 0 warning, build sukses.
+
+## Riwayat perubahan
+
+| Tanggal | Perubahan | Oleh |
+| --- | --- | --- |
+| 2026-12-13 | Rencana dibuat dan disetujui | perencana (dicatat dokumentator) |
+| 2026-12-13 | T1-T7 dicentang dengan commit; hasil T1 (nama migrasi, kolom `poin`/`alasan`); jawaban pertanyaan no. 2; checklist deploy no. 6-13 (env Preview Vercel, jam sepi, rollback tanpa drop ledger, event lama) | dokumentator |

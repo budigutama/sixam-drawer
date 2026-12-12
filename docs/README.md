@@ -23,10 +23,10 @@ Terakhir diperbarui: 2026-12-13
 | No | Modul / fitur | Status | BR | Catatan |
 | --- | --- | --- | --- | --- |
 | 1 | User & login | [ada] (F1 dan F2 sudah di `main`: PR #1, #2, #4, #5; update 2026-12-13) | BR-01 s.d. BR-03 | JWT + cek peran di server, `/api/me`, Kelola User (`/users`). F2: pencabutan token (`tv`), logout di server, ganti password, wajib ganti password (`/change-password`). Sisa: rate limit login (R-05) |
-| 2 | Member | [sebagian] | BR-04 s.d. BR-08 | BR-04, BR-05 [ada] (di `main`): akun member per pemain, profil `/profile` (`noHp` sendiri + riwayat event), nonaktif pemain ikut menonaktifkan akun. BR-06 [ada] di branch `feat/event-f3` (2026-12-13): daftar/batal diri sendiri, batal juga dari Profil Saya. Belum: poin dan leaderboard (F4) |
+| 2 | Member | [sebagian] | BR-04 s.d. BR-08 | BR-04, BR-05 [ada] (di `main`): akun member per pemain, profil `/profile` (`noHp` sendiri + riwayat event), nonaktif pemain ikut menonaktifkan akun. BR-06 [ada] di branch `feat/event-f3` (2026-12-13): daftar/batal diri sendiri, batal juga dari Profil Saya. Belum: poin dan leaderboard (F4). Update 2026-12-13: BR-07, BR-08 [ada] di branch `feat/points-f4` (lihat baris 3.3) |
 | 3.1 | Event fun football | [sebagian] | BR-09 s.d. BR-16 | CRUD event, peserta (oleh admin), drawing per event ada. F3 [ada] di branch `feat/event-f3` (2026-12-13): pendaftaran member + kuota per posisi, `nilaiPoin` (disimpan), status `draft`/`open`/`closed`/`completed`, batas daftar, dropdown formasi. Belum: pemberian poin (F4), jadwal, statistik, dokumentasi, simpan/tampil hasil drawing dari UI (F5) |
 | 3.2 | Event non-football | [sebagian] | BR-15, BR-17 | BR-17 [ada] di branch `feat/event-f3` (2026-12-13): `jenis = non_football`, `jenisKegiatan`, `kuota` opsional, pendaftaran member, tidak bisa diacak. Dokumentasi (BR-15) di F5 |
-| 3.3 | Kehadiran dan poin otomatis | [rencana] | BR-07, BR-18 | Rencana F4 disetujui 2026-12-13 ([rencana/2026-12-13-kehadiran-poin.md](rencana/2026-12-13-kehadiran-poin.md)); poin diberikan setelah admin konfirmasi kehadiran; leaderboard (BR-08) juga di F4. T1-T7 belum mulai |
+| 3.3 | Kehadiran dan poin otomatis | [ada] di branch `feat/points-f4`, belum di `main` (update 2026-12-13; sebelumnya [rencana]) | BR-07, BR-08, BR-18 | Rencana F4 ([rencana/2026-12-13-kehadiran-poin.md](rencana/2026-12-13-kehadiran-poin.md)): T1-T7 selesai s.d. `168668f` (1282 tes lulus, lint 0, build sukses). Tandai hadir + konfirmasi (`/api/events/:id/attendance`), ledger `point_transactions`, poin di Profil Saya, leaderboard `/leaderboard`. Belum diuji di browser; migrasi belum dijalankan ke DB mana pun |
 | 4 | Pengacakan tim generik | [ada] | BR-19 | Berbasis config (`/` dan `/results`) |
 | 5 | Pre-order merchandise | [rencana] | BR-20 s.d. BR-23 | |
 
@@ -62,6 +62,9 @@ Terakhir diperbarui: 2026-12-13
 11. (2026-12-13) Zona waktu: form event lama menyimpan jam WIB sebagai UTC, sehingga event lama kini tampil +7 jam; event lama dengan jam tengah malam UTC menutup pendaftaran pukul 07:00 WIB. Menunggu keputusan pemilik: koreksi data sekali jalan atau dibiarkan.
 12. (2026-12-13) Pertanyaan terbuka F3 lain untuk pemilik: admin tidak terikat status/batas daftar (hanya kuota); `POST/DELETE /registration` pada event draft membalas 409 (membocorkan keberadaan draft, saran 404); simpan event berhasil tetapi config gagal bisa membuat event ganda saat simpan ulang.
 13. (2026-12-13) F4: migrasi menambah FK `RESTRICT` dari `point_transactions` ke `players`/`events`; event/pemain yang sudah punya poin tidak bisa dihapus (409). Checklist deploy F4 di `rencana/2026-12-13-kehadiran-poin.md`.
+   Update 2026-12-13: hapus pemain adalah soft delete, jadi tidak terdampak. Rollback F4: kode boleh dikembalikan, skema dibiarkan; jangan drop `point_transactions` (kode pra-F4 membalas 500 saat hapus event yang punya ledger).
+14. **(2026-12-13, temuan reviewer F4, PENTING) Migrasi saat build Preview.** `vercel.json` `buildCommand` dan `backend/package.json` `postinstall`/`build` menjalankan `prisma migrate deploy` di setiap build. Bila env Preview di Vercel memakai `DATABASE_URL` produksi, push branch (sebelum merge) sudah memigrasi produksi. Migrasi F2/F3 mungkin sudah jalan ke produksi saat branch-nya di-push: belum diketahui. Pemilik perlu mengecek env Preview sebelum push `feat/points-f4` berikutnya (checklist deploy F4 no. 6).
+15. (2026-12-13) Aturan kunci setelah konfirmasi kehadiran (tanggal/status dikunci, hapus peserta terbatas, drawing ulang dibiarkan) diambil Claude sebagai default aman; menunggu konfirmasi pemilik ([keputusan](keputusan/2026-12-13-kunci-setelah-konfirmasi.md)). Migrasi F4 tanpa `lock_timeout`: deploy di jam sepi.
 4. Checklist deploy F1 (FSD R-06), wajib saat rilis:
    1. Isi env `JWT_SECRET` di Vercel (tanpa itu login dan semua endpoint terproteksi membalas 500).
    2. Reset password atau nonaktifkan akun yang mungkin memakai password lama yang pernah tercatat di repo.
@@ -75,12 +78,14 @@ Terakhir diperbarui: 2026-12-13
 | [rencana/2026-12-12-autentikasi-server.md](rencana/2026-12-12-autentikasi-server.md) (F1) | disetujui 2026-12-12 | T1-T6 selesai; 395 tes lulus; PR ke `main` belum dibuat (menunggu pemilik); checklist deploy belum dijalankan |
 | [rencana/2026-12-12-akun-member.md](rencana/2026-12-12-akun-member.md) (F2) | disetujui 2026-12-12 | T1-T6 selesai (`9c4ee0f`, `2ed0ee1`, `536c96e`; 633 tes lulus, lint 0 warning); `feat/auth-f1` sudah di-merge ke branch ini (`050c5ec`); perbaikan pasca-review selesai (`3257b27`, `923daba`; 701 tes lulus); CLAUDE.md sudah selaras F2 (`3257b27`); T7 selesai; migrasi wajib diuji pemilik di Neon dev + snapshot produksi sebelum merge; PR belum dibuat |
 | [rencana/2026-12-12-pendaftaran-event.md](rencana/2026-12-12-pendaftaran-event.md) (F3) | disetujui 2026-12-12 | T1-T8 belum dimulai; branch `feat/event-f3` (di atas `feat/member-f2`); migrasi `20261213090000_event_registration` wajib diuji pemilik sebelum merge. Update 2026-12-13: T1-T8 selesai (s.d. `01f49fc`, 1018 tes lulus); menunggu checklist deploy F3 (Risiko no. 9), pertanyaan terbuka (a)-(d), dan PR ke `main` |
-| [rencana/2026-12-13-kehadiran-poin.md](rencana/2026-12-13-kehadiran-poin.md) (F4) | disetujui 2026-12-13 | T1-T7 belum mulai; branch `feat/points-f4` (dari `main` = `3144ae8`); migrasi aditif (`point_transactions`, kolom kehadiran) wajib diuji pemilik di Neon dev + snapshot produksi sebelum merge |
+| [rencana/2026-12-13-kehadiran-poin.md](rencana/2026-12-13-kehadiran-poin.md) (F4) | disetujui 2026-12-13 | T1-T7 belum mulai; branch `feat/points-f4` (dari `main` = `3144ae8`); migrasi aditif (`point_transactions`, kolom kehadiran) wajib diuji pemilik di Neon dev + snapshot produksi sebelum merge. Update 2026-12-13: T1-T7 selesai (s.d. `168668f`, 1282 tes lulus); menunggu uji browser, checklist deploy F4 (Risiko no. 13-15), dan PR ke `main` |
 
 Update 2026-12-12: F1 di-merge ke `main` (PR #1, #2); F2 di-merge ke `main` lewat PR #4 tanpa `e27b566` (lihat Risiko no. 8).
 Update 2026-12-13: F2 lengkap di `main` (PR #5) beserta perbaikan bundel (PR #6); baris F1 dan F2 di tabel ini tetap sebagai riwayat.
 
 Update 2026-12-13: F3 selesai di branch `feat/event-f3`; berikutnya F4.
+
+Update 2026-12-13: F4 selesai di branch `feat/points-f4` (`1de4ca6` s.d. `168668f`), belum di-merge.
 
 Update 2026-12-13: F3 sudah di `main` (PR #7). Rencana F4 (kehadiran, poin, leaderboard) disetujui pemilik 2026-12-13; dikerjakan di branch `feat/points-f4`.
 
@@ -103,3 +108,4 @@ F4 kehadiran dan poin + leaderboard, F5 pertandingan, statistik, dokumentasi, ri
 12. [keputusan/2026-12-13-leaderboard.md](keputusan/2026-12-13-leaderboard.md): F4 (Q2), semua member boleh lihat; semua waktu + per tahun; hanya pemain aktif; tanpa `noHp`; seri = rank sama.
 13. [keputusan/2026-12-13-poin-event-lama.md](keputusan/2026-12-13-poin-event-lama.md): F4 (Q3), tanpa poin retroaktif otomatis; admin konfirmasi per event.
 14. [keputusan/2026-12-13-bonus-poin-manual.md](keputusan/2026-12-13-bonus-poin-manual.md): F4 (Q4), bonus poin manual ditunda; ledger mendukung `jenis = 'manual'`.
+15. [keputusan/2026-12-13-kunci-setelah-konfirmasi.md](keputusan/2026-12-13-kunci-setelah-konfirmasi.md): F4, data yang dikunci setelah konfirmasi kehadiran; diusulkan (default aman oleh Claude), menunggu pemilik.

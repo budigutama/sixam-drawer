@@ -2,9 +2,9 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.5 |
+| Versi | 0.6 |
 | Tanggal | 2026-12-13 |
-| Sumber | `CLAUDE.md` (Tentang aplikasi, Peran pengguna, Peta fitur), kode di branch `main`; v0.2: branch `feat/auth-f1`; v0.3: branch `feat/member-f2`; v0.4: branch `feat/event-f3` s.d. `01f49fc` |
+| Sumber | `CLAUDE.md` (Tentang aplikasi, Peran pengguna, Peta fitur), kode di branch `main`; v0.2: branch `feat/auth-f1`; v0.3: branch `feat/member-f2`; v0.4: branch `feat/event-f3` s.d. `01f49fc`; v0.6: branch `feat/points-f4` s.d. `168668f` |
 | Penyusun | dokumentator |
 
 ## 1. Latar belakang
@@ -60,8 +60,8 @@ Status mengikuti Peta fitur di `CLAUDE.md`: **[ada]**, **[sebagian]**, **[rencan
 | BR-04 | Admin dapat meregistrasi member: nama, no. HP, tanggal bergabung, posisi favorit, skill pot. | 2.1 | [ada] (branch `feat/member-f2`: data pemain terhubung ke akun login; sebelumnya [sebagian]) |
 | BR-05 | Setiap member memiliki akun user untuk login dengan tampilan member. | 2.2 | [ada] (branch `feat/member-f2`, belum di-merge; poin di profil menyusul F4) |
 | BR-06 | Member dapat mendaftar (join) dan membatalkan pendaftaran event. | 2.3 | [ada] (branch `feat/event-f3`, belum di-merge; selama pendaftaran dibuka). Riwayat: [rencana] v0.3 |
-| BR-07 | Poin member bertambah setiap hadir di event; riwayat poin per event dapat dilihat. | 2.4 | [rencana] (rencana F4 disetujui 2026-12-13; poin diberikan setelah admin konfirmasi kehadiran, bukan saat daftar: `keputusan/2026-12-13-waktu-pemberian-poin.md`) |
-| BR-08 | Tersedia leaderboard poin member. | 2.5 | [rencana] (rencana F4 disetujui 2026-12-13; aturan di `keputusan/2026-12-13-leaderboard.md`) |
+| BR-07 | Poin member bertambah setiap hadir di event; riwayat poin per event dapat dilihat. | 2.4 | [rencana] (rencana F4 disetujui 2026-12-13; poin diberikan setelah admin konfirmasi kehadiran, bukan saat daftar: `keputusan/2026-12-13-waktu-pemberian-poin.md`). **Update 2026-12-13: [ada] di branch `feat/points-f4`, belum di `main`**: ledger poin, poin per event di Profil Saya |
+| BR-08 | Tersedia leaderboard poin member. | 2.5 | [rencana] (rencana F4 disetujui 2026-12-13; aturan di `keputusan/2026-12-13-leaderboard.md`). **Update 2026-12-13: [ada] di branch `feat/points-f4`, belum di `main`**: halaman `/leaderboard` |
 | BR-09 | Admin membuat event fun football: tanggal, nama event, jumlah tim, formasi, nilai poin. | 3.1.1 | [ada] (branch `feat/event-f3`: formasi bisa dipilih, nilai poin, status, batas daftar; poin baru disimpan, pemberian poin di F4 lewat BR-07/BR-18). Riwayat: [sebagian] v0.3 |
 | BR-10 | Kuota peserta per posisi dihitung dari formasi x jumlah tim. | 3.1.2 | [ada] |
 | BR-11 | Member mendaftar dengan memilih posisi; pendaftaran ke posisi yang penuh ditolak. | 3.1.3 | [ada] (branch `feat/event-f3`; admin juga tidak boleh melebihi kuota). Riwayat: [rencana] v0.3 |
@@ -71,7 +71,7 @@ Status mengikuti Peta fitur di `CLAUDE.md`: **[ada]**, **[sebagian]**, **[rencan
 | BR-15 | Link dokumentasi (foto/video) event dapat disimpan, untuk event football dan non-football. | 3.1.7, 3.2.3 | [rencana] |
 | BR-16 | Riwayat event dapat dicari dan dilihat: peserta, tim, jadwal, skor, statistik. | 3.1.8 | [sebagian] |
 | BR-17 | Admin membuat event non-football: tanggal, nama, jenis kegiatan, nilai poin, kuota (opsional); member dapat mendaftar. | 3.2.1, 3.2.2 | [ada] (branch `feat/event-f3`, `jenis = non_football`). Riwayat: [rencana] v0.3 |
-| BR-18 | Setelah event selesai, admin menandai kehadiran dan poin diberikan otomatis. | 3.3 | [rencana] (rencana F4 disetujui 2026-12-13; pemicu poin = konfirmasi kehadiran oleh admin) |
+| BR-18 | Setelah event selesai, admin menandai kehadiran dan poin diberikan otomatis. | 3.3 | [rencana] (rencana F4 disetujui 2026-12-13; pemicu poin = konfirmasi kehadiran oleh admin). **Update 2026-12-13: [ada] di branch `feat/points-f4`, belum di `main`** |
 | BR-19 | Pengacakan tim secara adil berdasarkan posisi dan skill pot tanpa harus membuat event. | 4 | [ada] |
 | BR-20 | Admin membuat katalog merchandise: nama, foto, harga, pilihan ukuran, batas waktu pre-order. | 5.1 | [rencana] |
 | BR-21 | Member memesan merchandise beserta ukuran dan jumlah. | 5.2 | [rencana] |
@@ -101,6 +101,7 @@ Status mengikuti Peta fitur di `CLAUDE.md`: **[ada]**, **[sebagian]**, **[rencan
 6. Akun member dibuat oleh admin (tidak ada registrasi mandiri); password awal diserahkan di luar aplikasi dan wajib diganti saat login pertama (lihat `keputusan/2026-12-12-pembuatan-akun-member.md`).
 7. (v0.4, F3) Member mendaftar dan membatalkan pendaftaran hanya untuk dirinya sendiri, hanya selama event berstatus `open`, sebelum batas daftar (atau tanggal event) dan sebelum hasil drawing tersimpan. Admin tidak boleh melebihi kuota (lihat `keputusan/2026-12-12-pembukaan-pendaftaran.md`, `keputusan/2026-12-12-pembatalan-pendaftaran.md`, `keputusan/2026-12-12-posisi-dan-kuota.md`).
 8. (v0.5, F4) Leaderboard dapat dilihat semua member, hanya pemain aktif, tanpa no. HP (`keputusan/2026-12-13-leaderboard.md`).
+9. (v0.6, F4) Setelah kehadiran dikonfirmasi, tanggal dan status event dikunci, konfirmasi tidak bisa dibatalkan, dan event tidak bisa dihapus; member tidak melihat tanda hadir sebelum konfirmasi. Diusulkan Claude sebagai default aman, menunggu konfirmasi pemilik (`keputusan/2026-12-13-kunci-setelah-konfirmasi.md`).
 
 ## 8. Riwayat perubahan
 
@@ -111,3 +112,4 @@ Status mengikuti Peta fitur di `CLAUDE.md`: **[ada]**, **[sebagian]**, **[rencan
 | 2026-12-12 | 0.3 | F2 selesai di branch `feat/member-f2`: BR-04 dan BR-05 menjadi [ada]; batasan no. 4 diberi update, no. 6 ditambah (akun member dibuat admin) | dokumentator |
 | 2026-12-13 | 0.4 | F3 selesai di branch `feat/event-f3` (belum di-merge): BR-06, BR-11, BR-17 dari [rencana] dan BR-09 dari [sebagian] menjadi [ada]; batasan no. 7 ditambah (aturan pendaftaran) | dokumentator |
 | 2026-12-13 | 0.5 | Rencana F4 disetujui: BR-07, BR-08, BR-18 tetap [rencana] dengan rujukan rencana F4; asumsi no. 6 (Q1 waktu pemberian poin diputuskan, Q3, Q4) dan batasan no. 8 (leaderboard) ditambah | dokumentator |
+| 2026-12-13 | 0.6 | F4 selesai di branch `feat/points-f4` (s.d. `168668f`, belum di-merge): BR-07, BR-08, BR-18 menjadi [ada] di branch; batasan no. 9 ditambah (kunci setelah konfirmasi, diusulkan) | dokumentator |

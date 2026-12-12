@@ -2,6 +2,86 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-13 — dokumentator — Dokumentasi hasil F4 (kehadiran, poin, leaderboard)
+- Rencana: rencana/2026-12-13-kehadiran-poin.md (tugas T7, bagian dokumentasi)
+- Yang dikerjakan:
+  1. Rencana F4: T1-T7 dicentang dengan commit; hasil T1 dicatat; checklist deploy no. 6-13 ditambah (env Preview Vercel, uji migrasi di Neon dev, jam sepi, log migrasi, smoke test di dev, rollback tanpa drop ledger, event lama).
+  2. Rencana F3: "PR ke `main`" dicentang (PR #7, `2866fb8`).
+  3. Keputusan baru `keputusan/2026-12-13-kunci-setelah-konfirmasi.md` (diusulkan; default aman oleh Claude, menunggu pemilik); indeks keputusan diperbarui.
+  4. FSD v0.8: FR-50 s.d. FR-54 [ada] di branch `feat/points-f4`; endpoint, aturan rekonsiliasi, privasi kehadiran, model data, halaman. BRD v0.6: BR-07, BR-08, BR-18 [ada] di branch. README: status dan risiko no. 14-15.
+  5. CLAUDE.md: Peta fitur 2.4, 2.5, 3.3 menjadi [ada]; Catatan yang diketahui: level akses route F4 dan aturan kunci setelah konfirmasi (atas permintaan agen utama).
+- Perbedaan dokumen vs kode (dilaporkan):
+  1. Rencana F4 menyebut kolom ledger `jumlah`; di kode bernama `poin`, ditambah `alasan`, dan `event_id` nullable.
+  2. Nama migrasi `20261214090000_...` bertanggal 2026-12-14, sehari setelah tanggal kerja 2026-12-13 (hanya penamaan; urutan migrasi tetap benar).
+  3. CLAUDE.md Peta fitur 3.1.1 masih menulis "poin baru disimpan, diberikan di F4"; kini sudah diberikan (di branch). Tidak diubah karena di luar butir yang diminta.
+- File berubah: `docs/rencana/2026-12-13-kehadiran-poin.md`, `docs/rencana/2026-12-12-pendaftaran-event.md`, `docs/rencana/README.md`, `docs/keputusan/2026-12-13-kunci-setelah-konfirmasi.md` (baru), `docs/keputusan/README.md`, `docs/FSD.md`, `docs/BRD.md`, `docs/README.md`, `docs/progres/LOG.md`, `CLAUDE.md`
+- Tes / lint / build: tidak dijalankan dokumentator; hasil agen: 1282 tes lulus (19 file), lint 0/0, build sukses
+- Status: selesai
+- Tindak lanjut: pemilik mengecek env Preview Vercel (risiko README no. 14), menjalankan checklist deploy F4, menjawab keputusan kunci setelah konfirmasi, lalu membuat/merge PR ke `main`.
+
+### 2026-12-13 — api-dev + web-dev — Perbaikan review F4 (`7dd3306`, `168668f`)
+- Rencana: rencana/2026-12-13-kehadiran-poin.md (tugas T5, T2/T3, perbaikan pasca-review T7)
+- Yang dikerjakan:
+  1. web-dev `7dd3306`: S1 hint + dialog konfirmasi saat `nilaiPoin` diubah pada event terkonfirmasi; input tanggal dikunci setelah konfirmasi; R3 tombol konfirmasi disabled dan klik overlay diabaikan saat menyimpan; R8 tahun leaderboard default dihitung dalam WIB.
+  2. api-dev `168668f`: S2 (keputusan diambil Claude) admin boleh hapus peserta setelah konfirmasi bila `hadir !== true` dan tidak ada baris ledger untuk peserta itu di event tersebut; `cancelSelf` dan `deleteEvent` tetap 409. R4 konfirmasi event tanpa peserta 409. R6 penulisan kehadiran maksimal dua `updateMany`.
+- File berubah: `7dd3306`: `frontend/src/AttendancePanel.jsx`, `frontend/src/EventManagementPage.jsx`, `frontend/src/LeaderboardPage.jsx`, `frontend/src/api.js`, bundel `backend/public/`; `168668f`: `backend/services/pointService.js`, `backend/services/registrationService.js`, `backend/tests/pointService.test.js`, `backend/tests/pointServiceGaps.test.js`
+- Tes / lint / build: lulus (1282 tes / 19 file; lint 0 error 0 warning; build sukses)
+- Status: selesai
+- Tindak lanjut: keputusan `keputusan/2026-12-13-kunci-setelah-konfirmasi.md` menunggu pemilik; uji di browser belum.
+
+### 2026-12-13 — reviewer — Review F4
+- Rencana: rencana/2026-12-13-kehadiran-poin.md (tugas T7)
+- Yang dikerjakan: review keamanan, transaksi, migrasi. Tidak ada temuan kritis/tinggi.
+  1. Sedang: S1 ubah `nilaiPoin` setelah konfirmasi tanpa peringatan (ditangani `7dd3306`); S2 peserta yang ditambah setelah konfirmasi tidak bisa dihapus (ditangani `168668f`).
+  2. Rendah: R1 migrasi tanpa `lock_timeout` (deploy jam sepi; checklist no. 9); R2 rollback kode ke pra-F4 membuat hapus event 500 bila ada ledger (jangan drop tabel; checklist no. 12); R3 klik ganda tombol konfirmasi (`7dd3306`); R4 konfirmasi tanpa peserta (`168668f`); R5 drawing ulang setelah konfirmasi (dibiarkan, poin tidak terpengaruh); R6 update per peserta (`168668f`); R7 list event membocorkan `kehadiranDikonfirmasiOleh` (sudah ditutup `85f2202`); R8 tahun leaderboard dari jam browser (`7dd3306`).
+  3. Risiko deploy baru (PENTING): `vercel.json` `buildCommand` dan `backend/package.json` `postinstall`/`build` menjalankan `prisma migrate deploy` setiap build (diverifikasi dokumentator). Bila env Preview Vercel memakai `DATABASE_URL` produksi, push branch sebelum merge sudah memigrasi produksi; migrasi F2/F3 mungkin sudah jalan saat branch-nya di-push (belum diketahui).
+- File berubah: tidak ada (review)
+- Tes / lint / build: tidak tercatat terpisah
+- Status: selesai
+- Tindak lanjut: pemilik mengecek env Preview Vercel.
+
+### 2026-12-13 — api-dev — Perbaikan privasi kehadiran dan kunci `tglEvent` (`85f2202`)
+- Rencana: rencana/2026-12-13-kehadiran-poin.md (tugas T2/T3, perbaikan temuan penguji)
+- Yang dikerjakan:
+  1. `services/attendancePrivacy.js` (baru): untuk non-admin, `hadir` = `null` sebelum konfirmasi; `hadirDitandaiPada`, `hadirDitandaiOleh`, `kehadiranDikonfirmasiOleh` tidak pernah dikirim (list event, detail, participants, registration).
+  2. `PUT /api/events/:id` menolak perubahan `tglEvent` (409) setelah konfirmasi; tanggal sama diizinkan. Keputusan pengaman diambil Claude, bisa dikoreksi pemilik.
+- File berubah: `backend/services/attendancePrivacy.js` (baru), `backend/server.js`, `backend/services/eventService.js`, `backend/services/pointService.js`, `backend/tests/attendancePrivacy.test.js` (baru), `backend/tests/accessControl.test.js`, `backend/tests/pointServiceGaps.test.js`, `frontend/src/api.js`
+- Tes / lint / build: lulus (menurut ringkasan agen)
+- Status: selesai
+- Tindak lanjut: tidak ada.
+
+### 2026-12-13 — penguji — Tes celah F4 (`751a6d2`)
+- Rencana: rencana/2026-12-13-kehadiran-poin.md (tugas T4)
+- Yang dikerjakan: 82 tes celah, termasuk simulasi transaksi bersamaan (dua konfirmasi bersamaan menulis poin sekali), batas tahun WIB, injeksi query leaderboard, dan tabel `ROUTES` untuk route F4.
+- Temuan bug: (1) member bisa melihat tanda hadir sebelum konfirmasi lewat `GET /api/events/:id` dan `/participants`; (2) `tglEvent` bisa diubah setelah konfirmasi. Keduanya diperbaiki di `85f2202`.
+- File berubah: `backend/tests/pointServiceGaps.test.js`, `backend/tests/accessControl.test.js`
+- Tes / lint / build: lulus (setelah perbaikan)
+- Status: selesai
+- Tindak lanjut: penguncian baris hanya teruji dengan simulasi/mock, belum di DB nyata.
+
+### 2026-12-13 — web-dev — UI kehadiran, poin di profil, leaderboard (`efd8c9e`)
+- Rencana: rencana/2026-12-13-kehadiran-poin.md (tugas T5, T6)
+- Yang dikerjakan:
+  1. `AttendancePanel.jsx`: modal kehadiran admin, tombol "Konfirmasi & beri poin" dengan dialog; badge "Kehadiran dikonfirmasi" di kartu event.
+  2. Profil Saya: total poin dan kolom kehadiran/poin per event.
+  3. `LeaderboardPage.jsx` + menu `/leaderboard` (semua waktu / per tahun).
+- File berubah: `frontend/src/AttendancePanel.jsx`, `frontend/src/LeaderboardPage.jsx`, `frontend/src/ProfilePage.jsx`, `frontend/src/EventManagementPage.jsx`, `frontend/src/App.jsx`, `frontend/src/App.css`, `frontend/src/api.js`, bundel `backend/public/`
+- Tes / lint / build: lulus (menurut ringkasan agen)
+- Status: selesai
+- Tindak lanjut: uji di browser belum.
+
+### 2026-12-13 — api-dev — Backend kehadiran, ledger poin, leaderboard (`1de4ca6`)
+- Rencana: rencana/2026-12-13-kehadiran-poin.md (tugas T1, T2, T3)
+- Yang dikerjakan:
+  1. Migrasi aditif `20261214090000_points_attendance`: `event_participants.hadir`/`hadir_ditandai_pada`/`hadir_ditandai_oleh`; `events.kehadiran_dikonfirmasi_pada`/`_oleh`; tabel `point_transactions` (FK `RESTRICT` ke `players`/`events`, `SET NULL` ke `users`).
+  2. `services/pointService.js`: rekonsiliasi delta dalam transaksi + `lockEvent`; tandai hadir hanya event `closed`/`completed` dan `tglEvent` sudah lewat; konfirmasi mengisi `null` -> `false`; total = `SUM` ledger; leaderboard hanya pemain aktif dengan poin > 0 atau hadir > 0, urut `totalPoin`, `jumlahHadir`, `nama`, rank kompetisi (1, 1, 3), batas tahun WIB dari `tglEvent` (transaksi tanpa event memakai `created_at`).
+  3. Endpoint: `GET/PUT /api/events/:id/attendance`, `POST /api/events/:id/attendance/confirm` (admin), `GET /api/points/leaderboard?periode=semua|tahun&tahun=` (member). `/api/me/profile` + `totalPoin`, poin/hadir per event (`hadir` `null` sampai konfirmasi).
+  4. Setelah konfirmasi: status tidak bisa kembali ke `draft`/`open` (409); perubahan `nilaiPoin` menulis baris selisih; `deleteEvent` 409; `cancelSelf` 409.
+- File berubah: `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261214090000_points_attendance/migration.sql`, `backend/services/pointService.js`, `backend/services/eventService.js`, `backend/services/registrationService.js`, `backend/services/memberService.js`, `backend/server.js`, `backend/tests/pointService.test.js` (baru), `backend/tests/accessControl.test.js`, `backend/tests/eventServiceF3.test.js`, `backend/tests/memberService.test.js`, `backend/tests/registrationService.test.js`, dokumen rencana/keputusan F4
+- Tes / lint / build: lulus (menurut ringkasan agen)
+- Status: selesai
+- Tindak lanjut: migrasi belum dijalankan ke DB mana pun.
+
 ### 2026-12-13 — perencana — Rencana F4 (kehadiran, poin, leaderboard) dibuat dan disetujui; keputusan Q1-Q4
 - Rencana: rencana/2026-12-13-kehadiran-poin.md (T1-T7)
 - Yang dikerjakan (menurut ringkasan agen utama; dicatat dokumentator):
