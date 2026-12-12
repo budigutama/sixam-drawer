@@ -1,7 +1,69 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { API_URL, apiFetch, useIsAdmin } from "./api";
+import {
+  API_URL,
+  apiFetch,
+  apiJson,
+  cancelEventRegistration,
+  getEventQuota,
+  registerForEvent,
+  translateError,
+  useCurrentUser,
+  useIsAdmin,
+} from "./api";
+
+const JENIS_OPTIONS = [
+  { value: "football", label: "Fun football" },
+  { value: "non_football", label: "Non-football" },
+];
+
+const STATUS_OPTIONS = [
+  { value: "draft", label: "Draft" },
+  { value: "open", label: "Dibuka" },
+  { value: "closed", label: "Ditutup" },
+  { value: "completed", label: "Selesai" },
+];
+
+const POSISI_LIST = ["GK", "DEF", "MID", "FW"];
+const DEFAULT_FORMASI = "4-4-2";
+
+const jenisLabel = (jenis) =>
+  JENIS_OPTIONS.find((o) => o.value === (jenis || "football"))?.label || jenis;
+const statusLabel = (status) => STATUS_OPTIONS.find((o) => o.value === status)?.label || status || "-";
+const isFootball = (event) => (event?.jenis || "football") === "football";
+
+/** Date/ISO -> nilai input datetime-local (waktu lokal browser). */
+const toLocalInput = (value) => {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
+
+/** Nilai datetime-local (waktu lokal) -> ISO string, atau null bila kosong. */
+const localInputToIso = (value) => (value ? new Date(value).toISOString() : null);
+
+const formatDateTime = (dateString) =>
+  new Date(dateString).toLocaleString("id-ID", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+/** Ringkasan kuota dari data event di daftar (tanpa request tambahan). */
+const kuotaRingkas = (event) => {
+  const terisi = event._count?.participants || 0;
+  if (isFootball(event)) {
+    const perTim =
+      (event.jumlahGk || 0) + (event.jumlahDef || 0) + (event.jumlahMid || 0) + (event.jumlahFw || 0);
+    const total = event.jumlahTim && perTim ? perTim * event.jumlahTim : null;
+    return total ? `${terisi}/${total}` : `${terisi}`;
+  }
+  return event.kuota ? `${terisi}/${event.kuota}` : `${terisi} (tanpa batas)`;
+};
 
 const COLOR_OPTIONS = [
   { value: "", label: "Pilih Warna" },
@@ -45,19 +107,38 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
 
   const [eventData, setEventData] = useState({
     judul: editingEvent?.judul || "",
-    tglEvent: editingEvent
-      ? new Date(editingEvent.tglEvent).toISOString().slice(0, 16)
-      : new Date().toISOString().slice(0, 16),
+    tglEvent: editingEvent ? toLocalInput(editingEvent.tglEvent) : toLocalInput(new Date()),
     notes: editingEvent?.notes || "",
+    jenis: editingEvent?.jenis || "football",
+    jenisKegiatan: editingEvent?.jenisKegiatan || "",
+    nilaiPoin: editingEvent?.nilaiPoin ?? 0,
+    kuota: editingEvent?.kuota ?? "",
+    status: editingEvent?.status || "draft",
+    batasDaftar: toLocalInput(editingEvent?.batasDaftar),
+    formasi: editingEvent?.formasi || DEFAULT_FORMASI,
   });
+  const football = eventData.jenis === "football";
+  // Jenis tidak bisa diubah setelah event punya peserta (server menolak 409).
+  const jenisLocked = Boolean(editingEvent && (editingEvent._count?.participants || 0) > 0);
 
   const [config, setConfig] = useState(null);
+  const [formations, setFormations] = useState([]);
+
+  useEffect(() => {
+    apiJson("/config/formations")
+      .then((res) => setFormations(Array.isArray(res?.data) ? res.data : []))
+      .catch(() => setFormations([]));
+  }, []);
 
   useEffect(() => {
     apiFetch(`${API_URL}/config`)
       .then((res) => res.json())
       .then((data) => {
         if (data) {
+          // Edit event football: mulai dari jumlah tim milik event itu.
+          if (editingEvent?.jumlahTim && isFootball(editingEvent)) {
+            data.jumlah_tim = editingEvent.jumlahTim;
+          }
           const teamCount = data.jumlah_tim || 2;
           data.clr = adjustArrayToSize(data.clr, teamCount);
           data.gk = adjustArrayToSize(data.gk, teamCount);
@@ -66,7 +147,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
         setConfig(data);
       })
       .catch(() => setMessage("Error: Gagal memuat konfigurasi."));
-  }, []);
+  }, [editingEvent]);
 
   const handleJumlahTimChange = (e) => {
     const newConfig = deepCopy(config);
@@ -96,42 +177,76 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     setConfig(newConfig);
   };
 
-  const handleSaveAndRandomize = async () => {
-    if (!eventData.judul.trim()) {
-      setMessage("Judul event wajib diisi.");
-      return;
+  /** Validasi sisi klien; mengembalikan pesan error atau "" bila valid. */
+  const validateForm = () => {
+    if (!eventData.judul.trim()) return "Judul event wajib diisi.";
+    if (!eventData.tglEvent) return "Tanggal event wajib diisi.";
+    const poin = Number(eventData.nilaiPoin);
+    if (eventData.nilaiPoin === "" || !Number.isInteger(poin) || poin < 0) {
+      return "Nilai poin harus bilangan bulat 0 atau lebih.";
     }
-    setLoading(true);
-    setMessage("");
-    try {
-      // 1. Save config to DB
+    if (football) {
+      if (!eventData.formasi) return "Formasi wajib dipilih.";
+      if (!config) return "Konfigurasi tim belum termuat.";
+    } else {
+      if (!eventData.jenisKegiatan.trim()) return "Jenis kegiatan wajib diisi untuk event non-football.";
+      if (eventData.kuota !== "" && eventData.kuota !== null) {
+        const kuota = Number(eventData.kuota);
+        if (!Number.isInteger(kuota) || kuota < 1) {
+          return "Kuota harus bilangan bulat 1 atau lebih (kosongkan bila tanpa batas).";
+        }
+      }
+    }
+    return "";
+  };
+
+  const buildEventPayload = () => {
+    const payload = {
+      judul: eventData.judul,
+      tglEvent: localInputToIso(eventData.tglEvent),
+      notes: eventData.notes,
+      jenis: eventData.jenis,
+      nilaiPoin: Number(eventData.nilaiPoin),
+      status: eventData.status,
+      batasDaftar: localInputToIso(eventData.batasDaftar),
+    };
+    if (football) {
+      payload.jumlahTim = config.jumlah_tim;
+      payload.formasi = eventData.formasi;
+    } else {
+      payload.jenisKegiatan = eventData.jenisKegiatan.trim();
+      payload.kuota = eventData.kuota === "" || eventData.kuota === null ? null : Number(eventData.kuota);
+    }
+    return payload;
+  };
+
+  /** Simpan config (hanya football) lalu buat/ubah event. */
+  const saveEvent = async () => {
+    if (football) {
       const configRes = await apiFetch(`${API_URL}/config`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(config),
       });
       if (!configRes.ok) throw new Error("Gagal menyimpan konfigurasi");
+    }
+    await apiJson(editingEvent ? `/events/${editingEvent.id}` : "/events", {
+      method: editingEvent ? "PUT" : "POST",
+      body: buildEventPayload(),
+    });
+  };
 
-      // 2. Create or update event
-      const eventPayload = {
-        judul: eventData.judul,
-        tglEvent: eventData.tglEvent,
-        jumlahTim: config.jumlah_tim,
-        formasi: "4-4-2",
-        notes: eventData.notes,
-      };
-      const eventUrl = editingEvent
-        ? `${API_URL}/events/${editingEvent.id}`
-        : `${API_URL}/events`;
-      const eventRes = await apiFetch(eventUrl, {
-        method: editingEvent ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(eventPayload),
-      });
-      if (!eventRes.ok) {
-        const d = await eventRes.json();
-        throw new Error(d.error || "Gagal menyimpan event");
-      }
+  const handleSaveAndRandomize = async () => {
+    const invalid = validateForm();
+    if (invalid) {
+      setMessage(`Error: ${invalid}`);
+      return;
+    }
+    setLoading(true);
+    setMessage("");
+    try {
+      // 1-2. Simpan config dan event
+      await saveEvent();
 
       // 3. Randomize
       setMessage("Merandomisasi tim...");
@@ -148,42 +263,15 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!eventData.judul.trim()) {
-      setMessage("Judul event wajib diisi.");
+    const invalid = validateForm();
+    if (invalid) {
+      setMessage(`Error: ${invalid}`);
       return;
     }
     setLoading(true);
     setMessage("");
     try {
-      // Save config
-      const configRes = await apiFetch(`${API_URL}/config`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(config),
-      });
-      if (!configRes.ok) throw new Error("Gagal menyimpan konfigurasi");
-
-      // Save event
-      const eventPayload = {
-        judul: eventData.judul,
-        tglEvent: eventData.tglEvent,
-        jumlahTim: config.jumlah_tim,
-        formasi: "4-4-2",
-        notes: eventData.notes,
-      };
-      const eventUrl = editingEvent
-        ? `${API_URL}/events/${editingEvent.id}`
-        : `${API_URL}/events`;
-      const eventRes = await apiFetch(eventUrl, {
-        method: editingEvent ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(eventPayload),
-      });
-      if (!eventRes.ok) {
-        const d = await eventRes.json();
-        throw new Error(d.error || "Gagal menyimpan event");
-      }
-
+      await saveEvent();
       onSaved();
     } catch (err) {
       setMessage(`Error: ${err.message}`);
@@ -191,7 +279,9 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     setLoading(false);
   };
 
-  if (!config) return <div>Memuat konfigurasi...</div>;
+  const setField = (field) => (e) => setEventData({ ...eventData, [field]: e.target.value });
+
+  if (!config && football && !message) return <div>Memuat konfigurasi...</div>;
 
   return (
     <div>
@@ -232,6 +322,106 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
         </div>
       </fieldset>
 
+      {/* Jenis, poin & pendaftaran */}
+      <fieldset className="config-section">
+        <legend>
+          <h3>Jenis & Pendaftaran</h3>
+        </legend>
+        <div className="form-row">
+          <div className="form-group">
+            <label>Jenis Event *</label>
+            <select value={eventData.jenis} onChange={setField("jenis")} disabled={jenisLocked}>
+              {JENIS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            {jenisLocked && (
+              <small className="form-hint">Jenis tidak bisa diubah karena event sudah punya peserta.</small>
+            )}
+          </div>
+          {!football && (
+            <div className="form-group">
+              <label>Jenis Kegiatan *</label>
+              <input
+                type="text"
+                value={eventData.jenisKegiatan}
+                placeholder="Contoh: Touring, Jalan-jalan"
+                maxLength={100}
+                onChange={setField("jenisKegiatan")}
+              />
+            </div>
+          )}
+          {football && (
+            <div className="form-group">
+              <label>Formasi *</label>
+              <select value={eventData.formasi} onChange={setField("formasi")}>
+                {!formations.some((f) => f.value === eventData.formasi) && (
+                  <option value={eventData.formasi}>{eventData.formasi}</option>
+                )}
+                {formations.map((f) => (
+                  <option key={f.value} value={f.value}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+        <div className="form-row">
+          <div className="form-group">
+            <label>Nilai Poin *</label>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={eventData.nilaiPoin}
+              onChange={setField("nilaiPoin")}
+            />
+          </div>
+          {!football && (
+            <div className="form-group">
+              <label>Kuota Peserta</label>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={eventData.kuota}
+                placeholder="Kosongkan = tanpa batas"
+                onChange={setField("kuota")}
+              />
+            </div>
+          )}
+          <div className="form-group">
+            <label>Status</label>
+            <select value={eventData.status} onChange={setField("status")}>
+              {STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-group">
+            <label>Batas Daftar</label>
+            <input
+              type="datetime-local"
+              value={eventData.batasDaftar}
+              onChange={setField("batasDaftar")}
+            />
+            <small className="form-hint">Kosongkan = sampai tanggal event.</small>
+          </div>
+        </div>
+        {football && (
+          <small className="form-hint">
+            Kuota fun football dihitung dari formasi x jumlah tim (Team Settings di bawah).
+          </small>
+        )}
+      </fieldset>
+
+      {football && config && (
+      <>
       {/* Team Settings */}
       <fieldset className="config-section">
         <legend>
@@ -333,6 +523,8 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
           ))}
         </div>
       </fieldset>
+      </>
+      )}
 
       {message && (
         <p style={{ color: message.startsWith("Error") ? "#f66" : "#646cff", fontStyle: "italic" }}>
@@ -347,10 +539,209 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
         <button onClick={handleSave} disabled={loading} style={{ marginRight: "1rem" }}>
           {loading ? "Menyimpan..." : "Simpan"}
         </button>
-        <button onClick={handleSaveAndRandomize} className="primary-action" disabled={loading}>
-          {loading ? "Memproses..." : "Simpan & Randomize"}
-        </button>
+        {football && (
+          <button onClick={handleSaveAndRandomize} className="primary-action" disabled={loading}>
+            {loading ? "Memproses..." : "Simpan & Randomize"}
+          </button>
+        )}
       </div>
+    </div>
+  );
+}
+
+/** Ringkasan kuota dari GET /events/:id/quota (football: per posisi). */
+function QuotaSummary({ quota }) {
+  if (!quota) return null;
+  const { kuota } = quota;
+  if (kuota.perPosisi) {
+    return (
+      <div className="quota-grid">
+        {POSISI_LIST.map((pos) => {
+          const p = kuota.perPosisi[pos];
+          if (!p) return null;
+          const penuh = p.sisa !== null && p.sisa <= 0;
+          return (
+            <span key={pos} className={`quota-chip${penuh ? " quota-full" : ""}`}>
+              {pos}: {p.terisi}/{p.kuota ?? "?"}
+              {p.sisa !== null && ` (sisa ${p.sisa})`}
+            </span>
+          );
+        })}
+      </div>
+    );
+  }
+  return (
+    <span className="quota-chip">
+      {kuota.total === null
+        ? `${kuota.terisi} peserta (tanpa batas)`
+        : `${kuota.terisi}/${kuota.total} (sisa ${kuota.sisa})`}
+    </span>
+  );
+}
+
+/** Panel pendaftaran member di kartu event (T6). */
+function MemberRegistration({ event, user, onChanged }) {
+  const [quota, setQuota] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
+  const [posisi, setPosisi] = useState("");
+  const linked = user?.playerId !== null && user?.playerId !== undefined;
+  const football = isFootball(event);
+
+  const loadQuota = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      setQuota(await getEventQuota(event.id));
+    } catch (err) {
+      setError(err.message);
+    }
+    setLoading(false);
+  }, [event.id]);
+
+  // Hemat request: kuota dimuat otomatis hanya untuk event berstatus open.
+  useEffect(() => {
+    if (linked && event.status === "open") loadQuota();
+  }, [linked, event.status, loadQuota]);
+
+  if (!linked) {
+    return (
+      <div className="registration-panel">
+        <p className="registration-muted">Akun belum terhubung ke data pemain. Hubungi admin.</p>
+      </div>
+    );
+  }
+
+  const perPosisi = quota?.kuota?.perPosisi;
+  const posisiTersedia = (pos) => {
+    const p = perPosisi?.[pos];
+    return Boolean(p && p.kuota !== null && p.sisa > 0);
+  };
+  const posisiDipilih = posisi && posisiTersedia(posisi) ? posisi : POSISI_LIST.find(posisiTersedia) || "";
+  const nonFootballPenuh = !football && quota?.kuota?.total !== null && quota?.kuota?.sisa <= 0;
+
+  const handleDaftar = async () => {
+    setLoading(true);
+    setError("");
+    setInfo("");
+    try {
+      await registerForEvent(event.id, football ? posisiDipilih : undefined);
+      setInfo("Berhasil mendaftar.");
+      onChanged?.();
+    } catch (err) {
+      setError(err.message);
+    }
+    await loadQuota();
+  };
+
+  const handleBatal = async () => {
+    if (!confirm(`Batalkan pendaftaran Anda di "${event.judul}"?`)) return;
+    setLoading(true);
+    setError("");
+    setInfo("");
+    try {
+      await cancelEventRegistration(event.id);
+      setInfo("Pendaftaran dibatalkan.");
+      onChanged?.();
+    } catch (err) {
+      setError(err.message);
+    }
+    await loadQuota();
+  };
+
+  if (!quota) {
+    return (
+      <div className="registration-panel">
+        {event.status !== "open" && (
+          <p>
+            <strong>Pendaftaran:</strong> <span className="text-closed">Ditutup</span>
+            <span className="registration-muted"> - {translateError("Registration for this event is not open.")}</span>
+          </p>
+        )}
+        {error && <p className="login-error">{error}</p>}
+        {loading ? (
+          <p className="registration-muted">Memuat status pendaftaran...</p>
+        ) : (
+          <button type="button" onClick={loadQuota}>
+            {event.status === "open" ? "Muat ulang status" : "Lihat status & kuota"}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  const { statusPendaftaran, terdaftarSaya } = quota;
+  const terbuka = statusPendaftaran?.terbuka;
+
+  return (
+    <div className="registration-panel">
+      <p>
+        <strong>Pendaftaran:</strong>{" "}
+        {terbuka ? (
+          <span className="text-open">Dibuka</span>
+        ) : (
+          <>
+            <span className="text-closed">Ditutup</span>
+            {statusPendaftaran?.alasan && (
+              <span className="registration-muted"> - {translateError(statusPendaftaran.alasan)}</span>
+            )}
+          </>
+        )}
+      </p>
+      {quota.batasDaftar && (
+        <p>
+          <strong>Batas daftar:</strong> {formatDateTime(quota.batasDaftar)}
+        </p>
+      )}
+      <div>
+        <strong>Sisa kuota:</strong> <QuotaSummary quota={quota} />
+      </div>
+
+      {terdaftarSaya ? (
+        <div className="registration-actions">
+          <span className="badge-success">
+            Anda terdaftar{terdaftarSaya.posisi ? ` (${terdaftarSaya.posisi})` : ""}
+          </span>
+          {terbuka && (
+            <button type="button" onClick={handleBatal} disabled={loading}>
+              Batalkan
+            </button>
+          )}
+        </div>
+      ) : (
+        terbuka && (
+          <div className="registration-actions">
+            {football && (
+              <select
+                value={posisiDipilih}
+                onChange={(e) => setPosisi(e.target.value)}
+                disabled={loading}
+                aria-label="Pilih posisi"
+              >
+                {!posisiDipilih && <option value="">Semua posisi penuh</option>}
+                {POSISI_LIST.map((pos) => (
+                  <option key={pos} value={pos} disabled={!posisiTersedia(pos)}>
+                    {pos}
+                    {posisiTersedia(pos) ? ` (sisa ${perPosisi[pos].sisa})` : " (penuh)"}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              type="button"
+              className="primary-action"
+              onClick={handleDaftar}
+              disabled={loading || (football ? !posisiDipilih : nonFootballPenuh)}
+            >
+              {nonFootballPenuh ? "Kuota penuh" : "Daftar"}
+            </button>
+          </div>
+        )
+      )}
+
+      {error && <p className="login-error">{error}</p>}
+      {info && <p className="registration-info">{info}</p>}
     </div>
   );
 }
@@ -358,16 +749,20 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
 function EventManagementPage() {
   const navigate = useNavigate();
   const isAdmin = useIsAdmin();
+  const user = useCurrentUser();
   const [view, setView] = useState("list");
   const [events, setEvents] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
+  const [jenisFilter, setJenisFilter] = useState("");
   const [editingEvent, setEditingEvent] = useState(null);
   const [showParticipantsModal, setShowParticipantsModal] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [selectedQuota, setSelectedQuota] = useState(null);
   const [availablePlayers, setAvailablePlayers] = useState([]);
   const [participants, setParticipants] = useState([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [modalMessage, setModalMessage] = useState("");
   const [participantFormData, setParticipantFormData] = useState({
     playerId: "",
     posisiUntukEvent: "DEF",
@@ -378,20 +773,19 @@ function EventManagementPage() {
     try {
       const params = new URLSearchParams();
       if (statusFilter) params.append("status", statusFilter);
-      const res = await apiFetch(`${API_URL}/events?${params}`);
-      const data = await res.json();
-      setEvents(data.events || []);
+      if (jenisFilter) params.append("jenis", jenisFilter);
+      const data = await apiJson(`/events?${params}`);
+      setEvents(data?.events || []);
     } catch (err) {
-      setMessage("Error loading events");
+      setMessage(`Error: Gagal memuat event. ${err.message}`);
     }
     setLoading(false);
-  }, [statusFilter]);
+  }, [statusFilter, jenisFilter]);
 
   const fetchPlayers = useCallback(async () => {
     try {
-      const res = await apiFetch(`${API_URL}/players?isActive=true`);
-      const data = await res.json();
-      setAvailablePlayers(data.data || []);
+      const data = await apiJson("/players?isActive=true");
+      setAvailablePlayers(data?.data || []);
     } catch (err) {
       console.error("Failed to fetch players:", err);
     }
@@ -399,8 +793,11 @@ function EventManagementPage() {
 
   useEffect(() => {
     fetchEvents();
-    fetchPlayers();
-  }, [fetchEvents, fetchPlayers]);
+  }, [fetchEvents]);
+
+  useEffect(() => {
+    if (isAdmin) fetchPlayers();
+  }, [isAdmin, fetchPlayers]);
 
   const handleFormSaved = () => {
     setView("list");
@@ -418,8 +815,7 @@ function EventManagementPage() {
     if (!confirm("Yakin ingin menghapus event ini?")) return;
     setLoading(true);
     try {
-      const res = await apiFetch(`${API_URL}/events/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete event");
+      await apiJson(`/events/${id}`, { method: "DELETE" });
       setMessage("Event berhasil dihapus");
       fetchEvents();
     } catch (err) {
@@ -428,41 +824,70 @@ function EventManagementPage() {
     setLoading(false);
   };
 
-  const handleManageParticipants = async (event) => {
-    setSelectedEvent(event);
+  /** Buka/tutup pendaftaran cepat (PUT status). */
+  const handleSetStatus = async (event, status) => {
     setLoading(true);
+    setMessage("");
     try {
-      const res = await apiFetch(`${API_URL}/events/${event.id}/participants`);
-      const data = await res.json();
-      setParticipants(data.data || []);
-      setShowParticipantsModal(true);
+      await apiJson(`/events/${event.id}`, { method: "PUT", body: { status } });
+      setMessage(
+        status === "open"
+          ? `Pendaftaran "${event.judul}" dibuka.`
+          : `Pendaftaran "${event.judul}" ditutup.`
+      );
+      fetchEvents();
     } catch (err) {
-      setMessage("Error loading participants");
+      setMessage(`Error: ${err.message}`);
     }
     setLoading(false);
+  };
+
+  const reloadParticipants = async (eventId) => {
+    const [data, quota] = await Promise.all([
+      apiJson(`/events/${eventId}/participants`),
+      getEventQuota(eventId),
+    ]);
+    setParticipants(data?.data || []);
+    setSelectedQuota(quota);
+  };
+
+  const handleManageParticipants = async (event) => {
+    setSelectedEvent(event);
+    setSelectedQuota(null);
+    setModalMessage("");
+    setLoading(true);
+    try {
+      await reloadParticipants(event.id);
+      setShowParticipantsModal(true);
+    } catch (err) {
+      setMessage(`Error: Gagal memuat peserta. ${err.message}`);
+    }
+    setLoading(false);
+  };
+
+  const closeParticipantsModal = () => {
+    setShowParticipantsModal(false);
+    // Jumlah peserta di kartu bisa berubah.
+    fetchEvents();
   };
 
   const handleAddParticipant = async (e) => {
     e.preventDefault();
     if (!participantFormData.playerId) {
-      setMessage("Pilih player terlebih dahulu");
+      setModalMessage("Error: Pilih player terlebih dahulu");
       return;
     }
     setLoading(true);
+    setModalMessage("");
     try {
-      const res = await apiFetch(`${API_URL}/events/${selectedEvent.id}/participants`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(participantFormData),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to add participant");
-      setParticipantFormData({ playerId: "", posisiUntukEvent: "DEF" });
-      const res2 = await apiFetch(`${API_URL}/events/${selectedEvent.id}/participants`);
-      const data2 = await res2.json();
-      setParticipants(data2.data || []);
+      const body = { playerId: Number(participantFormData.playerId) };
+      if (isFootball(selectedEvent)) body.posisiUntukEvent = participantFormData.posisiUntukEvent;
+      await apiJson(`/events/${selectedEvent.id}/participants`, { method: "POST", body });
+      setParticipantFormData({ ...participantFormData, playerId: "" });
+      setModalMessage("Peserta ditambahkan.");
+      await reloadParticipants(selectedEvent.id);
     } catch (err) {
-      setMessage(`Error: ${err.message}`);
+      setModalMessage(`Error: ${err.message}`);
     }
     setLoading(false);
   };
@@ -470,17 +895,14 @@ function EventManagementPage() {
   const handleRemoveParticipant = async (participantId) => {
     if (!confirm("Hapus participant ini?")) return;
     setLoading(true);
+    setModalMessage("");
     try {
-      const res = await apiFetch(
-        `${API_URL}/events/${selectedEvent.id}/participants/${participantId}`,
-        { method: "DELETE" }
-      );
-      if (!res.ok) throw new Error("Failed to remove participant");
-      const res2 = await apiFetch(`${API_URL}/events/${selectedEvent.id}/participants`);
-      const data = await res2.json();
-      setParticipants(data.data || []);
+      await apiJson(`/events/${selectedEvent.id}/participants/${participantId}`, {
+        method: "DELETE",
+      });
+      await reloadParticipants(selectedEvent.id);
     } catch (err) {
-      setMessage(`Error: ${err.message}`);
+      setModalMessage(`Error: ${err.message}`);
     }
     setLoading(false);
   };
@@ -488,32 +910,12 @@ function EventManagementPage() {
   const handleRandomizeTeams = async (eventId) => {
     setLoading(true);
     try {
-      const res = await apiFetch(`${API_URL}/events/${eventId}/randomize`, { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to randomize teams");
+      const data = await apiJson(`/events/${eventId}/randomize`, { method: "POST" });
       navigate("/results", { state: { teams: data.data.teams, fromEvent: true } });
     } catch (err) {
       setMessage(`Error: ${err.message}`);
     }
     setLoading(false);
-  };
-
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleString("id-ID", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
-
-  const getParticipantCountsByPosition = () => {
-    const counts = { GK: 0, DEF: 0, MID: 0, FW: 0 };
-    participants.forEach((p) => {
-      if (counts[p.posisiUntukEvent] !== undefined) counts[p.posisiUntukEvent]++;
-    });
-    return counts;
   };
 
   if (view === "form") {
@@ -526,21 +928,40 @@ function EventManagementPage() {
     );
   }
 
+  const selectedFootball = isFootball(selectedEvent);
+  const sisaPosisi = (pos) => selectedQuota?.kuota?.perPosisi?.[pos]?.sisa;
+
   return (
     <div>
-      <h2>Event Management</h2>
+      <h2>{isAdmin ? "Event Management" : "Event"}</h2>
 
       <fieldset className="config-section">
         <legend>
           <h3>Filter</h3>
         </legend>
-        <div>
-          <label>Status: </label>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            <option value="">Semua</option>
-            <option value="draft">Draft</option>
-            <option value="completed">Completed</option>
-          </select>
+        <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
+          <div>
+            <label>Status: </label>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="">Semua</option>
+              {STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label>Jenis: </label>
+            <select value={jenisFilter} onChange={(e) => setJenisFilter(e.target.value)}>
+              <option value="">Semua</option>
+              {JENIS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </fieldset>
 
@@ -550,49 +971,86 @@ function EventManagementPage() {
         </button>}
       </div>
 
-      {message && <p style={{ color: "#646cff", fontStyle: "italic" }}>{message}</p>}
+      {message && (
+        <p style={{ color: message.startsWith("Error") ? "#f66" : "#646cff", fontStyle: "italic" }}>
+          {message}
+        </p>
+      )}
       {loading && <p>Loading...</p>}
 
       <div className="events-grid">
-        {events.map((event) => (
-          <div key={event.id} className="event-card">
-            <h3>{event.judul}</h3>
-            <p><strong>Tanggal:</strong> {formatDate(event.tglEvent)}</p>
-            <p><strong>Tim:</strong> {event.jumlahTim} | <strong>Formasi:</strong> {event.formasi}</p>
-            <p><strong>Status:</strong> <span style={{ textTransform: "capitalize" }}>{event.status}</span></p>
-            <p><strong>Peserta:</strong> {event._count?.participants || 0}</p>
-            {event.notes && <p><em>{event.notes}</em></p>}
-            <div className="event-actions">
-              {isAdmin && <button onClick={() => { setEditingEvent(event); setView("form"); }}>Edit</button>}
-              <button onClick={() => handleManageParticipants(event)}>Peserta</button>
-              {isAdmin && <>
-              <button
-                onClick={() => handleRandomizeTeams(event.id)}
-                className="primary-action"
-                disabled={(event._count?.participants || 0) === 0}
-              >
-                Randomize
-              </button>
-              <button onClick={() => handleDeleteEvent(event.id)} style={{ backgroundColor: "#555" }}>
-                Hapus
-              </button>
-              </>}
+        {events.map((event) => {
+          const football = isFootball(event);
+          return (
+            <div key={event.id} className="event-card">
+              <h3>{event.judul}</h3>
+              <div className="badge-row">
+                <span className={`badge badge-jenis-${football ? "football" : "non-football"}`}>
+                  {jenisLabel(event.jenis)}
+                </span>
+                <span className={`badge badge-status-${event.status}`}>{statusLabel(event.status)}</span>
+              </div>
+              <p><strong>Tanggal:</strong> {formatDateTime(event.tglEvent)}</p>
+              {football ? (
+                <p><strong>Tim:</strong> {event.jumlahTim} | <strong>Formasi:</strong> {event.formasi}</p>
+              ) : (
+                <p><strong>Kegiatan:</strong> {event.jenisKegiatan || "-"}</p>
+              )}
+              <p><strong>Nilai poin:</strong> {event.nilaiPoin ?? 0}</p>
+              <p><strong>Peserta:</strong> {kuotaRingkas(event)}</p>
+              {event.batasDaftar && (
+                <p><strong>Batas daftar:</strong> {formatDateTime(event.batasDaftar)}</p>
+              )}
+              {event.notes && <p><em>{event.notes}</em></p>}
+              {!isAdmin && (
+                <MemberRegistration event={event} user={user} onChanged={fetchEvents} />
+              )}
+              <div className="event-actions">
+                {isAdmin && <button onClick={() => { setEditingEvent(event); setView("form"); }}>Edit</button>}
+                <button onClick={() => handleManageParticipants(event)}>Peserta</button>
+                {isAdmin && <>
+                {(event.status === "draft" || event.status === "closed") && (
+                  <button onClick={() => handleSetStatus(event, "open")} disabled={loading}>
+                    Buka Pendaftaran
+                  </button>
+                )}
+                {event.status === "open" && (
+                  <button onClick={() => handleSetStatus(event, "closed")} disabled={loading}>
+                    Tutup Pendaftaran
+                  </button>
+                )}
+                {football && (
+                  <button
+                    onClick={() => handleRandomizeTeams(event.id)}
+                    className="primary-action"
+                    disabled={(event._count?.participants || 0) === 0}
+                  >
+                    Randomize
+                  </button>
+                )}
+                <button onClick={() => handleDeleteEvent(event.id)} style={{ backgroundColor: "#555" }}>
+                  Hapus
+                </button>
+                </>}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {events.length === 0 && !loading && (
         <p style={{ textAlign: "center", color: "#aaa", marginTop: "2rem" }}>
-          Belum ada event. Klik "Buat Event Baru" untuk membuat event.
+          {isAdmin
+            ? 'Belum ada event. Klik "Buat Event Baru" untuk membuat event.'
+            : "Belum ada event."}
         </p>
       )}
 
       {/* Manage Participants Modal */}
       {showParticipantsModal && selectedEvent && (
-        <div className="modal-overlay" onClick={() => setShowParticipantsModal(false)}>
+        <div className="modal-overlay" onClick={closeParticipantsModal}>
           <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "800px" }}>
-            <h3>Kelola Peserta - {selectedEvent.judul}</h3>
+            <h3>{isAdmin ? "Kelola Peserta" : "Peserta"} - {selectedEvent.judul}</h3>
 
             {isAdmin && <fieldset className="config-section" style={{ marginBottom: "1rem" }}>
               <legend><h4>Tambah Peserta</h4></legend>
@@ -614,20 +1072,27 @@ function EventManagementPage() {
                       ))}
                     </select>
                   </div>
-                  <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
-                    <label>Posisi</label>
-                    <select
-                      value={participantFormData.posisiUntukEvent}
-                      onChange={(e) =>
-                        setParticipantFormData({ ...participantFormData, posisiUntukEvent: e.target.value })
-                      }
-                    >
-                      <option value="GK">GK</option>
-                      <option value="DEF">DEF</option>
-                      <option value="MID">MID</option>
-                      <option value="FW">FW</option>
-                    </select>
-                  </div>
+                  {selectedFootball && (
+                    <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
+                      <label>Posisi</label>
+                      <select
+                        value={participantFormData.posisiUntukEvent}
+                        onChange={(e) =>
+                          setParticipantFormData({ ...participantFormData, posisiUntukEvent: e.target.value })
+                        }
+                      >
+                        {POSISI_LIST.map((pos) => {
+                          const sisa = sisaPosisi(pos);
+                          return (
+                            <option key={pos} value={pos}>
+                              {pos}
+                              {sisa === null || sisa === undefined ? "" : sisa > 0 ? ` (sisa ${sisa})` : " (penuh)"}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  )}
                   <button type="submit" className="primary-action" disabled={loading}>
                     Tambah
                   </button>
@@ -635,20 +1100,16 @@ function EventManagementPage() {
               </form>
             </fieldset>}
 
-            {selectedEvent && (
-              <div style={{
-                backgroundColor: "#2a2a2a",
-                padding: "0.75rem",
-                borderRadius: "6px",
-                marginBottom: "1rem",
-              }}>
-                <strong>Kebutuhan:</strong>{" "}
-                GK: {getParticipantCountsByPosition().GK}/{selectedEvent.jumlahGk * selectedEvent.jumlahTim} |{" "}
-                DEF: {getParticipantCountsByPosition().DEF}/{selectedEvent.jumlahDef * selectedEvent.jumlahTim} |{" "}
-                MID: {getParticipantCountsByPosition().MID}/{selectedEvent.jumlahMid * selectedEvent.jumlahTim} |{" "}
-                FW: {getParticipantCountsByPosition().FW}/{selectedEvent.jumlahFw * selectedEvent.jumlahTim}
-              </div>
+            {modalMessage && (
+              <p style={{ color: modalMessage.startsWith("Error") ? "#f66" : "#646cff", fontStyle: "italic" }}>
+                {modalMessage}
+              </p>
             )}
+
+            <div className="participant-summary">
+              <strong>{selectedFootball ? "Kuota per posisi:" : "Kuota peserta:"}</strong>{" "}
+              {selectedQuota ? <QuotaSummary quota={selectedQuota} /> : "-"}
+            </div>
 
             <div>
               <h4>Peserta ({participants.length})</h4>
@@ -669,8 +1130,12 @@ function EventManagementPage() {
                     <div>
                       <strong>{p.player.nama}</strong>
                       <span style={{ marginLeft: "1rem", color: "#aaa" }}>
-                        Posisi: {p.posisiUntukEvent} | Pot: {p.player.skillPot}
+                        {selectedFootball && <>Posisi: {p.posisiUntukEvent} | </>}
+                        Pot: {p.player.skillPot}
                       </span>
+                      {p.didaftarkanOleh === "self" && (
+                        <span className="badge-warning">daftar sendiri</span>
+                      )}
                     </div>
                     {isAdmin && <button
                       onClick={() => handleRemoveParticipant(p.id)}
@@ -683,13 +1148,13 @@ function EventManagementPage() {
               </div>
               {participants.length === 0 && (
                 <p style={{ textAlign: "center", color: "#aaa", padding: "2rem" }}>
-                  Belum ada peserta. Tambahkan player di atas.
+                  {isAdmin ? "Belum ada peserta. Tambahkan player di atas." : "Belum ada peserta."}
                 </p>
               )}
             </div>
 
             <div className="modal-actions">
-              <button onClick={() => setShowParticipantsModal(false)}>Tutup</button>
+              <button onClick={closeParticipantsModal}>Tutup</button>
             </div>
           </div>
         </div>
