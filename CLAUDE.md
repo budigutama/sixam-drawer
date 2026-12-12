@@ -16,10 +16,10 @@ saat ini adalah pengacakan pemain ke tim secara adil berdasarkan posisi dan skil
 
 Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[rencana]** belum dibuat.
 
-1. **Manajemen user dan login** [sebagian]
+1. **Manajemen user dan login** [ada]
    1. Login dengan username dan password; password disimpan sebagai hash. [ada]
-   2. Hak akses per peran (admin / member) yang dicek di server, bukan hanya di frontend. [rencana]
-   3. Admin dapat menambah, menonaktifkan, dan me-reset password user. [rencana]
+   2. Hak akses per peran (admin / member) yang dicek di server, bukan hanya di frontend. [ada: JWT di header Authorization, `middleware/auth.js`]
+   3. Admin dapat menambah, menonaktifkan, dan me-reset password user. [ada: halaman Kelola User, `/api/users`]
 2. **Manajemen member** [sebagian]
    1. Registrasi member: nama, no. HP, tanggal bergabung, posisi favorit, skill pot. [sebagian: data pemain sudah ada, belum terhubung ke akun login]
    2. Setiap member memiliki akun user untuk login dengan tampilan member. [rencana]
@@ -91,7 +91,11 @@ Install dependency backend dengan `npm install --ignore-scripts` lalu `npx prism
 
 ## Catatan yang diketahui
 
-- Endpoint API belum punya autentikasi server-side (login hanya dicek di frontend). Jangan anggap endpoint aman.
+- Auth: JWT (HS256, 7 hari) dari `JWT_SECRET`; `requireAuth` membaca ulang role dan `isActive` dari DB.
+  Role di DB: `admin` dan `user` (= member, lihat `services/roles.js`). Member hanya GET; semua perubahan data admin-only.
+- Setiap route baru wajib diberi middleware akses dan ditambahkan ke tabel `ROUTES` di `backend/tests/accessControl.test.js`.
+- `noHp` pemain tidak boleh dikirim ke non-admin (`services/playerPrivacy.js`).
+- Frontend memanggil API hanya lewat `frontend/src/api.js`, bukan `fetch` langsung.
 - Pelajaran dari kesalahan yang berulang ditambahkan di bawah ini.
 
 ## Pelajaran

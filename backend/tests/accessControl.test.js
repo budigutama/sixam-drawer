@@ -368,3 +368,118 @@ describe("POST /api/login", () => {
     expect(res.body).toEqual({ success: false });
   });
 });
+
+// ---------------------------------------------------------------------------
+// Error responses: no internal error text reaches the client
+// ---------------------------------------------------------------------------
+describe("error responses", () => {
+  const SECRET_DETAIL = "connect ECONNREFUSED db-internal-host:5432";
+  const asAdmin = (req) => req.set("Authorization", `Bearer ${TOKENS.admin()}`);
+  const asMember = (req) => req.set("Authorization", `Bearer ${TOKENS.member()}`);
+
+  it.each([
+    ["get", "/api/players", "player", "findMany", asMember],
+    ["get", "/api/players-stats", "player", "count", asMember],
+    ["get", "/api/events", "event", "findMany", asMember],
+    ["get", "/api/config/colors", "teamColor", "findMany", (r) => r],
+    ["post", "/api/events/1/save-teams", "teamAssignment", "deleteMany", asAdmin],
+  ])("%s %s: unexpected error -> 500 generic message", async (method, path, model, fn, auth) => {
+    fakePrisma[model][fn].mockRejectedValueOnce(new Error(SECRET_DETAIL));
+    let req = auth(request(app)[method](path));
+    if (method === "post") req = req.send({ teams: [] });
+    const res = await req;
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: "Server error." });
+    expect(JSON.stringify(res.body)).not.toContain("ECONNREFUSED");
+  });
+
+  it("POST /api/randomize does not send error details", async () => {
+    // Dummy config has no jumlah_tim, so randomize() throws.
+    const res = await asAdmin(request(app).post("/api/randomize"));
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: "Failed to randomize teams." });
+  });
+
+  it("Prisma P2025 on participant delete -> 404 with a safe message", async () => {
+    const err = Object.assign(new Error("Record to delete does not exist. " + SECRET_DETAIL), { code: "P2025" });
+    fakePrisma.eventParticipant.delete.mockRejectedValueOnce(err);
+    const res = await asAdmin(request(app).delete("/api/events/1/participants/99"));
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Participant not found" });
+  });
+
+  it("validation messages are still sent: event not found on randomize", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce(null);
+    const res = await asAdmin(request(app).post("/api/events/1/randomize"));
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Event not found" });
+  });
+
+  it("validation messages are still sent: GET unknown event / player", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce(null);
+    const ev = await asMember(request(app).get("/api/events/42"));
+    expect(ev.status).toBe(404);
+    expect(ev.body).toEqual({ error: "Event not found" });
+
+    const pl = await asMember(request(app).get("/api/players/42"));
+    expect(pl.status).toBe(404);
+    expect(pl.body).toEqual({ error: "Player not found" });
+
+    const bad = await asMember(request(app).get("/api/players/abc"));
+    expect(bad.status).toBe(404);
+    expect(bad.body).toEqual({ error: "Player not found" });
+  });
+
+  it("validation messages are still sent: invalid formation on create event", async () => {
+    const res = await asAdmin(
+      request(app).post("/api/events").send({ judul: "Event Dummy", tglEvent: "2025-01-01", jumlahTim: 2, formasi: "4-4" }),
+    );
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: 'Invalid formation format. Expected: DEF-MID-FW (e.g., "4-4-2")' });
+  });
+
+  it("validation messages are still sent: invalid player data", async () => {
+    const res = await asAdmin(request(app).put("/api/players/1").send({ noHp: "123" }));
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "Invalid phone number format. Must start with 08 or +62" });
+  });
+
+  it("validation messages are still sent: duplicate participant", async () => {
+    fakePrisma.eventParticipant.findUnique.mockResolvedValueOnce({ id: 1 });
+    const res = await asAdmin(
+      request(app).post("/api/events/1/participants").send({ playerId: 1, posisiUntukEvent: "GK" }),
+    );
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "Player is already a participant in this event" });
+  });
+
+  it("user validation errors still reach the client", async () => {
+    const res = await asAdmin(request(app).post("/api/users").send({ username: "a b", password: "password-dummy-1" }));
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/Username may only contain/);
+  });
+});
+
+describe("PUT /api/players/:id partial update", () => {
+  it("does not send noHp to Prisma when the body omits it", async () => {
+    fakePrisma.player.update.mockClear();
+    const res = await request(app)
+      .put("/api/players/1")
+      .set("Authorization", `Bearer ${TOKENS.admin()}`)
+      .send({ skillPot: 3 });
+    expect(res.status).toBe(200);
+    expect(fakePrisma.player.update).toHaveBeenCalledTimes(1);
+    const { data } = fakePrisma.player.update.mock.calls[0][0];
+    expect(data).toEqual({ skillPot: 3 });
+    expect(data).not.toHaveProperty("noHp");
+  });
+
+  it("clears noHp when the body sends an empty string", async () => {
+    fakePrisma.player.update.mockClear();
+    await request(app)
+      .put("/api/players/1")
+      .set("Authorization", `Bearer ${TOKENS.admin()}`)
+      .send({ noHp: "" });
+    expect(fakePrisma.player.update.mock.calls[0][0].data).toEqual({ noHp: null });
+  });
+});

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import userService from "../services/userService";
 
-const { validateNewUser, validatePassword, validateUserUpdate, parseUserId, ServiceError } = userService;
+const { validateNewUser, validatePassword, validateUsername, validateUserUpdate, parseUserId, ServiceError } = userService;
 
 describe("validateNewUser", () => {
   it("accepts valid input and trims the username", () => {
@@ -88,6 +88,66 @@ describe("parseUserId", () => {
     expect(parseUserId("12")).toBe(12);
     for (const bad of ["abc", "0", "-1", "1.5", ""]) {
       expect(() => parseUserId(bad)).toThrow(/Invalid user id/);
+    }
+  });
+});
+
+describe("validateUsername", () => {
+  it("accepts 3-32 chars of letters, digits, dot, underscore, hyphen (trimmed)", () => {
+    for (const u of ["abc", "dummy.user_1-x", "A".repeat(32), "user", "admin"]) {
+      expect(validateUsername(u)).toBe(u);
+    }
+    expect(validateUsername("  dummy_one ")).toBe("dummy_one");
+  });
+
+  it("rejects too short or too long usernames", () => {
+    expect(() => validateUsername("ab")).toThrow(/3-32/);
+    expect(() => validateUsername(" ab ")).toThrow(/3-32/);
+    expect(() => validateUsername("a".repeat(33))).toThrow(/3-32/);
+  });
+
+  it("rejects disallowed characters", () => {
+    for (const u of ["dummy user", "dummy@x", "dümmy", "a/b/c", "<script>", "dummy;drop"]) {
+      expect(() => validateUsername(u)).toThrow(/letters, numbers/);
+    }
+  });
+
+  it("validateNewUser applies the username rules with status 400", () => {
+    try {
+      validateNewUser({ username: "x!", password: "12345678" });
+      throw new Error("should have thrown");
+    } catch (err) {
+      expect(err).toBeInstanceOf(ServiceError);
+      expect(err.status).toBe(400);
+    }
+  });
+});
+
+describe("validatePassword length limits", () => {
+  it("accepts exactly 8 characters and exactly 72 bytes", () => {
+    expect(validatePassword("a".repeat(8))).toHaveLength(8);
+    expect(validatePassword("a".repeat(72))).toHaveLength(72);
+  });
+
+  it("rejects more than 72 bytes", () => {
+    expect(() => validatePassword("a".repeat(73))).toThrow(/72 bytes/);
+  });
+
+  it("counts UTF-8 bytes, not characters", () => {
+    // "é" is 2 bytes: 36 of them = 72 bytes (ok), 37 = 74 bytes (too long)
+    expect(validatePassword("é".repeat(36))).toBe("é".repeat(36));
+    expect(() => validatePassword("é".repeat(37))).toThrow(/72 bytes/);
+    // emoji = 4 bytes: 19 of them = 76 bytes even though .length is 38
+    expect(() => validatePassword("\u{1F600}".repeat(19))).toThrow(/72 bytes/);
+  });
+
+  it("too-long password is a 400 ServiceError (also for reset-password)", () => {
+    try {
+      validatePassword("x".repeat(100));
+      throw new Error("should have thrown");
+    } catch (err) {
+      expect(err).toBeInstanceOf(ServiceError);
+      expect(err.status).toBe(400);
     }
   });
 });

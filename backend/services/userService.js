@@ -7,8 +7,15 @@
 
 const bcrypt = require("bcryptjs");
 const { ROLES, VALID_ROLES, isValidRole } = require("./roles");
+const { ServiceError, validationError, notFoundError, conflictError } = require("./errors");
 
 const MIN_PASSWORD_LENGTH = 8;
+// bcrypt only uses the first 72 bytes of the input; anything longer would be
+// silently ignored, so it is rejected instead. Counted in UTF-8 bytes.
+const MAX_PASSWORD_BYTES = 72;
+const MIN_USERNAME_LENGTH = 3;
+const MAX_USERNAME_LENGTH = 32;
+const USERNAME_PATTERN = /^[A-Za-z0-9._-]+$/;
 const BCRYPT_ROUNDS = 10;
 
 // Never select passwordHash when returning users.
@@ -21,23 +28,35 @@ const PUBLIC_USER_SELECT = Object.freeze({
   lastLogin: true,
 });
 
-class ServiceError extends Error {
-  constructor(message, status) {
-    super(message);
-    this.name = "ServiceError";
-    this.status = status;
-  }
-}
-
-const validationError = (msg) => new ServiceError(msg, 400);
-const notFoundError = (msg) => new ServiceError(msg, 404);
-const conflictError = (msg) => new ServiceError(msg, 409);
-
 function validatePassword(password) {
   if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
     throw validationError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
   }
+  if (Buffer.byteLength(password, "utf8") > MAX_PASSWORD_BYTES) {
+    throw validationError(`Password must be at most ${MAX_PASSWORD_BYTES} bytes.`);
+  }
   return password;
+}
+
+/**
+ * @returns {string} trimmed username
+ */
+function validateUsername(username) {
+  if (typeof username !== "string" || username.trim().length === 0) {
+    throw validationError("Username is required.");
+  }
+  const trimmed = username.trim();
+  if (trimmed.length < MIN_USERNAME_LENGTH || trimmed.length > MAX_USERNAME_LENGTH) {
+    throw validationError(
+      `Username must be ${MIN_USERNAME_LENGTH}-${MAX_USERNAME_LENGTH} characters.`,
+    );
+  }
+  if (!USERNAME_PATTERN.test(trimmed)) {
+    throw validationError(
+      "Username may only contain letters, numbers, dots, underscores and hyphens.",
+    );
+  }
+  return trimmed;
 }
 
 function validateRole(role) {
@@ -52,12 +71,10 @@ function validateRole(role) {
  */
 function validateNewUser(input) {
   const { username, password, role } = input || {};
-  if (typeof username !== "string" || username.trim().length === 0) {
-    throw validationError("Username is required.");
-  }
+  const finalUsername = validateUsername(username);
   validatePassword(password);
   const finalRole = role === undefined ? ROLES.MEMBER : validateRole(role);
-  return { username: username.trim(), password, role: finalRole };
+  return { username: finalUsername, password, role: finalRole };
 }
 
 /**
@@ -167,8 +184,13 @@ async function resetPassword(id, password) {
 
 module.exports = {
   MIN_PASSWORD_LENGTH,
+  MAX_PASSWORD_BYTES,
+  MIN_USERNAME_LENGTH,
+  MAX_USERNAME_LENGTH,
+  BCRYPT_ROUNDS,
   ServiceError,
   validatePassword,
+  validateUsername,
   validateRole,
   validateNewUser,
   validateUserUpdate,

@@ -74,10 +74,30 @@ export class ApiError extends Error {
   }
 }
 
+// API_URL tanpa "/" di akhir, untuk perbandingan prefix yang aman.
+const API_BASE = API_URL.replace(/\/+$/, "");
+
+/**
+ * Hanya menerima request ke API sendiri, agar token tidak bocor ke host lain:
+ * - URL yang sama persis dengan API_URL atau diawali API_URL + "/" / "?"
+ *   ("http://api.x" TIDAK cocok dengan "http://api.x.evil.com");
+ * - path relatif ("/events" atau "events") yang di-resolve ke API_URL.
+ * URL absolut lain (skema apa pun atau "//host") ditolak dengan Error.
+ */
 function resolveUrl(input) {
-  // Terima path relatif ("/events") atau URL lengkap yang sudah memakai API_URL.
-  if (/^https?:\/\//.test(input) || input.startsWith(API_URL)) return input;
-  return `${API_URL}${input.startsWith("/") ? "" : "/"}${input}`;
+  const url = String(input);
+  if (
+    API_BASE &&
+    (url === API_BASE ||
+    url.startsWith(`${API_BASE}/`) ||
+      url.startsWith(`${API_BASE}?`))
+  ) {
+    return url;
+  }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url) || /^[/\\]{2}/.test(url)) {
+    throw new Error(`apiFetch hanya untuk API_URL; URL ditolak: ${url}`);
+  }
+  return `${API_BASE}${url.startsWith("/") ? "" : "/"}${url}`;
 }
 
 /**
@@ -88,13 +108,15 @@ function resolveUrl(input) {
  * - 403: Response dikembalikan apa adanya; body berisi {error} yang bisa ditampilkan.
  */
 export async function apiFetch(input, options = {}) {
+  // Resolve dulu: URL di luar API_URL melempar error sebelum token dipasang.
+  const url = resolveUrl(input);
   const headers = new Headers(options.headers || {});
   const token = getToken();
   if (token && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const res = await fetch(resolveUrl(input), { ...options, headers });
+  const res = await fetch(url, { ...options, headers });
 
   if (res.status === 401 && token) {
     clearSession();

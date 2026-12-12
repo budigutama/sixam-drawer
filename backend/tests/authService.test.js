@@ -1,9 +1,9 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import authService from "../services/authService";
 
-const { signToken, verifyToken, login, AuthConfigError, InvalidTokenError } = authService;
+const { signToken, verifyToken, login, getDummyHash, AuthConfigError, InvalidTokenError } = authService;
 const TEST_SECRET = "test-secret-for-vitest-only";
 const user = { id: 7, username: "dummy_admin", role: "admin" };
 
@@ -107,5 +107,54 @@ describe("login", () => {
     delete process.env.JWT_SECRET;
     const prisma = makePrisma({ id: 3, username: "dummy_member", role: "user", isActive: true, passwordHash: hash });
     await expect(login("dummy_member", "correct-password", { prisma })).rejects.toThrow(AuthConfigError);
+  });
+});
+
+describe("login timing: no username enumeration", () => {
+  const userHash = bcrypt.hashSync("correct-password", 4);
+  const prismaWith = (dbUser) => ({
+    user: {
+      findUnique: async () => dbUser,
+      update: async () => dbUser,
+    },
+  });
+  // Real bcrypt, wrapped so calls can be inspected.
+  const spyBcrypt = () => ({ compare: vi.fn((pw, hash) => bcrypt.compare(pw, hash)) });
+
+  it("dummy hash is a valid bcrypt hash with cost 10, created once", () => {
+    const hash = getDummyHash();
+    expect(hash).toMatch(/^\$2[aby]\$10\$/);
+    expect(bcrypt.getRounds(hash)).toBe(10);
+    expect(getDummyHash()).toBe(hash);
+  });
+
+  it("unknown user still runs bcrypt.compare against the dummy hash", async () => {
+    const b = spyBcrypt();
+    const result = await login("nobody_dummy", "some-password", { prisma: prismaWith(null), bcrypt: b });
+    expect(result).toBeNull();
+    expect(b.compare).toHaveBeenCalledTimes(1);
+    expect(b.compare).toHaveBeenCalledWith("some-password", getDummyHash());
+  });
+
+  it("inactive user runs bcrypt.compare against the dummy hash, not the user's hash", async () => {
+    const b = spyBcrypt();
+    const prisma = prismaWith({ id: 3, username: "dummy_member", role: "user", isActive: false, passwordHash: userHash });
+    const result = await login("dummy_member", "correct-password", { prisma, bcrypt: b });
+    expect(result).toBeNull();
+    expect(b.compare).toHaveBeenCalledTimes(1);
+    expect(b.compare).toHaveBeenCalledWith("correct-password", getDummyHash());
+  });
+
+  it("dummy hash never matches a submitted password", async () => {
+    expect(await bcrypt.compare("", getDummyHash())).toBe(false);
+    expect(await bcrypt.compare("password", getDummyHash())).toBe(false);
+  });
+
+  it("active user compares against their own hash exactly once", async () => {
+    const b = spyBcrypt();
+    const prisma = prismaWith({ id: 3, username: "dummy_member", role: "user", isActive: true, passwordHash: userHash });
+    await login("dummy_member", "wrong-password", { prisma, bcrypt: b });
+    expect(b.compare).toHaveBeenCalledTimes(1);
+    expect(b.compare).toHaveBeenCalledWith("wrong-password", userHash);
   });
 });

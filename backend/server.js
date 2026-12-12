@@ -16,12 +16,24 @@ const formationService = require("./services/formationService");
 const randomizerService = require("./services/randomizerService");
 const authService = require("./services/authService");
 const userService = require("./services/userService");
+const { toHttpError } = require("./services/errors");
 
 // Access levels (see CLAUDE.md, F1):
 // - member: any logged-in active user, read-only (GET) on events, teams, players
 // - admin: every data change, randomization, config and user management
 const memberOnly = [requireAuth];
 const adminOnly = [requireAuth, requireRole(ROLES.ADMIN)];
+
+// Sends { error } for a caught error. ServiceError messages (validation,
+// not found, conflict) are meant for the user and are sent as is. Anything
+// else is logged in full here and the client only gets a generic message.
+function sendServiceError(res, error, logMessage) {
+  const { status, message, expected } = toHttpError(error);
+  if (!expected) {
+    console.error(logMessage, error);
+  }
+  return res.status(status).json({ error: message });
+}
 
 const app = express();
 const port = process.env.PORT || 3001;
@@ -117,10 +129,7 @@ app.post("/api/randomize", adminOnly, async (req, res) => {
     res.json(teams);
   } catch (error) {
     console.error("Randomization error:", error);
-    res.status(500).json({
-      error: "Failed to randomize teams.",
-      details: error.message,
-    });
+    res.status(500).json({ error: "Failed to randomize teams." });
   }
 });
 
@@ -134,8 +143,7 @@ app.get("/api/players", memberOnly, async (req, res) => {
     const players = await playerService.getAllPlayers(req.query);
     res.json({ data: forViewer(req.user, players) });
   } catch (error) {
-    console.error("Error fetching players:", error);
-    res.status(500).json({ error: error.message });
+    sendServiceError(res, error, "Error fetching players:");
   }
 });
 
@@ -145,8 +153,7 @@ app.get("/api/players/:id", memberOnly, async (req, res) => {
     const player = await playerService.getPlayerById(req.params.id);
     res.json({ data: forViewer(req.user, player) });
   } catch (error) {
-    console.error("Error fetching player:", error);
-    res.status(404).json({ error: error.message });
+    sendServiceError(res, error, "Error fetching player:");
   }
 });
 
@@ -156,8 +163,7 @@ app.post("/api/players", adminOnly, async (req, res) => {
     const player = await playerService.createPlayer(req.body);
     res.status(201).json({ data: player });
   } catch (error) {
-    console.error("Error creating player:", error);
-    res.status(400).json({ error: error.message });
+    sendServiceError(res, error, "Error creating player:");
   }
 });
 
@@ -167,8 +173,7 @@ app.put("/api/players/:id", adminOnly, async (req, res) => {
     const player = await playerService.updatePlayer(req.params.id, req.body);
     res.json({ data: player });
   } catch (error) {
-    console.error("Error updating player:", error);
-    res.status(400).json({ error: error.message });
+    sendServiceError(res, error, "Error updating player:");
   }
 });
 
@@ -178,8 +183,7 @@ app.delete("/api/players/:id", adminOnly, async (req, res) => {
     await playerService.deletePlayer(req.params.id);
     res.json({ success: true });
   } catch (error) {
-    console.error("Error deleting player:", error);
-    res.status(400).json({ error: error.message });
+    sendServiceError(res, error, "Error deleting player:");
   }
 });
 
@@ -189,8 +193,7 @@ app.get("/api/players-stats", memberOnly, async (req, res) => {
     const stats = await playerService.getPlayerStats();
     res.json({ data: stats });
   } catch (error) {
-    console.error("Error fetching stats:", error);
-    res.status(500).json({ error: error.message });
+    sendServiceError(res, error, "Error fetching stats:");
   }
 });
 
@@ -204,8 +207,7 @@ app.get("/api/events", memberOnly, async (req, res) => {
     const result = await eventService.getAllEvents(req.query);
     res.json(result);
   } catch (error) {
-    console.error("Error fetching events:", error);
-    res.status(500).json({ error: error.message });
+    sendServiceError(res, error, "Error fetching events:");
   }
 });
 
@@ -215,8 +217,7 @@ app.get("/api/events/:id", memberOnly, async (req, res) => {
     const event = await eventService.getEventById(req.params.id);
     res.json({ data: forViewer(req.user, event) });
   } catch (error) {
-    console.error("Error fetching event:", error);
-    res.status(404).json({ error: error.message });
+    sendServiceError(res, error, "Error fetching event:");
   }
 });
 
@@ -226,8 +227,7 @@ app.post("/api/events", adminOnly, async (req, res) => {
     const event = await eventService.createEvent(req.body);
     res.status(201).json({ data: event });
   } catch (error) {
-    console.error("Error creating event:", error);
-    res.status(400).json({ error: error.message });
+    sendServiceError(res, error, "Error creating event:");
   }
 });
 
@@ -237,8 +237,7 @@ app.put("/api/events/:id", adminOnly, async (req, res) => {
     const event = await eventService.updateEvent(req.params.id, req.body);
     res.json({ data: event });
   } catch (error) {
-    console.error("Error updating event:", error);
-    res.status(400).json({ error: error.message });
+    sendServiceError(res, error, "Error updating event:");
   }
 });
 
@@ -248,8 +247,7 @@ app.delete("/api/events/:id", adminOnly, async (req, res) => {
     await eventService.deleteEvent(req.params.id);
     res.json({ success: true });
   } catch (error) {
-    console.error("Error deleting event:", error);
-    res.status(400).json({ error: error.message });
+    sendServiceError(res, error, "Error deleting event:");
   }
 });
 
@@ -263,8 +261,7 @@ app.get("/api/events/:id/participants", memberOnly, async (req, res) => {
     const event = await eventService.getEventById(req.params.id);
     res.json({ data: forViewer(req.user, event.participants) });
   } catch (error) {
-    console.error("Error fetching participants:", error);
-    res.status(404).json({ error: error.message });
+    sendServiceError(res, error, "Error fetching participants:");
   }
 });
 
@@ -279,8 +276,7 @@ app.post("/api/events/:id/participants", adminOnly, async (req, res) => {
     );
     res.status(201).json({ data: participant });
   } catch (error) {
-    console.error("Error adding participant:", error);
-    res.status(400).json({ error: error.message });
+    sendServiceError(res, error, "Error adding participant:");
   }
 });
 
@@ -298,8 +294,7 @@ app.put(
       );
       res.json({ data: participant });
     } catch (error) {
-      console.error("Error updating participant:", error);
-      res.status(400).json({ error: error.message });
+      sendServiceError(res, error, "Error updating participant:");
     }
   },
 );
@@ -316,8 +311,7 @@ app.delete(
       );
       res.json({ success: true });
     } catch (error) {
-      console.error("Error removing participant:", error);
-      res.status(400).json({ error: error.message });
+      sendServiceError(res, error, "Error removing participant:");
     }
   },
 );
@@ -334,8 +328,7 @@ app.post("/api/events/:id/randomize", adminOnly, async (req, res) => {
     );
     res.json({ data: { teams } });
   } catch (error) {
-    console.error("Randomization error:", error);
-    res.status(500).json({ error: error.message });
+    sendServiceError(res, error, "Randomization error:");
   }
 });
 
@@ -349,8 +342,7 @@ app.post("/api/events/:id/save-teams", adminOnly, async (req, res) => {
     );
     res.json({ data: assignments, success: true });
   } catch (error) {
-    console.error("Error saving teams:", error);
-    res.status(500).json({ error: error.message });
+    sendServiceError(res, error, "Error saving teams:");
   }
 });
 
@@ -360,22 +352,13 @@ app.get("/api/events/:id/teams", memberOnly, async (req, res) => {
     const event = await eventService.getEventById(req.params.id);
     res.json({ data: forViewer(req.user, event.teams || []) });
   } catch (error) {
-    console.error("Error fetching teams:", error);
-    res.status(404).json({ error: error.message });
+    sendServiceError(res, error, "Error fetching teams:");
   }
 });
 
 // ============================================
 // USER MANAGEMENT ENDPOINTS (admin only)
 // ============================================
-
-function sendServiceError(res, error, fallbackMessage) {
-  if (error instanceof userService.ServiceError) {
-    return res.status(error.status).json({ error: error.message });
-  }
-  console.error(fallbackMessage, error);
-  return res.status(500).json({ error: "Server error." });
-}
 
 app.get("/api/users", adminOnly, async (req, res) => {
   try {
@@ -432,8 +415,7 @@ app.get("/api/config/colors", async (req, res) => {
     });
     res.json({ data: colors });
   } catch (error) {
-    console.error("Error fetching colors:", error);
-    res.status(500).json({ error: error.message });
+    sendServiceError(res, error, "Error fetching colors:");
   }
 });
 
