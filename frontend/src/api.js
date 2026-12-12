@@ -179,10 +179,13 @@ export async function apiJson(input, { body, headers, ...options } = {}) {
   }
 
   if (!res.ok) {
+    // 503 (server sibuk) hanya ditampilkan sebagai pesan; sesi tidak dihapus.
     const fallback =
       res.status === 403
         ? "Anda tidak punya izin untuk melakukan aksi ini."
-        : `Permintaan gagal (status ${res.status}).`;
+        : res.status === 503
+          ? "Server sedang sibuk, silakan coba lagi."
+          : `Permintaan gagal (status ${res.status}).`;
     const message =
       data?.code === MUST_CHANGE_PASSWORD_CODE
         ? "Anda wajib mengganti password terlebih dahulu."
@@ -234,6 +237,9 @@ const ERROR_MESSAGES = {
     "Posisi hanya dipakai untuk event fun football.",
   "Event type (jenis) cannot be changed once the event has participants.":
     "Jenis event tidak bisa diubah karena sudah ada peserta.",
+  "Server is busy, please try again.": "Server sedang sibuk, silakan coba lagi.",
+  "batasDaftar must be on or before tglEvent":
+    "Batas daftar harus sebelum atau sama dengan tanggal event.",
 };
 
 // Pesan dengan bagian dinamis: [regex, fungsi pembuat pesan Indonesia].
@@ -278,6 +284,22 @@ const VALIDATION_PHRASES = [
     "Kuota harus bilangan bulat 1 atau lebih (kosongkan bila tanpa batas)",
   ],
   ["batasDaftar must be a valid date", "Batas daftar tidak valid"],
+  ["batasDaftar must be on or before tglEvent", "Batas daftar harus sebelum atau sama dengan tanggal event"],
+];
+
+// Frasa validasi dengan batas angka (nilaiPoin 0..100000, kuota 1..10000);
+// rumusan server bisa bervariasi, jadi dicocokkan dengan regex dan angkanya diambil.
+const VALIDATION_PATTERNS = [
+  [
+    /nilaiPoin must be (?:a whole number |an integer )?(?:between )?(\d+) (?:and|to|-) (\d+)/g,
+    (_, min, max) => `Nilai poin harus bilangan bulat ${min} sampai ${max}`,
+  ],
+  [
+    /kuota must be (?:a whole number |an integer )?(?:between )?(\d+) (?:and|to|-) (\d+)(?: \(or empty for no limit\))?/g,
+    (_, min, max) => `Kuota harus bilangan bulat ${min} sampai ${max} (kosongkan bila tanpa batas)`,
+  ],
+  [/nilaiPoin must be (?:at most|<=) (\d+)/g, (_, max) => `Nilai poin maksimal ${max}`],
+  [/kuota must be (?:at most|<=) (\d+)/g, (_, max) => `Kuota maksimal ${max}`],
 ];
 
 /** Terjemahkan pesan error server yang dikenal; pesan lain dikembalikan apa adanya. */
@@ -291,6 +313,9 @@ export function translateError(message) {
   let translated = message;
   for (const [en, id] of VALIDATION_PHRASES) {
     translated = translated.split(en).join(id);
+  }
+  for (const [pattern, build] of VALIDATION_PATTERNS) {
+    translated = translated.replace(pattern, build);
   }
   return translated;
 }

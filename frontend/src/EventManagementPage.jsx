@@ -27,6 +27,9 @@ const STATUS_OPTIONS = [
 
 const POSISI_LIST = ["GK", "DEF", "MID", "FW"];
 const DEFAULT_FORMASI = "4-4-2";
+// Batas sama dengan validasi server.
+const MAX_NILAI_POIN = 100000;
+const MAX_KUOTA = 10000;
 
 const jenisLabel = (jenis) =>
   JENIS_OPTIONS.find((o) => o.value === (jenis || "football"))?.label || jenis;
@@ -182,8 +185,16 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     if (!eventData.judul.trim()) return "Judul event wajib diisi.";
     if (!eventData.tglEvent) return "Tanggal event wajib diisi.";
     const poin = Number(eventData.nilaiPoin);
-    if (eventData.nilaiPoin === "" || !Number.isInteger(poin) || poin < 0) {
-      return "Nilai poin harus bilangan bulat 0 atau lebih.";
+    if (eventData.nilaiPoin === "" || !Number.isInteger(poin) || poin < 0 || poin > MAX_NILAI_POIN) {
+      return `Nilai poin harus bilangan bulat 0 sampai ${MAX_NILAI_POIN}.`;
+    }
+    if (eventData.batasDaftar) {
+      const batas = new Date(eventData.batasDaftar).getTime();
+      const tgl = new Date(eventData.tglEvent).getTime();
+      if (Number.isNaN(batas)) return "Batas daftar tidak valid.";
+      if (!Number.isNaN(tgl) && batas > tgl) {
+        return "Batas daftar harus sebelum atau sama dengan tanggal event.";
+      }
     }
     if (football) {
       if (!eventData.formasi) return "Formasi wajib dipilih.";
@@ -192,8 +203,8 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
       if (!eventData.jenisKegiatan.trim()) return "Jenis kegiatan wajib diisi untuk event non-football.";
       if (eventData.kuota !== "" && eventData.kuota !== null) {
         const kuota = Number(eventData.kuota);
-        if (!Number.isInteger(kuota) || kuota < 1) {
-          return "Kuota harus bilangan bulat 1 atau lebih (kosongkan bila tanpa batas).";
+        if (!Number.isInteger(kuota) || kuota < 1 || kuota > MAX_KUOTA) {
+          return `Kuota harus bilangan bulat 1 sampai ${MAX_KUOTA} (kosongkan bila tanpa batas).`;
         }
       }
     }
@@ -220,20 +231,25 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     return payload;
   };
 
-  /** Simpan config (hanya football) lalu buat/ubah event. */
+  /**
+   * Buat/ubah event dulu; config tim (hanya football) disimpan setelah event
+   * berhasil, agar config tidak terlanjur berubah bila event ditolak (400/409).
+   */
   const saveEvent = async () => {
+    await apiJson(editingEvent ? `/events/${editingEvent.id}` : "/events", {
+      method: editingEvent ? "PUT" : "POST",
+      body: buildEventPayload(),
+    });
     if (football) {
       const configRes = await apiFetch(`${API_URL}/config`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(config),
       });
-      if (!configRes.ok) throw new Error("Gagal menyimpan konfigurasi");
+      if (!configRes.ok) {
+        throw new Error("Event tersimpan, tetapi konfigurasi tim gagal disimpan.");
+      }
     }
-    await apiJson(editingEvent ? `/events/${editingEvent.id}` : "/events", {
-      method: editingEvent ? "PUT" : "POST",
-      body: buildEventPayload(),
-    });
   };
 
   const handleSaveAndRandomize = async () => {
@@ -245,7 +261,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     setLoading(true);
     setMessage("");
     try {
-      // 1-2. Simpan config dan event
+      // 1-2. Simpan event, lalu config (football)
       await saveEvent();
 
       // 3. Randomize
@@ -375,6 +391,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
             <input
               type="number"
               min="0"
+              max={MAX_NILAI_POIN}
               step="1"
               value={eventData.nilaiPoin}
               onChange={setField("nilaiPoin")}
@@ -386,6 +403,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
               <input
                 type="number"
                 min="1"
+                max={MAX_KUOTA}
                 step="1"
                 value={eventData.kuota}
                 placeholder="Kosongkan = tanpa batas"
@@ -408,9 +426,12 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
             <input
               type="datetime-local"
               value={eventData.batasDaftar}
+              max={eventData.tglEvent || undefined}
               onChange={setField("batasDaftar")}
             />
-            <small className="form-hint">Kosongkan = sampai tanggal event.</small>
+            <small className="form-hint">
+              Kosongkan = sampai tanggal event. Tidak boleh setelah tanggal event.
+            </small>
           </div>
         </div>
         {football && (
