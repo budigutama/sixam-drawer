@@ -4,7 +4,24 @@
  */
 
 const prisma = require('./database');
-const { validationError, notFoundError } = require('./errors');
+const { validationError, notFoundError, TX_OPTIONS } = require('./errors');
+const { lockEvent } = require('./registrationService');
+
+const NOT_FOOTBALL_MSG = 'Team drawing is only available for football events.';
+
+function isFootballEvent(event) {
+  return ((event && event.jenis) || 'football') === 'football';
+}
+
+/** 400 unless the event is a football event with a usable team setup. */
+function assertDrawable(event) {
+  if (!isFootballEvent(event)) {
+    throw validationError(NOT_FOOTBALL_MSG);
+  }
+  if (!Number.isInteger(event.jumlahTim) || event.jumlahTim < 1) {
+    throw validationError('Event has no valid formation or number of teams.');
+  }
+}
 
 function assertEventId(eventId) {
   if (!Number.isInteger(eventId)) {
@@ -13,6 +30,11 @@ function assertEventId(eventId) {
 }
 
 class RandomizerService {
+  constructor() {
+    // Tests may replace this with a fake client.
+    this.db = prisma;
+  }
+
   /**
    * Shuffle array using Fisher-Yates algorithm
    * @param {Array} array - Array to shuffle
@@ -35,7 +57,7 @@ class RandomizerService {
   async randomizeEvent(eventId) {
     assertEventId(eventId);
     // Get event with participants
-    const event = await prisma.event.findUnique({
+    const event = await this.db.event.findUnique({
       where: { id: eventId },
       include: {
         participants: {
@@ -50,7 +72,13 @@ class RandomizerService {
       throw notFoundError('Event not found');
     }
 
-    const { jumlahTim, jumlahGk, jumlahDef, jumlahMid, jumlahFw } = event;
+    assertDrawable(event);
+
+    const jumlahTim = event.jumlahTim;
+    const jumlahGk = event.jumlahGk ?? 1;
+    const jumlahDef = event.jumlahDef ?? 0;
+    const jumlahMid = event.jumlahMid ?? 0;
+    const jumlahFw = event.jumlahFw ?? 0;
 
     // Group participants by position
     const playersByPosition = {
@@ -60,7 +88,7 @@ class RandomizerService {
       FW: []
     };
 
-    event.participants.forEach(p => {
+    (event.participants || []).forEach(p => {
       const pos = p.posisiUntukEvent;
       if (playersByPosition[pos]) {
         playersByPosition[pos].push({
@@ -132,7 +160,7 @@ class RandomizerService {
    * Get team colors from database
    */
   async getTeamColors(numTeams) {
-    const colors = await prisma.teamColor.findMany({
+    const colors = await this.db.teamColor.findMany({
       where: { isActive: true },
       orderBy: { displayOrder: 'asc' },
       take: numTeams
@@ -142,7 +170,8 @@ class RandomizerService {
   }
 
   /**
-   * Save randomized teams to database
+   * Save randomized teams to database. Runs in a transaction with the event
+   * row locked (registrationService.lockEvent).
    */
   async saveTeamAssignments(eventId, teams) {
     assertEventId(eventId);
@@ -153,40 +182,53 @@ class RandomizerService {
       throw validationError('Invalid teams data.');
     }
 
-    // Delete existing assignments
-    await prisma.teamAssignment.deleteMany({
-      where: { eventId }
-    });
+    // Same row lock (SELECT ... FOR UPDATE) as registration, so saving teams
+    // cannot interleave with a registration or cancellation of this event.
+    return this.db.$transaction(async (tx) => {
+      const event = await lockEvent(tx, eventId);
+      if (!isFootballEvent(event)) {
+        throw validationError(NOT_FOOTBALL_MSG);
+      }
 
-    // Create new assignments
-    const assignments = [];
+      // Delete existing assignments
+      await tx.teamAssignment.deleteMany({
+        where: { eventId }
+      });
 
-    for (const team of teams) {
-      for (const [position, players] of Object.entries(team.players)) {
-        for (const player of players) {
-          assignments.push({
-            eventId,
-            playerId: player.id,
-            teamNumber: team.teamId,
-            teamColor: team.teamColor,
-            posisi: position
-          });
+      // Create new assignments
+      const assignments = [];
+
+      for (const team of teams) {
+        for (const [position, players] of Object.entries(team.players)) {
+          for (const player of players) {
+            assignments.push({
+              eventId,
+              playerId: player.id,
+              teamNumber: team.teamId,
+              teamColor: team.teamColor,
+              posisi: position
+            });
+          }
         }
       }
-    }
 
-    await prisma.teamAssignment.createMany({
-      data: assignments
-    });
+      await tx.teamAssignment.createMany({
+        data: assignments
+      });
 
-    // Update event status
-    await prisma.event.update({
-      where: { id: eventId },
-      data: { status: 'completed' }
-    });
+      // Update event status
+      await tx.event.update({
+        where: { id: eventId },
+        data: { status: 'completed' }
+      });
 
-    return assignments;
+      return assignments;
+    }, TX_OPTIONS);
   }
 }
 
-module.exports = new RandomizerService();
+const randomizerService = new RandomizerService();
+randomizerService.assertDrawable = assertDrawable;
+randomizerService.NOT_FOOTBALL_MSG = NOT_FOOTBALL_MSG;
+
+module.exports = randomizerService;

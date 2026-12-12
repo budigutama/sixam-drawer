@@ -47,9 +47,25 @@ Keputusan pemilik proyek untuk [rencana/2026-12-12-akun-member.md](../rencana/20
 | member (diri sendiri) | `GET /api/me/profile`, `POST /api/me/password`, `POST /api/logout` |
 | admin | `POST /api/players/:id/account`, `PATCH /api/users/:id` (field `playerId`) |
 
+## Tambahan F3 (2026-12-12)
+
+Keputusan pemilik untuk [rencana/2026-12-12-pendaftaran-event.md](../rencana/2026-12-12-pendaftaran-event.md). Isi di atas tetap berlaku.
+
+1. Hak tulis baru untuk member: daftar dan batal pendaftaran event untuk DIRI SENDIRI.
+2. `playerId` diambil dari akun yang login (`User.playerId`), bukan dari body request. Akun tanpa pemain terhubung tidak bisa mendaftar.
+3. Mengelola peserta lain (tambah, pindah posisi, hapus) tetap hanya admin, dengan cek kuota (keputusan [posisi dan kuota](2026-12-12-posisi-dan-kuota.md)).
+4. Endpoint baru F3 dan levelnya:
+
+| Level akses | Endpoint |
+| --- | --- |
+| member (diri sendiri) | `POST /api/events/:id/registration`, `DELETE /api/events/:id/registration` |
+| member | `GET /api/events/:id/quota`, `GET /api/events?jenis=&status=` |
+| admin | `POST`/`PUT /api/events` (field baru), `POST /api/events/:id/participants`, `PUT`/`DELETE /api/events/:eventId/participants/:participantId` (cek kuota dan `eventId`) |
+
 ## Riwayat perubahan
 
 | Tanggal | Perubahan | Oleh |
 | --- | --- | --- |
 | 2026-12-12 | Keputusan awal (F1) | pemilik |
 | 2026-12-12 | Tambahan F2: `noHp` milik sendiri via `/api/me/profile`, profil hanya-baca, endpoint member/admin baru | pemilik proyek (dicatat dokumentator) |
+| 2026-12-12 | Tambahan F3: member daftar/batal pendaftaran diri sendiri (`playerId` dari akun) | pemilik (dicatat dokumentator) |

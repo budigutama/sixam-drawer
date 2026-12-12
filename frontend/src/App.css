@@ -672,3 +672,164 @@ header nav .logout-button:hover {
     border-radius: 50%;
     border: 1px solid #8a9bb5;
 }
+
+/* --- Event: jenis, status, kuota & pendaftaran (F3) --- */
+.form-row {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.form-row .form-group {
+    flex: 1 1 200px;
+}
+
+.form-hint {
+    display: block;
+    margin-top: 0.3rem;
+    color: #8a9bb5;
+    font-size: 0.85em;
+}
+
+.badge-row {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.5rem;
+}
+
+.badge {
+    display: inline-block;
+    padding: 0.1rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid #243044;
+    background-color: #1a2438;
+    color: #c8d4e0;
+    font-size: 0.8em;
+    font-weight: 600;
+}
+
+.badge-jenis-football {
+    border-color: #1a56db;
+    color: #8fb3ff;
+}
+
+.badge-jenis-non-football {
+    border-color: #9b0041;
+    color: #ff8fb8;
+}
+
+.badge-status-draft {
+    border-color: #8a9bb5;
+    color: #8a9bb5;
+}
+
+.badge-status-open {
+    border-color: #4ade80;
+    color: #4ade80;
+    background-color: rgba(74, 222, 128, 0.1);
+}
+
+.badge-status-closed {
+    border-color: #ffca00;
+    color: #ffca00;
+    background-color: rgba(255, 202, 0, 0.1);
+}
+
+.badge-status-completed {
+    border-color: #646cff;
+    color: #a5a9ff;
+}
+
+.badge-success {
+    display: inline-block;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    background-color: rgba(74, 222, 128, 0.12);
+    border: 1px solid #4ade80;
+    color: #4ade80;
+    font-size: 0.85em;
+    font-weight: 600;
+}
+
+.quota-grid {
+    display: inline-flex;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    vertical-align: middle;
+}
+
+.quota-chip {
+    display: inline-block;
+    padding: 0.1rem 0.45rem;
+    border-radius: 5px;
+    background-color: #1a2438;
+    border: 1px solid #243044;
+    color: #c8d4e0;
+    font-size: 0.85em;
+}
+
+.quota-chip.quota-full {
+    border-color: #ff6b6b;
+    color: #ff6b6b;
+}
+
+.registration-panel {
+    margin-top: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 7px;
+    border: 1px solid #243044;
+    background-color: #111827;
+}
+
+.registration-panel p {
+    margin: 0.3rem 0;
+}
+
+.registration-panel button,
+.registration-panel select {
+    padding: 0.35rem 0.7rem;
+    font-size: 0.9em;
+    border-radius: 5px;
+    border: 1px solid #243044;
+    background-color: #1a2438;
+    color: #c8d4e0;
+}
+
+.registration-panel button.primary-action {
+    background-color: #1a56db;
+    border-color: #1a56db;
+    color: #fff;
+}
+
+.registration-panel button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.registration-actions {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 0.6rem;
+}
+
+.registration-muted {
+    color: #8a9bb5;
+}
+
+.registration-info {
+    color: #4ade80;
+    font-style: italic;
+}
+
+.text-open {
+    color: #4ade80;
+    font-weight: 600;
+}
+
+.text-closed {
+    color: #ffca00;
+    font-weight: 600;
+}

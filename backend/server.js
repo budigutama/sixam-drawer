@@ -17,6 +17,7 @@ const randomizerService = require("./services/randomizerService");
 const authService = require("./services/authService");
 const userService = require("./services/userService");
 const memberService = require("./services/memberService");
+const registrationService = require("./services/registrationService");
 const { toHttpError } = require("./services/errors");
 
 // Access levels (see CLAUDE.md, F1):
@@ -248,10 +249,10 @@ app.get("/api/players-stats", memberOnly, async (req, res) => {
 // EVENT ENDPOINTS
 // ============================================
 
-// Get all events
+// Get all events (drafts hidden for non-admins; limit <= 100)
 app.get("/api/events", memberOnly, async (req, res) => {
   try {
-    const result = await eventService.getAllEvents(req.query);
+    const result = await eventService.getAllEvents(req.query, req.user);
     res.json(result);
   } catch (error) {
     sendServiceError(res, error, "Error fetching events:");
@@ -261,7 +262,7 @@ app.get("/api/events", memberOnly, async (req, res) => {
 // Get event by ID
 app.get("/api/events/:id", memberOnly, async (req, res) => {
   try {
-    const event = await eventService.getEventById(req.params.id);
+    const event = await eventService.getEventById(req.params.id, req.user);
     res.json({ data: forViewer(req.user, event) });
   } catch (error) {
     sendServiceError(res, error, "Error fetching event:");
@@ -305,7 +306,7 @@ app.delete("/api/events/:id", adminOnly, async (req, res) => {
 // Get participants for an event
 app.get("/api/events/:id/participants", memberOnly, async (req, res) => {
   try {
-    const event = await eventService.getEventById(req.params.id);
+    const event = await eventService.getEventById(req.params.id, req.user);
     res.json({ data: forViewer(req.user, event.participants) });
   } catch (error) {
     sendServiceError(res, error, "Error fetching participants:");
@@ -315,7 +316,7 @@ app.get("/api/events/:id/participants", memberOnly, async (req, res) => {
 // Add participant to event
 app.post("/api/events/:id/participants", adminOnly, async (req, res) => {
   try {
-    const { playerId, posisiUntukEvent } = req.body;
+    const { playerId, posisiUntukEvent } = req.body || {};
     const participant = await eventService.addParticipant(
       req.params.id,
       playerId,
@@ -333,7 +334,7 @@ app.put(
   adminOnly,
   async (req, res) => {
     try {
-      const { posisiUntukEvent } = req.body;
+      const { posisiUntukEvent } = req.body || {};
       const participant = await eventService.updateParticipant(
         req.params.eventId,
         req.params.participantId,
@@ -362,6 +363,45 @@ app.delete(
     }
   },
 );
+
+// ============================================
+// EVENT REGISTRATION ENDPOINTS (F3, member: own registration only)
+// The player always comes from req.user.playerId; ids in the body are ignored.
+// ============================================
+
+// Quota, registration status and own registration: { data }
+app.get("/api/events/:id/quota", memberOnly, async (req, res) => {
+  try {
+    const quota = await registrationService.getQuota(req.user, req.params.id);
+    res.json({ data: quota });
+  } catch (error) {
+    sendServiceError(res, error, "Error fetching event quota:");
+  }
+});
+
+// Register self: body { posisi? } (football only)
+app.post("/api/events/:id/registration", memberOnly, async (req, res) => {
+  try {
+    const participant = await registrationService.registerSelf(
+      req.user,
+      req.params.id,
+      { posisi: (req.body || {}).posisi },
+    );
+    res.status(201).json({ data: forViewer(req.user, participant) });
+  } catch (error) {
+    sendServiceError(res, error, "Error registering for event:");
+  }
+});
+
+// Cancel own registration
+app.delete("/api/events/:id/registration", memberOnly, async (req, res) => {
+  try {
+    await registrationService.cancelSelf(req.user, req.params.id);
+    res.json({ success: true });
+  } catch (error) {
+    sendServiceError(res, error, "Error cancelling registration:");
+  }
+});
 
 // ============================================
 // RANDOMIZATION ENDPOINTS
@@ -396,7 +436,7 @@ app.post("/api/events/:id/save-teams", adminOnly, async (req, res) => {
 // Get saved teams for an event
 app.get("/api/events/:id/teams", memberOnly, async (req, res) => {
   try {
-    const event = await eventService.getEventById(req.params.id);
+    const event = await eventService.getEventById(req.params.id, req.user);
     res.json({ data: forViewer(req.user, event.teams || []) });
   } catch (error) {
     sendServiceError(res, error, "Error fetching teams:");

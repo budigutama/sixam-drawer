@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import ChangePasswordForm from "./ChangePasswordForm";
-import { apiJson, useCurrentUser } from "./api";
+import { apiJson, cancelEventRegistration, useCurrentUser } from "./api";
 
 const POSITION_LABELS = {
   GK: "Goalkeeper (GK)",
@@ -27,6 +27,12 @@ const formatDate = (value) =>
       })
     : "-";
 
+const JENIS_LABELS = {
+  football: "Fun football",
+  non_football: "Non-football",
+};
+
+const jenisLabel = (jenis) => JENIS_LABELS[jenis || "football"] || jenis;
 const positionLabel = (posisi) => POSITION_LABELS[posisi] || posisi || "-";
 const statusLabel = (status) => STATUS_LABELS[status] || status || "-";
 
@@ -53,6 +59,8 @@ function ProfilePage() {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [eventMessage, setEventMessage] = useState("");
+  const [cancellingId, setCancellingId] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,6 +78,21 @@ function ProfilePage() {
       cancelled = true;
     };
   }, []);
+
+  const handleCancelRegistration = async (ev) => {
+    if (!confirm(`Batalkan pendaftaran Anda di "${ev.judul}"?`)) return;
+    setCancellingId(ev.eventId);
+    setEventMessage("");
+    try {
+      await cancelEventRegistration(ev.eventId);
+      const data = await apiJson("/me/profile");
+      setProfile(data?.data || null);
+      setEventMessage(`Pendaftaran di "${ev.judul}" dibatalkan.`);
+    } catch (err) {
+      setEventMessage(`Error: ${err.message}`);
+    }
+    setCancellingId(null);
+  };
 
   return (
     <div>
@@ -130,27 +153,48 @@ function ProfilePage() {
           <legend>
             <h3>Riwayat Event</h3>
           </legend>
+          {eventMessage && (
+            <p className={eventMessage.startsWith("Error") ? "login-error" : "registration-info"}>
+              {eventMessage}
+            </p>
+          )}
           {profile.events?.length ? (
             <div className="table-wrapper">
               <table className="data-table">
                 <thead>
                   <tr>
                     <th>Event</th>
+                    <th>Jenis</th>
                     <th>Tanggal</th>
                     <th>Status</th>
                     <th>Posisi</th>
                     <th>Tim</th>
+                    <th>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
                   {profile.events.map((ev) => (
                     <tr key={ev.eventId}>
                       <td>{ev.judul}</td>
+                      <td>{jenisLabel(ev.jenis)}</td>
                       <td>{formatDate(ev.tglEvent)}</td>
                       <td>{statusLabel(ev.status)}</td>
                       <td>{ev.posisiUntukEvent || "-"}</td>
                       <td>
-                        <TeamCell tim={ev.tim} />
+                        {ev.jenis === "non_football" ? "-" : <TeamCell tim={ev.tim} />}
+                      </td>
+                      <td>
+                        {ev.pendaftaranTerbuka ? (
+                          <button
+                            type="button"
+                            onClick={() => handleCancelRegistration(ev)}
+                            disabled={cancellingId !== null}
+                          >
+                            {cancellingId === ev.eventId ? "Membatalkan..." : "Batalkan"}
+                          </button>
+                        ) : (
+                          "-"
+                        )}
                       </td>
                     </tr>
                   ))}

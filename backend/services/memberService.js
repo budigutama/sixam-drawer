@@ -6,6 +6,8 @@
  * The profile includes noHp because it is the member's own number.
  */
 
+const { cekPendaftaranTerbuka } = require("./registrationService");
+
 const PROFILE_SELECT = Object.freeze({
   id: true,
   nama: true,
@@ -18,7 +20,17 @@ const PROFILE_SELECT = Object.freeze({
     select: {
       eventId: true,
       posisiUntukEvent: true,
-      event: { select: { id: true, judul: true, tglEvent: true, status: true } },
+      event: {
+        select: {
+          id: true,
+          judul: true,
+          tglEvent: true,
+          status: true,
+          jenis: true,
+          batasDaftar: true,
+          _count: { select: { assignments: true } },
+        },
+      },
     },
   },
   assignments: {
@@ -33,10 +45,12 @@ function timeOf(value) {
 
 /**
  * Pure: joins the player's participations with their team assignments.
- * @returns {Array<{eventId, judul, tglEvent, status, posisiUntukEvent,
- *   tim: {teamNumber, teamColor, posisi} | null}>} newest event first
+ * pendaftaranTerbuka (F3): true while the member can still cancel
+ * (registration open, before the deadline, teams not drawn).
+ * @returns {Array<{eventId, judul, tglEvent, status, jenis, posisiUntukEvent,
+ *   pendaftaranTerbuka, tim: {teamNumber, teamColor, posisi} | null}>} newest event first
  */
-function buildEventHistory(participants = [], assignments = []) {
+function buildEventHistory(participants = [], assignments = [], now = new Date()) {
   const teamByEvent = new Map();
   for (const a of assignments || []) {
     teamByEvent.set(a.eventId, {
@@ -52,7 +66,13 @@ function buildEventHistory(participants = [], assignments = []) {
       judul: p.event.judul,
       tglEvent: p.event.tglEvent,
       status: p.event.status,
+      jenis: p.event.jenis || "football",
       posisiUntukEvent: p.posisiUntukEvent,
+      pendaftaranTerbuka: cekPendaftaranTerbuka(
+        p.event,
+        now,
+        Boolean(p.event._count && p.event._count.assignments > 0) || teamByEvent.has(p.event.id),
+      ).terbuka,
       tim: teamByEvent.get(p.event.id) || null,
     }))
     .sort((a, b) => timeOf(b.tglEvent) - timeOf(a.tglEvent));

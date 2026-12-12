@@ -33,16 +33,24 @@ model Event {
   id              Int       @id @default(autoincrement())
   judul           String
   tglEvent        DateTime  @map("tgl_event")
-  jumlahTim       Int       @map("jumlah_tim")
-  formasi         String    // e.g., "3-5-2", "4-4-2"
+  // F3: 'football' | 'non_football'
+  jenis           String    @default("football")
+  jenisKegiatan   String?   @map("jenis_kegiatan") // non-football, e.g. "Touring"
+  nilaiPoin       Int       @default(0) @map("nilai_poin")
+  kuota           Int?      // non-football only; null = no limit
+  batasDaftar     DateTime? @map("batas_daftar") // registration deadline; null = tglEvent
+
+  // Football only (null for non-football)
+  jumlahTim       Int?      @map("jumlah_tim")
+  formasi         String?   // e.g., "3-5-2", "4-4-2"
 
   // Derived from formation
   jumlahGk        Int       @default(1) @map("jumlah_gk")
-  jumlahDef       Int       @map("jumlah_def")
-  jumlahMid       Int       @map("jumlah_mid")
-  jumlahFw        Int       @map("jumlah_fw")
+  jumlahDef       Int?      @map("jumlah_def")
+  jumlahMid       Int?      @map("jumlah_mid")
+  jumlahFw        Int?      @map("jumlah_fw")
 
-  status          String    @default("draft") // 'draft', 'completed'
+  status          String    @default("draft") // 'draft', 'open', 'closed', 'completed'
   notes           String?
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
@@ -52,6 +60,7 @@ model Event {
 
   @@index([tglEvent])
   @@index([status])
+  @@index([jenis])
   @@map("events")
 }
 
@@ -59,7 +68,8 @@ model EventParticipant {
   id                  Int       @id @default(autoincrement())
   eventId             Int       @map("event_id")
   playerId            Int       @map("player_id")
-  posisiUntukEvent    String    @map("posisi_untuk_event") // Position for THIS event
+  posisiUntukEvent    String?   @map("posisi_untuk_event") // Position for THIS event (football only)
+  didaftarkanOleh     String    @default("admin") @map("didaftarkan_oleh") // 'admin' | 'self'
   createdAt           DateTime  @default(now()) @map("created_at")
 
   event               Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
