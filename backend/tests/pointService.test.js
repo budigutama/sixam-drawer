@@ -129,7 +129,12 @@ function makeDb({ event = eventDummy(), participants = [], ledger = [], players 
       }),
       updateMany: vi.fn(async ({ where, data }) => {
         write();
-        const rows = state.participants.filter((p) => p.eventId === where.eventId && p.hadir === where.hadir);
+        const rows = state.participants.filter(
+          (p) =>
+            p.eventId === where.eventId &&
+            (where.hadir === undefined || p.hadir === where.hadir) &&
+            (where.id === undefined || where.id.in.includes(p.id)),
+        );
         rows.forEach((p) => Object.assign(p, data));
         return { count: rows.length };
       }),
@@ -337,6 +342,32 @@ describe("susunLeaderboard (pure)", () => {
   });
 });
 
+describe("kelompokkanPerubahanKehadiran", () => {
+  const byId = new Map([
+    [1, { hadir: null }],
+    [2, { hadir: true }],
+    [3, { hadir: false }],
+    [4, { hadir: null }],
+  ]);
+  it("groups changed items by hadir, skips unchanged and unknown ids, sorts ids", () => {
+    const items = [
+      { participantId: 4, hadir: true },
+      { participantId: 2, hadir: true },
+      { participantId: 3, hadir: true },
+      { participantId: 1, hadir: false },
+      { participantId: 99, hadir: true },
+    ];
+    expect(pointService.kelompokkanPerubahanKehadiran(items, byId)).toEqual([
+      [true, [3, 4]],
+      [false, [1]],
+    ]);
+  });
+  it("returns [] when nothing changes or no input", () => {
+    expect(pointService.kelompokkanPerubahanKehadiran([{ participantId: 2, hadir: true }], byId)).toEqual([]);
+    expect(pointService.kelompokkanPerubahanKehadiran(undefined, byId)).toEqual([]);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Transactional flows (in-memory fake)
 // ---------------------------------------------------------------------------
@@ -431,6 +462,68 @@ describe("tandaiKehadiran / konfirmasiKehadiran", () => {
       MSG.PARTICIPANT_NOT_FOUND,
     );
     expect(db.tx.eventParticipant.update).not.toHaveBeenCalled();
+  });
+
+  it("confirming an event without participants -> 409, nothing written", async () => {
+    const db = makeDb({ participants: [pesertaDummy(201, 11, { eventId: 2 })] });
+    await expectError(konfirmasiKehadiran(ADMIN, 1, db.deps), 409, MSG.CONFIRM_NO_PARTICIPANTS);
+    expect(MSG.CONFIRM_NO_PARTICIPANTS).toBe("Cannot confirm attendance for an event without participants.");
+    expect(db.tx.eventParticipant.updateMany).not.toHaveBeenCalled();
+    expect(db.tx.event.update).not.toHaveBeenCalled();
+    expect(db.state.event.kehadiranDikonfirmasiPada).toBeNull();
+    expect(db.state.ledger).toEqual([]);
+    expect(db.state.lockedInTx).toEqual([true]);
+  });
+
+  it("confirming without participants: status/date errors are reported first", async () => {
+    const db = makeDb({ event: eventDummy({ status: "open" }) });
+    await expectError(konfirmasiKehadiran(ADMIN, 1, db.deps), 409, MSG.STATUS_NOT_ALLOWED);
+  });
+
+  it("marking uses at most two updateMany calls grouped by hadir, scoped to the event", async () => {
+    const db = makeDb({
+      participants: [
+        pesertaDummy(101, 11),
+        pesertaDummy(102, 12),
+        pesertaDummy(103, 13, { hadir: true, hadirDitandaiPada: PAST, hadirDitandaiOleh: 9 }),
+        pesertaDummy(104, 14),
+      ],
+    });
+    await tandaiKehadiran(
+      ADMIN,
+      1,
+      {
+        kehadiran: [
+          { participantId: 104, hadir: true },
+          { participantId: 102, hadir: false },
+          { participantId: 103, hadir: true }, // unchanged -> not written
+          { participantId: 101, hadir: true },
+        ],
+      },
+      db.deps,
+    );
+    expect(db.tx.eventParticipant.update).not.toHaveBeenCalled();
+    const calls = db.tx.eventParticipant.updateMany.mock.calls.map(([a]) => a);
+    expect(calls).toEqual([
+      { where: { id: { in: [101, 104] }, eventId: 1 }, data: { hadir: true, hadirDitandaiPada: NOW, hadirDitandaiOleh: 1 } },
+      { where: { id: { in: [102] }, eventId: 1 }, data: { hadir: false, hadirDitandaiPada: NOW, hadirDitandaiOleh: 1 } },
+    ]);
+    expect(db.state.participants.find((p) => p.id === 103)).toMatchObject({ hadirDitandaiPada: PAST, hadirDitandaiOleh: 9 });
+    expect(db.state.writesOutsideTx).toBe(0);
+  });
+
+  it("marking with only unchanged values writes nothing", async () => {
+    const db = makeDb({ participants: [pesertaDummy(101, 11, { hadir: false })] });
+    const r = await tandaiKehadiran(ADMIN, 1, { kehadiran: [{ participantId: 101, hadir: false }] }, db.deps);
+    expect(r.transaksiBaru).toBe(0);
+    expect(db.tx.eventParticipant.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("only one hadir value changed -> exactly one updateMany", async () => {
+    const db = makeDb({ participants: [pesertaDummy(101, 11), pesertaDummy(102, 12)] });
+    await tandaiKehadiran(ADMIN, 1, { kehadiran: [{ participantId: 101, hadir: false }, { participantId: 102, hadir: false }] }, db.deps);
+    expect(db.tx.eventParticipant.updateMany).toHaveBeenCalledTimes(1);
+    expect(db.tx.eventParticipant.updateMany.mock.calls[0][0].where).toEqual({ id: { in: [101, 102] }, eventId: 1 });
   });
 
   it("unknown event -> 404; bad id -> 404", async () => {
@@ -542,10 +635,55 @@ describe("delete guards (409)", () => {
     await expectError(eventService.deleteEvent(1), 409, MSG.EVENT_HAS_POINTS);
   });
 
-  it("adminRemoveParticipant: confirmed event or participant with points -> 409", async () => {
-    const confirmed = makeDb({ event: eventDummy({ kehadiranDikonfirmasiPada: NOW }), participants: [pesertaDummy(101, 11)] });
+  it("adminRemoveParticipant: confirmed event, participant hadir true -> 409 (even without ledger rows)", async () => {
+    const confirmed = makeDb({
+      event: eventDummy({ kehadiranDikonfirmasiPada: NOW, nilaiPoin: 0 }),
+      participants: [pesertaDummy(101, 11, { hadir: true })],
+    });
     await expectError(registrationService.adminRemoveParticipant(1, 101, confirmed.deps), 409, MSG.PARTICIPANT_HAS_POINTS);
     expect(confirmed.tx.eventParticipant.delete).not.toHaveBeenCalled();
+    expect(confirmed.state.participants).toHaveLength(1);
+  });
+
+  it.each([
+    ["unmarked (hadir null)", null],
+    ["absent (hadir false)", false],
+  ])("adminRemoveParticipant: confirmed event, %s and no ledger rows -> removed under the lock", async (_l, hadir) => {
+    const db = makeDb({
+      event: eventDummy({ kehadiranDikonfirmasiPada: NOW }),
+      participants: [pesertaDummy(101, 11, { hadir }), pesertaDummy(102, 12, { hadir: true })],
+      ledger: [{ playerId: 12, eventId: 1, jenis: "kehadiran", poin: 10 }],
+    });
+    await expect(registrationService.adminRemoveParticipant(1, 101, db.deps)).resolves.toEqual({ success: true });
+    expect(db.state.participants.map((p) => p.id)).toEqual([102]);
+    expect(db.state.ledger).toHaveLength(1);
+    expect(db.state.lockedInTx).toEqual([true]);
+    expect(db.state.writesOutsideTx).toBe(0);
+  });
+
+  it.each([
+    ["net 0 (+10 / -10)", [10, -10]],
+    ["positive", [10]],
+  ])("adminRemoveParticipant: confirmed event, hadir false but ledger rows %s -> 409", async (_l, poins) => {
+    const db = makeDb({
+      event: eventDummy({ kehadiranDikonfirmasiPada: NOW }),
+      participants: [pesertaDummy(101, 11, { hadir: false })],
+      ledger: poins.map((poin) => ({ playerId: 11, eventId: 1, jenis: "kehadiran", poin })),
+    });
+    await expectError(registrationService.adminRemoveParticipant(1, 101, db.deps), 409, MSG.PARTICIPANT_HAS_POINTS);
+    expect(db.tx.eventParticipant.delete).not.toHaveBeenCalled();
+  });
+
+  it("adminRemoveParticipant: ledger rows of another event do not block removal on a confirmed event", async () => {
+    const db = makeDb({
+      event: eventDummy({ kehadiranDikonfirmasiPada: NOW }),
+      participants: [pesertaDummy(101, 11, { hadir: false })],
+      ledger: [{ playerId: 11, eventId: 2, jenis: "kehadiran", poin: 10 }],
+    });
+    await expect(registrationService.adminRemoveParticipant(1, 101, db.deps)).resolves.toEqual({ success: true });
+  });
+
+  it("adminRemoveParticipant: unconfirmed event, participant with points -> 409; without -> removed", async () => {
 
     const withRows = makeDb({
       participants: [pesertaDummy(101, 11), pesertaDummy(102, 12)],

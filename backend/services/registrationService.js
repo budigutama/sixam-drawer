@@ -485,9 +485,11 @@ async function adminUpdateParticipant(eventIdParam, participantIdParam, posisi, 
 
 /**
  * Admin: remove a participant; it must belong to :eventId.
- * F4: refused (409) once attendance is confirmed or the participant has points
- * from this event. Runs with the event row locked so it cannot interleave
- * with an attendance confirmation.
+ * F4: refused (409) when the participant has ledger rows for this event. On a
+ * confirmed event it is also refused when the participant is marked present
+ * (hadir true); an unmarked/absent participant without ledger rows (e.g. added
+ * by mistake after confirmation) may be removed. Runs with the event row
+ * locked so it cannot interleave with an attendance confirmation.
  */
 async function adminRemoveParticipant(eventIdParam, participantIdParam, deps = {}) {
   const eventId = parseIntId(eventIdParam, "Participant not found");
@@ -506,7 +508,8 @@ async function adminRemoveParticipant(eventIdParam, participantIdParam, deps = {
       if (err && err.status === 404) throw notFoundError("Participant not found");
       throw err;
     }
-    await assertTanpaPoinPeserta(tx, event, participant.playerId);
+    // Lazy require: pointService depends on this module.
+    await require("./pointService").assertBolehHapusPeserta(tx, event, participant);
     try {
       await tx.eventParticipant.delete({ where: { id: participantId } });
     } catch (err) {

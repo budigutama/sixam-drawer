@@ -62,6 +62,7 @@ const MSG = Object.freeze({
     "Attendance for this event has been confirmed or the participant has points from it; the participant cannot be removed.",
   STATUS_AFTER_CONFIRM: "Attendance for this event has been confirmed; status can only be closed or completed.",
   TGL_AFTER_CONFIRM: "Attendance for this event has been confirmed; the event date (tglEvent) cannot be changed.",
+  CONFIRM_NO_PARTICIPANTS: "Cannot confirm attendance for an event without participants.",
 });
 
 // ---------------------------------------------------------------------------
@@ -174,6 +175,28 @@ function parseKehadiranBody(body) {
     seen.add(participantId);
     return { participantId, hadir };
   });
+}
+
+/**
+ * Pure. Groups the attendance items whose hadir actually changes by the new
+ * hadir value. Items equal to the stored value are left out.
+ * @param {Array<{participantId:number, hadir:boolean}>} items
+ * @param {Map<number, {hadir:boolean|null}>} byId stored rows by participant id
+ * @returns {Array<[boolean, number[]]>} at most two entries ([true, ids], [false, ids]), ids ascending
+ */
+function kelompokkanPerubahanKehadiran(items = [], byId = new Map()) {
+  const groups = new Map([
+    [true, []],
+    [false, []],
+  ]);
+  for (const item of items || []) {
+    const row = byId.get(item.participantId);
+    if (!row || row.hadir === item.hadir) continue;
+    groups.get(item.hadir).push(item.participantId);
+  }
+  return [...groups]
+    .filter(([, ids]) => ids.length > 0)
+    .map(([hadir, ids]) => [hadir, ids.sort((a, b) => a - b)]);
 }
 
 /**
@@ -422,11 +445,12 @@ async function tandaiKehadiran(actor, eventIdParam, body, deps = {}) {
       if (!byId.has(item.participantId)) throw notFoundError(MSG.PARTICIPANT_NOT_FOUND);
     }
     const dibuatOleh = actorId(actor);
-    for (const item of items) {
-      if (byId.get(item.participantId).hadir === item.hadir) continue;
-      await tx.eventParticipant.update({
-        where: { id: item.participantId },
-        data: { hadir: item.hadir, hadirDitandaiPada: now, hadirDitandaiOleh: dibuatOleh },
+    // At most two writes: one updateMany per hadir value. Unchanged items are
+    // skipped so hadirDitandaiPada/Oleh keep their original values.
+    for (const [hadir, ids] of kelompokkanPerubahanKehadiran(items, byId)) {
+      await tx.eventParticipant.updateMany({
+        where: { id: { in: ids }, eventId },
+        data: { hadir, hadirDitandaiPada: now, hadirDitandaiOleh: dibuatOleh },
       });
     }
     const transaksiBaru = await rekonsiliasiPoinEvent(tx, event, actor);
@@ -448,6 +472,8 @@ async function konfirmasiKehadiran(actor, eventIdParam, deps = {}) {
   return prisma.$transaction(async (tx) => {
     let event = await lockEvent(tx, eventId);
     assertBolehTandai(event, now);
+    const adaPeserta = await tx.eventParticipant.findMany({ where: { eventId }, select: { id: true }, take: 1 });
+    if (!Array.isArray(adaPeserta) || adaPeserta.length === 0) throw conflictError(MSG.CONFIRM_NO_PARTICIPANTS);
     const dibuatOleh = actorId(actor);
     await tx.eventParticipant.updateMany({
       where: { eventId, hadir: null },
@@ -472,6 +498,27 @@ async function konfirmasiKehadiran(actor, eventIdParam, deps = {}) {
 async function assertTanpaPoin(tx, event, playerId = null, message = MSG.EVENT_HAS_POINTS) {
   if (sudahDikonfirmasi(event)) throw conflictError(message);
   const where = { eventId: event.id };
+  if (Number.isInteger(playerId)) where.playerId = playerId;
+  const n = await tx.pointTransaction.count({ where });
+  if (n > 0) throw conflictError(message);
+}
+
+/**
+ * Transactional guard used before an admin removes a participant. The caller
+ * must hold the event row lock (lockEvent) in `tx`.
+ * - Unconfirmed event: 409 when the player has ledger rows for the event.
+ * - Confirmed event: allowed only when the participant is not marked present
+ *   (hadir !== true) AND has no ledger rows for the event (row count 0, so the
+ *   SUM is 0 too). Covers a participant added by mistake after confirmation.
+ * Members (cancelSelf) and deleteEvent keep using assertTanpaPoin.
+ */
+async function assertBolehHapusPeserta(tx, event, participant) {
+  const message = MSG.PARTICIPANT_HAS_POINTS;
+  if (sudahDikonfirmasi(event) && participant && participant.hadir === true) {
+    throw conflictError(message);
+  }
+  const where = { eventId: event.id };
+  const playerId = participant && participant.playerId;
   if (Number.isInteger(playerId)) where.playerId = playerId;
   const n = await tx.pointTransaction.count({ where });
   if (n > 0) throw conflictError(message);
@@ -532,6 +579,7 @@ module.exports = {
   petaSaldo,
   petaJumlah,
   parseKehadiranBody,
+  kelompokkanPerubahanKehadiran,
   parseLeaderboardQuery,
   tahunWib,
   rentangTahun,
@@ -542,5 +590,6 @@ module.exports = {
   tandaiKehadiran,
   konfirmasiKehadiran,
   assertTanpaPoin,
+  assertBolehHapusPeserta,
   getLeaderboard,
 };

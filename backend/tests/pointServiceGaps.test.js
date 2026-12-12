@@ -616,12 +616,23 @@ describe("edge cases", () => {
     expect([db.saldo(11), db.saldo(12)]).toEqual([7, 0]);
   });
 
-  it("confirming an event without participants works and then blocks deletion", async () => {
+  it("confirming an event without participants -> 409 (R4), event stays unconfirmed and deletable", async () => {
     const db = makeDb({ participants: [] });
     eventService.db = db.prisma;
-    const r = await konfirmasiKehadiran(ADMIN, 1, db.deps);
-    expect(r.ringkasan.total).toBe(0);
-    expect(r.kehadiranDikonfirmasi).toBe(true);
+    await expectError(konfirmasiKehadiran(ADMIN, 1, db.deps), 409, "Cannot confirm attendance for an event without participants.");
+    expect(db.state.events.get(1).kehadiranDikonfirmasiPada ?? null).toBeNull();
+    expect(db.state.ledger).toEqual([]);
+    expect(db.state.unlockedWrites).toEqual([]);
+    await expect(eventService.deleteEvent(1)).resolves.toEqual({ success: true });
+  });
+
+  it("re-confirming after every participant was removed -> 409; deleteEvent still 409 (confirmed)", async () => {
+    const db = makeDb({ participants: [peserta(101, 11, { hadir: false })] });
+    eventService.db = db.prisma;
+    await konfirmasiKehadiran(ADMIN, 1, db.deps);
+    await registrationService.adminRemoveParticipant(1, 101, db.deps);
+    await expectError(konfirmasiKehadiran(ADMIN, 1, db.deps), 409, MSG.CONFIRM_NO_PARTICIPANTS);
+    expect(db.state.events.get(1).kehadiranDikonfirmasiPada).toEqual(NOW);
     await expectError(eventService.deleteEvent(1), 409, MSG.EVENT_HAS_POINTS);
   });
 
@@ -691,13 +702,43 @@ describe("participant added after confirmation", () => {
     expect(db.saldo(13)).toBe(10);
   });
 
-  it("a participant added after confirmation (by mistake) cannot be removed: 409", async () => {
-    // Observation: admin may add to a confirmed event but never remove; the
-    // only correction is hadir=false. Documented, not a failure.
-    const db = makeDb({ participants: [] });
+  it("a participant added after confirmation (by mistake) can be removed while unmarked and without points (S2)", async () => {
+    const db = makeDb({ participants: [peserta(101, 11, { hadir: true })] });
     await konfirmasiKehadiran(ADMIN, 1, db.deps);
     const added = await registrationService.adminAddParticipant(1, 12, "DEF", db.deps);
+    await expect(registrationService.adminRemoveParticipant(1, added.id, db.deps)).resolves.toEqual({ success: true });
+    expect(db.state.participants.map((p) => p.id)).toEqual([101]);
+    expect(db.saldo(11)).toBe(10);
+    expect(db.state.unlockedWrites).toEqual([]);
+  });
+
+  it("added after confirmation and marked hadir true -> 409; corrected to false -> still 409 (ledger rows exist)", async () => {
+    const db = makeDb({ participants: [peserta(101, 11, { hadir: true })] });
+    await konfirmasiKehadiran(ADMIN, 1, db.deps);
+    const added = await registrationService.adminAddParticipant(1, 12, "DEF", db.deps);
+    await tandaiKehadiran(ADMIN, 1, body([added.id, true]), db.deps);
     await expectError(registrationService.adminRemoveParticipant(1, added.id, db.deps), 409, MSG.PARTICIPANT_HAS_POINTS);
+    await tandaiKehadiran(ADMIN, 1, body([added.id, false]), db.deps);
+    expect(db.saldo(12)).toBe(0);
+    await expectError(registrationService.adminRemoveParticipant(1, added.id, db.deps), 409, MSG.PARTICIPANT_HAS_POINTS);
+    expect(db.state.participants.some((p) => p.id === added.id)).toBe(true);
+  });
+
+  it("added after confirmation, re-confirmed (hadir false, no rows) -> can be removed", async () => {
+    const db = makeDb({ participants: [peserta(101, 11, { hadir: true })] });
+    await konfirmasiKehadiran(ADMIN, 1, db.deps);
+    const added = await registrationService.adminAddParticipant(1, 12, "DEF", db.deps);
+    await konfirmasiKehadiran(ADMIN, 1, db.deps);
+    expect(db.hadirOf(added.id)).toBe(false);
+    await expect(registrationService.adminRemoveParticipant(1, added.id, db.deps)).resolves.toEqual({ success: true });
+  });
+
+  it("member cancelSelf after confirmation stays 409 even without points", async () => {
+    const db = makeDb({ participants: [peserta(101, 11, { hadir: true })] });
+    await konfirmasiKehadiran(ADMIN, 1, db.deps);
+    await registrationService.adminAddParticipant(1, 12, "DEF", db.deps);
+    await expect(registrationService.cancelSelf({ id: 7, role: "user", playerId: 12 }, 1, db.deps)).rejects.toMatchObject({ status: 409 });
+    expect(db.state.participants.some((p) => p.playerId === 12)).toBe(true);
   });
 });
 
@@ -977,10 +1018,17 @@ describe("delete / remove / cancel guards", () => {
     expect(db.state.participants).toHaveLength(1);
   });
 
-  it("adminRemoveParticipant: absent participant (0 points) on a confirmed event -> 409 with the participant message", async () => {
-    const db = makeDb({ participants: [peserta(101, 11, { hadir: false })] });
+  it("adminRemoveParticipant: absent participant (no ledger rows) on a confirmed event -> allowed (S2)", async () => {
+    const db = makeDb({ participants: [peserta(101, 11, { hadir: false }), peserta(102, 12, { hadir: true })] });
     await konfirmasiKehadiran(ADMIN, 1, db.deps);
     expect(db.saldo(11)).toBe(0);
+    await expect(registrationService.adminRemoveParticipant(1, 101, db.deps)).resolves.toEqual({ success: true });
+    expect(db.saldo(12)).toBe(10);
+  });
+
+  it("adminRemoveParticipant: present participant on a confirmed event -> 409 with the participant message", async () => {
+    const db = makeDb({ participants: [peserta(101, 11, { hadir: true })] });
+    await konfirmasiKehadiran(ADMIN, 1, db.deps);
     await expectError(registrationService.adminRemoveParticipant(1, 101, db.deps), 409, MSG.PARTICIPANT_HAS_POINTS);
   });
 
