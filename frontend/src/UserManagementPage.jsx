@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { Link } from "react-router-dom";
 import { MIN_PASSWORD, apiJson, useCurrentUser } from "./api";
 
 const ROLE_OPTIONS = [
@@ -353,7 +354,9 @@ function UserManagementPage() {
               >
                 {user.isActive ? "Nonaktifkan" : "Aktifkan"}
               </button>
-              <button onClick={() => openReset(user)}>Reset Password</button>
+              {!isSelf(user) && (
+                <button onClick={() => openReset(user)}>Reset Password</button>
+              )}
               {user.playerId ? (
                 <button onClick={() => handleUnlink(user)} style={{ backgroundColor: "#555" }}>
                   Lepas pemain
@@ -362,6 +365,11 @@ function UserManagementPage() {
                 <button onClick={() => openLink(user)}>Hubungkan ke pemain</button>
               )}
             </div>
+            {isSelf(user) && (
+              <p style={{ color: "#8a9bb5", fontSize: "0.9em", marginTop: "0.5rem" }}>
+                Ganti password Anda lewat <Link to="/profile">Profil Saya</Link>.
+              </p>
+            )}
           </div>
         ))}
       </div>

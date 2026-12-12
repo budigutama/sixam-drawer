@@ -210,6 +210,9 @@ const ERROR_MESSAGES = {
   "You cannot deactivate your own account.": "Anda tidak bisa menonaktifkan akun sendiri.",
   "You cannot deactivate the player linked to your own account.":
     "Anda tidak bisa menonaktifkan pemain yang terhubung ke akun Anda sendiri.",
+  "Use your profile to change your own password.":
+    "Ganti password Anda lewat Profil Saya.",
+  "Not found.": "Data tidak ditemukan.",
 };
 
 /** Terjemahkan pesan error server yang dikenal; pesan lain dikembalikan apa adanya. */
