@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.4 |
+| Versi | 0.5 |
 | Tanggal | 2026-12-12 |
 | Acuan | [BRD.md](BRD.md) |
 | Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`) |
@@ -276,11 +276,11 @@ Perubahan dan endpoint baru v0.4 (F2, branch `feat/member-f2`):
 
 | ID | Kebutuhan | BR | Status |
 | --- | --- | --- | --- |
-| FR-20 | Admin membuat, mengubah, menghapus event: `judul`, `tglEvent`, `jumlahTim`, `formasi`, `notes`. Status awal `draft`. | BR-09 | [sebagian] (nilai poin belum ada) |
+| FR-20 | Admin membuat, mengubah, menghapus event: `judul`, `tglEvent`, `jumlahTim`, `formasi`, `notes`. Status awal `draft`. | BR-09 | [sebagian] (nilai poin belum ada). Update 2026-12-12: [rencana] F3 untuk field `jenis`, `nilaiPoin`, `kuota`, `batasDaftar`, status `open`/`closed` (rencana F3 `rencana/2026-12-12-pendaftaran-event.md`) |
 | FR-21 | Formasi `DEF-MID-FW` di-parse menjadi `jumlahGk` (selalu 1), `jumlahDef`, `jumlahMid`, `jumlahFw`. | BR-10 | [ada] |
-| FR-22 | Validasi kecukupan peserta per posisi terhadap formasi x jumlah tim (`formationService.validateParticipants`). | BR-10 | [sebagian] (fungsi ada dan dites, belum dipanggil endpoint mana pun) |
-| FR-23 | Admin menambah, mengubah posisi, dan menghapus peserta event (satu pemain satu kali per event). Posisi default = `posisiDefault` pemain. | BR-06, BR-11 | [sebagian] (oleh admin, tanpa cek kuota) |
-| FR-24 | Member mendaftar sendiri dengan memilih posisi; ditolak bila kuota posisi penuh; member dapat membatalkan. | BR-06, BR-11 | [rencana] |
+| FR-22 | Validasi kecukupan peserta per posisi terhadap formasi x jumlah tim (`formationService.validateParticipants`). | BR-10 | [sebagian] (fungsi ada dan dites, belum dipanggil endpoint mana pun). Update 2026-12-12: [rencana] F3, cek kuota saat daftar dan tambah/pindah peserta (`hitungKuota`, rencana F3 `rencana/2026-12-12-pendaftaran-event.md`) |
+| FR-23 | Admin menambah, mengubah posisi, dan menghapus peserta event (satu pemain satu kali per event). Posisi default = `posisiDefault` pemain. | BR-06, BR-11 | [sebagian] (oleh admin, tanpa cek kuota). Update 2026-12-12: [rencana] F3, admin memakai cek kuota yang sama dan tidak boleh melebihi kuota; cek peserta milik `eventId` (rencana F3 `rencana/2026-12-12-pendaftaran-event.md`) |
+| FR-24 | Member mendaftar sendiri dengan memilih posisi; ditolak bila kuota posisi penuh; member dapat membatalkan. | BR-06, BR-11 | [rencana] (rencana F3 `rencana/2026-12-12-pendaftaran-event.md`, disetujui 2026-12-12) |
 | FR-25 | Drawing tim per event dari peserta (lihat Modul 6, FR-61). | BR-12 | [ada] |
 | FR-26 | Simpan hasil drawing ke `TeamAssignment` dan ubah status event menjadi `completed`. | BR-12, BR-16 | [sebagian] (endpoint ada, belum dipanggil frontend) |
 | FR-27 | Daftar event dengan filter `status` dan paginasi (`limit` default 20, `offset`), urut `tglEvent` desc; detail event berisi peserta dan tim. | BR-16 | [sebagian] (belum ada pencarian, jadwal, skor, statistik) |
@@ -374,22 +374,48 @@ Belum ada di skema: nilai poin event, jenis event, link dokumentasi, pertandinga
 6. `POST /api/events/:id/randomize` membalas 500 untuk event yang tidak ditemukan (bukan 404).
    **Teratasi 2026-12-12** (commit `1e37d45`): `randomizerService` melempar `notFoundError`, endpoint membalas 404 (dites `randomizerErrors.test.js`).
 
+### 3.8 Rencana F3 (disetujui 2026-12-12)
+
+Rincian di `rencana/2026-12-12-pendaftaran-event.md`; keputusan: `keputusan/2026-12-12-pembukaan-pendaftaran.md`,
+`keputusan/2026-12-12-pembatalan-pendaftaran.md`, `keputusan/2026-12-12-posisi-dan-kuota.md`. Belum ada di kode.
+
+1. Model data (migrasi `20261213090000_event_registration`, aditif):
+   1. `Event`: `jenis` (`football` default / `non_football`), `jenisKegiatan?`, `nilaiPoin` (default 0), `kuota?` (non-football, `null` = tanpa batas), `batasDaftar?`.
+   2. `Event.jumlahTim`, `formasi`, `jumlahDef`, `jumlahMid`, `jumlahFw` menjadi nullable.
+   3. `EventParticipant.posisiUntukEvent` nullable; `didaftarkanOleh` (`admin` default / `self`).
+2. Status event: `draft` -> `open` -> `closed` -> `completed`. Pendaftaran tertutup otomatis bila `batasDaftar` atau `tglEvent` lewat atau hasil drawing tersimpan.
+3. Endpoint direncanakan:
+
+| Method | Path | Akses | Isi | Status |
+| --- | --- | --- | --- | --- |
+| POST | `/api/events/:id/registration` | member (diri sendiri) | Daftar; `playerId` dari akun, bukan body | [rencana] |
+| DELETE | `/api/events/:id/registration` | member (diri sendiri) | Batal selama pendaftaran terbuka | [rencana] |
+| GET | `/api/events/:id/quota` | member | Sisa kuota | [rencana] |
+| POST / PUT | `/api/events`, `/api/events/:id` | admin | Field baru `jenis`, `jenisKegiatan`, `nilaiPoin`, `kuota`, `batasDaftar`, `status` | [rencana] |
+| POST / PUT / DELETE | peserta event | admin | Cek kuota dan cek peserta milik `eventId` | [rencana] |
+| GET | `/api/events?jenis=&status=` | member | Filter jenis dan status | [rencana] |
+| POST | `/api/events/:id/randomize` | admin | Event non-football -> 400 | [rencana] |
+
+4. Ditunda ke F5: tampilan hasil drawing per event (catatan 3.7 no. 3) dan penyimpanan hasil drawing dari UI (catatan 3.7 no. 4).
+5. Catatan 3.7 no. 1 (formasi tetap `"4-4-2"`) dan no. 5 (cek `eventId` peserta) direncanakan diperbaiki di F3 (T5, T2).
+
 ## 4. Modul Event non-football
 
 | ID | Kebutuhan | BR | Status |
 | --- | --- | --- | --- |
-| FR-40 | Admin membuat event non-football: tanggal, nama event, jenis kegiatan (misalnya touring, jalan-jalan), nilai poin, kuota peserta opsional. | BR-17 | [rencana] |
-| FR-41 | Member mendaftar dan membatalkan pendaftaran; ditolak bila kuota (jika ada) penuh. | BR-17, BR-06 | [rencana] |
+| FR-40 | Admin membuat event non-football: tanggal, nama event, jenis kegiatan (misalnya touring, jalan-jalan), nilai poin, kuota peserta opsional. | BR-17 | [rencana] (rencana F3 `rencana/2026-12-12-pendaftaran-event.md`) |
+| FR-41 | Member mendaftar dan membatalkan pendaftaran; ditolak bila kuota (jika ada) penuh. | BR-17, BR-06 | [rencana] (rencana F3 `rencana/2026-12-12-pendaftaran-event.md`) |
 | FR-42 | Simpan link dokumentasi event. | BR-15 | [rencana] |
 | FR-43 | Riwayat event non-football dapat dicari dan dilihat. | BR-16 | [rencana] |
 
 Endpoint, model data, dan halaman: belum ada; akan ditentukan di rencana fitur.
+Update 2026-12-12: ditentukan di rencana F3 (`rencana/2026-12-12-pendaftaran-event.md`), lihat 3.8 (field `jenis = non_football`, `jenisKegiatan`, `kuota`).
 
 ## 5. Modul Poin
 
 | ID | Kebutuhan | BR | Status |
 | --- | --- | --- | --- |
-| FR-50 | Setiap event memiliki nilai poin. | BR-07, BR-09, BR-17 | [rencana] |
+| FR-50 | Setiap event memiliki nilai poin. | BR-07, BR-09, BR-17 | [rencana] (sebagian di F3: `nilaiPoin` disimpan, rencana F3 `rencana/2026-12-12-pendaftaran-event.md`; pemberian poin di F4) |
 | FR-51 | Setelah event selesai, admin menandai kehadiran peserta. | BR-18 | [rencana] |
 | FR-52 | Poin diberikan otomatis ke peserta yang hadir; satu kali per member per event. | BR-07, BR-18 | [rencana] |
 | FR-53 | Member melihat total poin dan riwayat poin per event. | BR-07 | [rencana] |
@@ -501,3 +527,4 @@ Endpoint, model data, dan halaman: belum ada.
 | 2026-12-12 | 0.3 | Rencana F2 disetujui: FR-14, FR-15 tetap [rencana] dengan rujukan `rencana/2026-12-12-akun-member.md`; catatan 1.6 no. 1; R-04 dan R-05 diberi update. Endpoint dan model data F2 belum ditulis (menunggu T1/T2) | dokumentator |
 | 2026-12-12 | 0.4 | F2 (branch `feat/member-f2` s.d. `050c5ec`): FR-14, FR-15 [ada]; FR-05 [ada] di branch F2; FR-06, FR-07, FR-17, FR-18 baru; alur 1.2d; aturan validasi 1.2c no. 8-11 dan 2.2 no. 6-7; endpoint F2 (`/api/me/password`, `/api/me/profile`, `/api/logout`, `/api/players/:id/account`, perubahan `/api/users`, `/api/players`); model `User` (`playerId`, `mustChangePassword`, `tokenVersion`); halaman `/profile`, `/change-password`; R-04 teratasi setelah F2 dideploy; 404 JSON `/api`, larangan reset password sendiri, seed `mustChangePassword` dicatat sedang dikerjakan | dokumentator |
 | 2026-12-12 | 0.4.1 | Koreksi status: 404 JSON `/api` tak dikenal, larangan reset password sendiri (400), seed `mustChangePassword = true` selesai di `3257b27`; UI Kelola User menyembunyikan Reset Password untuk akun sendiri (`923daba`); 701 tes lulus | dokumentator |
+| 2026-12-12 | 0.5 | Rencana F3 disetujui: FR-20, FR-22, FR-23 diberi update [rencana] F3; FR-24, FR-40, FR-41 [rencana] dengan rujukan rencana F3; FR-50 sebagian di F3 (nilai poin disimpan); bagian 3.8 baru (model data, status, endpoint direncanakan); catatan modul 4 diperbarui | dokumentator |

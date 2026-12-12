@@ -2,6 +2,43 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-12 — dokumentator — Rencana dan keputusan F3; perbedaan status `main`
+- Rencana: rencana/2026-12-12-pendaftaran-event.md (pencatatan rencana; T8 belum dimulai)
+- Yang dikerjakan:
+  1. Rencana F3 dibuat (status disetujui 2026-12-12), tiga keputusan baru (pembukaan pendaftaran, pembatalan pendaftaran, posisi dan kuota), bagian F3 di keputusan hak akses.
+  2. FSD v0.5: FR-20, FR-22, FR-23 diberi update [rencana] F3; FR-24, FR-40, FR-41 merujuk rencana F3; FR-50 sebagian di F3; bagian 3.8 baru.
+  3. Indeks `rencana/README.md`, `keputusan/README.md`, `docs/README.md` (rencana aktif F3, risiko no. 8 dan 9).
+- Perbedaan dokumen vs git (dicek dari ref lokal `origin/main`, tanpa fetch):
+  1. `origin/main` sudah memuat PR #4 dari `feat/member-f2` (`08d24ec`, 2026-12-12 23:30 +0700), dengan parent `a99a4d3`. Jadi F2 sudah di `main`, tetapi TANPA `e27b566` (entri LOG F2 dan bundel frontend yang dipulihkan). Pilihan "ikut merge F2" di entri agen utama di bawah tidak lagi berlaku apa adanya; perbaikan perlu PR lanjutan dari `feat/member-f2` (`e27b566`) atau branch hotfix.
+  2. Karena itu `main` kini memuat migrasi `20261212120000_link_user_player` dan backend F2, sementara `backend/public` masih bundel `index-CTMklPTl.js` tanpa UI F2 dan merujuk CSS `index-DlNtPzHH.css` yang tidak ada (`main` hanya punya `index-CaUH8rzG.css`). Status deploy Vercel dan migrasi produksi: belum diketahui.
+  3. `docs/progres/LOG.md` di `main` tidak memuat 10 entri F2.
+  4. CLAUDE.md Peta fitur 2.3 dan 3.1.3 masih [rencana] (sesuai, F3 belum dikerjakan). Tidak diubah dokumentator.
+- File berubah: `docs/rencana/2026-12-12-pendaftaran-event.md` (baru), `docs/keputusan/2026-12-12-pembukaan-pendaftaran.md` (baru), `docs/keputusan/2026-12-12-pembatalan-pendaftaran.md` (baru), `docs/keputusan/2026-12-12-posisi-dan-kuota.md` (baru), `docs/keputusan/2026-12-12-hak-akses-member.md`, `docs/keputusan/README.md`, `docs/rencana/README.md`, `docs/README.md`, `docs/FSD.md`, `docs/progres/LOG.md`
+- Tes / lint / build: tidak dijalankan (hanya dokumentasi)
+- Status: selesai
+- Tindak lanjut: pemilik memutuskan perbaikan `main` (PR lanjutan dari `feat/member-f2` atau hotfix) dan memastikan status deploy/migrasi produksi F2.
+
+### 2026-12-12 — agen utama — Status merge F1/F2/redesign ke `main` dan risiko bundel frontend
+- Rencana: rencana/2026-12-12-autentikasi-server.md, rencana/2026-12-12-akun-member.md (sinkronisasi branch, bukan tugas bernomor)
+- Yang dikerjakan / fakta:
+  1. F1 sudah di-merge ke `main` lewat PR #1 (`b0378f4`) dan PR #2 (`54f164f`).
+  2. Redesign form event (PR #3, `2e89076`) masuk `main`.
+  3. `main` di-merge ke `feat/member-f2` (`a99a4d3`) oleh pemilik.
+  4. Merge itu menghilangkan 10 entri LOG F2 dan meninggalkan `backend/public/index.html` yang merujuk bundel tanpa UI F2 serta CSS `index-DlNtPzHH.css` yang tidak ada. Dipulihkan di `e27b566` dan di-push ke `feat/member-f2`.
+  5. `origin/main` masih merujuk CSS yang tidak ada (`backend/public/index.html`): risiko tampilan produksi tanpa CSS bila Vercel deploy dari `main`.
+- File berubah: tidak ada di entri ini (lihat entri `e27b566` di bawah)
+- Tes / lint / build: belum diketahui
+- Status: sebagian (menunggu keputusan pemilik)
+- Tindak lanjut: pemilik memilih branch hotfix untuk `main` atau ikut merge F2. Koreksi dokumentator (entri di atas): PR #4 sudah me-merge `a99a4d3` ke `main` tanpa `e27b566`.
+
+### 2026-12-12 — perencana — Rencana F3 pendaftaran event disetujui
+- Rencana: rencana/2026-12-12-pendaftaran-event.md (T1-T8)
+- Yang dikerjakan: rencana F3 (pendaftaran member + kuota, event non-football, `nilaiPoin` disimpan, status `draft` -> `open` -> `closed` -> `completed`), disetujui pemilik 2026-12-12. Keputusan: pembukaan pendaftaran, pembatalan pendaftaran, posisi dan kuota, tambahan F3 hak akses member.
+- File berubah: dokumen di `docs/` (dicatat dokumentator)
+- Tes / lint / build: tidak berlaku
+- Status: selesai
+- Tindak lanjut: api-dev mulai T1-T3 di branch `feat/event-f3`; migrasi `20261213090000_event_registration` wajib diuji pemilik di Neon dev + snapshot produksi sebelum merge.
+
 ### 2026-12-12 — agen utama — Pulihkan entri LOG F2 dan bundel frontend setelah merge `main`
 - Konteks: merge `a99a4d3` (main -> feat/member-f2) menyelesaikan konflik `docs/progres/LOG.md` dengan versi `main`, sehingga 10 entri F2 hilang; `backend/public/index.html` merujuk bundel dari `main` (tanpa UI F2) dan CSS `index-DlNtPzHH.css` yang tidak ada.
 - Yang dikerjakan: entri F2 dipulihkan dari `d6a26c7` (entri baru dari `main` tetap ada); frontend di-build ulang dari source saat ini (F1 + F2 + redesign form event) dan disalin ke `backend/public`.
