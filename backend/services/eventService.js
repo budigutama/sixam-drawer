@@ -5,6 +5,63 @@
 
 const prisma = require('./database');
 const formationService = require('./formationService');
+const { validationError, notFoundError } = require('./errors');
+
+function parseId(id, notFoundMessage) {
+  const n = parseInt(id, 10);
+  if (Number.isNaN(n)) {
+    throw notFoundError(notFoundMessage);
+  }
+  return n;
+}
+
+/**
+ * Builds the Prisma `data` for a partial event update. Fields missing from the
+ * body (undefined) are left out so the stored value is kept. notes is
+ * written as sent ('' or null clears it).
+ */
+function buildEventUpdateData(data) {
+  const updateData = {};
+
+  if (data.notes !== undefined) {
+    updateData.notes = data.notes;
+  }
+
+  if (data.judul) {
+    updateData.judul = data.judul;
+  }
+
+  if (data.tglEvent) {
+    updateData.tglEvent = new Date(data.tglEvent);
+  }
+
+  if (data.jumlahTim) {
+    updateData.jumlahTim = parseInt(data.jumlahTim, 10);
+  }
+
+  if (data.formasi) {
+    const formationData = formationService.parseFormation(data.formasi);
+    updateData.formasi = data.formasi;
+    updateData.jumlahGk = formationData.GK;
+    updateData.jumlahDef = formationData.DEF;
+    updateData.jumlahMid = formationData.MID;
+    updateData.jumlahFw = formationData.FW;
+  }
+
+  return updateData;
+}
+
+/** Prisma P2025 (record not found) -> 404 with a user-facing message. */
+async function orNotFound(promise, message) {
+  try {
+    return await promise;
+  } catch (err) {
+    if (err && err.code === 'P2025') {
+      throw notFoundError(message);
+    }
+    throw err;
+  }
+}
 
 class EventService {
   /**
@@ -51,7 +108,7 @@ class EventService {
    */
   async getEventById(id) {
     const event = await prisma.event.findUnique({
-      where: { id: parseInt(id, 10) },
+      where: { id: parseId(id, 'Event not found') },
       include: {
         participants: {
           include: {
@@ -71,7 +128,7 @@ class EventService {
     });
 
     if (!event) {
-      throw new Error('Event not found');
+      throw notFoundError('Event not found');
     }
 
     // Format teams from assignments
@@ -109,6 +166,10 @@ class EventService {
    * Create new event
    */
   async createEvent(data) {
+    data = data || {};
+    if (!data.formasi) {
+      throw validationError('Invalid formation format. Expected: DEF-MID-FW (e.g., "4-4-2")');
+    }
     // Validate data
     this.validateEventData(data);
 
@@ -137,36 +198,14 @@ class EventService {
    * Update event
    */
   async updateEvent(id, data) {
+    data = data || {};
     // Check if event exists
     await this.getEventById(id);
 
     // Validate data
     this.validateEventData(data);
 
-    const updateData = {
-      notes: data.notes
-    };
-
-    if (data.judul) {
-      updateData.judul = data.judul;
-    }
-
-    if (data.tglEvent) {
-      updateData.tglEvent = new Date(data.tglEvent);
-    }
-
-    if (data.jumlahTim) {
-      updateData.jumlahTim = parseInt(data.jumlahTim, 10);
-    }
-
-    if (data.formasi) {
-      const formationData = formationService.parseFormation(data.formasi);
-      updateData.formasi = data.formasi;
-      updateData.jumlahGk = formationData.GK;
-      updateData.jumlahDef = formationData.DEF;
-      updateData.jumlahMid = formationData.MID;
-      updateData.jumlahFw = formationData.FW;
-    }
+    const updateData = buildEventUpdateData(data);
 
     const event = await prisma.event.update({
       where: { id: parseInt(id, 10) },
@@ -199,11 +238,11 @@ class EventService {
 
     // Check if player exists
     const player = await prisma.player.findUnique({
-      where: { id: parseInt(playerId, 10) }
+      where: { id: parseId(playerId, 'Player not found') }
     });
 
     if (!player) {
-      throw new Error('Player not found');
+      throw notFoundError('Player not found');
     }
 
     // Check if already a participant
@@ -217,7 +256,7 @@ class EventService {
     });
 
     if (existing) {
-      throw new Error('Player is already a participant in this event');
+      throw validationError('Player is already a participant in this event');
     }
 
     const participant = await prisma.eventParticipant.create({
@@ -238,9 +277,12 @@ class EventService {
    * Remove participant from event
    */
   async removeParticipant(eventId, participantId) {
-    await prisma.eventParticipant.delete({
-      where: { id: parseInt(participantId, 10) }
-    });
+    await orNotFound(
+      prisma.eventParticipant.delete({
+        where: { id: parseId(participantId, 'Participant not found') }
+      }),
+      'Participant not found'
+    );
 
     return { success: true };
   }
@@ -249,11 +291,14 @@ class EventService {
    * Update participant position
    */
   async updateParticipant(eventId, participantId, posisiUntukEvent) {
-    const participant = await prisma.eventParticipant.update({
-      where: { id: parseInt(participantId, 10) },
-      data: { posisiUntukEvent },
-      include: { player: true }
-    });
+    const participant = await orNotFound(
+      prisma.eventParticipant.update({
+        where: { id: parseId(participantId, 'Participant not found') },
+        data: { posisiUntukEvent },
+        include: { player: true }
+      }),
+      'Participant not found'
+    );
 
     return participant;
   }
@@ -264,11 +309,11 @@ class EventService {
   validateEventData(data) {
     const errors = [];
 
-    if (data.judul !== undefined && (!data.judul || data.judul.trim().length === 0)) {
+    if (data.judul !== undefined && (typeof data.judul !== 'string' || data.judul.trim().length === 0)) {
       errors.push('Judul is required');
     }
 
-    if (data.judul && data.judul.trim().length > 200) {
+    if (typeof data.judul === 'string' && data.judul.trim().length > 200) {
       errors.push('Judul must be less than 200 characters');
     }
 
@@ -279,7 +324,9 @@ class EventService {
       }
     }
 
-    if (data.formasi) {
+    if (data.formasi !== undefined && data.formasi !== null && typeof data.formasi !== 'string') {
+      errors.push('Invalid formation format. Expected: DEF-MID-FW (e.g., "4-4-2")');
+    } else if (data.formasi) {
       try {
         formationService.parseFormation(data.formasi);
       } catch (error) {
@@ -288,9 +335,12 @@ class EventService {
     }
 
     if (errors.length > 0) {
-      throw new Error(errors.join(', '));
+      throw validationError(errors.join(', '));
     }
   }
 }
 
-module.exports = new EventService();
+const eventService = new EventService();
+eventService.buildEventUpdateData = buildEventUpdateData;
+
+module.exports = eventService;

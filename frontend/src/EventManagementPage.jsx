@@ -1,30 +1,148 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
-const API_URL = import.meta.env.VITE_API_URL || "/api";
+import { API_URL, apiFetch, useIsAdmin } from "./api";
+
+function EventFormPage({ editingEvent, onSaved, onCancel }) {
+  const [formations, setFormations] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+  const [formData, setFormData] = useState({
+    judul: editingEvent?.judul || "",
+    tglEvent: editingEvent
+      ? new Date(editingEvent.tglEvent).toISOString().slice(0, 16)
+      : new Date().toISOString().slice(0, 16),
+    jumlahTim: editingEvent?.jumlahTim || 2,
+    formasi: editingEvent?.formasi || "4-4-2",
+    notes: editingEvent?.notes || "",
+  });
+
+  useEffect(() => {
+    apiFetch(`${API_URL}/config/formations`)
+      .then((res) => res.json())
+      .then((data) => setFormations(data.data || []))
+      .catch((err) => console.error("Failed to fetch formations:", err));
+  }, []);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setMessage("");
+    try {
+      const url = editingEvent
+        ? `${API_URL}/events/${editingEvent.id}`
+        : `${API_URL}/events`;
+      const method = editingEvent ? "PUT" : "POST";
+      const res = await apiFetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save event");
+      onSaved();
+    } catch (err) {
+      setMessage(`Error: ${err.message}`);
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div>
+      <h2>{editingEvent ? "Edit Event" : "Create New Event"}</h2>
+
+      <fieldset className="config-section">
+        <legend>
+          <h3>Event Details</h3>
+        </legend>
+        <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label>Judul Event *</label>
+            <input
+              type="text"
+              value={formData.judul}
+              placeholder="Contoh: Futsal 6AM Week 12"
+              onChange={(e) => setFormData({ ...formData, judul: e.target.value })}
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Tanggal Event *</label>
+            <input
+              type="datetime-local"
+              value={formData.tglEvent}
+              onChange={(e) => setFormData({ ...formData, tglEvent: e.target.value })}
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Jumlah Tim *</label>
+            <input
+              type="number"
+              min="2"
+              max="10"
+              value={formData.jumlahTim}
+              onChange={(e) =>
+                setFormData({ ...formData, jumlahTim: parseInt(e.target.value, 10) })
+              }
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Formasi *</label>
+            <select
+              value={formData.formasi}
+              onChange={(e) => setFormData({ ...formData, formasi: e.target.value })}
+              required
+            >
+              {formations.map((f) => (
+                <option key={f.formation} value={f.formation}>
+                  {f.formation} ({f.description})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-group">
+            <label>Notes</label>
+            <textarea
+              rows="3"
+              value={formData.notes}
+              placeholder="Catatan tambahan (opsional)"
+              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+            />
+          </div>
+
+          {message && (
+            <p style={{ color: "#f66", fontStyle: "italic" }}>{message}</p>
+          )}
+
+          <div className="actions">
+            <button type="button" onClick={onCancel} style={{ marginRight: "1rem" }}>
+              Batal
+            </button>
+            <button type="submit" className="primary-action" disabled={loading}>
+              {loading ? "Menyimpan..." : editingEvent ? "Update Event" : "Buat Event"}
+            </button>
+          </div>
+        </form>
+      </fieldset>
+    </div>
+  );
+}
 
 function EventManagementPage() {
   const navigate = useNavigate();
+  const isAdmin = useIsAdmin();
+  const [view, setView] = useState("list"); // "list" | "form"
   const [events, setEvents] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
-  const [showEventModal, setShowEventModal] = useState(false);
-  const [showParticipantsModal, setShowParticipantsModal] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
+  const [showParticipantsModal, setShowParticipantsModal] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
-  const [formations, setFormations] = useState([]);
   const [availablePlayers, setAvailablePlayers] = useState([]);
   const [participants, setParticipants] = useState([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
-
-  const [eventFormData, setEventFormData] = useState({
-    judul: "",
-    tglEvent: "",
-    jumlahTim: 2,
-    formasi: "4-4-2",
-    notes: "",
-  });
-
   const [participantFormData, setParticipantFormData] = useState({
     playerId: "",
     posisiUntukEvent: "DEF",
@@ -32,7 +150,6 @@ function EventManagementPage() {
 
   useEffect(() => {
     fetchEvents();
-    fetchFormations();
     fetchPlayers();
   }, [statusFilter]);
 
@@ -41,8 +158,7 @@ function EventManagementPage() {
     try {
       const params = new URLSearchParams();
       if (statusFilter) params.append("status", statusFilter);
-
-      const res = await fetch(`${API_URL}/events?${params}`);
+      const res = await apiFetch(`${API_URL}/events?${params}`);
       const data = await res.json();
       setEvents(data.events || []);
     } catch (err) {
@@ -52,19 +168,9 @@ function EventManagementPage() {
     setLoading(false);
   };
 
-  const fetchFormations = async () => {
-    try {
-      const res = await fetch(`${API_URL}/config/formations`);
-      const data = await res.json();
-      setFormations(data.data || []);
-    } catch (err) {
-      console.error("Failed to fetch formations:", err);
-    }
-  };
-
   const fetchPlayers = async () => {
     try {
-      const res = await fetch(`${API_URL}/players?isActive=true`);
+      const res = await apiFetch(`${API_URL}/players?isActive=true`);
       const data = await res.json();
       setAvailablePlayers(data.data || []);
     } catch (err) {
@@ -74,74 +180,33 @@ function EventManagementPage() {
 
   const handleAddEventClick = () => {
     setEditingEvent(null);
-    setEventFormData({
-      judul: "",
-      tglEvent: new Date().toISOString().slice(0, 16),
-      jumlahTim: 2,
-      formasi: "4-4-2",
-      notes: "",
-    });
-    setShowEventModal(true);
+    setView("form");
   };
 
   const handleEditEventClick = (event) => {
     setEditingEvent(event);
-    setEventFormData({
-      judul: event.judul,
-      tglEvent: new Date(event.tglEvent).toISOString().slice(0, 16),
-      jumlahTim: event.jumlahTim,
-      formasi: event.formasi,
-      notes: event.notes || "",
-    });
-    setShowEventModal(true);
+    setView("form");
   };
 
-  const handleEventSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setMessage("");
+  const handleFormSaved = () => {
+    setView("list");
+    setEditingEvent(null);
+    setMessage(editingEvent ? "Event berhasil diupdate" : "Event berhasil dibuat");
+    fetchEvents();
+  };
 
-    try {
-      const url = editingEvent
-        ? `${API_URL}/events/${editingEvent.id}`
-        : `${API_URL}/events`;
-      const method = editingEvent ? "PUT" : "POST";
-
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(eventFormData),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to save event");
-      }
-
-      setMessage(editingEvent ? "Event updated successfully" : "Event created successfully");
-      setShowEventModal(false);
-      fetchEvents();
-    } catch (err) {
-      setMessage(`Error: ${err.message}`);
-    }
-    setLoading(false);
+  const handleFormCancel = () => {
+    setView("list");
+    setEditingEvent(null);
   };
 
   const handleDeleteEvent = async (id) => {
-    if (!confirm("Are you sure you want to delete this event?")) return;
-
+    if (!confirm("Yakin ingin menghapus event ini?")) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/events/${id}`, {
-        method: "DELETE",
-      });
-
-      if (!res.ok) {
-        throw new Error("Failed to delete event");
-      }
-
-      setMessage("Event deleted successfully");
+      const res = await apiFetch(`${API_URL}/events/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete event");
+      setMessage("Event berhasil dihapus");
       fetchEvents();
     } catch (err) {
       setMessage(`Error: ${err.message}`);
@@ -153,12 +218,11 @@ function EventManagementPage() {
     setSelectedEvent(event);
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/events/${event.id}/participants`);
+      const res = await apiFetch(`${API_URL}/events/${event.id}/participants`);
       const data = await res.json();
       setParticipants(data.data || []);
       setShowParticipantsModal(true);
     } catch (err) {
-      console.error("Failed to fetch participants:", err);
       setMessage("Error loading participants");
     }
     setLoading(false);
@@ -167,29 +231,20 @@ function EventManagementPage() {
   const handleAddParticipant = async (e) => {
     e.preventDefault();
     if (!participantFormData.playerId) {
-      setMessage("Please select a player");
+      setMessage("Pilih player terlebih dahulu");
       return;
     }
-
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/events/${selectedEvent.id}/participants`, {
+      const res = await apiFetch(`${API_URL}/events/${selectedEvent.id}/participants`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(participantFormData),
       });
-
       const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to add participant");
-      }
-
-      setMessage("Participant added successfully");
+      if (!res.ok) throw new Error(data.error || "Failed to add participant");
       setParticipantFormData({ playerId: "", posisiUntukEvent: "DEF" });
-
-      // Refresh participants
-      const res2 = await fetch(`${API_URL}/events/${selectedEvent.id}/participants`);
+      const res2 = await apiFetch(`${API_URL}/events/${selectedEvent.id}/participants`);
       const data2 = await res2.json();
       setParticipants(data2.data || []);
     } catch (err) {
@@ -199,23 +254,15 @@ function EventManagementPage() {
   };
 
   const handleRemoveParticipant = async (participantId) => {
-    if (!confirm("Remove this participant?")) return;
-
+    if (!confirm("Hapus participant ini?")) return;
     setLoading(true);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${API_URL}/events/${selectedEvent.id}/participants/${participantId}`,
         { method: "DELETE" }
       );
-
-      if (!res.ok) {
-        throw new Error("Failed to remove participant");
-      }
-
-      setMessage("Participant removed successfully");
-
-      // Refresh participants
-      const res2 = await fetch(`${API_URL}/events/${selectedEvent.id}/participants`);
+      if (!res.ok) throw new Error("Failed to remove participant");
+      const res2 = await apiFetch(`${API_URL}/events/${selectedEvent.id}/participants`);
       const data = await res2.json();
       setParticipants(data.data || []);
     } catch (err) {
@@ -227,17 +274,11 @@ function EventManagementPage() {
   const handleRandomizeTeams = async (eventId) => {
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/events/${eventId}/randomize`, {
+      const res = await apiFetch(`${API_URL}/events/${eventId}/randomize`, {
         method: "POST",
       });
-
       const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to randomize teams");
-      }
-
-      // Navigate to results page
+      if (!res.ok) throw new Error(data.error || "Failed to randomize teams");
       navigate("/results", { state: { teams: data.data.teams, fromEvent: true } });
     } catch (err) {
       setMessage(`Error: ${err.message}`);
@@ -258,59 +299,64 @@ function EventManagementPage() {
   const getParticipantCountsByPosition = () => {
     const counts = { GK: 0, DEF: 0, MID: 0, FW: 0 };
     participants.forEach((p) => {
-      if (counts[p.posisiUntukEvent] !== undefined) {
-        counts[p.posisiUntukEvent]++;
-      }
+      if (counts[p.posisiUntukEvent] !== undefined) counts[p.posisiUntukEvent]++;
     });
     return counts;
   };
+
+  if (view === "form") {
+    return (
+      <EventFormPage
+        editingEvent={editingEvent}
+        onSaved={handleFormSaved}
+        onCancel={handleFormCancel}
+      />
+    );
+  }
 
   return (
     <div>
       <h2>Event Management</h2>
 
-      {/* Status Filter */}
       <fieldset className="config-section">
-        <legend><h3>Filter</h3></legend>
+        <legend>
+          <h3>Filter</h3>
+        </legend>
         <div>
           <label>Status: </label>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
-            <option value="">All</option>
+            <option value="">Semua</option>
             <option value="draft">Draft</option>
             <option value="completed">Completed</option>
           </select>
         </div>
       </fieldset>
 
-      {/* Add New Event Button */}
       <div style={{ marginTop: "1rem", marginBottom: "1rem" }}>
-        <button onClick={handleAddEventClick} className="primary-action">
-          + Create New Event
-        </button>
+        {isAdmin && <button onClick={handleAddEventClick} className="primary-action">
+          + Buat Event Baru
+        </button>}
       </div>
 
-      {/* Message */}
       {message && <p style={{ color: "#646cff", fontStyle: "italic" }}>{message}</p>}
-
-      {/* Loading State */}
       {loading && <p>Loading...</p>}
 
-      {/* Events List */}
       <div className="events-grid">
         {events.map((event) => (
           <div key={event.id} className="event-card">
             <h3>{event.judul}</h3>
-            <p><strong>Date:</strong> {formatDate(event.tglEvent)}</p>
-            <p><strong>Teams:</strong> {event.jumlahTim} | <strong>Formation:</strong> {event.formasi}</p>
+            <p><strong>Tanggal:</strong> {formatDate(event.tglEvent)}</p>
+            <p><strong>Tim:</strong> {event.jumlahTim} | <strong>Formasi:</strong> {event.formasi}</p>
             <p><strong>Status:</strong> <span style={{ textTransform: "capitalize" }}>{event.status}</span></p>
-            <p><strong>Participants:</strong> {event._count?.participants || 0}</p>
+            <p><strong>Peserta:</strong> {event._count?.participants || 0}</p>
             {event.notes && <p><em>{event.notes}</em></p>}
             <div className="event-actions">
-              <button onClick={() => handleEditEventClick(event)}>Edit</button>
-              <button onClick={() => handleManageParticipants(event)}>Participants</button>
+              {isAdmin && <button onClick={() => handleEditEventClick(event)}>Edit</button>}
+              <button onClick={() => handleManageParticipants(event)}>Peserta</button>
+              {isAdmin && <>
               <button
                 onClick={() => handleRandomizeTeams(event.id)}
                 className="primary-action"
@@ -318,9 +364,13 @@ function EventManagementPage() {
               >
                 Randomize
               </button>
-              <button onClick={() => handleDeleteEvent(event.id)} style={{ backgroundColor: "#555" }}>
-                Delete
+              <button
+                onClick={() => handleDeleteEvent(event.id)}
+                style={{ backgroundColor: "#555" }}
+              >
+                Hapus
               </button>
+              </>}
             </div>
           </div>
         ))}
@@ -328,98 +378,29 @@ function EventManagementPage() {
 
       {events.length === 0 && !loading && (
         <p style={{ textAlign: "center", color: "#aaa", marginTop: "2rem" }}>
-          No events found. Click "Create New Event" to create one.
+          Belum ada event. Klik "Buat Event Baru" untuk membuat event.
         </p>
-      )}
-
-      {/* Add/Edit Event Modal */}
-      {showEventModal && (
-        <div className="modal-overlay" onClick={() => setShowEventModal(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h3>{editingEvent ? "Edit Event" : "Create New Event"}</h3>
-            <form onSubmit={handleEventSubmit}>
-              <div className="form-group">
-                <label>Event Title *</label>
-                <input
-                  type="text"
-                  value={eventFormData.judul}
-                  onChange={(e) => setEventFormData({ ...eventFormData, judul: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <label>Event Date *</label>
-                <input
-                  type="datetime-local"
-                  value={eventFormData.tglEvent}
-                  onChange={(e) => setEventFormData({ ...eventFormData, tglEvent: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <label>Number of Teams *</label>
-                <input
-                  type="number"
-                  min="2"
-                  max="10"
-                  value={eventFormData.jumlahTim}
-                  onChange={(e) => setEventFormData({ ...eventFormData, jumlahTim: parseInt(e.target.value, 10) })}
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <label>Formation *</label>
-                <select
-                  value={eventFormData.formasi}
-                  onChange={(e) => setEventFormData({ ...eventFormData, formasi: e.target.value })}
-                  required
-                >
-                  {formations.map((f) => (
-                    <option key={f.formation} value={f.formation}>
-                      {f.formation} ({f.description})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="form-group">
-                <label>Notes</label>
-                <textarea
-                  rows="3"
-                  value={eventFormData.notes}
-                  onChange={(e) => setEventFormData({ ...eventFormData, notes: e.target.value })}
-                />
-              </div>
-              <div className="modal-actions">
-                <button type="button" onClick={() => setShowEventModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="primary-action" disabled={loading}>
-                  {editingEvent ? "Update" : "Create"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
       )}
 
       {/* Manage Participants Modal */}
       {showParticipantsModal && selectedEvent && (
         <div className="modal-overlay" onClick={() => setShowParticipantsModal(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "800px" }}>
-            <h3>Manage Participants - {selectedEvent.judul}</h3>
+            <h3>Kelola Peserta - {selectedEvent.judul}</h3>
 
-            {/* Add Participant Form */}
-            <fieldset className="config-section" style={{ marginBottom: "1rem" }}>
-              <legend><h4>Add Participant</h4></legend>
+            {isAdmin && <fieldset className="config-section" style={{ marginBottom: "1rem" }}>
+              <legend><h4>Tambah Peserta</h4></legend>
               <form onSubmit={handleAddParticipant}>
                 <div style={{ display: "flex", gap: "1rem", alignItems: "flex-end" }}>
                   <div className="form-group" style={{ flex: 2, marginBottom: 0 }}>
                     <label>Player</label>
                     <select
                       value={participantFormData.playerId}
-                      onChange={(e) => setParticipantFormData({ ...participantFormData, playerId: e.target.value })}
+                      onChange={(e) =>
+                        setParticipantFormData({ ...participantFormData, playerId: e.target.value })
+                      }
                     >
-                      <option value="">Select Player</option>
+                      <option value="">Pilih Player</option>
                       {availablePlayers.map((player) => (
                         <option key={player.id} value={player.id}>
                           {player.nama} ({player.posisiDefault} - Pot {player.skillPot})
@@ -428,10 +409,12 @@ function EventManagementPage() {
                     </select>
                   </div>
                   <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
-                    <label>Position</label>
+                    <label>Posisi</label>
                     <select
                       value={participantFormData.posisiUntukEvent}
-                      onChange={(e) => setParticipantFormData({ ...participantFormData, posisiUntukEvent: e.target.value })}
+                      onChange={(e) =>
+                        setParticipantFormData({ ...participantFormData, posisiUntukEvent: e.target.value })
+                      }
                     >
                       <option value="GK">GK</option>
                       <option value="DEF">DEF</option>
@@ -440,21 +423,20 @@ function EventManagementPage() {
                     </select>
                   </div>
                   <button type="submit" className="primary-action" disabled={loading}>
-                    Add
+                    Tambah
                   </button>
                 </div>
               </form>
-            </fieldset>
+            </fieldset>}
 
-            {/* Participant Summary */}
             {selectedEvent && (
-              <div className="participant-summary" style={{
+              <div style={{
                 backgroundColor: "#2a2a2a",
                 padding: "0.75rem",
                 borderRadius: "6px",
-                marginBottom: "1rem"
+                marginBottom: "1rem",
               }}>
-                <strong>Required:</strong>{" "}
+                <strong>Kebutuhan:</strong>{" "}
                 GK: {getParticipantCountsByPosition().GK}/{selectedEvent.jumlahGk * selectedEvent.jumlahTim} |{" "}
                 DEF: {getParticipantCountsByPosition().DEF}/{selectedEvent.jumlahDef * selectedEvent.jumlahTim} |{" "}
                 MID: {getParticipantCountsByPosition().MID}/{selectedEvent.jumlahMid * selectedEvent.jumlahTim} |{" "}
@@ -462,14 +444,12 @@ function EventManagementPage() {
               </div>
             )}
 
-            {/* Current Participants List */}
             <div>
-              <h4>Current Participants ({participants.length})</h4>
+              <h4>Peserta ({participants.length})</h4>
               <div style={{ maxHeight: "300px", overflowY: "auto" }}>
                 {participants.map((p) => (
                   <div
                     key={p.id}
-                    className="participant-item"
                     style={{
                       display: "flex",
                       justifyContent: "space-between",
@@ -483,27 +463,27 @@ function EventManagementPage() {
                     <div>
                       <strong>{p.player.nama}</strong>
                       <span style={{ marginLeft: "1rem", color: "#aaa" }}>
-                        Position: {p.posisiUntukEvent} | Pot: {p.player.skillPot}
+                        Posisi: {p.posisiUntukEvent} | Pot: {p.player.skillPot}
                       </span>
                     </div>
-                    <button
+                    {isAdmin && <button
                       onClick={() => handleRemoveParticipant(p.id)}
                       style={{ backgroundColor: "#555", padding: "0.3rem 0.6rem" }}
                     >
-                      Remove
-                    </button>
+                      Hapus
+                    </button>}
                   </div>
                 ))}
               </div>
               {participants.length === 0 && (
                 <p style={{ textAlign: "center", color: "#aaa", padding: "2rem" }}>
-                  No participants yet. Add players above.
+                  Belum ada peserta. Tambahkan player di atas.
                 </p>
               )}
             </div>
 
             <div className="modal-actions">
-              <button onClick={() => setShowParticipantsModal(false)}>Close</button>
+              <button onClick={() => setShowParticipantsModal(false)}>Tutup</button>
             </div>
           </div>
         </div>

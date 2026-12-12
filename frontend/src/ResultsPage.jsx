@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useLocation, Link, useNavigate } from "react-router-dom";
-
-const API_URL = import.meta.env.VITE_API_URL || "/api";
+import { apiFetch, useIsAdmin } from "./api";
 
 // --- Constants ---
 const positionDisplayNames = {
@@ -17,6 +16,7 @@ const positionOrder = ["#GK", "#DEF", "#MID", "#FW"];
 function ResultsPage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const isAdmin = useIsAdmin();
 
   const [status, setStatus] = useState("");
   const [teams, setTeams] = useState(location.state?.teams);
@@ -33,7 +33,7 @@ function ResultsPage() {
 
       // Run 5 quick randomizations for animation effect
       for (let i = 0; i < 5; i++) {
-        const response = await fetch(`${API_URL}/randomize`, {
+        const response = await apiFetch("/randomize", {
           method: "POST",
         });
         const data = await response.json();
@@ -72,10 +72,17 @@ function ResultsPage() {
     return (
       <div className="centered-message">
         <h2>No results to display.</h2>
-        <p>
-          Please go to the <Link to="/">Configuration page</Link> to generate
-          teams.
-        </p>
+        {isAdmin ? (
+          <p>
+            Please go to the <Link to="/">Configuration page</Link> to generate
+            teams.
+          </p>
+        ) : (
+          <p>
+            Belum ada hasil pengacakan untuk ditampilkan. Lihat daftar{" "}
+            <Link to="/events">event</Link>.
+          </p>
+        )}
       </div>
     );
   }
@@ -86,13 +93,15 @@ function ResultsPage() {
         <h2>Team Drawing Results</h2>
         <div className="header-actions">
           {status && <i className="status-message">{status}</i>}
-          <button
-            onClick={handleRandomizeAgain}
-            className="primary-action"
-            disabled={isRandomizing}
-          >
-            {isRandomizing ? "Randomizing..." : "Randomize Again"}
-          </button>
+          {isAdmin && (
+            <button
+              onClick={handleRandomizeAgain}
+              className="primary-action"
+              disabled={isRandomizing}
+            >
+              {isRandomizing ? "Randomizing..." : "Randomize Again"}
+            </button>
+          )}
         </div>
       </div>
 

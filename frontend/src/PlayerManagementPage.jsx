@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
-
-const API_URL = import.meta.env.VITE_API_URL || "/api";
+import { apiFetch, useIsAdmin } from "./api";
 
 function PlayerManagementPage() {
+  const isAdmin = useIsAdmin();
   const [players, setPlayers] = useState([]);
   const [filters, setFilters] = useState({ posisi: "", skillPot: "", search: "" });
   const [showModal, setShowModal] = useState(false);
@@ -32,7 +32,7 @@ function PlayerManagementPage() {
       if (filters.skillPot) params.append("skillPot", filters.skillPot);
       if (filters.search) params.append("search", filters.search);
 
-      const res = await fetch(`${API_URL}/players?${params}`);
+      const res = await apiFetch(`/players?${params}`);
       const data = await res.json();
       setPlayers(data.data || []);
     } catch (err) {
@@ -44,7 +44,7 @@ function PlayerManagementPage() {
 
   const fetchStats = async () => {
     try {
-      const res = await fetch(`${API_URL}/players-stats`);
+      const res = await apiFetch("/players-stats");
       const data = await res.json();
       setStats(data.data);
     } catch (err) {
@@ -83,11 +83,11 @@ function PlayerManagementPage() {
 
     try {
       const url = editingPlayer
-        ? `${API_URL}/players/${editingPlayer.id}`
-        : `${API_URL}/players`;
+        ? `/players/${editingPlayer.id}`
+        : "/players";
       const method = editingPlayer ? "PUT" : "POST";
 
-      const res = await fetch(url, {
+      const res = await apiFetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
@@ -114,12 +114,13 @@ function PlayerManagementPage() {
 
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/players/${id}`, {
+      const res = await apiFetch(`/players/${id}`, {
         method: "DELETE",
       });
 
       if (!res.ok) {
-        throw new Error("Failed to delete player");
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to delete player");
       }
 
       setMessage("Player deleted successfully");
@@ -191,12 +192,14 @@ function PlayerManagementPage() {
         </div>
       )}
 
-      {/* Add New Player Button */}
-      <div style={{ marginTop: "1rem", marginBottom: "1rem" }}>
-        <button onClick={handleAddClick} className="primary-action">
-          + Add New Player
-        </button>
-      </div>
+      {/* Add New Player Button (admin) */}
+      {isAdmin && (
+        <div style={{ marginTop: "1rem", marginBottom: "1rem" }}>
+          <button onClick={handleAddClick} className="primary-action">
+            + Add New Player
+          </button>
+        </div>
+      )}
 
       {/* Message */}
       {message && <p style={{ color: "#646cff", fontStyle: "italic" }}>{message}</p>}
@@ -213,24 +216,28 @@ function PlayerManagementPage() {
             <p><strong>Position:</strong> {player.posisiDefault} | <strong>Pot:</strong> {player.skillPot}</p>
             <p><strong>Joined:</strong> {formatDate(player.tglBergabung)}</p>
             <p><strong>Status:</strong> {player.isActive ? "Active" : "Inactive"}</p>
-            <div className="player-actions">
-              <button onClick={() => handleEditClick(player)}>Edit</button>
-              <button onClick={() => handleDelete(player.id)} style={{ backgroundColor: "#555" }}>
-                Delete
-              </button>
-            </div>
+            {isAdmin && (
+              <div className="player-actions">
+                <button onClick={() => handleEditClick(player)}>Edit</button>
+                <button onClick={() => handleDelete(player.id)} style={{ backgroundColor: "#555" }}>
+                  Delete
+                </button>
+              </div>
+            )}
           </div>
         ))}
       </div>
 
       {players.length === 0 && !loading && (
         <p style={{ textAlign: "center", color: "#aaa", marginTop: "2rem" }}>
-          No players found. Click "Add New Player" to create one.
+          {isAdmin
+            ? 'No players found. Click "Add New Player" to create one.'
+            : "Belum ada pemain."}
         </p>
       )}
 
       {/* Add/Edit Modal */}
-      {showModal && (
+      {isAdmin && showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h3>{editingPlayer ? "Edit Player" : "Add New Player"}</h3>
