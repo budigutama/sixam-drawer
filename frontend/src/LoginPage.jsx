@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-
-const API_URL = import.meta.env.VITE_API_URL || "/api";
+import { apiFetch, setSession } from "./api";
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -14,16 +13,18 @@ function LoginPage() {
     setError("");
 
     try {
-      const res = await fetch(`${API_URL}/login`, {
+      const res = await apiFetch("/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
       });
       const data = await res.json();
 
-      if (data.success) {
-        sessionStorage.setItem("authenticated", "true");
-        navigate("/");
+      if (data.success && data.token && data.user) {
+        setSession(data.token, data.user);
+        navigate(data.user.role === "admin" ? "/" : "/events", { replace: true });
+      } else if (res.status >= 500) {
+        setError(data.error || "Terjadi kesalahan pada server.");
       } else {
         setError("Username atau password salah!");
       }

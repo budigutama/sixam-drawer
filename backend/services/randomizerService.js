@@ -4,6 +4,13 @@
  */
 
 const prisma = require('./database');
+const { validationError, notFoundError } = require('./errors');
+
+function assertEventId(eventId) {
+  if (!Number.isInteger(eventId)) {
+    throw notFoundError('Event not found');
+  }
+}
 
 class RandomizerService {
   /**
@@ -26,6 +33,7 @@ class RandomizerService {
    * @returns {Array} Team assignments
    */
   async randomizeEvent(eventId) {
+    assertEventId(eventId);
     // Get event with participants
     const event = await prisma.event.findUnique({
       where: { id: eventId },
@@ -39,7 +47,7 @@ class RandomizerService {
     });
 
     if (!event) {
-      throw new Error('Event not found');
+      throw notFoundError('Event not found');
     }
 
     const { jumlahTim, jumlahGk, jumlahDef, jumlahMid, jumlahFw } = event;
@@ -137,6 +145,14 @@ class RandomizerService {
    * Save randomized teams to database
    */
   async saveTeamAssignments(eventId, teams) {
+    assertEventId(eventId);
+    if (
+      !Array.isArray(teams) ||
+      teams.some(t => !t || typeof t.players !== 'object' || t.players === null)
+    ) {
+      throw validationError('Invalid teams data.');
+    }
+
     // Delete existing assignments
     await prisma.teamAssignment.deleteMany({
       where: { eventId }

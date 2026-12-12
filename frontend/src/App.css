@@ -75,6 +75,12 @@ header nav a:hover {
     background-color: rgba(26, 86, 219, 0.18);
     color: #fff;
 }
+header nav .nav-user {
+    color: #8a9bb5;
+    font-size: 0.85em;
+    padding: 0 0.4rem;
+    white-space: nowrap;
+}
 header nav .logout-button {
     background: linear-gradient(135deg, #9b0041, #7a0034);
     color: white;

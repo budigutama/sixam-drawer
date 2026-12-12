@@ -7,7 +7,8 @@
     "postinstall": "npx prisma generate && npx prisma migrate deploy",
     "build": "npx prisma generate && npx prisma migrate deploy",
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "test": "vitest run"
   },
   "prisma": {
     "seed": "node prisma/seed.js"
@@ -25,6 +26,11 @@
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
     "prisma": "^5.22.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2",
+    "vitest": "^3.2.7"
   }
 }

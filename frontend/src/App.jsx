@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
   Routes,
   Route,
@@ -12,11 +13,26 @@ import ResultsPage from "./ResultsPage";
 import LoginPage from "./LoginPage";
 import PlayerManagementPage from "./PlayerManagementPage";
 import EventManagementPage from "./EventManagementPage";
+import UserManagementPage from "./UserManagementPage";
+import {
+  LOGOUT_EVENT,
+  apiJson,
+  clearSession,
+  getToken,
+  setSession,
+  useCurrentUser,
+} from "./api";
 
-function ProtectedRoute({ children }) {
-  const isAuthenticated = sessionStorage.getItem("authenticated") === "true";
-  if (!isAuthenticated) {
+// Halaman awal per peran: admin ke Configuration, member ke daftar event.
+const homeFor = (user) => (user?.role === "admin" ? "/" : "/events");
+
+function ProtectedRoute({ children, adminOnly = false }) {
+  const user = useCurrentUser();
+  if (!user || !getToken()) {
     return <Navigate to="/login" replace />;
+  }
+  if (adminOnly && user.role !== "admin") {
+    return <Navigate to={homeFor(user)} replace />;
   }
   return children;
 }
@@ -24,10 +40,32 @@ function ProtectedRoute({ children }) {
 function App() {
   const location = useLocation();
   const navigate = useNavigate();
+  const user = useCurrentUser();
+  const isAdmin = user?.role === "admin";
   const isLoginPage = location.pathname === "/login";
 
+  // Validasi token tersimpan saat aplikasi dimuat.
+  useEffect(() => {
+    if (!getToken()) return;
+    apiJson("/me")
+      .then((data) => {
+        if (data?.user) setSession(null, data.user);
+      })
+      .catch((err) => {
+        // 401 sudah ditangani apiFetch (logout + event). Error jaringan: biarkan sesi.
+        console.error("Gagal memvalidasi sesi:", err);
+      });
+  }, []);
+
+  // Logout otomatis bila server membalas 401.
+  useEffect(() => {
+    const onLogout = () => navigate("/login", { replace: true });
+    window.addEventListener(LOGOUT_EVENT, onLogout);
+    return () => window.removeEventListener(LOGOUT_EVENT, onLogout);
+  }, [navigate]);
+
   const handleLogout = () => {
-    sessionStorage.removeItem("authenticated");
+    clearSession();
     navigate("/login");
   };
 
@@ -44,10 +82,16 @@ function App() {
             <h1>6 AM Fun Football</h1>
           </div>
           <nav>
-            <Link to="/">Configuration</Link>
+            {isAdmin && <Link to="/">Configuration</Link>}
             <Link to="/players">Players</Link>
             <Link to="/events">Events</Link>
             <Link to="/results">Results</Link>
+            {isAdmin && <Link to="/users">Kelola User</Link>}
+            {user && (
+              <span className="nav-user" title={`Peran: ${isAdmin ? "Admin" : "Member"}`}>
+                {user.username} ({isAdmin ? "Admin" : "Member"})
+              </span>
+            )}
             <button onClick={handleLogout} className="logout-button">
               Logout
             </button>
@@ -56,11 +100,20 @@ function App() {
       )}
       <main>
         <Routes>
-          <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/login"
+            element={
+              user && getToken() ? (
+                <Navigate to={homeFor(user)} replace />
+              ) : (
+                <LoginPage />
+              )
+            }
+          />
           <Route
             path="/"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute adminOnly>
                 <ConfigPage />
               </ProtectedRoute>
             }
@@ -86,6 +139,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <ResultsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/users"
+            element={
+              <ProtectedRoute adminOnly>
+                <UserManagementPage />
               </ProtectedRoute>
             }
           />

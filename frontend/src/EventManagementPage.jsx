@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 
-const API_URL = import.meta.env.VITE_API_URL || "/api";
+import { API_URL, apiFetch, useIsAdmin } from "./api";
 
 const COLOR_OPTIONS = [
   { value: "", label: "Pilih Warna" },
@@ -54,7 +54,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
   const [config, setConfig] = useState(null);
 
   useEffect(() => {
-    fetch(`${API_URL}/config`)
+    apiFetch(`${API_URL}/config`)
       .then((res) => res.json())
       .then((data) => {
         if (data) {
@@ -105,7 +105,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     setMessage("");
     try {
       // 1. Save config to DB
-      const configRes = await fetch(`${API_URL}/config`, {
+      const configRes = await apiFetch(`${API_URL}/config`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(config),
@@ -123,7 +123,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
       const eventUrl = editingEvent
         ? `${API_URL}/events/${editingEvent.id}`
         : `${API_URL}/events`;
-      const eventRes = await fetch(eventUrl, {
+      const eventRes = await apiFetch(eventUrl, {
         method: editingEvent ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(eventPayload),
@@ -135,7 +135,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
 
       // 3. Randomize
       setMessage("Merandomisasi tim...");
-      const randRes = await fetch(`${API_URL}/randomize`, { method: "POST" });
+      const randRes = await apiFetch(`${API_URL}/randomize`, { method: "POST" });
       const randData = await randRes.json();
       if (!randRes.ok) throw new Error(randData.error || "Gagal randomisasi");
 
@@ -156,7 +156,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     setMessage("");
     try {
       // Save config
-      const configRes = await fetch(`${API_URL}/config`, {
+      const configRes = await apiFetch(`${API_URL}/config`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(config),
@@ -174,7 +174,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
       const eventUrl = editingEvent
         ? `${API_URL}/events/${editingEvent.id}`
         : `${API_URL}/events`;
-      const eventRes = await fetch(eventUrl, {
+      const eventRes = await apiFetch(eventUrl, {
         method: editingEvent ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(eventPayload),
@@ -357,6 +357,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
 
 function EventManagementPage() {
   const navigate = useNavigate();
+  const isAdmin = useIsAdmin();
   const [view, setView] = useState("list");
   const [events, setEvents] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
@@ -372,34 +373,34 @@ function EventManagementPage() {
     posisiUntukEvent: "DEF",
   });
 
-  useEffect(() => {
-    fetchEvents();
-    fetchPlayers();
-  }, [statusFilter]);
-
-  const fetchEvents = async () => {
+  const fetchEvents = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
       if (statusFilter) params.append("status", statusFilter);
-      const res = await fetch(`${API_URL}/events?${params}`);
+      const res = await apiFetch(`${API_URL}/events?${params}`);
       const data = await res.json();
       setEvents(data.events || []);
     } catch (err) {
       setMessage("Error loading events");
     }
     setLoading(false);
-  };
+  }, [statusFilter]);
 
-  const fetchPlayers = async () => {
+  const fetchPlayers = useCallback(async () => {
     try {
-      const res = await fetch(`${API_URL}/players?isActive=true`);
+      const res = await apiFetch(`${API_URL}/players?isActive=true`);
       const data = await res.json();
       setAvailablePlayers(data.data || []);
     } catch (err) {
       console.error("Failed to fetch players:", err);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchEvents();
+    fetchPlayers();
+  }, [fetchEvents, fetchPlayers]);
 
   const handleFormSaved = () => {
     setView("list");
@@ -417,7 +418,7 @@ function EventManagementPage() {
     if (!confirm("Yakin ingin menghapus event ini?")) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/events/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`${API_URL}/events/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed to delete event");
       setMessage("Event berhasil dihapus");
       fetchEvents();
@@ -431,7 +432,7 @@ function EventManagementPage() {
     setSelectedEvent(event);
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/events/${event.id}/participants`);
+      const res = await apiFetch(`${API_URL}/events/${event.id}/participants`);
       const data = await res.json();
       setParticipants(data.data || []);
       setShowParticipantsModal(true);
@@ -449,7 +450,7 @@ function EventManagementPage() {
     }
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/events/${selectedEvent.id}/participants`, {
+      const res = await apiFetch(`${API_URL}/events/${selectedEvent.id}/participants`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(participantFormData),
@@ -457,7 +458,7 @@ function EventManagementPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to add participant");
       setParticipantFormData({ playerId: "", posisiUntukEvent: "DEF" });
-      const res2 = await fetch(`${API_URL}/events/${selectedEvent.id}/participants`);
+      const res2 = await apiFetch(`${API_URL}/events/${selectedEvent.id}/participants`);
       const data2 = await res2.json();
       setParticipants(data2.data || []);
     } catch (err) {
@@ -470,12 +471,12 @@ function EventManagementPage() {
     if (!confirm("Hapus participant ini?")) return;
     setLoading(true);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${API_URL}/events/${selectedEvent.id}/participants/${participantId}`,
         { method: "DELETE" }
       );
       if (!res.ok) throw new Error("Failed to remove participant");
-      const res2 = await fetch(`${API_URL}/events/${selectedEvent.id}/participants`);
+      const res2 = await apiFetch(`${API_URL}/events/${selectedEvent.id}/participants`);
       const data = await res2.json();
       setParticipants(data.data || []);
     } catch (err) {
@@ -487,7 +488,7 @@ function EventManagementPage() {
   const handleRandomizeTeams = async (eventId) => {
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/events/${eventId}/randomize`, { method: "POST" });
+      const res = await apiFetch(`${API_URL}/events/${eventId}/randomize`, { method: "POST" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to randomize teams");
       navigate("/results", { state: { teams: data.data.teams, fromEvent: true } });
@@ -544,9 +545,9 @@ function EventManagementPage() {
       </fieldset>
 
       <div style={{ marginTop: "1rem", marginBottom: "1rem" }}>
-        <button onClick={() => { setEditingEvent(null); setView("form"); }} className="primary-action">
+        {isAdmin && <button onClick={() => { setEditingEvent(null); setView("form"); }} className="primary-action">
           + Buat Event Baru
-        </button>
+        </button>}
       </div>
 
       {message && <p style={{ color: "#646cff", fontStyle: "italic" }}>{message}</p>}
@@ -562,8 +563,9 @@ function EventManagementPage() {
             <p><strong>Peserta:</strong> {event._count?.participants || 0}</p>
             {event.notes && <p><em>{event.notes}</em></p>}
             <div className="event-actions">
-              <button onClick={() => { setEditingEvent(event); setView("form"); }}>Edit</button>
+              {isAdmin && <button onClick={() => { setEditingEvent(event); setView("form"); }}>Edit</button>}
               <button onClick={() => handleManageParticipants(event)}>Peserta</button>
+              {isAdmin && <>
               <button
                 onClick={() => handleRandomizeTeams(event.id)}
                 className="primary-action"
@@ -574,6 +576,7 @@ function EventManagementPage() {
               <button onClick={() => handleDeleteEvent(event.id)} style={{ backgroundColor: "#555" }}>
                 Hapus
               </button>
+              </>}
             </div>
           </div>
         ))}
@@ -591,7 +594,7 @@ function EventManagementPage() {
           <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "800px" }}>
             <h3>Kelola Peserta - {selectedEvent.judul}</h3>
 
-            <fieldset className="config-section" style={{ marginBottom: "1rem" }}>
+            {isAdmin && <fieldset className="config-section" style={{ marginBottom: "1rem" }}>
               <legend><h4>Tambah Peserta</h4></legend>
               <form onSubmit={handleAddParticipant}>
                 <div style={{ display: "flex", gap: "1rem", alignItems: "flex-end" }}>
@@ -630,7 +633,7 @@ function EventManagementPage() {
                   </button>
                 </div>
               </form>
-            </fieldset>
+            </fieldset>}
 
             {selectedEvent && (
               <div style={{
@@ -669,12 +672,12 @@ function EventManagementPage() {
                         Posisi: {p.posisiUntukEvent} | Pot: {p.player.skillPot}
                       </span>
                     </div>
-                    <button
+                    {isAdmin && <button
                       onClick={() => handleRemoveParticipant(p.id)}
                       style={{ backgroundColor: "#555", padding: "0.3rem 0.6rem" }}
                     >
                       Hapus
-                    </button>
+                    </button>}
                   </div>
                 ))}
               </div>

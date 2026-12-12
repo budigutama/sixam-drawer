@@ -1,0 +1,104 @@
+# Business Requirements Document (BRD) — Team Drawer (Six A.M. Fun Football)
+
+| Atribut | Nilai |
+| --- | --- |
+| Versi | 0.2 |
+| Tanggal | 2026-12-12 |
+| Sumber | `CLAUDE.md` (Tentang aplikasi, Peran pengguna, Peta fitur), kode di branch `main`; v0.2: branch `feat/auth-f1` |
+| Penyusun | dokumentator |
+
+## 1. Latar belakang
+
+Komunitas Six A.M. Fun Football rutin mengadakan fun football dan kegiatan lain. Pengelolaan member,
+pembagian tim, poin keaktifan, dan pre-order merchandise saat ini sebagian besar dilakukan manual.
+Aplikasi Team Drawer awalnya dibuat sebagai CLI Go untuk mengacak pemain ke tim secara adil, lalu
+dikembangkan menjadi aplikasi web (React + Express + PostgreSQL) dan direncanakan juga tersedia di mobile.
+
+## 2. Tujuan bisnis
+
+1. Pembagian tim yang adil dan cepat berdasarkan posisi dan skill pot.
+2. Data member, event, dan hasil event tersimpan rapi dan bisa dicari kembali.
+3. Mendorong keaktifan member lewat poin kehadiran dan leaderboard.
+4. Member bisa mendaftar event sendiri tanpa koordinasi manual.
+5. Pre-order merchandise tercatat dan mudah direkap untuk vendor.
+
+## 3. Pemangku kepentingan dan peran
+
+| Peran | Deskripsi | Kebutuhan utama |
+| --- | --- | --- |
+| Admin | Pengurus komunitas | Mengelola user, member, event, drawing tim, statistik, poin, merchandise |
+| Member | Anggota komunitas | Melihat profil dan poin, mendaftar event, melihat hasil/riwayat, memesan merchandise |
+| Pengembang | Tim teknis (manusia + agen) | Kebutuhan jelas, terlacak, dan bisa diuji |
+
+## 4. Ruang lingkup
+
+### 4.1 Masuk lingkup
+
+1. Manajemen user dan login (admin, member).
+2. Manajemen member, termasuk poin dan leaderboard.
+3. Event fun football (rutin) dan event non-football.
+4. Pengacakan tim generik tanpa event.
+5. Pre-order merchandise.
+6. Aplikasi web; aplikasi mobile menyusul.
+
+### 4.2 Tidak masuk lingkup (saat ini)
+
+1. Pembayaran online / payment gateway (status "dibayar" diisi admin secara manual).
+2. Integrasi dengan vendor merchandise (rekap diekspor/dikirim manual).
+3. Penyimpanan file foto/video dokumentasi (hanya menyimpan link).
+4. Perubahan pada CLI Go lama (`main.go`).
+
+## 5. Kebutuhan bisnis
+
+Status mengikuti Peta fitur di `CLAUDE.md`: **[ada]**, **[sebagian]**, **[rencana]**.
+
+| ID | Kebutuhan bisnis | Peta fitur | Status |
+| --- | --- | --- | --- |
+| BR-01 | Pengguna login dengan username dan password; password disimpan sebagai hash. | 1.1 | [ada] |
+| BR-02 | Hak akses per peran (admin / member) dicek di server, bukan hanya di frontend. | 1.2 | [ada] (branch `feat/auth-f1`) |
+| BR-03 | Admin dapat menambah, menonaktifkan, dan me-reset password user. | 1.3 | [ada] (branch `feat/auth-f1`) |
+| BR-04 | Admin dapat meregistrasi member: nama, no. HP, tanggal bergabung, posisi favorit, skill pot. | 2.1 | [sebagian] |
+| BR-05 | Setiap member memiliki akun user untuk login dengan tampilan member. | 2.2 | [rencana] |
+| BR-06 | Member dapat mendaftar (join) dan membatalkan pendaftaran event. | 2.3 | [rencana] |
+| BR-07 | Poin member bertambah setiap hadir di event; riwayat poin per event dapat dilihat. | 2.4 | [rencana] |
+| BR-08 | Tersedia leaderboard poin member. | 2.5 | [rencana] |
+| BR-09 | Admin membuat event fun football: tanggal, nama event, jumlah tim, formasi, nilai poin. | 3.1.1 | [sebagian] |
+| BR-10 | Kuota peserta per posisi dihitung dari formasi x jumlah tim. | 3.1.2 | [ada] |
+| BR-11 | Member mendaftar dengan memilih posisi; pendaftaran ke posisi yang penuh ditolak. | 3.1.3 | [rencana] |
+| BR-12 | Setelah kuota terpenuhi, admin melakukan drawing tim (pot pemain dan warna jersey). | 3.1.4 | [ada] |
+| BR-13 | Admin menentukan jumlah pertandingan dan jadwalnya (misalnya Tim Merah vs Tim Hitam). | 3.1.5 | [rencana] |
+| BR-14 | Admin menginput statistik saat event: skor, pencetak gol, assist, kartu kuning, kartu merah, MOTM. | 3.1.6 | [rencana] |
+| BR-15 | Link dokumentasi (foto/video) event dapat disimpan, untuk event football dan non-football. | 3.1.7, 3.2.3 | [rencana] |
+| BR-16 | Riwayat event dapat dicari dan dilihat: peserta, tim, jadwal, skor, statistik. | 3.1.8 | [sebagian] |
+| BR-17 | Admin membuat event non-football: tanggal, nama, jenis kegiatan, nilai poin, kuota (opsional); member dapat mendaftar. | 3.2.1, 3.2.2 | [rencana] |
+| BR-18 | Setelah event selesai, admin menandai kehadiran dan poin diberikan otomatis. | 3.3 | [rencana] |
+| BR-19 | Pengacakan tim secara adil berdasarkan posisi dan skill pot tanpa harus membuat event. | 4 | [ada] |
+| BR-20 | Admin membuat katalog merchandise: nama, foto, harga, pilihan ukuran, batas waktu pre-order. | 5.1 | [rencana] |
+| BR-21 | Member memesan merchandise beserta ukuran dan jumlah. | 5.2 | [rencana] |
+| BR-22 | Status pesanan: dipesan, dibayar, diproduksi, siap diambil, selesai. | 5.3 | [rencana] |
+| BR-23 | Rekap pesanan per barang dan per ukuran untuk dikirim ke vendor. | 5.4 | [rencana] |
+
+## 6. Asumsi
+
+1. Satu komunitas (single-tenant); belum ada kebutuhan multi-komunitas.
+2. Posisi pemain terbatas pada GK, DEF, MID, FW; setiap tim selalu 1 GK.
+3. Skill pot bernilai 1 sampai 5 (1 = pot teratas, sesuai urutan pengacakan).
+4. Pengguna mengakses lewat browser; mobile direncanakan memakai API yang sama.
+5. Admin bertanggung jawab atas kebenaran data kehadiran dan status pembayaran.
+
+## 7. Batasan
+
+1. Hosting: Vercel / Render dengan database PostgreSQL (Neon). Konfigurasi deploy tidak diubah tanpa izin.
+2. Data pribadi member (nama, no. HP) wajib dilindungi; contoh dan tes memakai data dummy.
+3. Rahasia (password, API key, connection string) hanya di environment, tidak di kode.
+4. Endpoint API dilindungi autentikasi JWT dan cek peran di server (F1, branch `feat/auth-f1`, belum di-merge ke `main`).
+   Member hanya membaca; semua perubahan data oleh admin (lihat `keputusan/2026-12-12-hak-akses-member.md`).
+   Sisa risiko: rate limit login, CORS, dan pencabutan token (lihat FSD, bagian Risiko).
+5. Istilah peran "member" disimpan di DB sebagai `user` (lihat `keputusan/2026-12-12-pemetaan-peran.md`).
+
+## 8. Riwayat perubahan
+
+| Tanggal | Versi | Perubahan | Oleh |
+| --- | --- | --- | --- |
+| 2026-12-12 | 0.1 | Dokumen awal, diturunkan dari CLAUDE.md dan kode di `main` | dokumentator |
+| 2026-12-12 | 0.2 | F1 selesai di branch `feat/auth-f1`: BR-02 dan BR-03 menjadi [ada]; batasan no. 4 diperbarui, no. 5 ditambah (pemetaan peran) | dokumentator |

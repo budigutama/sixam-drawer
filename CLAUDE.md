@@ -1,0 +1,110 @@
+# Team Drawer (Six A.M. Fun Football)
+
+## Tentang aplikasi
+
+Aplikasi web (dan nantinya mobile) untuk komunitas, terutama komunitas sepak bola. Fungsinya mengelola
+member, event komunitas, poin keaktifan member, dan pre-order merchandise. Fitur yang sudah berjalan
+saat ini adalah pengacakan pemain ke tim secara adil berdasarkan posisi dan skill pot.
+
+## Peran pengguna
+
+- **Admin**: mengelola user, member, event, statistik pertandingan, poin, dan merchandise.
+- **Member**: anggota komunitas yang login ke web/mobile dengan tampilan member. Bisa melihat profil
+  dan poinnya, mendaftar event, melihat hasil dan riwayat event, dan memesan merchandise.
+
+## Peta fitur
+
+Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[rencana]** belum dibuat.
+
+1. **Manajemen user dan login** [sebagian]
+   1. Login dengan username dan password; password disimpan sebagai hash. [ada]
+   2. Hak akses per peran (admin / member) yang dicek di server, bukan hanya di frontend. [ada: JWT di header Authorization, `middleware/auth.js`]
+   3. Admin dapat menambah, menonaktifkan, dan me-reset password user. [ada: halaman Kelola User, `/api/users`]
+   4. Logout dan reset password mencabut sesi di server. [rencana: token lama tetap berlaku sampai kedaluwarsa (7 hari); butuh `tokenVersion` + migrasi]
+   5. Rate limit percobaan login. [rencana]
+2. **Manajemen member** [sebagian]
+   1. Registrasi member: nama, no. HP, tanggal bergabung, posisi favorit, skill pot. [sebagian: data pemain sudah ada, belum terhubung ke akun login]
+   2. Setiap member memiliki akun user untuk login dengan tampilan member. [rencana]
+   3. Member dapat mendaftar (join) dan membatalkan pendaftaran event. [rencana]
+   4. Poin member bertambah setiap kali hadir di event; riwayat poin per event dapat dilihat. [rencana]
+   5. Leaderboard poin member. [rencana]
+3. **Event komunitas** [sebagian]
+   Setiap event memiliki nilai poin bagi member yang menjadi peserta. Ada dua jenis event:
+   1. **Event fun football (rutin)**
+      1. Data event: tanggal, nama event, jumlah tim, formasi tim, nilai poin. [sebagian: poin belum ada]
+      2. Kuota peserta per posisi dihitung dari formasi x jumlah tim. [ada: validasi formasi]
+      3. Member mendaftar dengan memilih posisi yang diinginkan; pendaftaran posisi yang sudah penuh ditolak. [rencana]
+      4. Setelah kuota terpenuhi, admin melakukan drawing tim: menentukan pot pemain dan warna jersey. [ada]
+      5. Menentukan jumlah pertandingan dan jadwalnya (misalnya Tim Merah vs Tim Hitam). [rencana]
+      6. Input statistik saat event berlangsung: skor, pencetak gol, assist, kartu kuning, kartu merah, dan MOTM. [rencana]
+      7. Menyimpan link dokumentasi event (foto/video). [rencana]
+      8. Riwayat event dapat dicari dan dilihat kembali: peserta, tim, jadwal, skor, dan statistik. [sebagian: event dan hasil drawing tersimpan]
+   2. **Event non-football** (misalnya touring motor atau jalan-jalan)
+      1. Data event: tanggal, nama event, jenis kegiatan, nilai poin, dan kuota peserta (opsional). [rencana]
+      2. Member dapat mendaftar. [rencana]
+      3. Menyimpan link dokumentasi event. [rencana]
+   3. Setelah event selesai, admin menandai kehadiran peserta, lalu poin diberikan otomatis. [rencana]
+4. **Pengacakan tim generik** [ada]
+   Mengacak pemain ke tim secara adil berdasarkan posisi dan skill pot, tanpa harus membuat event.
+5. **Pre-order merchandise** [rencana]
+   1. Admin membuat katalog merchandise: nama, foto, harga, pilihan ukuran, dan batas waktu pre-order.
+   2. Member memesan barang beserta ukuran dan jumlahnya.
+   3. Status pesanan: dipesan, dibayar, diproduksi, siap diambil, selesai.
+   4. Rekap pesanan per barang dan per ukuran untuk dikirim ke vendor.
+
+## Struktur
+
+- `backend/`: API Express 5 + Prisma (PostgreSQL/Neon). Entry `server.js`; logika di `services/`.
+  Juga melayani hasil build frontend dari `backend/public/`.
+- `frontend/`: React 18 + Vite + react-router. Halaman di `src/*Page.jsx`.
+- `main.go`, `go.mod`: versi CLI lama (Go). Jangan diubah kecuali diminta.
+- Deploy: `vercel.json` (root) dan `render.yaml`. Jangan diubah tanpa izin.
+
+## Perintah
+
+| Tujuan | Perintah |
+| --- | --- |
+| Tes backend | `cd backend && npm test` (Vitest) |
+| Jalankan backend | `cd backend && npm run dev` (port 3001, butuh `backend/.env`) |
+| Lint frontend | `cd frontend && npm run lint` |
+| Build frontend | `cd frontend && npm run build` lalu salin `frontend/dist/*` ke `backend/public/` |
+| Dev frontend | `cd frontend && npm run dev` (port 5173) |
+
+Install dependency backend dengan `npm install --ignore-scripts` lalu `npx prisma generate`:
+`postinstall` menjalankan `prisma migrate deploy` ke database di `DATABASE_URL`.
+
+## Aturan kerja
+
+- Kerjakan satu tugas kecil per kali. Untuk fitur baru: buat rencana dulu, tunggu disetujui.
+- Setiap perubahan logika di `backend/services/` wajib disertai tes di `backend/tests/`.
+- Sebelum bilang selesai: `npm test` di backend dan `npm run lint` + `npm run build` di frontend harus lulus.
+- Bahasa UI dan nama field domain pakai Bahasa Indonesia (`nama`, `judul`, `tglEvent`, `jumlahTim`), ikuti yang sudah ada.
+- Perubahan skema Prisma: buat migrasi baru (`npx prisma migrate dev --name ...`) di database dev, jangan edit migrasi lama.
+- Dokumentasi: setiap kali perencana, web-dev, api-dev, penguji, atau reviewer selesai, panggil agen
+  `dokumentator` dengan ringkasan hasil kerjanya (rencana, file berubah, hasil tes, status). Begitu juga
+  saat ada keputusan atau perubahan kebutuhan bisnis. BRD, FSD, rencana, dan log progres ada di `docs/`.
+
+## Pagar pengaman (wajib, tanpa pengecualian)
+
+1. Jangan pernah terhubung ke database produksi. Hanya pakai `DATABASE_URL` dev/lokal.
+   Jangan jalankan `prisma migrate deploy`, `prisma db push` atau `prisma migrate reset` kecuali diminta eksplisit.
+2. Password, API key dan connection string tidak boleh ada di kode atau di `config.json`.
+   Pakai env (`backend/.env`, contoh di `backend/.env.example`). Jangan baca atau tampilkan isi `.env`.
+3. Pakai data dummy di tes dan contoh, bukan nama atau nomor HP pemain asli.
+4. Dilarang: `rm -rf`, `git push --force`, `git reset --hard`, menghapus branch, mengubah riwayat git.
+5. Agen tidak boleh merge PR atau push ke `main`. Buat branch dan PR; manusia yang review dan merge.
+
+## Catatan yang diketahui
+
+- Auth: JWT (HS256, 7 hari) dari `JWT_SECRET`; `requireAuth` membaca ulang role dan `isActive` dari DB.
+  Role di DB: `admin` dan `user` (= member, lihat `services/roles.js`).
+- Level akses (rincian per endpoint: `docs/keputusan/2026-12-12-hak-akses-member.md`):
+  - Publik tanpa token: `POST /api/login`, `GET /api/config/formations`, `/api/config/colors`, `/api/config/positions`, file statis.
+  - Member: hanya GET event, peserta, tim, pemain (tanpa `noHp`), `players-stats`, dan `/api/me`.
+  - Admin: semua perubahan data, pengacakan, `/api/config`, dan `/api/users`.
+- Setiap route baru wajib diberi middleware akses dan ditambahkan ke tabel `ROUTES` di `backend/tests/accessControl.test.js`.
+- `noHp` pemain tidak boleh dikirim ke non-admin (`services/playerPrivacy.js`).
+- Frontend memanggil API hanya lewat `frontend/src/api.js`, bukan `fetch` langsung.
+- Pelajaran dari kesalahan yang berulang ditambahkan di bawah ini.
+
+## Pelajaran

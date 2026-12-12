@@ -4,6 +4,39 @@
  */
 
 const prisma = require('./database');
+const { validationError, notFoundError } = require('./errors');
+
+/**
+ * Normalizes noHp for writes: '' / whitespace / null -> null, otherwise trimmed.
+ */
+function normalizeNoHp(noHp) {
+  if (noHp === null) return null;
+  return noHp.trim() || null;
+}
+
+/**
+ * Builds the Prisma `data` for a partial player update. A field that is
+ * missing from the body (undefined) is left out so the stored value is kept.
+ * Only noHp can be cleared, by sending '' or null.
+ */
+function buildPlayerUpdateData(data) {
+  const update = {};
+  if (data.nama !== undefined) update.nama = data.nama.trim();
+  if (data.noHp !== undefined) update.noHp = normalizeNoHp(data.noHp);
+  if (data.tglBergabung) update.tglBergabung = new Date(data.tglBergabung);
+  if (data.posisiDefault !== undefined) update.posisiDefault = data.posisiDefault;
+  if (data.skillPot !== undefined) update.skillPot = data.skillPot;
+  if (data.isActive !== undefined) update.isActive = data.isActive;
+  return update;
+}
+
+function parsePlayerId(id) {
+  const n = parseInt(id, 10);
+  if (Number.isNaN(n)) {
+    throw notFoundError('Player not found');
+  }
+  return n;
+}
 
 class PlayerService {
   /**
@@ -49,11 +82,11 @@ class PlayerService {
    */
   async getPlayerById(id) {
     const player = await prisma.player.findUnique({
-      where: { id: parseInt(id, 10) }
+      where: { id: parsePlayerId(id) }
     });
 
     if (!player) {
-      throw new Error('Player not found');
+      throw notFoundError('Player not found');
     }
 
     return player;
@@ -63,13 +96,17 @@ class PlayerService {
    * Create new player
    */
   async createPlayer(data) {
+    data = data || {};
+    if (data.nama === undefined) {
+      throw validationError('Nama is required');
+    }
     // Validate data
     this.validatePlayerData(data);
 
     const player = await prisma.player.create({
       data: {
         nama: data.nama.trim(),
-        noHp: data.noHp?.trim() || null,
+        noHp: data.noHp === undefined ? null : normalizeNoHp(data.noHp),
         tglBergabung: new Date(data.tglBergabung),
         posisiDefault: data.posisiDefault,
         skillPot: data.skillPot || 1,
@@ -84,6 +121,7 @@ class PlayerService {
    * Update player
    */
   async updatePlayer(id, data) {
+    data = data || {};
     // Check if player exists
     await this.getPlayerById(id);
 
@@ -91,15 +129,8 @@ class PlayerService {
     this.validatePlayerData(data);
 
     const player = await prisma.player.update({
-      where: { id: parseInt(id, 10) },
-      data: {
-        nama: data.nama?.trim(),
-        noHp: data.noHp?.trim() || null,
-        tglBergabung: data.tglBergabung ? new Date(data.tglBergabung) : undefined,
-        posisiDefault: data.posisiDefault,
-        skillPot: data.skillPot,
-        isActive: data.isActive
-      }
+      where: { id: parsePlayerId(id) },
+      data: buildPlayerUpdateData(data)
     });
 
     return player;
@@ -114,7 +145,7 @@ class PlayerService {
 
     // Soft delete by setting isActive to false
     const player = await prisma.player.update({
-      where: { id: parseInt(id, 10) },
+      where: { id: parsePlayerId(id) },
       data: { isActive: false }
     });
 
@@ -127,7 +158,7 @@ class PlayerService {
   validatePlayerData(data) {
     const errors = [];
 
-    if (data.nama !== undefined && (!data.nama || data.nama.trim().length === 0)) {
+    if (data.nama !== undefined && (typeof data.nama !== 'string' || data.nama.trim().length === 0)) {
       errors.push('Nama is required');
     }
 
@@ -139,12 +170,14 @@ class PlayerService {
       errors.push('Skill pot must be between 1 and 5');
     }
 
-    if (data.noHp && data.noHp.trim() && !/^(08|\+62)\d{8,12}$/.test(data.noHp.trim())) {
+    if (data.noHp !== undefined && data.noHp !== null && typeof data.noHp !== 'string') {
+      errors.push('Invalid phone number format. Must start with 08 or +62');
+    } else if (data.noHp && data.noHp.trim() && !/^(08|\+62)\d{8,12}$/.test(data.noHp.trim())) {
       errors.push('Invalid phone number format. Must start with 08 or +62');
     }
 
     if (errors.length > 0) {
-      throw new Error(errors.join(', '));
+      throw validationError(errors.join(', '));
     }
   }
 
@@ -176,4 +209,7 @@ class PlayerService {
   }
 }
 
-module.exports = new PlayerService();
+const playerService = new PlayerService();
+playerService.buildPlayerUpdateData = buildPlayerUpdateData;
+
+module.exports = playerService;
