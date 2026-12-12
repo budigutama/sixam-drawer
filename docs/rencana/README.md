@@ -8,7 +8,7 @@ Satu file per rencana fitur dari perencana. Rencana harus disetujui manusia sebe
 | --- | --- | --- | --- | --- |
 | 2026-12-12 | [2026-12-12-autentikasi-server.md](2026-12-12-autentikasi-server.md) | F1: auth server-side, peran, kelola user | disetujui (2026-12-12) | T1-T6 selesai; PR dan deploy menunggu pemilik. Update 2026-12-12: di-merge ke `main` lewat PR #1 dan #2 (`54f164f`); checklist deploy: belum diketahui |
 | 2026-12-12 | [2026-12-12-akun-member.md](2026-12-12-akun-member.md) | F2: akun member (`Player` <-> `User`), profil, wajib ganti password, `tokenVersion` | disetujui (2026-12-12) | T1-T7 belum dimulai; migrasi wajib diuji pemilik sebelum merge. Update 2026-12-12: T1-T7 selesai; di-merge ke `main` lewat PR #4 (`08d24ec`, dari `a99a4d3`, tanpa perbaikan `e27b566`) |
-| 2026-12-12 | [2026-12-12-pendaftaran-event.md](2026-12-12-pendaftaran-event.md) | F3: pendaftaran event oleh member, kuota, event non-football, nilai poin (disimpan) | disetujui (2026-12-12) | T1-T8 belum dimulai; branch `feat/event-f3`; migrasi `20261213090000_event_registration` wajib diuji pemilik sebelum merge |
+| 2026-12-12 | [2026-12-12-pendaftaran-event.md](2026-12-12-pendaftaran-event.md) | F3: pendaftaran event oleh member, kuota, event non-football, nilai poin (disimpan) | disetujui (2026-12-12) | T1-T8 belum dimulai; branch `feat/event-f3`; migrasi `20261213090000_event_registration` wajib diuji pemilik sebelum merge. Update 2026-12-13: T1-T8 selesai (`5d86634`, `a0814d2`, `5d463c2`, `58a4b5f`, `a163ffd`, `01f49fc`; 1018 tes lulus); menunggu checklist deploy F3, jawaban pertanyaan (a)-(d), dan PR ke `main` |
 
 ## Nama file
 

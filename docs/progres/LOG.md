@@ -2,6 +2,107 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-13 — dokumentator — Dokumentasi hasil F3 (pendaftaran event)
+- Rencana: rencana/2026-12-12-pendaftaran-event.md (tugas T8)
+- Yang dikerjakan:
+  1. Checklist rencana F3: T1-T7 dicentang dengan commit, T8 selesai, checklist deploy F3 dan pertanyaan terbuka untuk pemilik (a)-(d) ditambahkan.
+  2. FSD v0.6: FR-20, FR-22, FR-23, FR-24, FR-40, FR-41 menjadi [ada] (branch `feat/event-f3`), FR-50 [sebagian]; endpoint F3 lengkap, model `Event` / `EventParticipant` baru, aturan validasi dan pendaftaran, halaman frontend; catatan 3.7 diperbarui.
+  3. BRD v0.4: BR-06, BR-09, BR-11, BR-17 [ada] di branch `feat/event-f3` (BR-09: nilai poin disimpan; pemberian poin tetap BR-07/BR-18, F4), selaras CLAUDE.md Peta fitur 3.1.1.
+  4. `docs/README.md`: status modul, risiko (no. 8 teratasi, migrasi F3, `directUrl`, zona waktu), rencana aktif; `rencana/README.md` diperbarui.
+- Verifikasi fakta: kode di `feat/event-f3` s.d. `01f49fc`; `npx vitest run` di backend: 16 file / 1018 tes lulus (dijalankan dokumentator 2026-12-13, hanya baca). `backend/public/index.html` merujuk `index-B5fNE4W3.js` dan `index-Cv-PITW6.css`, keduanya ada.
+- Perbedaan dokumen/CLAUDE.md vs kode (tidak diubah dokumentator, dilaporkan ke koordinator):
+  1. CLAUDE.md "Pendaftaran event ... sebelum tim diacak/disimpan": kode (`cekPendaftaranTerbuka`) hanya menutup pendaftaran bila hasil drawing TERSIMPAN (`TeamAssignment` ada); mengacak tanpa menyimpan tidak menutup pendaftaran.
+  2. CLAUDE.md "Event `draft` tidak terlihat oleh member": benar untuk GET (404), tetapi `POST/DELETE /api/events/:id/registration` pada event draft membalas 409 `"Registration for this event is not open."` (lihat pertanyaan terbuka (c) di rencana F3).
+  3. `schema.prisma` hanya punya `url = env("DATABASE_URL")`, tanpa `directUrl`; apakah `DATABASE_URL` deploy memakai host pooler Neon: belum diketahui.
+- File berubah: `docs/progres/LOG.md`, `docs/rencana/2026-12-12-pendaftaran-event.md`, `docs/rencana/README.md`, `docs/FSD.md`, `docs/BRD.md`, `docs/README.md`
+- Tes / lint / build: backend 1018 tes lulus (verifikasi); lint/build frontend tidak dijalankan dokumentator
+- Status: selesai
+- Tindak lanjut: pemilik menjalankan checklist deploy F3 dan menjawab pertanyaan terbuka (a)-(d); koordinator mempertimbangkan koreksi CLAUDE.md poin 1-2 di atas.
+
+### 2026-12-13 — web-dev — Perbaikan review F3 di frontend (`01f49fc`)
+- Rencana: rencana/2026-12-12-pendaftaran-event.md (tugas T5/T6, perbaikan pasca-review T7)
+- Yang dikerjakan:
+  1. `saveEvent`: event (`POST`/`PUT /api/events`) disimpan dulu, config tim (`POST /api/config`, hanya football) sesudahnya; bila config gagal muncul pesan "Event tersimpan, tetapi konfigurasi tim gagal disimpan."
+  2. Validasi klien selaras server: `nilaiPoin` 0..100000, `kuota` 1..10000, `batasDaftar` <= `tglEvent` (atribut `max` di input).
+  3. `api.js`: terjemahan 503 ("Server sedang sibuk, silakan coba lagi."), pesan `batasDaftar`, dan pola batas angka `nilaiPoin` / `kuota`.
+  4. CLAUDE.md diperbarui koordinator untuk F3 (Peta fitur 2.3, 3.1.1-3.1.3, 3.2.1-3.2.2 dan catatan pendaftaran event) di commit yang sama.
+- File berubah: `frontend/src/EventManagementPage.jsx`, `frontend/src/api.js`, `CLAUDE.md`
+- Tes / lint / build: lint/build belum diketahui (tidak tercatat di ringkasan). Bundel `backend/public` tidak berubah di commit ini, tetapi bundel dari `a163ffd` (`index-B5fNE4W3.js`) sudah memuat teks baru `01f49fc` (dicek dokumentator dengan grep)
+- Status: selesai
+- Tindak lanjut: pertanyaan terbuka (d) di rencana F3 (POST event berhasil tetapi `/config` gagal -> form tetap mode "buat", simpan ulang membuat event kedua).
+
+### 2026-12-13 — api-dev — Perbaikan temuan review F3 (`a163ffd`)
+- Rencana: rencana/2026-12-12-pendaftaran-event.md (tugas T2/T3, perbaikan pasca-review T7)
+- Yang dikerjakan:
+  1. `updateEvent` hanya menolak (409) bila kapasitas TURUN di bawah jumlah peserta (`assertPenguranganKuota`); event lama yang sudah over-kuota tetap bisa diedit (judul, status, notes).
+  2. `TX_OPTIONS` (`maxWait` 5 s, `timeout` 10 s) untuk semua transaksi interaktif; P2028 -> 503 `"Server is busy, please try again."` (`errors.js`).
+  3. `saveTeamAssignments` dalam transaksi dengan lock baris event yang sama (`lockEvent`).
+  4. Batas nilai: `nilaiPoin` 0..100000, `kuota` 1..10000; tanggal ketat (harus string berawalan `YYYY-MM-DD` atau `Date`; angka ditolak); `batasDaftar` <= `tglEvent` (pada update hanya dicek bila salah satu tanggal berubah).
+  5. Event `draft` disembunyikan dari non-admin (404 di `GET /api/events/:id`, `/participants`, `/teams`, `/quota`; tidak muncul di `GET /api/events`); `limit` maksimal 100.
+  6. Duplikat peserta oleh admin -> 409 `"Player is already a participant in this event"` (sebelumnya 400).
+- File berubah: `backend/server.js`, `backend/services/errors.js`, `backend/services/eventService.js`, `backend/services/randomizerService.js`, `backend/services/registrationService.js`, `backend/tests/accessControl.test.js`, `backend/tests/errors.test.js`, `backend/tests/eventServiceF3.test.js`, `backend/tests/registrationService.test.js`, `backend/public/*` (bundel `index-B5fNE4W3.js`)
+- Tes / lint / build: lulus (1018 tes; diverifikasi ulang dokumentator 2026-12-13: 16 file / 1018 tes)
+- Status: selesai
+- Tindak lanjut: pertanyaan terbuka (b) dan (c) di rencana F3.
+
+### 2026-12-13 — agen utama — Merge `origin/main` ke `feat/event-f3` (`58a4b5f`)
+- Rencana: rencana/2026-12-12-pendaftaran-event.md (sinkronisasi branch, temuan HARUS reviewer)
+- Yang dikerjakan / fakta:
+  1. `origin/main` (`94c705d`) di-merge ke `feat/event-f3`. `main` sudah berisi F1, F2 (PR #4 `08d24ec`, PR #5 `94c705d`) dan perbaikan bundel (PR #6 `217df5d`, termasuk `e27b566`).
+  2. Konflik `docs/progres/LOG.md` diselesaikan dengan menyimpan kedua sisi.
+  3. Risiko no. 8 di `docs/README.md` (CSS hilang / bundel tanpa UI F2 di `main`) kini teratasi di `main`.
+- File berubah: `docs/progres/LOG.md` (hasil merge)
+- Tes / lint / build: belum diketahui
+- Status: selesai
+- Tindak lanjut: tidak ada.
+
+### 2026-12-13 — reviewer — Review F3 (T7)
+- Rencana: rencana/2026-12-12-pendaftaran-event.md (tugas T7)
+- Temuan HARUS:
+  1. `updateEvent` selalu mengecek kuota, sehingga event lama yang sudah over-kuota tidak bisa diedit sama sekali. -> diperbaiki `a163ffd`.
+  2. `directUrl` / pooler Neon untuk `prisma migrate deploy`: `SELECT ... FOR UPDATE` dan migrasi butuh koneksi direct; perlu dicek pemilik (masuk checklist deploy F3).
+  3. Merge `origin/main` ke branch. -> `58a4b5f`.
+  4. CLAUDE.md belum memuat F3. -> diperbarui koordinator di `01f49fc`.
+- Saran: timeout transaksi dan P2028; `saveTeamAssignments` tanpa lock; batas nilai dan validasi tanggal; event `draft` terlihat member; duplikat peserta admin 400 vs 409; urutan simpan config sebelum event. -> semua ditangani di `a163ffd` dan `01f49fc`.
+- File berubah: tidak ada (review)
+- Tes / lint / build: belum diketahui
+- Status: selesai
+- Tindak lanjut: no. 2 menunggu pemilik.
+
+### 2026-12-13 — web-dev — UI F3: form event dan pendaftaran member (`5d463c2`)
+- Rencana: rencana/2026-12-12-pendaftaran-event.md (tugas T5, T6)
+- Yang dikerjakan:
+  1. Form event (di dalam redesign form milik pemilik): jenis (dikunci bila sudah ada peserta), jenis kegiatan, nilai poin, kuota, status, batas daftar.
+  2. Dropdown formasi dari `GET /api/config/formations` (bentuk `{ value, label }`), tidak lagi `"4-4-2"` tetap.
+  3. Filter daftar event per status dan jenis; tombol buka (draft/closed -> open) dan tutup (open -> closed) pendaftaran.
+  4. Kelola peserta dengan ringkasan kuota per posisi; panel pendaftaran member (pilih posisi, sisa kuota, daftar/batal); tombol "Batalkan" di Profil Saya selama pendaftaran terbuka.
+  5. Tanggal kini dikirim sebagai ISO dari input `datetime-local` (waktu lokal browser) dan ditampilkan dalam waktu lokal.
+- File berubah: `frontend/src/EventManagementPage.jsx`, `frontend/src/ProfilePage.jsx`, `frontend/src/api.js`, `frontend/src/App.css`, `backend/public/*` (bundel `index-B0Eheq4v.js`, `index-Cv-PITW6.css`)
+- Tes / lint / build: belum diketahui (tidak tercatat di ringkasan)
+- Status: selesai
+- Tindak lanjut: pertanyaan terbuka (a) zona waktu event lama di rencana F3.
+
+### 2026-12-13 — penguji — Tes akses dan IDOR route pendaftaran (`a0814d2`)
+- Rencana: rencana/2026-12-12-pendaftaran-event.md (tugas T4)
+- Yang dikerjakan: `ROUTES` untuk `GET /api/events/:id/quota` dan `POST/DELETE /api/events/:id/registration`; IDOR / spoofing `playerId` di body (diabaikan); privasi `/quota` (hanya jumlah, tanpa data peserta lain); admin yang punya `playerId` mendaftar diri sendiri; jendela pendaftaran (status, batas daftar).
+- File berubah: `backend/tests/accessControl.test.js`
+- Tes / lint / build: lulus (936 tes)
+- Status: selesai
+- Tindak lanjut: batasan: penguncian `SELECT ... FOR UPDATE` hanya teruji dengan mock; uji dua pendaftaran bersamaan di Neon dev masuk checklist deploy F3.
+
+### 2026-12-13 — api-dev — Backend F3: skema, migrasi, pendaftaran dan kuota (`5d86634`, commit 2026-12-12 23:58 +0700)
+- Rencana: rencana/2026-12-12-pendaftaran-event.md (tugas T1, T2, T3)
+- Yang dikerjakan:
+  1. Skema + migrasi aditif `20261213090000_event_registration`: `Event.jenis`, `jenisKegiatan`, `nilaiPoin`, `kuota`, `batasDaftar`; kolom football menjadi nullable; `EventParticipant.didaftarkanOleh`, `posisiUntukEvent` nullable; index `events_jenis_idx`.
+  2. Status `draft` / `open` / `closed` / `completed`; validasi per jenis.
+  3. `registrationService`: `hitungKuota` (per posisi untuk football, per event untuk non-football); daftar/batal dan tambah/pindah peserta oleh admin dalam transaksi dengan `SELECT ... FOR UPDATE` pada baris event; P2002 -> 409.
+  4. Cek peserta milik `eventId` di path (PUT/DELETE peserta); event non-football tidak bisa diacak (400).
+  5. Profil member: riwayat event ditambah `jenis` dan `pendaftaranTerbuka`.
+- File berubah: `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261213090000_event_registration/migration.sql`, `backend/server.js`, `backend/services/eventService.js`, `backend/services/formationService.js`, `backend/services/memberService.js`, `backend/services/randomizerService.js`, `backend/services/registrationService.js` (baru), `backend/tests/accessControl.test.js`, `backend/tests/eventServiceF3.test.js` (baru), `backend/tests/memberService.test.js`, `backend/tests/registrationService.test.js` (baru)
+- Tes / lint / build: lulus (840 tes)
+- Status: selesai
+- Tindak lanjut: migrasi wajib diuji pemilik di Neon dev dan branch dari snapshot produksi.
+
 ### 2026-12-12 — dokumentator — Rencana dan keputusan F3; perbedaan status `main`
 - Rencana: rencana/2026-12-12-pendaftaran-event.md (pencatatan rencana; T8 belum dimulai)
 - Yang dikerjakan:
