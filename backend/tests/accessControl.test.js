@@ -29,6 +29,11 @@ const USERS = [
   { id: 2, username: "member_dummy", role: "user", isActive: true, passwordHash: DUMMY_HASH, ...F2_DEFAULTS },
   { id: 3, username: "nonaktif_dummy", role: "user", isActive: false, passwordHash: DUMMY_HASH, ...F2_DEFAULTS },
   { id: 4, username: "admin_nonaktif", role: "admin", isActive: false, passwordHash: DUMMY_HASH, ...F2_DEFAULTS },
+  // F2 (T3) dummy users
+  { id: 5, username: "member_wajibganti", role: "user", isActive: true, passwordHash: DUMMY_HASH, ...F2_DEFAULTS, mustChangePassword: true },
+  { id: 6, username: "admin_wajibganti", role: "admin", isActive: true, passwordHash: DUMMY_HASH, ...F2_DEFAULTS, mustChangePassword: true },
+  { id: 7, username: "member_terhubung", role: "user", isActive: true, passwordHash: DUMMY_HASH, ...F2_DEFAULTS, playerId: 1 },
+  { id: 8, username: "member_tv3", role: "user", isActive: true, passwordHash: DUMMY_HASH, ...F2_DEFAULTS, tokenVersion: 3 },
 ];
 const sessionUser = (u) => ({
   id: u.id,
@@ -57,9 +62,11 @@ const EVENT = {
 // overridden with dummy data. Nothing touches a network or a file DB.
 // ---------------------------------------------------------------------------
 function findUser(where = {}) {
-  const u = USERS.find((x) =>
-    where.id !== undefined ? x.id === where.id : x.username === where.username,
-  );
+  const u = USERS.find((x) => {
+    if (where.id !== undefined) return x.id === where.id;
+    if (where.playerId !== undefined) return x.playerId === where.playerId;
+    return x.username === where.username;
+  });
   return u ? { ...u } : null;
 }
 
@@ -177,6 +184,10 @@ const TOKENS = {
   expired: () => tokenFor(USERS[0], TEST_SECRET, { expiresIn: -10 }),
   garbage: () => "not.a.jwt",
   unknownUser: () => tokenFor({ id: 999, username: "hantu", role: "admin" }),
+  // F2
+  mustChangeMember: () => tokenFor(USERS[4]),
+  mustChangeAdmin: () => tokenFor(USERS[5]),
+  linkedMember: () => tokenFor(USERS[6]),
 };
 
 // ---------------------------------------------------------------------------
@@ -191,6 +202,9 @@ const ROUTES = [
 
   // member read
   { method: "get", path: "/api/me", access: "member" },
+  { method: "get", path: "/api/me/profile", access: "member" },
+  { method: "post", path: "/api/me/password", access: "member", body: { currentPassword: DUMMY_PASSWORD, newPassword: "password-dummy-baru-1" } },
+  { method: "post", path: "/api/logout", access: "member" },
   { method: "get", path: "/api/players", access: "member" },
   { method: "get", path: "/api/players/1", access: "member" },
   { method: "get", path: "/api/players-stats", access: "member" },
@@ -206,6 +220,7 @@ const ROUTES = [
   { method: "post", path: "/api/players", access: "admin", body: { nama: "Pemain 3", posisiDefault: "MID", skillPot: 1 } },
   { method: "put", path: "/api/players/1", access: "admin", body: { nama: "Pemain 1" } },
   { method: "delete", path: "/api/players/1", access: "admin" },
+  { method: "post", path: "/api/players/2/account", access: "admin", body: { username: "akun_dummy", password: "password-dummy-3" } },
   { method: "post", path: "/api/events", access: "admin", body: { judul: "Event Dummy" } },
   { method: "put", path: "/api/events/1", access: "admin", body: { judul: "Event Dummy" } },
   { method: "delete", path: "/api/events/1", access: "admin" },
@@ -490,5 +505,242 @@ describe("PUT /api/players/:id partial update", () => {
       .set("Authorization", `Bearer ${TOKENS.admin()}`)
       .send({ noHp: "" });
     expect(fakePrisma.player.update.mock.calls[0][0].data).toEqual({ noHp: null });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// F2 (T3): mustChangePassword, token revocation (tv), privacy, account links
+// ---------------------------------------------------------------------------
+const MCP_ALLOWED = new Set(["GET /api/me", "POST /api/me/password", "POST /api/logout"]);
+
+describe("mustChangePassword = true", () => {
+  const who = ["mustChangeMember", "mustChangeAdmin"];
+  const blocked = protectedRoutes.filter((r) => !MCP_ALLOWED.has(label(r)));
+  const allowed = protectedRoutes.filter((r) => MCP_ALLOWED.has(label(r)));
+
+  it("ROUTES contains all three allowed routes", () => {
+    expect(allowed.map(label).sort()).toEqual([...MCP_ALLOWED].sort());
+  });
+
+  it.each(blocked.flatMap((r) => who.map((t) => [label(r), t, r])))(
+    "%s as %s -> 403 MUST_CHANGE_PASSWORD",
+    async (_l, t, r) => {
+      const res = await call(r, TOKENS[t]());
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe("MUST_CHANGE_PASSWORD");
+    },
+  );
+
+  it.each(allowed.flatMap((r) => who.map((t) => [label(r), t, r])))(
+    "%s as %s -> allowed (not 401/403)",
+    async (_l, t, r) => {
+      const res = await call(r, TOKENS[t]());
+      expect(res.status).not.toBe(401);
+      expect(res.status).not.toBe(403);
+    },
+  );
+
+  it("GET /api/me reports mustChangePassword=true", async () => {
+    const res = await request(app).get("/api/me").set("Authorization", `Bearer ${TOKENS.mustChangeMember()}`);
+    expect(res.status).toBe(200);
+    expect(res.body.user.mustChangePassword).toBe(true);
+  });
+
+  it.each([
+    ["get", "/api/me?x=1"],
+    ["get", "/api/me/"],
+    ["post", "/api/logout/"],
+  ])("allowed route variant %s %s -> not 403", async (method, path) => {
+    const res = await request(app)[method](path).set("Authorization", `Bearer ${TOKENS.mustChangeMember()}`);
+    expect(res.status).not.toBe(401);
+    expect(res.status).not.toBe(403);
+  });
+
+  it.each([
+    ["get", "/api/me/profile?x=/api/me"],
+    ["get", "/API/ME/PROFILE"],
+    ["get", "/api/players?next=/api/me"],
+    ["get", "/api/me/profile/"],
+  ])("blocked route variant %s %s -> 403 MUST_CHANGE_PASSWORD", async (method, path) => {
+    const res = await request(app)[method](path).set("Authorization", `Bearer ${TOKENS.mustChangeAdmin()}`);
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("MUST_CHANGE_PASSWORD");
+  });
+});
+
+describe("token version (tv claim)", () => {
+  const sign = (claims) => jwt.sign(claims, TEST_SECRET, { algorithm: "HS256", expiresIn: "1h" });
+  const sample = ROUTES.filter((r) =>
+    ["GET /api/me", "GET /api/players", "GET /api/me/profile", "POST /api/logout", "POST /api/me/password", "GET /api/users"].includes(label(r)),
+  );
+
+  it("sample has the expected routes", () => {
+    expect(sample).toHaveLength(6);
+  });
+
+  const variants = {
+    "admin token without tv": () => sign({ sub: "1", username: "admin_dummy", role: "admin" }),
+    "member token without tv": () => sign({ sub: "2", username: "member_dummy", role: "user" }),
+    "tv as string '0'": () => sign({ sub: "1", username: "admin_dummy", role: "admin", tv: "0" }),
+    "tv null": () => sign({ sub: "1", username: "admin_dummy", role: "admin", tv: null }),
+    "tv older than tokenVersion (2 < 3)": () => sign({ sub: "8", username: "member_tv3", role: "user", tv: 2 }),
+    "tv 0 while tokenVersion is 3": () => sign({ sub: "8", username: "member_tv3", role: "user", tv: 0 }),
+    "tv newer than tokenVersion (4 > 3)": () => sign({ sub: "8", username: "member_tv3", role: "user", tv: 4 }),
+    "tv newer than tokenVersion (1 > 0)": () => sign({ sub: "1", username: "admin_dummy", role: "admin", tv: 1 }),
+  };
+
+  it.each(sample.flatMap((r) => Object.keys(variants).map((v) => [label(r), v, r])))(
+    "%s with %s -> 401",
+    async (_l, v, r) => {
+      const res = await call(r, variants[v]());
+      expect(res.status).toBe(401);
+    },
+  );
+
+  it("matching tv (3 == 3) is accepted", async () => {
+    const token = sign({ sub: "8", username: "member_tv3", role: "user", tv: 3 });
+    const res = await request(app).get("/api/me").set("Authorization", `Bearer ${token}`);
+    expect(res.status).toBe(200);
+  });
+
+  it("POST /api/logout bumps tokenVersion of the caller only", async () => {
+    fakePrisma.user.update.mockClear();
+    const res = await request(app).post("/api/logout").set("Authorization", `Bearer ${TOKENS.member()}`);
+    expect(res.status).toBe(200);
+    expect(fakePrisma.user.update).toHaveBeenCalledTimes(1);
+    const arg = fakePrisma.user.update.mock.calls[0][0];
+    expect(arg.where).toEqual({ id: 2 });
+    expect(arg.data).toEqual({ tokenVersion: { increment: 1 } });
+  });
+
+  it("POST /api/logout ignores an id in the body", async () => {
+    fakePrisma.user.update.mockClear();
+    await request(app)
+      .post("/api/logout")
+      .set("Authorization", `Bearer ${TOKENS.member()}`)
+      .send({ id: 1, userId: 1 });
+    expect(fakePrisma.user.update.mock.calls[0][0].where).toEqual({ id: 2 });
+  });
+});
+
+describe("F2 privacy", () => {
+  const as = (t) => (req) => req.set("Authorization", `Bearer ${TOKENS[t]()}`);
+
+  it("GET /api/me/profile for a linked member returns their own player with noHp", async () => {
+    fakePrisma.player.findUnique.mockClear();
+    const res = await as("linkedMember")(request(app).get("/api/me/profile"));
+    expect(res.status).toBe(200);
+    expect(res.body.data.id).toBe(1);
+    expect(res.body.data.nama).toBe("Pemain 1");
+    expect(res.body.data.noHp).toBe("080000000001");
+    expect(fakePrisma.player.findUnique.mock.calls[0][0].where).toEqual({ id: 1 });
+  });
+
+  it.each([
+    "/api/me/profile?id=2",
+    "/api/me/profile?playerId=2",
+    "/api/me/profile?id=2&playerId=2&userId=1",
+  ])("%s still returns the caller's own player (1)", async (path) => {
+    fakePrisma.player.findUnique.mockClear();
+    const res = await as("linkedMember")(request(app).get(path));
+    expect(res.status).toBe(200);
+    expect(res.body.data.id).toBe(1);
+    expect(JSON.stringify(res.body)).not.toContain("080000000002");
+    for (const [arg] of fakePrisma.player.findUnique.mock.calls) expect(arg.where).toEqual({ id: 1 });
+  });
+
+  it("GET /api/me/profile/2 does not return another player's data", async () => {
+    // Unknown paths fall through to the SPA fallback (index.html), so only
+    // check that no player lookup happened and no player data was sent.
+    fakePrisma.player.findUnique.mockClear();
+    const res = await as("linkedMember")(request(app).get("/api/me/profile/2"));
+    expect(fakePrisma.player.findUnique).not.toHaveBeenCalled();
+    expect(res.text || "").not.toContain("080000000002");
+    expect(res.text || "").not.toContain("Pemain 2");
+  });
+
+  it("GET /api/me/profile for an unlinked member -> data null", async () => {
+    const res = await as("member")(request(app).get("/api/me/profile"));
+    expect(res.status).toBe(200);
+    expect(res.body.data).toBeNull();
+  });
+
+  it("GET /api/players for (linked) member: no noHp, no account; query has no include", async () => {
+    for (const t of ["member", "linkedMember"]) {
+      fakePrisma.player.findMany.mockClear();
+      const res = await as(t)(request(app).get("/api/players"));
+      expect(res.status).toBe(200);
+      expect(res.body.data.length).toBeGreaterThan(0);
+      for (const p of res.body.data) {
+        expect(p).not.toHaveProperty("noHp");
+        expect(p).not.toHaveProperty("account");
+        expect(p).not.toHaveProperty("user");
+      }
+      expect(fakePrisma.player.findMany.mock.calls[0][0]).not.toHaveProperty("include");
+    }
+  });
+
+  it.each(["/api/players/1", "/api/players/2"])("GET %s for linked member: no noHp, no account", async (path) => {
+    const res = await as("linkedMember")(request(app).get(path));
+    expect(res.status).toBe(200);
+    expect(res.body.data).not.toHaveProperty("noHp");
+    expect(res.body.data).not.toHaveProperty("account");
+    expect(res.body.data).not.toHaveProperty("user");
+  });
+
+  it("GET /api/players for admin has an account field per player", async () => {
+    fakePrisma.player.findMany.mockResolvedValueOnce([
+      { ...PLAYERS[0], user: { id: 7, username: "member_terhubung", isActive: true } },
+      { ...PLAYERS[1], user: null },
+    ]);
+    const res = await as("admin")(request(app).get("/api/players"));
+    expect(res.status).toBe(200);
+    expect(res.body.data[0].account).toEqual({ userId: 7, username: "member_terhubung", isActive: true });
+    expect(res.body.data[1].account).toBeNull();
+    for (const p of res.body.data) {
+      expect(p).toHaveProperty("noHp");
+      expect(p).not.toHaveProperty("user");
+    }
+  });
+});
+
+describe("F2 account links are admin-only", () => {
+  const as = (t) => (req) => req.set("Authorization", `Bearer ${TOKENS[t]()}`);
+
+  it.each(["member", "linkedMember"])("POST /api/players/2/account as %s -> 403, nothing created", async (t) => {
+    fakePrisma.user.create.mockClear();
+    const res = await as(t)(
+      request(app).post("/api/players/2/account").send({ username: "akun_dummy", password: "password-dummy-3" }),
+    );
+    expect(res.status).toBe(403);
+    expect(fakePrisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["member", "/api/users/2"],
+    ["linkedMember", "/api/users/7"],
+    ["linkedMember", "/api/users/2"],
+  ])("PATCH %s %s {playerId:2} -> 403, nothing updated", async (t, path) => {
+    fakePrisma.user.update.mockClear();
+    const res = await as(t)(request(app).patch(path).send({ playerId: 2 }));
+    expect(res.status).toBe(403);
+    expect(fakePrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("POST /api/players/2/account as admin creates a member account with mustChangePassword", async () => {
+    fakePrisma.user.create.mockClear();
+    const res = await as("admin")(
+      request(app).post("/api/players/2/account").send({ username: "akun_dummy", password: "password-dummy-3" }),
+    );
+    expect(res.status).toBe(201);
+    const { data } = fakePrisma.user.create.mock.calls[0][0];
+    expect(data).toMatchObject({ username: "akun_dummy", role: "user", playerId: 2, mustChangePassword: true });
+  });
+
+  it("POST /api/players/1/account as admin -> 409 (player already linked)", async () => {
+    const res = await as("admin")(
+      request(app).post("/api/players/1/account").send({ username: "akun_dummy2", password: "password-dummy-3" }),
+    );
+    expect(res.status).toBe(409);
   });
 });
