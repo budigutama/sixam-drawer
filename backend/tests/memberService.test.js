@@ -20,7 +20,7 @@ describe("buildEventHistory", () => {
     expect(h.map((e) => e.judul)).toEqual(["Event C", "Event B", "Event A"]);
     expect(h[0]).toEqual({
       eventId: 3, judul: "Event C", tglEvent: d("2026-03-01"), status: "draft", jenis: "football",
-      posisiUntukEvent: "MID", pendaftaranTerbuka: false, tim: null,
+      posisiUntukEvent: "MID", pendaftaranTerbuka: false, kehadiranDikonfirmasi: false, hadir: null, poin: 0, tim: null,
     });
     expect(h[1].tim).toEqual({ teamNumber: 1, teamColor: "Hitam", posisi: "MID" });
     expect(h[2].tim).toEqual({ teamNumber: 2, teamColor: "Merah", posisi: "GK" });
@@ -51,7 +51,10 @@ describe("getMyProfile", () => {
   });
 
   it("loads only req.user.playerId and includes noHp and event history", async () => {
-    const prisma = { player: { findUnique: vi.fn(async () => playerRow) } };
+    const prisma = {
+      player: { findUnique: vi.fn(async () => playerRow) },
+      pointTransaction: { groupBy: vi.fn(async () => []) },
+    };
     const profile = await getMyProfile({ id: 9, playerId: 4 }, { prisma });
     expect(prisma.player.findUnique.mock.calls[0][0].where).toEqual({ id: 4 });
     expect(profile).toMatchObject({ id: 4, nama: "Pemain Dummy", noHp: "080000000004", posisiDefault: "MID" });
@@ -60,9 +63,11 @@ describe("getMyProfile", () => {
     expect(profile.events).toEqual([
       {
         eventId: 1, judul: "Event A", tglEvent: d("2026-01-01"), status: "completed", jenis: "football",
-        posisiUntukEvent: "MID", pendaftaranTerbuka: false, tim: { teamNumber: 1, teamColor: "Merah", posisi: "MID" },
+        posisiUntukEvent: "MID", pendaftaranTerbuka: false, kehadiranDikonfirmasi: false, hadir: null, poin: 0,
+        tim: { teamNumber: 1, teamColor: "Merah", posisi: "MID" },
       },
     ]);
+    expect(profile.totalPoin).toBe(0);
   });
 
   it("returns null when the linked player row no longer exists", async () => {
@@ -101,5 +106,46 @@ describe("buildEventHistory pendaftaranTerbuka (F3)", () => {
     expect(h.jenis).toBe("non_football");
     expect(h.posisiUntukEvent).toBeNull();
     expect(h.pendaftaranTerbuka).toBe(true);
+  });
+});
+
+describe("F4: points and attendance in the profile", () => {
+  const confirmed = d("2026-02-02T10:00:00Z");
+  const playerRow = {
+    id: 4, nama: "Pemain Dummy", noHp: "080000000004", tglBergabung: d("2025-05-01"),
+    posisiDefault: "MID", skillPot: 2, isActive: true,
+    participants: [
+      { eventId: 1, posisiUntukEvent: "MID", hadir: true, event: { id: 1, judul: "Event A", tglEvent: d("2026-02-01"), status: "completed", kehadiranDikonfirmasiPada: confirmed } },
+      { eventId: 2, posisiUntukEvent: null, hadir: false, event: { id: 2, judul: "Touring B", tglEvent: d("2026-03-01"), status: "closed", jenis: "non_football", kehadiranDikonfirmasiPada: confirmed } },
+      // marked but not confirmed yet: hadir stays hidden
+      { eventId: 3, posisiUntukEvent: "DEF", hadir: true, event: { id: 3, judul: "Event C", tglEvent: d("2026-04-01"), status: "closed", kehadiranDikonfirmasiPada: null } },
+    ],
+    assignments: [],
+  };
+
+  it("adds totalPoin (all ledger rows) and poin/hadir per event", async () => {
+    const prisma = {
+      player: { findUnique: vi.fn(async () => playerRow) },
+      pointTransaction: {
+        groupBy: vi.fn(async () => [
+          { eventId: 1, _sum: { poin: 10 } },
+          { eventId: 2, _sum: { poin: 0 } },
+          { eventId: null, _sum: { poin: 5 } }, // future 'manual' rows without event
+        ]),
+      },
+    };
+    const profile = await getMyProfile({ id: 9, playerId: 4 }, { prisma });
+    expect(prisma.pointTransaction.groupBy.mock.calls[0][0]).toMatchObject({ by: ["eventId"], where: { playerId: 4 } });
+    expect(profile.totalPoin).toBe(15);
+    const byId = Object.fromEntries(profile.events.map((e) => [e.eventId, e]));
+    expect(byId[1]).toMatchObject({ kehadiranDikonfirmasi: true, hadir: true, poin: 10 });
+    expect(byId[2]).toMatchObject({ kehadiranDikonfirmasi: true, hadir: false, poin: 0, jenis: "non_football" });
+    expect(byId[3]).toMatchObject({ kehadiranDikonfirmasi: false, hadir: null, poin: 0 });
+  });
+
+  it("buildEventHistory defaults poin to 0 without a points map", () => {
+    const [h] = buildEventHistory([playerRow.participants[0]], []);
+    expect(h.poin).toBe(0);
+    expect(h.hadir).toBe(true);
   });
 });

@@ -26,7 +26,7 @@ Terakhir diperbarui: 2026-12-13
 | 2 | Member | [sebagian] | BR-04 s.d. BR-08 | BR-04, BR-05 [ada] (di `main`): akun member per pemain, profil `/profile` (`noHp` sendiri + riwayat event), nonaktif pemain ikut menonaktifkan akun. BR-06 [ada] di branch `feat/event-f3` (2026-12-13): daftar/batal diri sendiri, batal juga dari Profil Saya. Belum: poin dan leaderboard (F4) |
 | 3.1 | Event fun football | [sebagian] | BR-09 s.d. BR-16 | CRUD event, peserta (oleh admin), drawing per event ada. F3 [ada] di branch `feat/event-f3` (2026-12-13): pendaftaran member + kuota per posisi, `nilaiPoin` (disimpan), status `draft`/`open`/`closed`/`completed`, batas daftar, dropdown formasi. Belum: pemberian poin (F4), jadwal, statistik, dokumentasi, simpan/tampil hasil drawing dari UI (F5) |
 | 3.2 | Event non-football | [sebagian] | BR-15, BR-17 | BR-17 [ada] di branch `feat/event-f3` (2026-12-13): `jenis = non_football`, `jenisKegiatan`, `kuota` opsional, pendaftaran member, tidak bisa diacak. Dokumentasi (BR-15) di F5 |
-| 3.3 | Kehadiran dan poin otomatis | [rencana] | BR-07, BR-18 | |
+| 3.3 | Kehadiran dan poin otomatis | [rencana] | BR-07, BR-18 | Rencana F4 disetujui 2026-12-13 ([rencana/2026-12-13-kehadiran-poin.md](rencana/2026-12-13-kehadiran-poin.md)); poin diberikan setelah admin konfirmasi kehadiran; leaderboard (BR-08) juga di F4. T1-T7 belum mulai |
 | 4 | Pengacakan tim generik | [ada] | BR-19 | Berbasis config (`/` dan `/results`) |
 | 5 | Pre-order merchandise | [rencana] | BR-20 s.d. BR-23 | |
 
@@ -61,6 +61,7 @@ Terakhir diperbarui: 2026-12-13
 10. (2026-12-13, temuan reviewer F3) `schema.prisma` tidak punya `directUrl`. Bila `DATABASE_URL` deploy memakai pooler Neon, `prisma migrate deploy` (otomatis saat merge) dan `SELECT ... FOR UPDATE` dalam transaksi bisa bermasalah. Status `DATABASE_URL` deploy: belum diketahui; perlu dicek pemilik.
 11. (2026-12-13) Zona waktu: form event lama menyimpan jam WIB sebagai UTC, sehingga event lama kini tampil +7 jam; event lama dengan jam tengah malam UTC menutup pendaftaran pukul 07:00 WIB. Menunggu keputusan pemilik: koreksi data sekali jalan atau dibiarkan.
 12. (2026-12-13) Pertanyaan terbuka F3 lain untuk pemilik: admin tidak terikat status/batas daftar (hanya kuota); `POST/DELETE /registration` pada event draft membalas 409 (membocorkan keberadaan draft, saran 404); simpan event berhasil tetapi config gagal bisa membuat event ganda saat simpan ulang.
+13. (2026-12-13) F4: migrasi menambah FK `RESTRICT` dari `point_transactions` ke `players`/`events`; event/pemain yang sudah punya poin tidak bisa dihapus (409). Checklist deploy F4 di `rencana/2026-12-13-kehadiran-poin.md`.
 4. Checklist deploy F1 (FSD R-06), wajib saat rilis:
    1. Isi env `JWT_SECRET` di Vercel (tanpa itu login dan semua endpoint terproteksi membalas 500).
    2. Reset password atau nonaktifkan akun yang mungkin memakai password lama yang pernah tercatat di repo.
@@ -74,11 +75,14 @@ Terakhir diperbarui: 2026-12-13
 | [rencana/2026-12-12-autentikasi-server.md](rencana/2026-12-12-autentikasi-server.md) (F1) | disetujui 2026-12-12 | T1-T6 selesai; 395 tes lulus; PR ke `main` belum dibuat (menunggu pemilik); checklist deploy belum dijalankan |
 | [rencana/2026-12-12-akun-member.md](rencana/2026-12-12-akun-member.md) (F2) | disetujui 2026-12-12 | T1-T6 selesai (`9c4ee0f`, `2ed0ee1`, `536c96e`; 633 tes lulus, lint 0 warning); `feat/auth-f1` sudah di-merge ke branch ini (`050c5ec`); perbaikan pasca-review selesai (`3257b27`, `923daba`; 701 tes lulus); CLAUDE.md sudah selaras F2 (`3257b27`); T7 selesai; migrasi wajib diuji pemilik di Neon dev + snapshot produksi sebelum merge; PR belum dibuat |
 | [rencana/2026-12-12-pendaftaran-event.md](rencana/2026-12-12-pendaftaran-event.md) (F3) | disetujui 2026-12-12 | T1-T8 belum dimulai; branch `feat/event-f3` (di atas `feat/member-f2`); migrasi `20261213090000_event_registration` wajib diuji pemilik sebelum merge. Update 2026-12-13: T1-T8 selesai (s.d. `01f49fc`, 1018 tes lulus); menunggu checklist deploy F3 (Risiko no. 9), pertanyaan terbuka (a)-(d), dan PR ke `main` |
+| [rencana/2026-12-13-kehadiran-poin.md](rencana/2026-12-13-kehadiran-poin.md) (F4) | disetujui 2026-12-13 | T1-T7 belum mulai; branch `feat/points-f4` (dari `main` = `3144ae8`); migrasi aditif (`point_transactions`, kolom kehadiran) wajib diuji pemilik di Neon dev + snapshot produksi sebelum merge |
 
 Update 2026-12-12: F1 di-merge ke `main` (PR #1, #2); F2 di-merge ke `main` lewat PR #4 tanpa `e27b566` (lihat Risiko no. 8).
 Update 2026-12-13: F2 lengkap di `main` (PR #5) beserta perbaikan bundel (PR #6); baris F1 dan F2 di tabel ini tetap sebagai riwayat.
 
 Update 2026-12-13: F3 selesai di branch `feat/event-f3`; berikutnya F4.
+
+Update 2026-12-13: F3 sudah di `main` (PR #7). Rencana F4 (kehadiran, poin, leaderboard) disetujui pemilik 2026-12-13; dikerjakan di branch `feat/points-f4`.
 
 Fase berikutnya (belum direncanakan rinci; F3 sudah direncanakan 2026-12-12): F3 pendaftaran event + kuota,
 F4 kehadiran dan poin + leaderboard, F5 pertandingan, statistik, dokumentasi, riwayat, F6 pre-order merchandise.
@@ -95,3 +99,7 @@ F4 kehadiran dan poin + leaderboard, F5 pertandingan, statistik, dokumentasi, ri
 8. [keputusan/2026-12-12-pembatalan-pendaftaran.md](keputusan/2026-12-12-pembatalan-pendaftaran.md): F3, member batal hanya selama pendaftaran terbuka.
 9. [keputusan/2026-12-12-posisi-dan-kuota.md](keputusan/2026-12-12-posisi-dan-kuota.md): F3, member bebas pilih posisi yang masih ada kuota; admin tidak boleh melebihi kuota.
 10. Tambahan F3 di keputusan hak akses: member daftar/batal pendaftaran diri sendiri (`playerId` dari akun).
+11. [keputusan/2026-12-13-waktu-pemberian-poin.md](keputusan/2026-12-13-waktu-pemberian-poin.md): F4 (Q1), poin setelah admin konfirmasi kehadiran, bukan saat daftar.
+12. [keputusan/2026-12-13-leaderboard.md](keputusan/2026-12-13-leaderboard.md): F4 (Q2), semua member boleh lihat; semua waktu + per tahun; hanya pemain aktif; tanpa `noHp`; seri = rank sama.
+13. [keputusan/2026-12-13-poin-event-lama.md](keputusan/2026-12-13-poin-event-lama.md): F4 (Q3), tanpa poin retroaktif otomatis; admin konfirmasi per event.
+14. [keputusan/2026-12-13-bonus-poin-manual.md](keputusan/2026-12-13-bonus-poin-manual.md): F4 (Q4), bonus poin manual ditunda; ledger mendukung `jenis = 'manual'`.

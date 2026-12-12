@@ -15,6 +15,10 @@ Satu file per keputusan penting (arsitektur, keamanan, model data, proses).
 | 2026-12-12 | [2026-12-12-pembukaan-pendaftaran.md](2026-12-12-pembukaan-pendaftaran.md) | F3: admin buka/tutup pendaftaran lewat status (`draft` -> `open` -> `closed` -> `completed`); tutup otomatis saat `batasDaftar`/`tglEvent` lewat atau hasil drawing tersimpan | diterima |
 | 2026-12-12 | [2026-12-12-pembatalan-pendaftaran.md](2026-12-12-pembatalan-pendaftaran.md) | F3: member batal daftar hanya selama pendaftaran terbuka | diterima |
 | 2026-12-12 | [2026-12-12-posisi-dan-kuota.md](2026-12-12-posisi-dan-kuota.md) | F3: member bebas pilih posisi yang masih ada kuotanya; admin memindahkan dengan cek kuota dan tidak boleh melebihi kuota | diterima |
+| 2026-12-13 | [2026-12-13-waktu-pemberian-poin.md](2026-12-13-waktu-pemberian-poin.md) | F4 (Q1): poin diberikan setelah admin mengonfirmasi kehadiran (`kehadiranDikonfirmasiPada`), bukan saat daftar dan bukan saat `completed` | diterima |
+| 2026-12-13 | [2026-12-13-leaderboard.md](2026-12-13-leaderboard.md) | F4 (Q2): semua member boleh lihat; semua waktu + per tahun; hanya pemain aktif; tanpa `noHp`; urut `totalPoin`, `jumlahHadir`, `nama`; seri = rank sama | diterima |
+| 2026-12-13 | [2026-12-13-poin-event-lama.md](2026-12-13-poin-event-lama.md) | F4 (Q3): tanpa poin retroaktif otomatis / skrip massal; admin isi `nilaiPoin` lalu konfirmasi kehadiran per event | diterima |
+| 2026-12-13 | [2026-12-13-bonus-poin-manual.md](2026-12-13-bonus-poin-manual.md) | F4 (Q4): bonus poin manual ditunda; ledger sudah mendukung `jenis = 'manual'` | diterima (ditunda) |
 
 ## Nama file
 

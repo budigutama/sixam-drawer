@@ -2,6 +2,22 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-13 — perencana — Rencana F4 (kehadiran, poin, leaderboard) dibuat dan disetujui; keputusan Q1-Q4
+- Rencana: rencana/2026-12-13-kehadiran-poin.md (T1-T7)
+- Yang dikerjakan (menurut ringkasan agen utama; dicatat dokumentator):
+  1. Rencana F4 dibuat dan disetujui pemilik 2026-12-13. Branch `feat/points-f4` dari `main` = `3144ae8`.
+  2. Desain: skema aditif (`event_participants.hadir`/`hadir_ditandai_pada`/`hadir_ditandai_oleh`; `events.kehadiran_dikonfirmasi_pada`/`_oleh`; tabel ledger `point_transactions` dengan FK `RESTRICT` ke `players`/`events`, `dibuat_oleh` `SET NULL` ke `users`, `jenis` `'kehadiran'` | `'manual'`). Total poin = `SUM` ledger. Idempotensi lewat rekonsiliasi delta dalam transaksi + `lockEvent` (bukan unique constraint). Pemicu poin = `kehadiranDikonfirmasiPada` karena `completed` sudah dipakai `save-teams`.
+  3. Endpoint direncanakan: `GET/PUT /api/events/:id/attendance`, `POST /api/events/:id/attendance/confirm` (admin), `GET /api/points/leaderboard` (member), perluasan `/api/me/profile`, rekonsiliasi di `PUT /api/events/:id`, 409 di DELETE event/peserta.
+  4. Keputusan pemilik: Q1 poin setelah konfirmasi kehadiran; Q2 aturan leaderboard; Q3 tanpa poin retroaktif otomatis; Q4 bonus poin manual ditunda.
+- Perbedaan dokumen/CLAUDE.md vs kode (tidak diubah, dilaporkan):
+  1. Label "Q1"-"Q4" tidak ditemukan di dokumen `docs/` sebelumnya (pertanyaan dari perencana); kini tercatat di file keputusan 2026-12-13.
+  2. Saat ini `EventParticipant`, `TeamAssignment` memakai `onDelete: Cascade` ke `players`/`events` dan ada `DELETE /api/players/:id`; FK `RESTRICT` F4 akan membuat hapus pemain berpoin gagal. Penanganannya belum diketahui (pertanyaan terbuka no. 2 di rencana F4).
+  3. README dan BRD di `main` masih menyebut F3 "di branch `feat/event-f3`, belum di-merge", padahal F3 sudah di `main` (PR #7, `2866fb8`); hanya ditambah catatan di README.
+- File berubah: `docs/rencana/2026-12-13-kehadiran-poin.md` (baru), `docs/keputusan/2026-12-13-waktu-pemberian-poin.md` (baru), `docs/keputusan/2026-12-13-leaderboard.md` (baru), `docs/keputusan/2026-12-13-poin-event-lama.md` (baru), `docs/keputusan/2026-12-13-bonus-poin-manual.md` (baru), `docs/keputusan/README.md`, `docs/rencana/README.md`, `docs/README.md`, `docs/BRD.md`, `docs/FSD.md`, `docs/progres/LOG.md`
+- Tes / lint / build: tidak berlaku (tahap rencana)
+- Status: selesai (rencana disetujui; T1-T7 belum mulai)
+- Tindak lanjut: api-dev mulai T1 (skema + migrasi); pemilik menyiapkan uji migrasi di Neon dev + snapshot produksi sebelum merge.
+
 ### 2026-12-13 — dokumentator — Progres per fitur dibuat ulang dari `main` (`94c705d`)
 - Rencana: tidak ada file rencana (pelaporan progres)
 - Yang dikerjakan:

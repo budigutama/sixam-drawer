@@ -223,6 +223,8 @@ const ROUTES = [
   { method: "get", path: "/api/events/1/quota", access: "member" },
   { method: "post", path: "/api/events/1/registration", access: "member", body: { posisi: "DEF" } },
   { method: "delete", path: "/api/events/1/registration", access: "member" },
+  // F4: leaderboard (member + admin)
+  { method: "get", path: "/api/points/leaderboard", access: "member" },
 
   // admin only
   { method: "get", path: "/api/config", access: "admin" },
@@ -240,6 +242,10 @@ const ROUTES = [
   { method: "delete", path: "/api/events/1/participants/1", access: "admin" },
   { method: "post", path: "/api/events/1/randomize", access: "admin" },
   { method: "post", path: "/api/events/1/save-teams", access: "admin", body: { teams: [] } },
+  // F4: attendance (admin)
+  { method: "get", path: "/api/events/1/attendance", access: "admin" },
+  { method: "put", path: "/api/events/1/attendance", access: "admin", body: { kehadiran: [{ participantId: 1, hadir: true }] } },
+  { method: "post", path: "/api/events/1/attendance/confirm", access: "admin" },
   { method: "get", path: "/api/users", access: "admin" },
   { method: "post", path: "/api/users", access: "admin", body: { username: "baru_dummy", password: "password-dummy-1" } },
   { method: "patch", path: "/api/users/2", access: "admin", body: { role: "user" } },
@@ -1316,3 +1322,94 @@ describe("transaction timeout (Prisma P2028) -> 503", () => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// F4: attendance and leaderboard routes (behaviour; ROUTES rows are above)
+// ---------------------------------------------------------------------------
+describe("F4: attendance and points routes", () => {
+  const as = (t) => (req) => req.set("Authorization", `Bearer ${TOKENS[t]()}`);
+  const CLOSED = () => ({ ...JSON.parse(JSON.stringify(EVENT)), status: "closed", tglEvent: "2026-01-01T00:00:00.000Z", nilaiPoin: 10 });
+
+  it("ROUTES contains the four F4 routes with the right access", () => {
+    const rows = ROUTES.filter((r) => /\/(attendance|attendance\/confirm|leaderboard)$/.test(r.path)).map((r) => [r.method, r.path, r.access]);
+    expect(rows.sort()).toEqual(
+      [
+        ["get", "/api/events/1/attendance", "admin"],
+        ["put", "/api/events/1/attendance", "admin"],
+        ["post", "/api/events/1/attendance/confirm", "admin"],
+        ["get", "/api/points/leaderboard", "member"],
+      ].sort(),
+    );
+  });
+
+  it("GET /api/points/leaderboard (member) -> 200 without noHp", async () => {
+    fakePrisma.pointTransaction.groupBy.mockResolvedValueOnce([{ playerId: 1, _sum: { poin: 10 } }]);
+    const res = await as("member")(request(app).get("/api/points/leaderboard"));
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ periode: "semua", tahun: null });
+    expect(res.body.data.peringkat[0]).toMatchObject({ rank: 1, playerId: 1, nama: "Pemain 1", totalPoin: 10, jumlahHadir: 0 });
+    expect(JSON.stringify(res.body)).not.toContain("noHp");
+  });
+
+  it.each([
+    "/api/points/leaderboard?periode=bulan",
+    "/api/points/leaderboard?periode=tahun&tahun=20x6",
+    "/api/points/leaderboard?periode=tahun&tahun=1999",
+    "/api/points/leaderboard?tahun=2026",
+    "/api/points/leaderboard?periode=semua&periode=tahun",
+  ])("GET %s -> 400 with { error }", async (path) => {
+    const res = await as("member")(request(app).get(path));
+    expect(res.status).toBe(400);
+    expect(typeof res.body.error).toBe("string");
+  });
+
+  it("PUT /api/events/:id/attendance with a participant of another event -> 404, nothing written", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce(CLOSED());
+    fakePrisma.eventParticipant.findMany.mockResolvedValueOnce([{ id: 5, eventId: 1, hadir: null }]);
+    fakePrisma.eventParticipant.update.mockClear();
+    const res = await as("admin")(
+      request(app).put("/api/events/1/attendance").send({ kehadiran: [{ participantId: 99, hadir: true }] }),
+    );
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Participant not found" });
+    expect(fakePrisma.eventParticipant.update).not.toHaveBeenCalled();
+  });
+
+  it("PUT /api/events/:id/attendance with a bad body -> 400", async () => {
+    const res = await as("admin")(request(app).put("/api/events/1/attendance").send({ kehadiran: [{ participantId: 1, hadir: "ya" }] }));
+    expect(res.status).toBe(400);
+    expect(typeof res.body.error).toBe("string");
+  });
+
+  it("POST /api/events/:id/attendance/confirm on an open event -> 409", async () => {
+    const res = await as("admin")(request(app).post("/api/events/1/attendance/confirm"));
+    expect(res.status).toBe(409);
+    expect(typeof res.body.error).toBe("string");
+  });
+
+  it("GET /api/events/:id/attendance has no noHp", async () => {
+    fakePrisma.eventParticipant.findMany.mockResolvedValueOnce([
+      { id: 1, playerId: 1, posisiUntukEvent: "GK", hadir: true, hadirDitandaiPada: null, player: { id: 1, nama: "Pemain 1", isActive: true } },
+    ]);
+    const res = await as("admin")(request(app).get("/api/events/1/attendance"));
+    expect(res.status).toBe(200);
+    expect(res.body.data.peserta[0]).toMatchObject({ participantId: 1, nama: "Pemain 1", hadir: true, poin: 0 });
+    expect(JSON.stringify(res.body)).not.toContain("noHp");
+  });
+
+  it("DELETE /api/events/:id after attendance is confirmed -> 409", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce({ ...CLOSED(), kehadiranDikonfirmasiPada: "2026-01-02T00:00:00.000Z" });
+    fakePrisma.event.delete.mockClear();
+    const res = await as("admin")(request(app).delete("/api/events/1"));
+    expect(res.status).toBe(409);
+    expect(fakePrisma.event.delete).not.toHaveBeenCalled();
+  });
+
+  it("DELETE /api/events/:id/participants/:pid with points -> 409", async () => {
+    fakePrisma.eventParticipant.findUnique.mockResolvedValueOnce({ id: 1, eventId: 1, playerId: 1 });
+    fakePrisma.pointTransaction.count.mockResolvedValueOnce(1);
+    fakePrisma.eventParticipant.delete.mockClear();
+    const res = await as("admin")(request(app).delete("/api/events/1/participants/1"));
+    expect(res.status).toBe(409);
+    expect(fakePrisma.eventParticipant.delete).not.toHaveBeenCalled();
+  });
+});

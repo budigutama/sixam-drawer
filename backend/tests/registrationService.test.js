@@ -72,6 +72,7 @@ function makeDb({
   existing = null,
   byId = {},
   createImpl,
+  pointCount = 0,
 } = {}) {
   const state = { inTx: false, lockedInTx: [], createdInTx: [] };
   const tx = {
@@ -99,6 +100,8 @@ function makeDb({
       update: vi.fn(async ({ where, data }) => ({ ...(byId[where.id] || {}), ...data })),
       delete: vi.fn(async ({ where }) => ({ id: where.id })),
     },
+    // F4: point ledger; pointCount = rows for the event/player
+    pointTransaction: { count: vi.fn(async () => pointCount) },
   };
   const prisma = {
     ...tx,

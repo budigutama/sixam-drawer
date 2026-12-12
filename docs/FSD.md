@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.6 |
+| Versi | 0.7 |
 | Tanggal | 2026-12-13 |
 | Acuan | [BRD.md](BRD.md) |
 | Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`) |
@@ -544,12 +544,40 @@ Update 2026-12-13: diimplementasikan di branch `feat/event-f3`. Endpoint sama de
 | ID | Kebutuhan | BR | Status |
 | --- | --- | --- | --- |
 | FR-50 | Setiap event memiliki nilai poin. | BR-07, BR-09, BR-17 | [sebagian] (branch `feat/event-f3`: `Event.nilaiPoin` 0..100000 disimpan dan diisi di form event; pemberian poin di F4). Riwayat: [rencana] v0.5 |
-| FR-51 | Setelah event selesai, admin menandai kehadiran peserta. | BR-18 | [rencana] |
-| FR-52 | Poin diberikan otomatis ke peserta yang hadir; satu kali per member per event. | BR-07, BR-18 | [rencana] |
-| FR-53 | Member melihat total poin dan riwayat poin per event. | BR-07 | [rencana] |
-| FR-54 | Leaderboard poin member. | BR-08 | [rencana] |
+| FR-51 | Setelah event selesai, admin menandai kehadiran peserta. | BR-18 | [rencana]. Update 2026-12-13: [rencana] F4 disetujui (`rencana/2026-12-13-kehadiran-poin.md`); tandai hadir lalu konfirmasi kehadiran |
+| FR-52 | Poin diberikan otomatis ke peserta yang hadir; satu kali per member per event. | BR-07, BR-18 | [rencana]. Update 2026-12-13: [rencana] F4 disetujui (`rencana/2026-12-13-kehadiran-poin.md`); pemicu = konfirmasi kehadiran (`keputusan/2026-12-13-waktu-pemberian-poin.md`), "satu kali" dijamin lewat rekonsiliasi delta ledger |
+| FR-53 | Member melihat total poin dan riwayat poin per event. | BR-07 | [rencana]. Update 2026-12-13: [rencana] F4 disetujui (`rencana/2026-12-13-kehadiran-poin.md`); `totalPoin` + poin per event di `/api/me/profile` |
+| FR-54 | Leaderboard poin member. | BR-08 | [rencana]. Update 2026-12-13: [rencana] F4 disetujui (`rencana/2026-12-13-kehadiran-poin.md`); aturan di `keputusan/2026-12-13-leaderboard.md` |
 
 Endpoint, model data, dan halaman: belum ada.
+
+### 5.1 Rencana F4 (disetujui 2026-12-13)
+
+Rincian: [rencana/2026-12-13-kehadiran-poin.md](rencana/2026-12-13-kehadiran-poin.md). Semua butir di bawah [rencana] sampai implementasi selesai.
+
+1. Keputusan pemilik 2026-12-13 (menjawab pertanyaan terbuka Q1-Q4):
+   1. Q1 waktu pemberian poin: setelah admin mengonfirmasi kehadiran, bukan saat daftar ([keputusan](keputusan/2026-12-13-waktu-pemberian-poin.md)).
+   2. Q2 leaderboard: semua member; semua waktu + per tahun; hanya pemain aktif; tanpa `noHp`; urut `totalPoin`, `jumlahHadir`, `nama`; seri = rank sama ([keputusan](keputusan/2026-12-13-leaderboard.md)).
+   3. Q3 event lama: tanpa poin retroaktif otomatis; admin isi `nilaiPoin` lalu konfirmasi per event ([keputusan](keputusan/2026-12-13-poin-event-lama.md)).
+   4. Q4 bonus poin manual: ditunda; ledger mendukung `jenis = 'manual'` ([keputusan](keputusan/2026-12-13-bonus-poin-manual.md)).
+2. Model data (aditif):
+   1. `EventParticipant`: `hadir`, `hadirDitandaiPada`, `hadirDitandaiOleh`.
+   2. `Event`: `kehadiranDikonfirmasiPada`, `kehadiranDikonfirmasiOleh`. Pemicu poin = `kehadiranDikonfirmasiPada`, bukan status `completed` (sudah dipakai `save-teams`).
+   3. Tabel baru `point_transactions` (ledger): FK `RESTRICT` ke `players` dan `events`, `dibuat_oleh` FK `SET NULL` ke `users`, `jumlah` (boleh negatif), `jenis` `'kehadiran'` | `'manual'`.
+   4. Total poin = `SUM` ledger, tidak disimpan.
+3. Aturan poin: rekonsiliasi delta dalam transaksi + `lockEvent`; klik ganda tidak dobel, koreksi menulis baris negatif, perubahan `nilaiPoin` menulis baris selisih.
+4. Endpoint direncanakan:
+
+| Method | Path | Akses | Isi | Status |
+| --- | --- | --- | --- | --- |
+| GET / PUT | `/api/events/:id/attendance` | admin | Lihat / tandai kehadiran peserta | [rencana] |
+| POST | `/api/events/:id/attendance/confirm` | admin | Konfirmasi kehadiran + rekonsiliasi poin (idempoten) | [rencana] |
+| GET | `/api/points/leaderboard?periode=semua\|tahun&tahun=` | member | Leaderboard tanpa `noHp` | [rencana] |
+| GET | `/api/me/profile` | member (diri sendiri) | Ditambah `totalPoin` dan poin per event | [rencana] (perubahan) |
+| PUT | `/api/events/:id` | admin | Rekonsiliasi bila `nilaiPoin` berubah | [rencana] (perubahan) |
+| DELETE | `/api/events/:id`, `/api/events/:eventId/participants/:participantId` | admin | 409 bila sudah ada poin / kehadiran dikonfirmasi | [rencana] (perubahan) |
+
+5. Halaman direncanakan: UI kehadiran admin (T5), poin di Profil Saya dan halaman leaderboard (T6). Nama file/route: belum diketahui.
 
 ## 6. Modul Pengacakan tim
 
@@ -658,3 +686,4 @@ Endpoint, model data, dan halaman: belum ada.
 | 2026-12-13 | 0.4.2 | Catatan status: F1/F2 sudah di `main` (`94c705d`); panel "Kebutuhan" (tampilan kuota per posisi) dicatat; isi FR dan endpoint tidak berubah | dokumentator |
 | 2026-12-12 | 0.5 | Rencana F3 disetujui: FR-20, FR-22, FR-23 diberi update [rencana] F3; FR-24, FR-40, FR-41 [rencana] dengan rujukan rencana F3; FR-50 sebagian di F3 (nilai poin disimpan); bagian 3.8 baru (model data, status, endpoint direncanakan); catatan modul 4 diperbarui | dokumentator |
 | 2026-12-13 | 0.6 | F3 (branch `feat/event-f3` s.d. `01f49fc`): FR-20, FR-22, FR-23, FR-24, FR-40, FR-41 menjadi [ada]; FR-50 dan FR-31 [sebagian] (nilai poin disimpan); FR-26, FR-27 diberi update; level akses v0.6 (daftar/batal diri sendiri, draft tersembunyi, 503); alur 3.2a; aturan 3.3a, 3.3b; endpoint 3.4a; model `Event` / `EventParticipant` v0.6; halaman v0.6; catatan 3.7 no. 1 dan 5 teratasi, no. 3 dan 4 ditunda ke F5, no. 7-9 baru; 3.8 no. 6; modul 4 dan 6.2 diperbarui | dokumentator |
+| 2026-12-13 | 0.7 | Rencana F4 disetujui: FR-51 s.d. FR-54 tetap [rencana] dengan rujukan rencana F4; bagian 5.1 baru (keputusan Q1-Q4, model data, aturan rekonsiliasi, endpoint direncanakan) | dokumentator |

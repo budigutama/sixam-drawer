@@ -6,6 +6,7 @@
 const prisma = require('./database');
 const formationService = require('./formationService');
 const registrationService = require('./registrationService');
+const pointService = require('./pointService');
 const { validationError, notFoundError, conflictError, TX_OPTIONS } = require('./errors');
 const { isAdmin } = require('./roles');
 
@@ -426,8 +427,12 @@ class EventService {
    * - formasi / jumlahTim / kuota cannot drop below the registered
    *   participants (409). Only a lowered capacity is checked (compared with
    *   the stored event), so events already over quota can still be edited.
+   * - F4: once attendance is confirmed, status can only be closed/completed
+   *   (409), and a changed nilaiPoin is reconciled into the point ledger in
+   *   the same transaction (difference rows, written by `actor`).
+   * @param {object|null} actor req.user (recorded as dibuatOleh)
    */
-  async updateEvent(id, data) {
+  async updateEvent(id, data, actor = null) {
     const eventId = parseId(id, 'Event not found');
     const body = data || {};
 
@@ -447,30 +452,55 @@ class EventService {
 
       assertPenguranganKuota(existing, effective, participants);
 
-      return tx.event.update({
+      const dikonfirmasi = pointService.sudahDikonfirmasi(existing);
+      if (
+        dikonfirmasi &&
+        updateData.status !== undefined &&
+        !pointService.STATUS_KEHADIRAN.includes(updateData.status)
+      ) {
+        throw conflictError(pointService.MSG.STATUS_AFTER_CONFIRM);
+      }
+
+      const updated = await tx.event.update({
         where: { id: eventId },
         data: updateData
       });
+
+      if (dikonfirmasi && updateData.nilaiPoin !== undefined && updateData.nilaiPoin !== existing.nilaiPoin) {
+        await pointService.rekonsiliasiPoinEvent(tx, { ...existing, ...updated }, actor);
+      }
+
+      return updated;
     }, TX_OPTIONS);
   }
 
   /**
-   * Delete event
+   * Delete event. F4: refused (409) once attendance is confirmed or any point
+   * transaction refers to the event (the FK is ON DELETE RESTRICT as well).
    */
   async deleteEvent(id) {
-    // Check if event exists (admin route: drafts included)
     const eventId = parseId(id, 'Event not found');
-    const event = await this.db.event.findUnique({ where: { id: eventId }, select: { id: true } });
-    if (!event) {
-      throw notFoundError('Event not found');
-    }
 
-    // Delete event (cascade will delete participants and assignments)
-    await this.db.event.delete({
-      where: { id: eventId }
-    });
+    return this.db.$transaction(async (tx) => {
+      // Admin route: drafts included. lockEvent throws 404 when missing.
+      const event = await lockEvent(tx, eventId);
+      await pointService.assertTanpaPoin(tx, event);
 
-    return { success: true };
+      // Delete event (cascade will delete participants and assignments)
+      try {
+        await tx.event.delete({
+          where: { id: eventId }
+        });
+      } catch (err) {
+        // FK violation (a ledger row was added meanwhile): same 409.
+        if (err && err.code === 'P2003') {
+          throw conflictError(pointService.MSG.EVENT_HAS_POINTS);
+        }
+        throw err;
+      }
+
+      return { success: true };
+    }, TX_OPTIONS);
   }
 
   /**
