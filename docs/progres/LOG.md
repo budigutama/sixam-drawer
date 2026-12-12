@@ -2,6 +2,25 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-13 — dokumentator — PER-FITUR v2 dari `origin/main` `f5d80a4` (setelah F3 dan config dummy)
+- Rencana: rencana/2026-12-12-pendaftaran-event.md (pasca T8: status merge dan deploy F3); tidak ada file rencana untuk pelaporan progres
+- Yang dikerjakan:
+  1. `progres/PER-FITUR.md` v2 dihitung ulang dari kode `origin/main` = `f5d80a4` (metode M/S/E/U/T sama, 28 sub-fitur). Hasil: modul 1 = 83%, modul 2 = 60% (v1 46), modul 3 = 53% (v1 23), modul 4 = 80%, modul 5 = 0%, total 54% (v1 39). Naik: 2.3, 3.1.1, 3.1.2, 3.1.3, 3.2.1, 3.2.2 ke 100; 3.1.8 40 -> 50 (tes `getAllEvents`/`getEventById` dan filter `jenis`). Angka v1 dipertahankan di kolom pembanding.
+  2. Branch (baca saja, `git branch -r`, `git rev-list --count origin/main..origin/<branch>`): semua branch fitur 0 commit di atas `origin/main`; `feat/event-f3` sudah di `main` lewat PR #7 (`2866fb8`), `chore/config-dummy` lewat PR #8 (`f5d80a4`). Yang tertunda hanya `docs/progres-per-fitur` (2 commit, hanya `docs/`). Branch lokal `main` masih `94c705d` (tertinggal 11 commit).
+  3. Verifikasi temuan lama: teratasi oleh F3: cek `eventId` peserta (`registrationService.js` baris 455, 483), dropdown formasi, kuota ditegakkan (`hitungKuota`; `validateParticipants` tinggal kode mati); `backend/config.json` dummy (PR #8). Masih: `save-teams` tidak dipanggil UI, `ResultsPage.jsx` format generik dan "acak ulang" generik (F5), pemain berlebih di `distributeByPot`, CORS, pencarian pemain peka huruf.
+  4. Keputusan terbuka di PER-FITUR bagian 5: ditambah pertanyaan F3 (a)-(d), Q1 aturan poin (F4) dan Q2 pembayaran pre-order (F6) (rincian Q1/Q2 belum tercatat di `docs/`); "Merge F3" diganti checklist deploy F3.
+  5. Bagian A di PER-FITUR (URL dan ringkasan per fitur) ditemukan sebagai perubahan belum di-commit di working copy (dari sesi dokumentator lain); dipertahankan, kolom Status/Progres diperbarui ke v2, dan dicatat di riwayat dokumen.
+  6. Merge `origin/main` ke `docs/progres-per-fitur` (`9311bb4`, oleh pemilik/agen utama): konflik `docs/FSD.md` dan `docs/progres/LOG.md` diselesaikan dengan menyimpan kedua sisi (menurut ringkasan koordinator; `git show 9311bb4` mencatat konflik di kedua file).
+- Status deploy F3: F3 sudah di `main` (PR #7). `vercel.json` `buildCommand` menjalankan `npx prisma migrate deploy`, jadi migrasi `20261213090000_event_registration` jalan saat build Vercel dari `main`. Apakah build/deploy sudah terjadi: belum diketahui. Checklist deploy F3 (rencana F3; README Risiko no. 9) belum dicentang, menunggu pemilik.
+- Perbedaan dokumen/CLAUDE.md vs kode (tidak diubah, dilaporkan):
+  1. CLAUDE.md Peta fitur 3.1.4 [ada]: dari kode [sebagian] (hasil drawing tidak tersimpan dari UI, tampilan per event salah format). 3.1.8 "hasil drawing tersimpan": tidak dari UI.
+  2. CLAUDE.md "sebelum tim diacak/disimpan" dan "draft tidak terlihat oleh member" masih berbeda tipis dengan kode (lihat entri dokumentator "Dokumentasi hasil F3" no. 1-2 di bawah).
+  3. `rencana/2026-12-12-pendaftaran-event.md` masih menulis checklist "PR ke `main` (menunggu pemilik)"; PR #7 sudah di-merge. Tidak diubah di tugas ini (di luar lingkup yang diminta); perlu dicentang pada pembaruan berikutnya.
+- File berubah: `docs/progres/PER-FITUR.md`, `docs/progres/LOG.md`, `docs/README.md`
+- Tes / lint / build: `npx vitest run` backend 16 file / 1018 tes lulus (dijalankan dokumentator di `9311bb4`); lint/build frontend tidak dijalankan
+- Status: selesai
+- Tindak lanjut: pemilik menjalankan checklist deploy F3 dan menjawab F3 (a)-(d), Q1, Q2; pemilik `git pull` branch lokal `main`; perencana melanjutkan rencana F4 (kehadiran dan poin).
+
 ### 2026-12-13 — dokumentator — Progres per fitur dibuat ulang dari `main` (`94c705d`)
 - Rencana: tidak ada file rencana (pelaporan progres)
 - Yang dikerjakan:
