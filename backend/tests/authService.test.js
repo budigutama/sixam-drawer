@@ -80,7 +80,13 @@ describe("login", () => {
   it("returns user and a verifiable token for valid credentials", async () => {
     const prisma = makePrisma({ id: 3, username: "dummy_member", role: "user", isActive: true, passwordHash: hash });
     const result = await login("dummy_member", "correct-password", { prisma });
-    expect(result.user).toEqual({ id: 3, username: "dummy_member", role: "user" });
+    expect(result.user).toEqual({
+      id: 3,
+      username: "dummy_member",
+      role: "user",
+      playerId: null,
+      mustChangePassword: false,
+    });
     expect(verifyToken(result.token).sub).toBe("3");
     expect(prisma.calls.update).toHaveLength(1);
   });
@@ -156,5 +162,83 @@ describe("login timing: no username enumeration", () => {
     await login("dummy_member", "wrong-password", { prisma, bcrypt: b });
     expect(b.compare).toHaveBeenCalledTimes(1);
     expect(b.compare).toHaveBeenCalledWith("wrong-password", userHash);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// F2: changeOwnPassword, logout, tv in login token
+// ---------------------------------------------------------------------------
+describe("F2 auth", () => {
+  const { changeOwnPassword, logout } = authService;
+  const oldHash = bcrypt.hashSync("old-password-1", 4);
+  const fastBcrypt = { compare: (a, b) => bcrypt.compare(a, b), hash: (pw) => bcrypt.hash(pw, 4) };
+
+  function fakePrisma(dbUser) {
+    const calls = { update: [] };
+    return {
+      calls,
+      user: {
+        findUnique: async () => dbUser,
+        update: async (args) => {
+          calls.update.push(args);
+          const tv = (dbUser.tokenVersion || 0) + (args.data.tokenVersion ? args.data.tokenVersion.increment : 0);
+          return { ...dbUser, ...args.data, tokenVersion: tv };
+        },
+      },
+    };
+  }
+  const member = {
+    id: 9, username: "dummy_member", role: "user", isActive: true,
+    passwordHash: oldHash, playerId: 4, mustChangePassword: true, tokenVersion: 2,
+  };
+
+  it("login token carries tv = tokenVersion and user has playerId/mustChangePassword", async () => {
+    const prisma = fakePrisma(member);
+    const result = await login("dummy_member", "old-password-1", { prisma, bcrypt: fastBcrypt });
+    expect(verifyToken(result.token).tv).toBe(2);
+    expect(result.user).toEqual({ id: 9, username: "dummy_member", role: "user", playerId: 4, mustChangePassword: true });
+  });
+
+  it("changeOwnPassword: verifies, clears mustChangePassword, bumps tokenVersion, returns a new token", async () => {
+    const prisma = fakePrisma(member);
+    const result = await changeOwnPassword(9, "old-password-1", "new-password-1", { prisma, bcrypt: fastBcrypt });
+    expect(prisma.calls.update).toHaveLength(1);
+    const { where, data } = prisma.calls.update[0];
+    expect(where).toEqual({ id: 9 });
+    expect(data.mustChangePassword).toBe(false);
+    expect(data.tokenVersion).toEqual({ increment: 1 });
+    expect(await bcrypt.compare("new-password-1", data.passwordHash)).toBe(true);
+    expect(result.user.mustChangePassword).toBe(false);
+    expect(result.user).not.toHaveProperty("passwordHash");
+    expect(result.user).not.toHaveProperty("tokenVersion");
+    const payload = verifyToken(result.token);
+    expect(payload.sub).toBe("9");
+    expect(payload.tv).toBe(3);
+  });
+
+  it("changeOwnPassword rejects a wrong current password (400, no update)", async () => {
+    const prisma = fakePrisma(member);
+    await expect(
+      changeOwnPassword(9, "wrong-password", "new-password-1", { prisma, bcrypt: fastBcrypt }),
+    ).rejects.toMatchObject({ status: 400, message: "Current password is incorrect." });
+    expect(prisma.calls.update).toHaveLength(0);
+  });
+
+  it("changeOwnPassword rejects same password, short password, missing current", async () => {
+    const prisma = fakePrisma(member);
+    await expect(changeOwnPassword(9, "old-password-1", "old-password-1", { prisma, bcrypt: fastBcrypt }))
+      .rejects.toMatchObject({ status: 400, message: /different/ });
+    await expect(changeOwnPassword(9, "old-password-1", "short", { prisma, bcrypt: fastBcrypt }))
+      .rejects.toMatchObject({ status: 400, message: /at least 8/ });
+    await expect(changeOwnPassword(9, undefined, "new-password-1", { prisma, bcrypt: fastBcrypt }))
+      .rejects.toMatchObject({ status: 400, message: /Current password is required/ });
+    expect(prisma.calls.update).toHaveLength(0);
+  });
+
+  it("logout bumps tokenVersion", async () => {
+    const prisma = fakePrisma(member);
+    await logout(9, { prisma });
+    expect(prisma.calls.update[0].where).toEqual({ id: 9 });
+    expect(prisma.calls.update[0].data).toEqual({ tokenVersion: { increment: 1 } });
   });
 });

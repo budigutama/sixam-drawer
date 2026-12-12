@@ -5,7 +5,7 @@ const path = require("path");
 const bcrypt = require("bcryptjs");
 const { randomize } = require("./randomizer");
 const { requireAuth, requireRole } = require("./middleware/auth");
-const { ROLES } = require("./services/roles");
+const { ROLES, isAdmin } = require("./services/roles");
 const { forViewer } = require("./services/playerPrivacy");
 
 // Import services
@@ -16,6 +16,7 @@ const formationService = require("./services/formationService");
 const randomizerService = require("./services/randomizerService");
 const authService = require("./services/authService");
 const userService = require("./services/userService");
+const memberService = require("./services/memberService");
 const { toHttpError } = require("./services/errors");
 
 // Access levels (see CLAUDE.md, F1):
@@ -88,9 +89,42 @@ app.post("/api/login", async (req, res) => {
   }
 });
 
-// Current user (from DB, via requireAuth)
+// Current user (from DB, via requireAuth):
+// { user: { id, username, role, playerId, mustChangePassword } }
 app.get("/api/me", requireAuth, (req, res) => {
   res.json({ user: req.user });
+});
+
+// Change own password (any logged-in user; allowed while mustChangePassword).
+// Revokes all older tokens and returns a new one: { success, user, token }
+app.post("/api/me/password", requireAuth, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+    const result = await authService.changeOwnPassword(req.user.id, currentPassword, newPassword);
+    res.json({ success: true, user: result.user, token: result.token });
+  } catch (error) {
+    sendServiceError(res, error, "Error changing password:");
+  }
+});
+
+// Own player profile + event history (read-only). { data: profile | null }
+app.get("/api/me/profile", memberOnly, async (req, res) => {
+  try {
+    const profile = await memberService.getMyProfile(req.user);
+    res.json({ data: profile });
+  } catch (error) {
+    sendServiceError(res, error, "Error fetching profile:");
+  }
+});
+
+// Logout: revokes every token of this user (tokenVersion + 1).
+app.post("/api/logout", requireAuth, async (req, res) => {
+  try {
+    await authService.logout(req.user.id);
+    res.json({ success: true });
+  } catch (error) {
+    sendServiceError(res, error, "Error logging out:");
+  }
 });
 
 // Endpoint to get the current config
@@ -140,7 +174,10 @@ app.post("/api/randomize", adminOnly, async (req, res) => {
 // Get all players
 app.get("/api/players", memberOnly, async (req, res) => {
   try {
-    const players = await playerService.getAllPlayers(req.query);
+    // Account summary (userId, username, isActive) only for admins.
+    const players = await playerService.getAllPlayers(req.query, {
+      includeAccount: isAdmin(req.user),
+    });
     res.json({ data: forViewer(req.user, players) });
   } catch (error) {
     sendServiceError(res, error, "Error fetching players:");
@@ -170,7 +207,7 @@ app.post("/api/players", adminOnly, async (req, res) => {
 // Update player
 app.put("/api/players/:id", adminOnly, async (req, res) => {
   try {
-    const player = await playerService.updatePlayer(req.params.id, req.body);
+    const player = await playerService.updatePlayer(req.params.id, req.body, req.user);
     res.json({ data: player });
   } catch (error) {
     sendServiceError(res, error, "Error updating player:");
@@ -180,10 +217,20 @@ app.put("/api/players/:id", adminOnly, async (req, res) => {
 // Delete player
 app.delete("/api/players/:id", adminOnly, async (req, res) => {
   try {
-    await playerService.deletePlayer(req.params.id);
+    await playerService.deletePlayer(req.params.id, req.user);
     res.json({ success: true });
   } catch (error) {
     sendServiceError(res, error, "Error deleting player:");
+  }
+});
+
+// Create a member login account for a player (admin)
+app.post("/api/players/:id/account", adminOnly, async (req, res) => {
+  try {
+    const user = await userService.createAccountForPlayer(req.params.id, req.body);
+    res.status(201).json({ data: user });
+  } catch (error) {
+    sendServiceError(res, error, "Error creating player account:");
   }
 });
 
@@ -389,7 +436,7 @@ app.patch("/api/users/:id", adminOnly, async (req, res) => {
 
 app.post("/api/users/:id/reset-password", adminOnly, async (req, res) => {
   try {
-    await userService.resetPassword(req.params.id, (req.body || {}).password);
+    await userService.resetPassword(req.user, req.params.id, (req.body || {}).password);
     res.json({ success: true });
   } catch (error) {
     sendServiceError(res, error, "Error resetting password:");
@@ -430,6 +477,13 @@ app.get("/api/config/positions", (req, res) => {
   res.json({ data: positions });
 });
 
+// Unknown API paths (/api and /api/...): 404 JSON, never index.html.
+// Registered after every API route, so it only catches unmatched paths; it
+// has no auth middleware, so an unknown path answers 404 even without a token.
+app.use("/api", (req, res) => {
+  res.status(404).json({ error: "Not found." });
+});
+
 // SPA fallback - serve index.html for all non-API routes
 app.use((req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
@@ -459,6 +513,8 @@ async function initDatabase() {
             username: u.username,
             passwordHash: hashedPassword,
             role: u.role,
+            // Seed passwords come from env; force a change at first login.
+            mustChangePassword: true,
           },
         });
         console.log(`  User seeded: ${u.username}`);

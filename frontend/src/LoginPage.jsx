@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { apiFetch, setSession } from "./api";
+import { apiFetch, homeFor, setSession } from "./api";
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -22,7 +22,10 @@ function LoginPage() {
 
       if (data.success && data.token && data.user) {
         setSession(data.token, data.user);
-        navigate(data.user.role === "admin" ? "/" : "/events", { replace: true });
+        // Akun baru / password di-reset admin: wajib ganti password dulu.
+        navigate(data.user.mustChangePassword ? "/change-password" : homeFor(data.user), {
+          replace: true,
+        });
       } else if (res.status >= 500) {
         setError(data.error || "Terjadi kesalahan pada server.");
       } else {

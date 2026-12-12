@@ -38,11 +38,54 @@ function parsePlayerId(id) {
   return n;
 }
 
+const OWN_PLAYER_DEACTIVATION_ERROR =
+  'You cannot deactivate the player linked to your own account.';
+
+/**
+ * Rejects deactivating the player linked to the acting user's own account
+ * (same rule as "an admin cannot deactivate their own account").
+ * @param {{playerId?:number|null}|undefined} actor req.user
+ */
+function assertNotOwnPlayer(actor, playerId) {
+  if (actor && actor.playerId !== undefined && actor.playerId !== null && actor.playerId === playerId) {
+    throw validationError(OWN_PLAYER_DEACTIVATION_ERROR);
+  }
+}
+
+/**
+ * Writes a player update. When it sets isActive=false, the linked account is
+ * deactivated in the same transaction. Reactivating a player does NOT
+ * reactivate the account (owner decision, F2).
+ * @param {object} db Prisma client (or a fake in tests)
+ */
+async function writePlayerUpdate(db, playerId, data) {
+  if (data.isActive !== false) {
+    return db.player.update({ where: { id: playerId }, data });
+  }
+  return db.$transaction(async (tx) => {
+    const player = await tx.player.update({ where: { id: playerId }, data });
+    await tx.user.updateMany({
+      where: { playerId, isActive: true },
+      data: { isActive: false },
+    });
+    return player;
+  });
+}
+
+/** Admin view: { account: { userId, username, isActive } | null } per player. */
+function withAccountSummary(player) {
+  const { user, ...rest } = player;
+  return {
+    ...rest,
+    account: user ? { userId: user.id, username: user.username, isActive: user.isActive } : null,
+  };
+}
+
 class PlayerService {
   /**
    * Get all players with filters
    */
-  async getAllPlayers(filters = {}) {
+  async getAllPlayers(filters = {}, options = {}) {
     const { posisi, isActive, skillPot, search } = filters;
 
     const where = {};
@@ -65,16 +108,22 @@ class PlayerService {
       };
     }
 
-    const players = await prisma.player.findMany({
+    const query = {
       where,
       orderBy: [
         { skillPot: 'asc' },
         { posisiDefault: 'asc' },
         { nama: 'asc' }
       ]
-    });
+    };
+    // Account info is for admins only (options.includeAccount).
+    if (options.includeAccount) {
+      query.include = { user: { select: { id: true, username: true, isActive: true } } };
+    }
 
-    return players;
+    const players = await prisma.player.findMany(query);
+
+    return options.includeAccount ? players.map(withAccountSummary) : players;
   }
 
   /**
@@ -120,7 +169,7 @@ class PlayerService {
   /**
    * Update player
    */
-  async updatePlayer(id, data) {
+  async updatePlayer(id, data, actor) {
     data = data || {};
     // Check if player exists
     await this.getPlayerById(id);
@@ -128,28 +177,25 @@ class PlayerService {
     // Validate data
     this.validatePlayerData(data);
 
-    const player = await prisma.player.update({
-      where: { id: parsePlayerId(id) },
-      data: buildPlayerUpdateData(data)
-    });
-
-    return player;
+    const playerId = parsePlayerId(id);
+    const update = buildPlayerUpdateData(data);
+    if (update.isActive === false) {
+      assertNotOwnPlayer(actor, playerId);
+    }
+    return writePlayerUpdate(prisma, playerId, update);
   }
 
   /**
-   * Delete player (soft delete)
+   * Delete player (soft delete). The linked account is deactivated too.
    */
-  async deletePlayer(id) {
+  async deletePlayer(id, actor) {
     // Check if player exists
     await this.getPlayerById(id);
 
+    const playerId = parsePlayerId(id);
+    assertNotOwnPlayer(actor, playerId);
     // Soft delete by setting isActive to false
-    const player = await prisma.player.update({
-      where: { id: parsePlayerId(id) },
-      data: { isActive: false }
-    });
-
-    return player;
+    return writePlayerUpdate(prisma, playerId, { isActive: false });
   }
 
   /**
@@ -160,6 +206,10 @@ class PlayerService {
 
     if (data.nama !== undefined && (typeof data.nama !== 'string' || data.nama.trim().length === 0)) {
       errors.push('Nama is required');
+    }
+
+    if (data.isActive !== undefined && typeof data.isActive !== 'boolean') {
+      errors.push('isActive must be a boolean');
     }
 
     if (data.posisiDefault && !['GK', 'DEF', 'MID', 'FW'].includes(data.posisiDefault)) {
@@ -211,5 +261,9 @@ class PlayerService {
 
 const playerService = new PlayerService();
 playerService.buildPlayerUpdateData = buildPlayerUpdateData;
+playerService.writePlayerUpdate = writePlayerUpdate;
+playerService.assertNotOwnPlayer = assertNotOwnPlayer;
+playerService.withAccountSummary = withAccountSummary;
+playerService.OWN_PLAYER_DEACTIVATION_ERROR = OWN_PLAYER_DEACTIVATION_ERROR;
 
 module.exports = playerService;

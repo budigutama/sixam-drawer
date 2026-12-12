@@ -20,11 +20,12 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
    1. Login dengan username dan password; password disimpan sebagai hash. [ada]
    2. Hak akses per peran (admin / member) yang dicek di server, bukan hanya di frontend. [ada: JWT di header Authorization, `middleware/auth.js`]
    3. Admin dapat menambah, menonaktifkan, dan me-reset password user. [ada: halaman Kelola User, `/api/users`]
-   4. Logout dan reset password mencabut sesi di server. [rencana: token lama tetap berlaku sampai kedaluwarsa (7 hari); butuh `tokenVersion` + migrasi]
-   5. Rate limit percobaan login. [rencana]
+   4. Logout, ganti password, dan reset password mencabut semua sesi di server. [ada: `tokenVersion` di DB, klaim `tv` di JWT]
+   5. Wajib ganti password saat login pertama dan setelah di-reset admin. [ada: `mustChangePassword`]
+   6. Rate limit percobaan login. [rencana]
 2. **Manajemen member** [sebagian]
-   1. Registrasi member: nama, no. HP, tanggal bergabung, posisi favorit, skill pot. [sebagian: data pemain sudah ada, belum terhubung ke akun login]
-   2. Setiap member memiliki akun user untuk login dengan tampilan member. [rencana]
+   1. Registrasi member: nama, no. HP, tanggal bergabung, posisi favorit, skill pot. [ada: data pemain; akun login dibuat admin per pemain]
+   2. Setiap member memiliki akun user untuk login dengan tampilan member, termasuk halaman Profil Saya (data diri + riwayat event). [ada: `User.playerId`, `/profile`]
    3. Member dapat mendaftar (join) dan membatalkan pendaftaran event. [rencana]
    4. Poin member bertambah setiap kali hadir di event; riwayat poin per event dapat dilihat. [rencana]
    5. Leaderboard poin member. [rencana]
@@ -96,14 +97,18 @@ Install dependency backend dengan `npm install --ignore-scripts` lalu `npx prism
 
 ## Catatan yang diketahui
 
-- Auth: JWT (HS256, 7 hari) dari `JWT_SECRET`; `requireAuth` membaca ulang role dan `isActive` dari DB.
+- Auth: JWT (HS256, 7 hari) dari `JWT_SECRET` dengan klaim `tv`; `requireAuth` membaca ulang role, `isActive`,
+  `tokenVersion`, `playerId`, dan `mustChangePassword` dari DB. Token tanpa `tv` atau `tv` berbeda ditolak 401.
   Role di DB: `admin` dan `user` (= member, lihat `services/roles.js`).
 - Level akses (rincian per endpoint: `docs/keputusan/2026-12-12-hak-akses-member.md`):
   - Publik tanpa token: `POST /api/login`, `GET /api/config/formations`, `/api/config/colors`, `/api/config/positions`, file statis.
-  - Member: hanya GET event, peserta, tim, pemain (tanpa `noHp`), `players-stats`, dan `/api/me`.
-  - Admin: semua perubahan data, pengacakan, `/api/config`, dan `/api/users`.
+  - Member: GET event, peserta, tim, pemain (tanpa `noHp`), `players-stats`; plus akun sendiri:
+    `GET /api/me`, `GET /api/me/profile` (satu-satunya tempat `noHp` milik sendiri), `POST /api/me/password`, `POST /api/logout`.
+  - Saat `mustChangePassword` true, hanya `GET /api/me`, `POST /api/me/password`, `POST /api/logout` yang diizinkan (403 `MUST_CHANGE_PASSWORD`).
+  - Admin: semua perubahan data, pengacakan, `/api/config`, `/api/users`, dan `POST /api/players/:id/account`.
+- Menonaktifkan pemain ikut menonaktifkan akun terkait; admin tidak bisa menonaktifkan pemain miliknya sendiri.
 - Setiap route baru wajib diberi middleware akses dan ditambahkan ke tabel `ROUTES` di `backend/tests/accessControl.test.js`.
-- `noHp` pemain tidak boleh dikirim ke non-admin (`services/playerPrivacy.js`).
+- `noHp` pemain tidak boleh dikirim ke non-admin (`services/playerPrivacy.js`), kecuali milik sendiri lewat `/api/me/profile`.
 - Frontend memanggil API hanya lewat `frontend/src/api.js`, bukan `fetch` langsung.
 - Pelajaran dari kesalahan yang berulang ditambahkan di bawah ini.
 

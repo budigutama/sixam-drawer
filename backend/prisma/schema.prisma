@@ -21,6 +21,7 @@ model Player {
 
   participants    EventParticipant[]
   assignments     TeamAssignment[]
+  user            User?     // login account linked to this player (F2)
 
   @@index([posisiDefault])
   @@index([isActive])
@@ -115,6 +116,14 @@ model User {
   isActive        Boolean   @default(true) @map("is_active")
   createdAt       DateTime  @default(now()) @map("created_at")
   lastLogin       DateTime? @map("last_login")
+
+  // F2: member account linked to a player (one account per player)
+  playerId            Int?      @unique @map("player_id")
+  player              Player?   @relation(fields: [playerId], references: [id], onDelete: SetNull)
+  // Set when an admin sets the password; cleared when the user changes it.
+  mustChangePassword  Boolean   @default(false) @map("must_change_password")
+  // Bumped on logout / password change / reset; tokens carry it as `tv`.
+  tokenVersion        Int       @default(0) @map("token_version")
 
   @@index([username])
   @@map("users")

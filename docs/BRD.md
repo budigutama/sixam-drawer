@@ -2,9 +2,9 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.2 |
+| Versi | 0.3 |
 | Tanggal | 2026-12-12 |
-| Sumber | `CLAUDE.md` (Tentang aplikasi, Peran pengguna, Peta fitur), kode di branch `main`; v0.2: branch `feat/auth-f1` |
+| Sumber | `CLAUDE.md` (Tentang aplikasi, Peran pengguna, Peta fitur), kode di branch `main`; v0.2: branch `feat/auth-f1`; v0.3: branch `feat/member-f2` |
 | Penyusun | dokumentator |
 
 ## 1. Latar belakang
@@ -57,8 +57,8 @@ Status mengikuti Peta fitur di `CLAUDE.md`: **[ada]**, **[sebagian]**, **[rencan
 | BR-01 | Pengguna login dengan username dan password; password disimpan sebagai hash. | 1.1 | [ada] |
 | BR-02 | Hak akses per peran (admin / member) dicek di server, bukan hanya di frontend. | 1.2 | [ada] (branch `feat/auth-f1`) |
 | BR-03 | Admin dapat menambah, menonaktifkan, dan me-reset password user. | 1.3 | [ada] (branch `feat/auth-f1`) |
-| BR-04 | Admin dapat meregistrasi member: nama, no. HP, tanggal bergabung, posisi favorit, skill pot. | 2.1 | [sebagian] |
-| BR-05 | Setiap member memiliki akun user untuk login dengan tampilan member. | 2.2 | [rencana] |
+| BR-04 | Admin dapat meregistrasi member: nama, no. HP, tanggal bergabung, posisi favorit, skill pot. | 2.1 | [ada] (branch `feat/member-f2`: data pemain terhubung ke akun login; sebelumnya [sebagian]) |
+| BR-05 | Setiap member memiliki akun user untuk login dengan tampilan member. | 2.2 | [ada] (branch `feat/member-f2`, belum di-merge; poin di profil menyusul F4) |
 | BR-06 | Member dapat mendaftar (join) dan membatalkan pendaftaran event. | 2.3 | [rencana] |
 | BR-07 | Poin member bertambah setiap hadir di event; riwayat poin per event dapat dilihat. | 2.4 | [rencana] |
 | BR-08 | Tersedia leaderboard poin member. | 2.5 | [rencana] |
@@ -94,7 +94,9 @@ Status mengikuti Peta fitur di `CLAUDE.md`: **[ada]**, **[sebagian]**, **[rencan
 4. Endpoint API dilindungi autentikasi JWT dan cek peran di server (F1, branch `feat/auth-f1`, belum di-merge ke `main`).
    Member hanya membaca; semua perubahan data oleh admin (lihat `keputusan/2026-12-12-hak-akses-member.md`).
    Sisa risiko: rate limit login, CORS, dan pencabutan token (lihat FSD, bagian Risiko).
+   Update 2026-12-12: pencabutan token diimplementasikan di F2 (branch `feat/member-f2`); setelah F2 dideploy semua user wajib login ulang sekali.
 5. Istilah peran "member" disimpan di DB sebagai `user` (lihat `keputusan/2026-12-12-pemetaan-peran.md`).
+6. Akun member dibuat oleh admin (tidak ada registrasi mandiri); password awal diserahkan di luar aplikasi dan wajib diganti saat login pertama (lihat `keputusan/2026-12-12-pembuatan-akun-member.md`).
 
 ## 8. Riwayat perubahan
 
@@ -102,3 +104,4 @@ Status mengikuti Peta fitur di `CLAUDE.md`: **[ada]**, **[sebagian]**, **[rencan
 | --- | --- | --- | --- |
 | 2026-12-12 | 0.1 | Dokumen awal, diturunkan dari CLAUDE.md dan kode di `main` | dokumentator |
 | 2026-12-12 | 0.2 | F1 selesai di branch `feat/auth-f1`: BR-02 dan BR-03 menjadi [ada]; batasan no. 4 diperbarui, no. 5 ditambah (pemetaan peran) | dokumentator |
+| 2026-12-12 | 0.3 | F2 selesai di branch `feat/member-f2`: BR-04 dan BR-05 menjadi [ada]; batasan no. 4 diberi update, no. 6 ditambah (akun member dibuat admin) | dokumentator |

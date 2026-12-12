@@ -1,0 +1,226 @@
+/**
+ * F2: member accounts linked to players (userService), with a fake Prisma.
+ */
+import { describe, it, expect, vi } from "vitest";
+import userService from "../services/userService";
+
+const { createAccountForPlayer, updateUser, resetPassword, createUser, listUsers, validateUserUpdate } = userService;
+
+const fastBcrypt = { hash: async (pw) => `hashed:${pw}` };
+
+function makeDb({ players = [], users = [] } = {}) {
+  const findUser = (where) =>
+    users.find((u) =>
+      where.id !== undefined
+        ? u.id === where.id
+        : where.username !== undefined
+          ? u.username === where.username
+          : u.playerId === where.playerId,
+    ) || null;
+  return {
+    player: {
+      findUnique: vi.fn(async ({ where }) => players.find((p) => p.id === where.id) || null),
+    },
+    user: {
+      findUnique: vi.fn(async ({ where }) => findUser(where)),
+      findMany: vi.fn(async () => users),
+      create: vi.fn(async ({ data }) => ({ id: 100, ...data })),
+      update: vi.fn(async ({ where, data }) => ({ ...findUser(where), ...data })),
+    },
+  };
+}
+
+const PLAYERS = [
+  { id: 1, isActive: true },
+  { id: 2, isActive: true },
+  { id: 3, isActive: false },
+];
+const USERS = [
+  { id: 10, username: "admin_dummy", role: "admin", playerId: null },
+  { id: 11, username: "member_dummy", role: "user", playerId: 2 },
+  { id: 12, username: "member_dua", role: "user", playerId: null },
+];
+const deps = (db) => ({ prisma: db, bcrypt: fastBcrypt });
+
+describe("createAccountForPlayer", () => {
+  it("creates a role 'user' account linked to the player with mustChangePassword", async () => {
+    const db = makeDb({ players: PLAYERS, users: USERS });
+    await createAccountForPlayer("1", { username: " pemain_satu ", password: "password-dummy-1" }, deps(db));
+    const { data, select } = db.user.create.mock.calls[0][0];
+    expect(data).toEqual({
+      username: "pemain_satu",
+      passwordHash: "hashed:password-dummy-1",
+      role: "user",
+      playerId: 1,
+      mustChangePassword: true,
+    });
+    expect(select).not.toHaveProperty("passwordHash");
+  });
+
+  it("404 when the player does not exist (or id is invalid)", async () => {
+    const db = makeDb({ players: PLAYERS, users: USERS });
+    for (const id of ["99", "abc", "0"]) {
+      await expect(
+        createAccountForPlayer(id, { username: "pemain_x", password: "password-dummy-1" }, deps(db)),
+      ).rejects.toMatchObject({ status: 404 });
+    }
+    expect(db.user.create).not.toHaveBeenCalled();
+  });
+
+  it("400 when the player is inactive", async () => {
+    const db = makeDb({ players: PLAYERS, users: USERS });
+    await expect(
+      createAccountForPlayer("3", { username: "pemain_x", password: "password-dummy-1" }, deps(db)),
+    ).rejects.toMatchObject({ status: 400, message: "Player is not active." });
+  });
+
+  it("409 when the player already has an account", async () => {
+    const db = makeDb({ players: PLAYERS, users: USERS });
+    await expect(
+      createAccountForPlayer("2", { username: "pemain_x", password: "password-dummy-1" }, deps(db)),
+    ).rejects.toMatchObject({ status: 409, message: "This player already has an account." });
+  });
+
+  it("409 when the username is taken; 400 for bad username/password", async () => {
+    const db = makeDb({ players: PLAYERS, users: USERS });
+    await expect(
+      createAccountForPlayer("1", { username: "member_dua", password: "password-dummy-1" }, deps(db)),
+    ).rejects.toMatchObject({ status: 409, message: "Username is already taken." });
+    await expect(createAccountForPlayer("1", { username: "a b", password: "password-dummy-1" }, deps(db)))
+      .rejects.toMatchObject({ status: 400 });
+    await expect(createAccountForPlayer("1", { username: "pemain_x", password: "short" }, deps(db)))
+      .rejects.toMatchObject({ status: 400 });
+    await expect(createAccountForPlayer("1", undefined, deps(db))).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("maps a P2002 race on player_id to 409", async () => {
+    const db = makeDb({ players: PLAYERS, users: USERS });
+    db.user.create.mockRejectedValueOnce(Object.assign(new Error("unique"), { code: "P2002", meta: { target: ["player_id"] } }));
+    await expect(
+      createAccountForPlayer("1", { username: "pemain_x", password: "password-dummy-1" }, deps(db)),
+    ).rejects.toMatchObject({ status: 409, message: "This player already has an account." });
+  });
+});
+
+describe("createUser (POST /api/users)", () => {
+  it("new accounts must change their password at first login", async () => {
+    const db = makeDb({ users: USERS });
+    await createUser({ username: "baru_dummy", password: "password-dummy-1" }, deps(db));
+    expect(db.user.create.mock.calls[0][0].data).toMatchObject({ role: "user", mustChangePassword: true });
+  });
+});
+
+describe("validateUserUpdate: playerId", () => {
+  it("accepts a positive integer or null", () => {
+    expect(validateUserUpdate(1, 2, { playerId: 5 })).toEqual({ playerId: 5 });
+    expect(validateUserUpdate(1, 2, { playerId: null })).toEqual({ playerId: null });
+  });
+
+  it("rejects other values", () => {
+    for (const playerId of ["5", 0, -1, 1.5, {}, true]) {
+      expect(() => validateUserUpdate(1, 2, { playerId })).toThrow(/playerId/);
+    }
+  });
+});
+
+describe("updateUser: link / unlink player", () => {
+  const admin = { id: 10 };
+
+  it("links a free active player", async () => {
+    const db = makeDb({ players: PLAYERS, users: USERS });
+    await updateUser(admin, "12", { playerId: 1 }, deps(db));
+    expect(db.user.update.mock.calls[0][0]).toMatchObject({ where: { id: 12 }, data: { playerId: 1 } });
+  });
+
+  it("unlinks with playerId null", async () => {
+    const db = makeDb({ players: PLAYERS, users: USERS });
+    await updateUser(admin, "11", { playerId: null }, deps(db));
+    expect(db.user.update.mock.calls[0][0].data).toEqual({ playerId: null });
+    expect(db.player.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("409 when the player is linked to another account", async () => {
+    const db = makeDb({ players: PLAYERS, users: USERS });
+    await expect(updateUser(admin, "12", { playerId: 2 }, deps(db))).rejects.toMatchObject({ status: 409 });
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+
+  it("re-linking the same player to the same account is fine", async () => {
+    const db = makeDb({ players: PLAYERS, users: USERS });
+    await updateUser(admin, "11", { playerId: 2 }, deps(db));
+    expect(db.user.update).toHaveBeenCalledOnce();
+  });
+
+  it("404 when the player does not exist, 400 when inactive, 404 for unknown user", async () => {
+    const db = makeDb({ players: PLAYERS, users: USERS });
+    await expect(updateUser(admin, "12", { playerId: 99 }, deps(db))).rejects.toMatchObject({ status: 404, message: "Player not found." });
+    await expect(updateUser(admin, "12", { playerId: 3 }, deps(db))).rejects.toMatchObject({ status: 400 });
+    await expect(updateUser(admin, "999", { playerId: 1 }, deps(db))).rejects.toMatchObject({ status: 404, message: "User not found." });
+  });
+});
+
+describe("resetPassword (admin)", () => {
+  const admin = { id: 10 };
+
+  it("sets the hash, mustChangePassword=true and bumps tokenVersion", async () => {
+    const db = makeDb({ users: USERS });
+    await resetPassword(admin, "11", "password-dummy-9", deps(db));
+    const { where, data } = db.user.update.mock.calls[0][0];
+    expect(where).toEqual({ id: 11 });
+    expect(data).toEqual({
+      passwordHash: "hashed:password-dummy-9",
+      mustChangePassword: true,
+      tokenVersion: { increment: 1 },
+    });
+  });
+
+  it("404 for unknown user, no update", async () => {
+    const db = makeDb({ users: USERS });
+    await expect(resetPassword(admin, "999", "password-dummy-9", deps(db))).rejects.toMatchObject({ status: 404 });
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+
+  it.each(["10", 10, "010"])(
+    "400 when the admin targets their own id (%s), no update",
+    async (id) => {
+      const db = makeDb({ users: USERS });
+      await expect(resetPassword(admin, id, "password-dummy-9", deps(db))).rejects.toMatchObject({
+        status: 400,
+        message: "Use your profile to change your own password.",
+      });
+      expect(db.user.findUnique).not.toHaveBeenCalled();
+      expect(db.user.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it("own id is rejected even when the password is invalid (clear message first)", async () => {
+    const db = makeDb({ users: USERS });
+    await expect(resetPassword(admin, "10", "x", deps(db))).rejects.toMatchObject({
+      status: 400,
+      message: "Use your profile to change your own password.",
+    });
+  });
+
+  it("another admin's password can still be reset", async () => {
+    const db = makeDb({ users: [...USERS, { id: 20, username: "admin_dua", role: "admin", playerId: null }] });
+    await resetPassword(admin, "20", "password-dummy-9", deps(db));
+    expect(db.user.update.mock.calls[0][0].where).toEqual({ id: 20 });
+  });
+});
+
+describe("listUsers", () => {
+  it("returns playerId and the linked player's name, never passwordHash", async () => {
+    const db = makeDb();
+    db.user.findMany.mockResolvedValueOnce([
+      { id: 11, username: "member_dummy", playerId: 2, player: { id: 2, nama: "Pemain Dummy" } },
+      { id: 12, username: "member_dua", playerId: null, player: null },
+    ]);
+    const users = await listUsers(deps(db));
+    expect(users[0]).toMatchObject({ playerId: 2, player: { id: 2, nama: "Pemain Dummy" } });
+    expect(users[1]).toMatchObject({ playerId: null, player: null });
+    const { select } = db.user.findMany.mock.calls[0][0];
+    expect(select).not.toHaveProperty("passwordHash");
+    expect(select).not.toHaveProperty("tokenVersion");
+    expect(select.player).toEqual({ select: { id: true, nama: true } });
+  });
+});

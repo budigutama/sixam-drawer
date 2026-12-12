@@ -1,0 +1,176 @@
+import { useState, useEffect } from "react";
+import ChangePasswordForm from "./ChangePasswordForm";
+import { apiJson, useCurrentUser } from "./api";
+
+const POSITION_LABELS = {
+  GK: "Goalkeeper (GK)",
+  DEF: "Defender (DEF)",
+  MID: "Midfielder (MID)",
+  FW: "Forward (FW)",
+};
+
+const STATUS_LABELS = {
+  draft: "Draft",
+  open: "Dibuka",
+  closed: "Ditutup",
+  drawn: "Sudah diundi",
+  completed: "Selesai",
+  cancelled: "Dibatalkan",
+};
+
+const formatDate = (value) =>
+  value
+    ? new Date(value).toLocaleDateString("id-ID", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      })
+    : "-";
+
+const positionLabel = (posisi) => POSITION_LABELS[posisi] || posisi || "-";
+const statusLabel = (status) => STATUS_LABELS[status] || status || "-";
+
+function TeamCell({ tim }) {
+  if (!tim) return <span style={{ color: "#8a9bb5" }}>Belum ada tim</span>;
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+      {tim.teamColor && (
+        <span
+          className="profile-color-dot"
+          style={{ backgroundColor: tim.teamColor }}
+          title={tim.teamColor}
+        />
+      )}
+      Tim {tim.teamNumber}
+      {tim.teamColor ? ` (${tim.teamColor})` : ""}
+      {tim.posisi ? ` - ${tim.posisi}` : ""}
+    </span>
+  );
+}
+
+function ProfilePage() {
+  const user = useCurrentUser();
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    apiJson("/me/profile")
+      .then((data) => {
+        if (!cancelled) setProfile(data?.data || null);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(`Gagal memuat profil: ${err.message}`);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <div>
+      <h2>Profil Saya</h2>
+
+      <fieldset className="config-section">
+        <legend>
+          <h3>Akun</h3>
+        </legend>
+        <p>
+          <strong>Username:</strong> {user?.username}
+        </p>
+        <p>
+          <strong>Peran:</strong> {user?.role === "admin" ? "Admin" : "Member"}
+        </p>
+      </fieldset>
+
+      <fieldset className="config-section">
+        <legend>
+          <h3>Data Pemain</h3>
+        </legend>
+        {loading && <p>Memuat...</p>}
+        {error && <p className="login-error">{error}</p>}
+        {!loading && !error && !profile && (
+          <p style={{ color: "#8a9bb5" }}>
+            Akun belum terhubung ke data pemain. Hubungi admin.
+          </p>
+        )}
+        {profile && (
+          <>
+            <p>
+              <strong>Nama:</strong> {profile.nama}
+            </p>
+            <p>
+              <strong>No. HP:</strong> {profile.noHp || "-"}
+            </p>
+            <p>
+              <strong>Posisi favorit:</strong> {positionLabel(profile.posisiDefault)}
+            </p>
+            <p>
+              <strong>Skill pot:</strong> {profile.skillPot}
+            </p>
+            <p>
+              <strong>Tanggal bergabung:</strong> {formatDate(profile.tglBergabung)}
+            </p>
+            <p>
+              <strong>Status:</strong>{" "}
+              <span style={{ color: profile.isActive ? "#4ade80" : "#ff6b6b" }}>
+                {profile.isActive ? "Aktif" : "Nonaktif"}
+              </span>
+            </p>
+          </>
+        )}
+      </fieldset>
+
+      {profile && (
+        <fieldset className="config-section">
+          <legend>
+            <h3>Riwayat Event</h3>
+          </legend>
+          {profile.events?.length ? (
+            <div className="table-wrapper">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Event</th>
+                    <th>Tanggal</th>
+                    <th>Status</th>
+                    <th>Posisi</th>
+                    <th>Tim</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {profile.events.map((ev) => (
+                    <tr key={ev.eventId}>
+                      <td>{ev.judul}</td>
+                      <td>{formatDate(ev.tglEvent)}</td>
+                      <td>{statusLabel(ev.status)}</td>
+                      <td>{ev.posisiUntukEvent || "-"}</td>
+                      <td>
+                        <TeamCell tim={ev.tim} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p style={{ color: "#8a9bb5" }}>Belum pernah ikut event.</p>
+          )}
+        </fieldset>
+      )}
+
+      <fieldset className="config-section" style={{ maxWidth: "480px" }}>
+        <legend>
+          <h3>Ganti Password</h3>
+        </legend>
+        <ChangePasswordForm />
+      </fieldset>
+    </div>
+  );
+}
+
+export default ProfilePage;

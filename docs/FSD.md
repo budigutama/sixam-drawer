@@ -2,10 +2,10 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.2 |
+| Versi | 0.4 |
 | Tanggal | 2026-12-12 |
 | Acuan | [BRD.md](BRD.md) |
-| Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`) |
+| Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`) |
 
 Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[rencana]** belum dibuat.
 
@@ -15,8 +15,8 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
 | --- | --- | --- |
 | Backend | Express 5 + Prisma 5 (PostgreSQL/Neon) | Entry `backend/server.js`, port 3001; juga menyajikan build frontend dari `backend/public/` |
 | Frontend | React 18 + Vite + react-router | Base URL API: `VITE_API_URL` atau `/api` |
-| Tes | Vitest + supertest (`backend/tests/`) | v0.2: 395 tes lulus, termasuk `accessControl.test.js` (tabel semua route), `authService`, `authMiddleware`, `userService`, `playerPrivacy`, `errors`, `partialUpdate`, `randomizerErrors`, `formationService`, `randomizerService` |
-| Auth | JWT HS256 7 hari (`jsonwebtoken`), header `Authorization: Bearer <token>` | Secret dari env `JWT_SECRET`, tanpa default; lihat `keputusan/2026-12-12-metode-autentikasi.md` |
+| Tes | Vitest + supertest (`backend/tests/`) | v0.2: 395 tes lulus, termasuk `accessControl.test.js` (tabel semua route), `authService`, `authMiddleware`, `userService`, `playerPrivacy`, `errors`, `partialUpdate`, `randomizerErrors`, `formationService`, `randomizerService`. v0.4 (branch `feat/member-f2`): 633 tes lulus, ditambah `memberService`, `playerDeactivation`, `userServiceF2` dan matriks akses F2. v0.4.1 (`3257b27`): 701 tes lulus, ditambah `seedUsers` |
+| Auth | JWT HS256 7 hari (`jsonwebtoken`), header `Authorization: Bearer <token>` | Secret dari env `JWT_SECRET`, tanpa default; lihat `keputusan/2026-12-12-metode-autentikasi.md`. Sejak v0.4 payload `{ sub, username, role, tv }` (`keputusan/2026-12-12-pencabutan-token.md`) |
 
 Format respons umum: sukses `{ data: ... }` (kecuali disebut lain), gagal `{ error: "<pesan>" }` dengan
 status 400 (validasi), 401 (tanpa token / token tidak valid / user nonaktif), 403 (peran tidak cukup),
@@ -37,6 +37,14 @@ sehingga perubahan peran dan penonaktifan langsung berlaku. Untuk non-admin, fie
 semua respons (`backend/services/playerPrivacy.js`, `forViewer`). Rujukan:
 `keputusan/2026-12-12-hak-akses-member.md`, `keputusan/2026-12-12-pemetaan-peran.md`.
 
+Tambahan v0.4 (F2, branch `feat/member-f2`):
+
+1. `requireAuth` juga menolak (401 `"Invalid or expired token."`) token tanpa klaim `tv` atau dengan `tv` berbeda dari `User.tokenVersion` di DB.
+2. Selama `User.mustChangePassword = true`, hanya `GET /api/me`, `POST /api/me/password`, `POST /api/logout` (dan route publik) yang dilayani; route terproteksi lain membalas 403 `{ error: "Password must be changed.", code: "MUST_CHANGE_PASSWORD" }`.
+3. Pengecualian tulis untuk member (akun sendiri): `POST /api/me/password`, `POST /api/logout`. `noHp` milik sendiri hanya lewat `GET /api/me/profile`.
+4. Sedang dikerjakan api-dev (2026-12-12): path `/api/...` yang tidak dikenal dibalas 404 JSON (saat ini SPA fallback mengirim `index.html`).
+   **Selesai 2026-12-12 (`3257b27`)**: `/api` dan `/api/...` yang tidak cocok dengan route mana pun dibalas 404 `{ error: "Not found." }`. Handler tanpa middleware auth, jadi selalu 404 meski tanpa token; SPA fallback hanya untuk path non-API.
+
 ### Risiko dan catatan keamanan (berlaku untuk semua modul)
 
 | No | Risiko | Dampak | Mitigasi yang direncanakan / status |
@@ -44,9 +52,9 @@ semua respons (`backend/services/playerPrivacy.js`, `forViewer`). Rujukan:
 | R-01 | **Endpoint API belum punya autentikasi server-side.** Login hanya mengembalikan `{ success, user }`; tidak ada token/sesi. Frontend hanya menyimpan `sessionStorage.authenticated = "true"`. | Siapa pun yang tahu URL dapat membaca/mengubah/menghapus member, event, dan config lewat API. | FR-03 (hak akses per peran di server). Jangan anggap endpoint aman. **Teratasi 2026-12-12 di branch `feat/auth-f1`** (JWT + `requireAuth`/`requireRole` di semua route, dites `accessControl.test.js`); berlaku di produksi setelah merge dan deploy. |
 | R-02 | CORS `origin: true` (semua origin diizinkan, dengan credentials). | Memperbesar dampak R-01. | Batasi origin saat FR-03 dikerjakan. **Tetap terbuka** per 2026-12-12: menunggu keputusan domain dari pemilik. |
 | R-03 | Data pemain dan config tersimpan di DB tanpa kontrol akses; `backend/config.json` di repo berisi daftar nama pemain. | Kebocoran data pribadi. | Ganti dengan data dummy / pindahkan ke DB; perlu keputusan pemilik. Sebagian teratasi 2026-12-12: kontrol akses ada, `noHp` disembunyikan dari non-admin; isi `config.json` belum diputuskan. |
-| R-04 | Token tidak dicabut saat reset password; token lama berlaku sampai kedaluwarsa (7 hari). | Akun yang dicuri tetap bisa dipakai sampai token habis, kecuali user dinonaktifkan. | Ditunda: butuh `tokenVersion` + migrasi skema. |
-| R-05 | Belum ada rate limit pada `POST /api/login`. | Tebak password (brute force). | Ditunda: butuh `express-rate-limit`, menunggu keputusan pemilik. |
-| R-06 | Akun yang mungkin masih memakai password lama yang pernah tercatat di repo; field `users` lama mungkin masih ada di baris config `main` di DB. | Akses tidak sah. | Checklist deploy di `rencana/2026-12-12-autentikasi-server.md` (reset/nonaktifkan akun, simpan Configuration sekali). |
+| R-04 | Token tidak dicabut saat reset password; token lama berlaku sampai kedaluwarsa (7 hari). | Akun yang dicuri tetap bisa dipakai sampai token habis, kecuali user dinonaktifkan. | Ditunda: butuh `tokenVersion` + migrasi skema. Update 2026-12-12: direncanakan di F2 (`keputusan/2026-12-12-pencabutan-token.md`); selesai setelah F2 di-merge. **Update 2026-12-12 (v0.4): diimplementasikan di branch `feat/member-f2` (`9c4ee0f`): logout, ganti password, dan reset password menaikkan `tokenVersion`; teratasi di produksi setelah F2 di-merge dan dideploy.** |
+| R-05 | Belum ada rate limit pada `POST /api/login`. | Tebak password (brute force). | Ditunda: butuh `express-rate-limit`, menunggu keputusan pemilik. Update 2026-12-12: risiko naik karena F2 menambah akun member. |
+| R-06 | Akun yang mungkin masih memakai password lama yang pernah tercatat di repo; field `users` lama mungkin masih ada di baris config `main` di DB. | Akses tidak sah. | Checklist deploy di `rencana/2026-12-12-autentikasi-server.md` (reset/nonaktifkan akun, simpan Configuration sekali). Update 2026-12-12 (`3257b27`): user seed baru wajib ganti password saat login pertama; user yang sudah ada di DB tidak diubah, jadi checklist reset tetap berlaku. |
 
 ## 1. Modul User & login
 
@@ -58,7 +66,9 @@ semua respons (`backend/services/playerPrivacy.js`, `forViewer`). Rujukan:
 | FR-02 | Seed user awal saat tabel `users` kosong; password hanya dari env `SEED_ADMIN_PASSWORD` / `SEED_USER_PASSWORD` (dilewati bila tidak di-set). | BR-01 | [ada] |
 | FR-03 | Autentikasi server-side (JWT) dan otorisasi per peran pada setiap endpoint; `GET /api/me` mengembalikan user dari DB. | BR-02 | [ada] (branch `feat/auth-f1`) |
 | FR-04 | Admin melihat daftar user, menambah user, mengubah peran, menonaktifkan/mengaktifkan, dan me-reset password user. Admin tidak bisa menonaktifkan diri sendiri atau melepas peran admin sendiri. | BR-03 | [ada] (branch `feat/auth-f1`) |
-| FR-05 | Logout menghapus sesi. Sejak v0.2 menghapus token dan user di `sessionStorage`; frontend logout otomatis bila API membalas 401. Token JWT tidak dicabut di server (stateless, lihat R-04). | BR-01 | [sebagian] |
+| FR-05 | Logout menghapus sesi. Sejak v0.2 menghapus token dan user di `sessionStorage`; frontend logout otomatis bila API membalas 401. Token JWT tidak dicabut di server (stateless, lihat R-04). Sejak v0.4: `POST /api/logout` menaikkan `tokenVersion` sehingga semua token user itu (semua perangkat) ditolak. | BR-01 | [sebagian]; [ada] di branch `feat/member-f2` |
+| FR-06 | User yang `mustChangePassword = true` (akun dibuat admin, password di-reset admin) wajib mengganti password sebelum memakai aplikasi; ditegakkan di server (403 `MUST_CHANGE_PASSWORD`) dan di frontend (redirect ke `/change-password`). | BR-03, BR-05 | [ada] (branch `feat/member-f2`) |
+| FR-07 | User mengganti password sendiri (password lama wajib benar, password baru berbeda); sesi lain dicabut, respons berisi token baru. | BR-01 | [ada] (branch `feat/member-f2`) |
 
 ### 1.2 Alur pengguna (v0.1, sebelum F1; disimpan sebagai riwayat)
 
@@ -100,6 +110,20 @@ semua respons (`backend/services/playerPrivacy.js`, `forViewer`). Rujukan:
 5. Admin tidak boleh menonaktifkan akun sendiri atau mengubah perannya sendiri menjadi non-admin.
 6. `:id` harus bilangan bulat positif; user tidak ada -> 404.
 7. Password di-hash bcrypt cost 10; `passwordHash` tidak pernah dikirim ke klien.
+8. (v0.4) `PATCH` juga menerima `playerId`: bilangan bulat positif (hubungkan) atau `null` (lepas); selain itu 400. Pemain harus ada (404), aktif (400), dan belum terhubung ke akun lain (409 `"This player already has an account."`).
+9. (v0.4) Akun yang dibuat admin (`POST /api/users`, `POST /api/players/:id/account`) dan password yang di-reset admin selalu `mustChangePassword = true`.
+10. (v0.4) Ganti password sendiri: `currentPassword` wajib dan benar (400 bila salah), `newPassword` mengikuti aturan no. 2 dan harus berbeda dari password lama.
+11. (v0.4, sedang dikerjakan api-dev 2026-12-12) Admin tidak bisa me-reset password sendiri lewat `/api/users/:id/reset-password` (harus lewat `POST /api/me/password`); user seed dibuat dengan `mustChangePassword = true`.
+    **Selesai 2026-12-12 (`3257b27`)**: reset password dengan target diri sendiri -> 400 `"Use your profile to change your own password."` (dicek sebelum validasi password). User seed (`initDatabase` di `server.js` dan `prisma/seed.js`) dibuat dengan `mustChangePassword = true`; hanya saat dibuat (`upsert` dengan `update: {}` tidak mengubah user yang sudah ada).
+
+### 1.2d Alur wajib ganti password dan logout (v0.4, F2)
+
+1. Login berhasil untuk user dengan `mustChangePassword = true` -> frontend pindah ke `/change-password`.
+2. Selama flag aktif, `ProtectedRoute` mengarahkan semua halaman lain ke `/change-password` dan menu navigasi disembunyikan (hanya Logout). Bila server membalas 403 `MUST_CHANGE_PASSWORD`, `api.js` menandai sesi dan mengirim event `auth:must-change-password`, lalu App mengarahkan ke `/change-password`.
+3. User mengisi password lama, password baru, konfirmasi -> `POST /api/me/password`. Server: cek password lama, validasi password baru, kosongkan `mustChangePassword`, naikkan `tokenVersion`, kembalikan token baru; frontend menyimpan token + user baru lalu pindah ke halaman awal per peran.
+4. Ganti password biasa (tidak wajib) tersedia di `/profile`.
+5. Logout: frontend memanggil `POST /api/logout` (galat diabaikan), lalu menghapus sesi lokal. Semua token lama user itu ditolak 401.
+6. Reset password oleh admin: `tokenVersion` naik dan `mustChangePassword = true`; sesi user tersebut langsung terputus.
 
 ### 1.3 Endpoint
 
@@ -112,9 +136,26 @@ semua respons (`backend/services/playerPrivacy.js`, `forViewer`). Rujukan:
 | PATCH | `/api/users/:id` | admin | `{ isActive?, role? }` | `{ data: User publik }` | [ada] (baru v0.2) |
 | POST | `/api/users/:id/reset-password` | admin | `{ password }` | `{ success: true }` | [ada] (baru v0.2) |
 
+Perubahan dan endpoint baru v0.4 (F2, branch `feat/member-f2`):
+
+| Method | Path | Akses | Request | Response | Status |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/login` | publik | `{ username, password }` | `user` ditambah `playerId`, `mustChangePassword`; token memuat klaim `tv` | [ada] (diubah v0.4) |
+| GET | `/api/me` | member (diizinkan saat `mustChangePassword`) | | `{ user: { id, username, role, playerId, mustChangePassword } }` | [ada] (diubah v0.4) |
+| POST | `/api/me/password` | member, akun sendiri (diizinkan saat `mustChangePassword`) | `{ currentPassword, newPassword }` | `{ success: true, user, token }` (token baru; token lama dicabut); 400 bila password lama salah / password baru tidak valid | [ada] (baru v0.4) |
+| POST | `/api/logout` | member, akun sendiri (diizinkan saat `mustChangePassword`) | | `{ success: true }`; `tokenVersion` + 1 | [ada] (baru v0.4) |
+| GET | `/api/users` | admin | | tiap user ditambah `playerId`, `mustChangePassword`, `player: { id, nama } \| null` | [ada] (diubah v0.4) |
+| POST | `/api/users` | admin | `{ username, password, role? }` | sama seperti v0.2; akun dibuat dengan `mustChangePassword = true` | [ada] (diubah v0.4) |
+| PATCH | `/api/users/:id` | admin | `{ isActive?, role?, playerId? }` (`playerId: null` = lepas) | `{ data: User publik }`; 404 / 400 / 409 sesuai aturan 1.2c no. 8 | [ada] (diubah v0.4) |
+| POST | `/api/users/:id/reset-password` | admin | `{ password }` | `{ success: true }`; `mustChangePassword = true`, `tokenVersion` + 1; 400 `"Use your profile to change your own password."` bila target = diri sendiri | [ada] (diubah v0.4); larangan reset password sendiri selesai `3257b27` (sebelumnya: sedang dikerjakan) |
+
+User publik (v0.4): `{ id, username, role, isActive, createdAt, lastLogin, playerId, mustChangePassword }`; `passwordHash` dan `tokenVersion` tidak pernah dikirim.
+
 Respons galat auth: 401 `{ error: "Authentication required." }`, `"Invalid or expired token."`, atau
 `"User is not active or no longer exists."`; 403 `{ error: "You do not have permission to perform this action." }`;
 500 `{ error: "Server auth is not configured." }` bila `JWT_SECRET` kosong.
+Tambahan v0.4: 401 `"Invalid or expired token."` juga untuk token tanpa `tv` / `tv` lama; 403 `{ error: "Password must be changed.", code: "MUST_CHANGE_PASSWORD" }`.
+Tambahan v0.4.1: path `/api` tak dikenal -> 404 `{ error: "Not found." }` (tanpa cek token).
 
 ### 1.4 Model data: `User` (tabel `users`)
 
@@ -127,6 +168,12 @@ Respons galat auth: 401 `{ error: "Authentication required." }`, `"Invalid or ex
 | isActive | Boolean, default true | |
 | createdAt | DateTime | |
 | lastLogin | DateTime? | |
+| playerId | Int?, unique (`player_id`) | v0.4: FK ke `players.id`, `ON DELETE SET NULL`; satu pemain paling banyak satu akun |
+| mustChangePassword | Boolean, default false (`must_change_password`) | v0.4: `true` untuk akun buatan admin / setelah reset oleh admin |
+| tokenVersion | Int, default 0 (`token_version`) | v0.4: dibawa di JWT sebagai klaim `tv`; naik saat logout, ganti password, reset password |
+| Relasi | `player` (Player?) | v0.4 |
+
+Migrasi v0.4: `20261212120000_link_user_player` (aditif: 3 kolom, index unik `users_player_id_key`, FK `users_player_id_fkey`). Belum diuji di DB nyata; lihat checklist deploy di `rencana/2026-12-12-akun-member.md`.
 
 ### 1.5 Halaman frontend
 
@@ -135,13 +182,19 @@ Respons galat auth: 401 `{ error: "Authentication required." }`, `"Invalid or ex
 | `LoginPage.jsx` | `/login` | Form login, pesan "Username atau password salah!"; menyimpan token lewat `setSession` |
 | `App.jsx` | semua | `ProtectedRoute` sadar peran (`/` dan `/users` admin-only), validasi sesi via `/api/me`, navigasi per peran (menu Configuration dan Kelola User hanya untuk admin, label "(Admin)"/"(Member)"), tombol Logout |
 | `UserManagementPage.jsx` | `/users` | Daftar user, tambah user, ubah peran, aktif/nonaktif, reset password (admin) |
-| `api.js` (modul, bukan halaman) | - | `apiFetch`/`apiJson` (Bearer, logout saat 401, token hanya ke `API_URL`), `useCurrentUser`, `useIsAdmin` |
+| `api.js` (modul, bukan halaman) | - | `apiFetch`/`apiJson` (Bearer, logout saat 401, token hanya ke `API_URL`), `useCurrentUser`, `useIsAdmin`. v0.4: `logout()` memanggil `POST /api/logout`; `changeOwnPassword()`; penanganan 403 `MUST_CHANGE_PASSWORD` (event `auth:must-change-password`); `translateError` |
+| `ChangePasswordPage.jsx` (v0.4) | `/change-password` | Ganti password wajib saat `mustChangePassword`; user yang tidak wajib diarahkan ke halaman awal |
+| `ChangePasswordForm.jsx` (v0.4, komponen) | - | Form password lama, baru, konfirmasi; dipakai di `/change-password` dan `/profile` |
+
+Perubahan v0.4: `LoginPage.jsx` mengarahkan ke `/change-password` bila `mustChangePassword`; `App.jsx` menambah route `/profile` dan `/change-password`, menu "Profil Saya", dan menyembunyikan menu selama wajib ganti password; `UserManagementPage.jsx` menampilkan pemain terhubung dan badge wajib ganti password, serta tombol "Hubungkan ke pemain" / "Lepas pemain". v0.4.1 (`923daba`): tombol Reset Password disembunyikan di kartu akun sendiri, diganti tautan "Ganti password Anda lewat Profil Saya"; `api.js` menerjemahkan pesan `"Use your profile to change your own password."` dan `"Not found."` ("Data tidak ditemukan.").
 
 ### 1.6 Catatan
 
 1. Peran di kode bernama `user`, sedangkan BRD/CLAUDE.md memakai istilah `member`. Belum ada relasi `User` ke `Player`.
    - Update 2026-12-12: diputuskan role DB tetap `user` dan dipetakan sebagai member di `backend/services/roles.js` (`keputusan/2026-12-12-pemetaan-peran.md`). Relasi `User`-`Player` direncanakan di fase F2.
+   - Update 2026-12-12: rencana F2 disetujui (`rencana/2026-12-12-akun-member.md`): `User.playerId` (`Int?` `@unique`, FK ke `players`, `ON DELETE SET NULL`), `mustChangePassword`, `tokenVersion`; migrasi `20261212120000_link_user_player`. Model data 1.4 diperbarui setelah T1 selesai.
 2. Tidak ada perubahan skema di F1 (`User` tetap seperti tabel 1.4).
+3. Update 2026-12-12 (v0.4): relasi `User`-`Player` dan model data 1.4 sudah diimplementasikan di branch `feat/member-f2` (`9c4ee0f`). Semua user wajib login ulang sekali setelah F2 dideploy (token lama tanpa `tv` ditolak).
 
 ## 2. Modul Member
 
@@ -153,8 +206,10 @@ Respons galat auth: 401 `{ error: "Authentication required." }`, `"Invalid or ex
 | FR-11 | Admin menambah dan mengubah pemain: `nama`, `noHp`, `tglBergabung`, `posisiDefault`, `skillPot`, `isActive`. | BR-04 | [ada] |
 | FR-12 | Hapus pemain bersifat soft delete (`isActive = false`). | BR-04 | [ada] |
 | FR-13 | Statistik pemain aktif: total, jumlah per posisi, jumlah per pot. | BR-04 | [ada] |
-| FR-14 | Data pemain terhubung ke akun user (satu member satu akun) dengan tampilan khusus member (profil, poin). | BR-05 | [rencana] |
-| FR-15 | Member melihat profil sendiri. | BR-05 | [rencana] |
+| FR-14 | Data pemain terhubung ke akun user (satu member satu akun) dengan tampilan khusus member (profil, poin). | BR-05 | [ada] (branch `feat/member-f2`, belum di-merge; poin menyusul di F4). Riwayat: [rencana] v0.3 |
+| FR-15 | Member melihat profil sendiri. | BR-05 | [ada] (branch `feat/member-f2`, belum di-merge: data diri termasuk `noHp` sendiri + riwayat event dan tim, hanya baca). Riwayat: [rencana] v0.3 |
+| FR-17 | Admin membuat akun member untuk pemain (`mustChangePassword = true`), menghubungkan / melepas akun dan pemain. | BR-03, BR-05 | [ada] (branch `feat/member-f2`) |
+| FR-18 | Menonaktifkan pemain ikut menonaktifkan akun terkait (satu transaksi); mengaktifkan kembali pemain tidak mengaktifkan akun. Admin tidak bisa menonaktifkan pemain yang terhubung ke akunnya sendiri (400). | BR-04, BR-05 | [ada] (branch `feat/member-f2`) |
 | FR-16 | Member (non-admin) dapat melihat daftar/detail pemain dan statistik tanpa `noHp`; tambah/ubah/hapus hanya admin (tombol aksi disembunyikan di UI untuk member). | BR-02, BR-04 | [ada] (branch `feat/auth-f1`) |
 
 ### 2.2 Aturan validasi (`playerService.validatePlayerData`)
@@ -164,6 +219,8 @@ Respons galat auth: 401 `{ error: "Authentication required." }`, `"Invalid or ex
 3. `skillPot` 1 sampai 5; default 1.
 4. `noHp` opsional, unik; format regex `^(08|\+62)\d{8,12}$` (contoh dummy: `081234567890`).
 5. Pesan galat digabung dengan koma dan dikembalikan sebagai 400.
+6. (v0.4) `isActive: false` lewat `PUT` atau `DELETE` untuk pemain yang terhubung ke akun admin yang sedang login -> 400 `"You cannot deactivate the player linked to your own account."`.
+7. (v0.4) Buat akun pemain: `username` dan `password` mengikuti aturan 1.2c; pemain harus ada (404), aktif (400), belum punya akun (409); username unik (409).
 
 ### 2.3 Endpoint
 
@@ -175,6 +232,16 @@ Respons galat auth: 401 `{ error: "Authentication required." }`, `"Invalid or ex
 | PUT | `/api/players/:id` | admin | field yang sama (parsial) | `{ data: Player }` | [ada] |
 | DELETE | `/api/players/:id` | admin | | `{ success: true }` (soft delete) | [ada] |
 | GET | `/api/players-stats` | member | | `{ data: { total, byPosition, byPot } }` | [ada] |
+
+Perubahan dan endpoint baru v0.4 (F2, branch `feat/member-f2`):
+
+| Method | Path | Akses | Request | Response | Status |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/players` | member | sama | untuk admin tiap pemain ditambah `account: { userId, username, isActive } \| null`; member tidak menerima `account` maupun `noHp` | [ada] (diubah v0.4) |
+| PUT | `/api/players/:id` | admin | sama | `isActive: false` ikut menonaktifkan akun terkait; 400 bila pemain milik akun sendiri | [ada] (diubah v0.4) |
+| DELETE | `/api/players/:id` | admin | | sama; akun terkait ikut nonaktif; 400 bila pemain milik akun sendiri | [ada] (diubah v0.4) |
+| POST | `/api/players/:id/account` | admin | `{ username, password }` | 201 `{ data: User publik }` (`role: "user"`, `playerId`, `mustChangePassword: true`); 404 / 400 / 409 | [ada] (baru v0.4) |
+| GET | `/api/me/profile` | member (diri sendiri, `playerId` dari DB) | | `{ data: { id, nama, noHp, tglBergabung, posisiDefault, skillPot, isActive, events: [{ eventId, judul, tglEvent, status, posisiUntukEvent, tim: { teamNumber, teamColor, posisi } \| null }] } }` urut `tglEvent` terbaru; `{ data: null }` bila akun tidak terhubung ke pemain | [ada] (baru v0.4) |
 
 ### 2.4 Model data: `Player` (tabel `players`)
 
@@ -188,18 +255,20 @@ Respons galat auth: 401 `{ error: "Authentication required." }`, `"Invalid or ex
 | skillPot | Int, default 1 (`skill_pot`) | 1-5 |
 | isActive | Boolean, default true | |
 | createdAt, updatedAt | DateTime | |
-| Relasi | `participants` (EventParticipant[]), `assignments` (TeamAssignment[]) | |
+| Relasi | `participants` (EventParticipant[]), `assignments` (TeamAssignment[]), `user` (User?, v0.4) | |
 
 ### 2.5 Halaman frontend
 
 | Halaman | Route | Fungsi |
 | --- | --- | --- |
-| `PlayerManagementPage.jsx` | `/players` | Daftar, filter, statistik, form tambah/ubah, nonaktifkan pemain (aksi ubah hanya untuk admin sejak v0.2) |
+| `PlayerManagementPage.jsx` | `/players` | Daftar, filter, statistik, form tambah/ubah, nonaktifkan pemain (aksi ubah hanya untuk admin sejak v0.2). v0.4 (admin): info akun per pemain (username, aktif/nonaktif atau "Belum punya akun"), tombol "Buat akun" (modal username + password awal), konfirmasi nonaktif menyebut akun ikut nonaktif |
+| `ProfilePage.jsx` (v0.4) | `/profile` (menu "Profil Saya") | Akun, data pemain sendiri termasuk `noHp`, riwayat event (judul, tanggal, status, posisi, tim), form ganti password |
 
 ### 2.6 Catatan
 
 1. `search` memakai `contains` Prisma tanpa `mode: "insensitive"`; di PostgreSQL pencarian peka huruf besar/kecil.
 2. Sejak v0.2 `PUT /api/players/:id` bersifat parsial sungguhan: field yang tidak dikirim (mis. `noHp`) tidak lagi terhapus (temuan review, dites `partialUpdate.test.js`).
+3. (v0.4) Perlu keputusan pemilik (temuan review F2): admin A boleh menonaktifkan pemain yang terhubung ke akun admin B, dan akun B ikut nonaktif.
 
 ## 3. Modul Event fun football
 
@@ -402,11 +471,11 @@ Endpoint, model data, dan halaman: belum ada.
 
 | BR | FR |
 | --- | --- |
-| BR-01 | FR-01, FR-02, FR-05 |
+| BR-01 | FR-01, FR-02, FR-05, FR-07 |
 | BR-02 | FR-03, FR-16 |
-| BR-03 | FR-04 |
-| BR-04 | FR-10 s.d. FR-13, FR-16 |
-| BR-05 | FR-14, FR-15 |
+| BR-03 | FR-04, FR-06, FR-17 |
+| BR-04 | FR-10 s.d. FR-13, FR-16, FR-18 |
+| BR-05 | FR-06, FR-14, FR-15, FR-17, FR-18 |
 | BR-06 | FR-23, FR-24, FR-41 |
 | BR-07 | FR-31, FR-50, FR-52, FR-53 |
 | BR-08 | FR-54 |
@@ -429,3 +498,6 @@ Endpoint, model data, dan halaman: belum ada.
 | --- | --- | --- | --- |
 | 2026-12-12 | 0.1 | Dokumen awal dari kode di `main` (termasuk perubahan belum di-commit) | dokumentator |
 | 2026-12-12 | 0.2 | F1 (branch `feat/auth-f1`): FR-03, FR-04 [ada]; FR-05 diperbarui; FR-16 baru; alur login dan kelola user baru; endpoint `/api/me` dan `/api/users`; kolom Akses di semua tabel endpoint; level akses dan kode galat 401/403/409; R-01 teratasi, R-02 tetap, R-04 s.d. R-06 baru; catatan 3.7 no. 6 teratasi | dokumentator |
+| 2026-12-12 | 0.3 | Rencana F2 disetujui: FR-14, FR-15 tetap [rencana] dengan rujukan `rencana/2026-12-12-akun-member.md`; catatan 1.6 no. 1; R-04 dan R-05 diberi update. Endpoint dan model data F2 belum ditulis (menunggu T1/T2) | dokumentator |
+| 2026-12-12 | 0.4 | F2 (branch `feat/member-f2` s.d. `050c5ec`): FR-14, FR-15 [ada]; FR-05 [ada] di branch F2; FR-06, FR-07, FR-17, FR-18 baru; alur 1.2d; aturan validasi 1.2c no. 8-11 dan 2.2 no. 6-7; endpoint F2 (`/api/me/password`, `/api/me/profile`, `/api/logout`, `/api/players/:id/account`, perubahan `/api/users`, `/api/players`); model `User` (`playerId`, `mustChangePassword`, `tokenVersion`); halaman `/profile`, `/change-password`; R-04 teratasi setelah F2 dideploy; 404 JSON `/api`, larangan reset password sendiri, seed `mustChangePassword` dicatat sedang dikerjakan | dokumentator |
+| 2026-12-12 | 0.4.1 | Koreksi status: 404 JSON `/api` tak dikenal, larangan reset password sendiri (400), seed `mustChangePassword = true` selesai di `3257b27`; UI Kelola User menyembunyikan Reset Password untuk akun sendiri (`923daba`); 701 tes lulus | dokumentator |

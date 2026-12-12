@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { apiJson, useCurrentUser } from "./api";
-
-const MIN_PASSWORD = 8;
+import { Link } from "react-router-dom";
+import { MIN_PASSWORD, apiJson, useCurrentUser } from "./api";
 
 const ROLE_OPTIONS = [
   { value: "admin", label: "Admin" },
@@ -39,6 +38,12 @@ function UserManagementPage() {
   const [resetPassword, setResetPassword] = useState("");
   const [resetError, setResetError] = useState("");
 
+  // Pemain (untuk menghubungkan akun ke pemain).
+  const [players, setPlayers] = useState([]);
+  const [linkTarget, setLinkTarget] = useState(null);
+  const [linkPlayerId, setLinkPlayerId] = useState("");
+  const [linkError, setLinkError] = useState("");
+
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -51,9 +56,24 @@ function UserManagementPage() {
     setLoading(false);
   }, []);
 
+  const fetchPlayers = useCallback(async () => {
+    try {
+      const data = await apiJson("/players");
+      setPlayers(data?.data || []);
+    } catch (err) {
+      console.error("Gagal memuat daftar pemain:", err);
+    }
+  }, []);
+
   useEffect(() => {
     fetchUsers();
-  }, [fetchUsers]);
+    fetchPlayers();
+  }, [fetchUsers, fetchPlayers]);
+
+  // Pemain aktif yang belum punya akun, urut nama.
+  const availablePlayers = players
+    .filter((p) => p.isActive && !p.account)
+    .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
 
   const isSelf = (user) => currentUser && String(user.id) === String(currentUser.id);
 
@@ -125,6 +145,67 @@ function UserManagementPage() {
       { role },
       `Peran "${user.username}" diubah menjadi ${roleLabel(role)}.`,
     );
+  };
+
+  const openLink = (user) => {
+    setLinkTarget(user);
+    setLinkPlayerId("");
+    setLinkError("");
+    fetchPlayers();
+  };
+
+  const closeLink = () => {
+    setLinkTarget(null);
+    setLinkPlayerId("");
+    setLinkError("");
+  };
+
+  const handleLink = async (e) => {
+    e.preventDefault();
+    setLinkError("");
+    if (!linkPlayerId) {
+      setLinkError("Pilih pemain terlebih dahulu.");
+      return;
+    }
+    const player = players.find((p) => String(p.id) === String(linkPlayerId));
+    setSaving(true);
+    try {
+      await apiJson(`/users/${linkTarget.id}`, {
+        method: "PATCH",
+        body: { playerId: Number(linkPlayerId) },
+      });
+      setMessage(
+        `User "${linkTarget.username}" dihubungkan ke pemain ${player?.nama || `#${linkPlayerId}`}.`,
+      );
+      closeLink();
+      fetchUsers();
+      fetchPlayers();
+    } catch (err) {
+      setLinkError(err.message);
+    }
+    setSaving(false);
+  };
+
+  const handleUnlink = async (user) => {
+    const nama = user.player?.nama || `#${user.playerId}`;
+    if (
+      !confirm(
+        `Lepas user "${user.username}" dari pemain ${nama}? ` +
+          "User tetap bisa login, tetapi tidak lagi melihat profil dan riwayat event pemain ini.",
+      )
+    ) {
+      return;
+    }
+    setError("");
+    setMessage("");
+    try {
+      await apiJson(`/users/${user.id}`, { method: "PATCH", body: { playerId: null } });
+      setMessage(`User "${user.username}" dilepas dari pemain ${nama}.`);
+      fetchUsers();
+      fetchPlayers();
+    } catch (err) {
+      setError(`Gagal melepas user "${user.username}": ${err.message}`);
+    }
   };
 
   const openReset = (user) => {
@@ -234,6 +315,18 @@ function UserManagementPage() {
               <span style={{ color: user.isActive ? "#4ade80" : "#ff6b6b" }}>
                 {user.isActive ? "Aktif" : "Nonaktif"}
               </span>
+              {user.mustChangePassword && (
+                <span
+                  className="badge-warning"
+                  title="User harus mengganti password saat login berikutnya"
+                >
+                  Wajib ganti password
+                </span>
+              )}
+            </p>
+            <p>
+              <strong>Pemain:</strong>{" "}
+              {user.player?.nama || (user.playerId ? `#${user.playerId}` : "-")}
             </p>
             <div className="form-group" style={{ marginBottom: "0.5rem" }}>
               <label>Peran</label>
@@ -261,8 +354,22 @@ function UserManagementPage() {
               >
                 {user.isActive ? "Nonaktifkan" : "Aktifkan"}
               </button>
-              <button onClick={() => openReset(user)}>Reset Password</button>
+              {!isSelf(user) && (
+                <button onClick={() => openReset(user)}>Reset Password</button>
+              )}
+              {user.playerId ? (
+                <button onClick={() => handleUnlink(user)} style={{ backgroundColor: "#555" }}>
+                  Lepas pemain
+                </button>
+              ) : (
+                <button onClick={() => openLink(user)}>Hubungkan ke pemain</button>
+              )}
             </div>
+            {isSelf(user) && (
+              <p style={{ color: "#8a9bb5", fontSize: "0.9em", marginTop: "0.5rem" }}>
+                Ganti password Anda lewat <Link to="/profile">Profil Saya</Link>.
+              </p>
+            )}
           </div>
         ))}
       </div>
@@ -271,6 +378,53 @@ function UserManagementPage() {
         <p style={{ textAlign: "center", color: "#aaa", marginTop: "2rem" }}>
           Belum ada user.
         </p>
+      )}
+
+      {linkTarget && (
+        <div className="modal-overlay" onClick={closeLink}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>Hubungkan ke Pemain - {linkTarget.username}</h3>
+            <form onSubmit={handleLink}>
+              <div className="form-group">
+                <label>Pemain * (aktif dan belum punya akun)</label>
+                <select
+                  value={linkPlayerId}
+                  onChange={(e) => {
+                    setLinkPlayerId(e.target.value);
+                    setLinkError("");
+                  }}
+                  autoFocus
+                  required
+                >
+                  <option value="">-- Pilih pemain --</option>
+                  {availablePlayers.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nama} ({p.posisiDefault}, pot {p.skillPot})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {availablePlayers.length === 0 && (
+                <p style={{ color: "#8a9bb5", fontSize: "0.9em" }}>
+                  Tidak ada pemain aktif yang belum punya akun.
+                </p>
+              )}
+              {linkError && <p className="login-error">{linkError}</p>}
+              <div className="modal-actions">
+                <button type="button" onClick={closeLink}>
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="primary-action"
+                  disabled={saving || availablePlayers.length === 0}
+                >
+                  {saving ? "Menyimpan..." : "Hubungkan"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {resetTarget && (

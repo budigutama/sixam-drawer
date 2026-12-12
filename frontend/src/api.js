@@ -6,6 +6,12 @@ export const API_URL = import.meta.env.VITE_API_URL || "/api";
 const TOKEN_KEY = "authToken";
 const USER_KEY = "authUser";
 export const LOGOUT_EVENT = "auth:logout";
+export const MUST_CHANGE_PASSWORD_EVENT = "auth:must-change-password";
+export const MUST_CHANGE_PASSWORD_CODE = "MUST_CHANGE_PASSWORD";
+export const MIN_PASSWORD = 8;
+
+/** Halaman awal per peran: admin ke Configuration, member ke daftar event. */
+export const homeFor = (user) => (user?.role === "admin" ? "/" : "/events");
 
 // --- Sesi (sessionStorage) ---
 
@@ -53,7 +59,19 @@ function subscribe(listener) {
   return () => listeners.delete(listener);
 }
 
-/** Hook: user yang sedang login ({id, username, role}) atau null. */
+/**
+ * Tandai sesi lokal "wajib ganti password" (mis. setelah 403 MUST_CHANGE_PASSWORD).
+ * ProtectedRoute lalu mengarahkan ke /change-password.
+ */
+function markMustChangePassword() {
+  const user = getUser();
+  if (user && !user.mustChangePassword) {
+    setSession(null, { ...user, mustChangePassword: true });
+  }
+  window.dispatchEvent(new Event(MUST_CHANGE_PASSWORD_EVENT));
+}
+
+/** Hook: user yang sedang login ({id, username, role, playerId, mustChangePassword}) atau null. */
 export function useCurrentUser() {
   return useSyncExternalStore(subscribe, getUser);
 }
@@ -105,7 +123,10 @@ function resolveUrl(input) {
  * - Memasang header Authorization bila ada token.
  * - 401 (token hilang/invalid/user nonaktif): sesi dihapus, event LOGOUT_EVENT
  *   dikirim (App mengarahkan ke /login), lalu melempar ApiError.
- * - 403: Response dikembalikan apa adanya; body berisi {error} yang bisa ditampilkan.
+ * - 403 dengan code MUST_CHANGE_PASSWORD: sesi ditandai wajib ganti password dan
+ *   event MUST_CHANGE_PASSWORD_EVENT dikirim (App mengarahkan ke /change-password).
+ *   Response tetap dikembalikan.
+ * - 403 lain: Response dikembalikan apa adanya; body berisi {error} yang bisa ditampilkan.
  */
 export async function apiFetch(input, options = {}) {
   // Resolve dulu: URL di luar API_URL melempar error sebelum token dipasang.
@@ -122,6 +143,17 @@ export async function apiFetch(input, options = {}) {
     clearSession();
     window.dispatchEvent(new Event(LOGOUT_EVENT));
     throw new ApiError("Sesi berakhir, silakan login kembali.", 401);
+  }
+  if (res.status === 403 && token) {
+    let data = null;
+    try {
+      data = await res.clone().json();
+    } catch {
+      data = null;
+    }
+    if (data?.code === MUST_CHANGE_PASSWORD_CODE) {
+      markMustChangePassword();
+    }
   }
   return res;
 }
@@ -151,7 +183,75 @@ export async function apiJson(input, { body, headers, ...options } = {}) {
       res.status === 403
         ? "Anda tidak punya izin untuk melakukan aksi ini."
         : `Permintaan gagal (status ${res.status}).`;
-    throw new ApiError(data?.error || fallback, res.status, data);
+    const message =
+      data?.code === MUST_CHANGE_PASSWORD_CODE
+        ? "Anda wajib mengganti password terlebih dahulu."
+        : translateError(data?.error) || fallback;
+    throw new ApiError(message, res.status, data);
   }
   return data;
+}
+
+// Pesan error server (bahasa Inggris) yang sering muncul -> Bahasa Indonesia.
+const ERROR_MESSAGES = {
+  "Current password is required.": "Password lama wajib diisi.",
+  "Current password is incorrect.": "Password lama salah.",
+  "New password must be different from the current password.":
+    "Password baru harus berbeda dari password lama.",
+  [`Password must be at least ${MIN_PASSWORD} characters.`]: `Password minimal ${MIN_PASSWORD} karakter.`,
+  "Password must be at most 72 bytes.": "Password terlalu panjang (maksimal 72 byte).",
+  "Username is required.": "Username wajib diisi.",
+  "Username must be 3-32 characters.": "Username harus 3-32 karakter.",
+  "Username is already taken.": "Username sudah dipakai.",
+  "This player already has an account.": "Pemain ini sudah punya akun.",
+  "Player not found.": "Pemain tidak ditemukan.",
+  "Player is not active.": "Pemain tidak aktif.",
+  "User not found.": "User tidak ditemukan.",
+  "You cannot deactivate your own account.": "Anda tidak bisa menonaktifkan akun sendiri.",
+  "You cannot deactivate the player linked to your own account.":
+    "Anda tidak bisa menonaktifkan pemain yang terhubung ke akun Anda sendiri.",
+  "Use your profile to change your own password.":
+    "Ganti password Anda lewat Profil Saya.",
+  "Not found.": "Data tidak ditemukan.",
+};
+
+/** Terjemahkan pesan error server yang dikenal; pesan lain dikembalikan apa adanya. */
+export function translateError(message) {
+  if (!message) return message;
+  return ERROR_MESSAGES[message] || message;
+}
+
+// --- Aksi sesi ---
+
+/**
+ * Logout: minta server mencabut semua sesi user (POST /logout), lalu hapus sesi
+ * lokal. Error jaringan/server diabaikan agar user tetap bisa keluar.
+ */
+export async function logout() {
+  if (getToken()) {
+    try {
+      await apiFetch("/logout", { method: "POST" });
+    } catch (err) {
+      console.error("Logout ke server gagal (diabaikan):", err);
+    }
+  }
+  clearSession();
+}
+
+/**
+ * Ganti password sendiri. Server mencabut token lama dan memberi token baru,
+ * jadi token + user baru wajib disimpan. Error 400 dilempar sebagai ApiError
+ * (pesan sudah diterjemahkan); sesi TIDAK dihapus.
+ * @returns {Promise<object>} user terbaru
+ */
+export async function changeOwnPassword(currentPassword, newPassword) {
+  const data = await apiJson("/me/password", {
+    method: "POST",
+    body: { currentPassword, newPassword },
+  });
+  if (!data?.token || !data?.user) {
+    throw new ApiError("Respons server tidak lengkap.", 500, data);
+  }
+  setSession(data.token, data.user);
+  return data.user;
 }
