@@ -17,6 +17,7 @@ const randomizerService = require("./services/randomizerService");
 const authService = require("./services/authService");
 const userService = require("./services/userService");
 const memberService = require("./services/memberService");
+const registrationService = require("./services/registrationService");
 const { toHttpError } = require("./services/errors");
 
 // Access levels (see CLAUDE.md, F1):
@@ -315,7 +316,7 @@ app.get("/api/events/:id/participants", memberOnly, async (req, res) => {
 // Add participant to event
 app.post("/api/events/:id/participants", adminOnly, async (req, res) => {
   try {
-    const { playerId, posisiUntukEvent } = req.body;
+    const { playerId, posisiUntukEvent } = req.body || {};
     const participant = await eventService.addParticipant(
       req.params.id,
       playerId,
@@ -333,7 +334,7 @@ app.put(
   adminOnly,
   async (req, res) => {
     try {
-      const { posisiUntukEvent } = req.body;
+      const { posisiUntukEvent } = req.body || {};
       const participant = await eventService.updateParticipant(
         req.params.eventId,
         req.params.participantId,
@@ -362,6 +363,45 @@ app.delete(
     }
   },
 );
+
+// ============================================
+// EVENT REGISTRATION ENDPOINTS (F3, member: own registration only)
+// The player always comes from req.user.playerId; ids in the body are ignored.
+// ============================================
+
+// Quota, registration status and own registration: { data }
+app.get("/api/events/:id/quota", memberOnly, async (req, res) => {
+  try {
+    const quota = await registrationService.getQuota(req.user, req.params.id);
+    res.json({ data: quota });
+  } catch (error) {
+    sendServiceError(res, error, "Error fetching event quota:");
+  }
+});
+
+// Register self: body { posisi? } (football only)
+app.post("/api/events/:id/registration", memberOnly, async (req, res) => {
+  try {
+    const participant = await registrationService.registerSelf(
+      req.user,
+      req.params.id,
+      { posisi: (req.body || {}).posisi },
+    );
+    res.status(201).json({ data: forViewer(req.user, participant) });
+  } catch (error) {
+    sendServiceError(res, error, "Error registering for event:");
+  }
+});
+
+// Cancel own registration
+app.delete("/api/events/:id/registration", memberOnly, async (req, res) => {
+  try {
+    await registrationService.cancelSelf(req.user, req.params.id);
+    res.json({ success: true });
+  } catch (error) {
+    sendServiceError(res, error, "Error cancelling registration:");
+  }
+});
 
 // ============================================
 // RANDOMIZATION ENDPOINTS

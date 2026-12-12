@@ -426,10 +426,21 @@ describe("error responses", () => {
 
   it("Prisma P2025 on participant delete -> 404 with a safe message", async () => {
     const err = Object.assign(new Error("Record to delete does not exist. " + SECRET_DETAIL), { code: "P2025" });
+    // F3: the participant is looked up first (must belong to :eventId).
+    fakePrisma.eventParticipant.findUnique.mockResolvedValueOnce({ id: 99, eventId: 1 });
     fakePrisma.eventParticipant.delete.mockRejectedValueOnce(err);
     const res = await asAdmin(request(app).delete("/api/events/1/participants/99"));
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: "Participant not found" });
+  });
+
+  it("F3: participant of another event -> 404, nothing deleted", async () => {
+    fakePrisma.eventParticipant.delete.mockClear();
+    fakePrisma.eventParticipant.findUnique.mockResolvedValueOnce({ id: 99, eventId: 2 });
+    const res = await asAdmin(request(app).delete("/api/events/1/participants/99"));
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Participant not found" });
+    expect(fakePrisma.eventParticipant.delete).not.toHaveBeenCalled();
   });
 
   it("validation messages are still sent: event not found on randomize", async () => {
@@ -743,6 +754,75 @@ describe("F2 account links are admin-only", () => {
       request(app).post("/api/players/1/account").send({ username: "akun_dummy2", password: "password-dummy-3" }),
     );
     expect(res.status).toBe(409);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// F3: self-registration routes (behaviour; ROUTES rows are added separately)
+// ---------------------------------------------------------------------------
+describe("F3 event registration routes", () => {
+  const as = (t) => (req) => req.set("Authorization", `Bearer ${TOKENS[t]()}`);
+  const OPEN_EVENT = {
+    ...EVENT,
+    jenis: "football",
+    status: "open",
+    tglEvent: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
+    batasDaftar: null,
+    formasi: "2-2-1",
+  };
+
+  it("POST /api/events/1/registration uses req.user.playerId, ignores body playerId", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce({ ...OPEN_EVENT });
+    fakePrisma.eventParticipant.create.mockClear();
+    const res = await as("linkedMember")(
+      request(app).post("/api/events/1/registration").send({ posisi: "DEF", playerId: 2 }),
+    );
+    expect(res.status).toBe(201);
+    const { data } = fakePrisma.eventParticipant.create.mock.calls[0][0];
+    expect(data).toEqual({ eventId: 1, playerId: 1, posisiUntukEvent: "DEF", didaftarkanOleh: "self" });
+  });
+
+  it("member without a linked player -> 400", async () => {
+    const res = await as("member")(request(app).post("/api/events/1/registration").send({ posisi: "DEF" }));
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "Your account is not linked to a player." });
+  });
+
+  it("registration closed (draft event) -> 409 with reason", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce({ ...OPEN_EVENT, status: "draft" });
+    const res = await as("linkedMember")(request(app).post("/api/events/1/registration").send({}));
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "Registration for this event is not open." });
+  });
+
+  it("DELETE /api/events/1/registration as unregistered member -> 404", async () => {
+    const res = await as("linkedMember")(request(app).delete("/api/events/1/registration"));
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "You are not registered for this event." });
+  });
+
+  it("GET /api/events/1/quota -> data with kuota, statusPendaftaran, terdaftarSaya", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce({
+      ...OPEN_EVENT,
+      participants: [{ id: 1, playerId: 1, posisiUntukEvent: "GK", didaftarkanOleh: "admin" }],
+      _count: { assignments: 0 },
+    });
+    const res = await as("linkedMember")(request(app).get("/api/events/1/quota"));
+    expect(res.status).toBe(200);
+    expect(res.body.data.kuota.perPosisi.GK).toEqual({ kuota: 2, terisi: 1, sisa: 1 });
+    expect(res.body.data.statusPendaftaran).toEqual({ terbuka: true });
+    expect(res.body.data.terdaftarSaya).toEqual({ posisi: "GK", didaftarkanOleh: "admin" });
+  });
+
+  it.each([
+    ["post", "/api/events/1/registration"],
+    ["delete", "/api/events/1/registration"],
+    ["get", "/api/events/1/quota"],
+  ])("%s %s: no token -> 401, mustChangePassword -> 403", async (method, path) => {
+    expect((await request(app)[method](path)).status).toBe(401);
+    const res = await as("mustChangeMember")(request(app)[method](path));
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("MUST_CHANGE_PASSWORD");
   });
 });
 
