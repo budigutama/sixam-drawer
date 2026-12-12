@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+import AttendancePanel from "./AttendancePanel";
 
 import {
   API_URL,
@@ -35,6 +36,9 @@ const jenisLabel = (jenis) =>
   JENIS_OPTIONS.find((o) => o.value === (jenis || "football"))?.label || jenis;
 const statusLabel = (status) => STATUS_OPTIONS.find((o) => o.value === status)?.label || status || "-";
 const isFootball = (event) => (event?.jenis || "football") === "football";
+// Kehadiran (F4) hanya bisa dicatat untuk event berstatus closed/completed.
+const STATUS_KEHADIRAN = ["closed", "completed"];
+const kehadiranDikonfirmasi = (event) => Boolean(event?.kehadiranDikonfirmasiPada);
 
 /** Date/ISO -> nilai input datetime-local (waktu lokal browser). */
 const toLocalInput = (value) => {
@@ -123,6 +127,8 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
   const football = eventData.jenis === "football";
   // Jenis tidak bisa diubah setelah event punya peserta (server menolak 409).
   const jenisLocked = Boolean(editingEvent && (editingEvent._count?.participants || 0) > 0);
+  // Setelah kehadiran dikonfirmasi, status tidak bisa kembali ke draft/open (server 409).
+  const statusLocked = kehadiranDikonfirmasi(editingEvent);
 
   const [config, setConfig] = useState(null);
   const [formations, setFormations] = useState([]);
@@ -415,11 +421,20 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
             <label>Status</label>
             <select value={eventData.status} onChange={setField("status")}>
               {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
+                <option
+                  key={opt.value}
+                  value={opt.value}
+                  disabled={statusLocked && !STATUS_KEHADIRAN.includes(opt.value)}
+                >
                   {opt.label}
                 </option>
               ))}
             </select>
+            {statusLocked && (
+              <small className="form-hint">
+                Kehadiran sudah dikonfirmasi; status hanya bisa Ditutup atau Selesai.
+              </small>
+            )}
           </div>
           <div className="form-group">
             <label>Batas Daftar</label>
@@ -784,6 +799,7 @@ function EventManagementPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [modalMessage, setModalMessage] = useState("");
+  const [attendanceEvent, setAttendanceEvent] = useState(null);
   const [participantFormData, setParticipantFormData] = useState({
     playerId: "",
     posisiUntukEvent: "DEF",
@@ -1010,6 +1026,11 @@ function EventManagementPage() {
                   {jenisLabel(event.jenis)}
                 </span>
                 <span className={`badge badge-status-${event.status}`}>{statusLabel(event.status)}</span>
+                {isAdmin && kehadiranDikonfirmasi(event) && (
+                  <span className="badge badge-status-open" title="Poin sudah diberikan ke peserta yang hadir">
+                    Kehadiran dikonfirmasi
+                  </span>
+                )}
               </div>
               <p><strong>Tanggal:</strong> {formatDateTime(event.tglEvent)}</p>
               {football ? (
@@ -1030,7 +1051,7 @@ function EventManagementPage() {
                 {isAdmin && <button onClick={() => { setEditingEvent(event); setView("form"); }}>Edit</button>}
                 <button onClick={() => handleManageParticipants(event)}>Peserta</button>
                 {isAdmin && <>
-                {(event.status === "draft" || event.status === "closed") && (
+                {(event.status === "draft" || event.status === "closed") && !kehadiranDikonfirmasi(event) && (
                   <button onClick={() => handleSetStatus(event, "open")} disabled={loading}>
                     Buka Pendaftaran
                   </button>
@@ -1038,6 +1059,11 @@ function EventManagementPage() {
                 {event.status === "open" && (
                   <button onClick={() => handleSetStatus(event, "closed")} disabled={loading}>
                     Tutup Pendaftaran
+                  </button>
+                )}
+                {STATUS_KEHADIRAN.includes(event.status) && (
+                  <button onClick={() => setAttendanceEvent(event)} disabled={loading}>
+                    Kehadiran
                   </button>
                 )}
                 {football && (
@@ -1065,6 +1091,15 @@ function EventManagementPage() {
             ? 'Belum ada event. Klik "Buat Event Baru" untuk membuat event.'
             : "Belum ada event."}
         </p>
+      )}
+
+      {/* Kehadiran & poin (F4) */}
+      {isAdmin && attendanceEvent && (
+        <AttendancePanel
+          event={attendanceEvent}
+          onClose={() => setAttendanceEvent(null)}
+          onChanged={fetchEvents}
+        />
       )}
 
       {/* Manage Participants Modal */}

@@ -240,6 +240,24 @@ const ERROR_MESSAGES = {
   "Server is busy, please try again.": "Server sedang sibuk, silakan coba lagi.",
   "batasDaftar must be on or before tglEvent":
     "Batas daftar harus sebelum atau sama dengan tanggal event.",
+  // Kehadiran, poin & leaderboard (F4)
+  "Attendance can only be recorded for events with status closed or completed.":
+    "Kehadiran hanya bisa dicatat untuk event berstatus Ditutup atau Selesai.",
+  "Attendance can only be recorded on or after the event date.":
+    "Kehadiran baru bisa dicatat pada atau setelah tanggal event.",
+  "kehadiran must be a non-empty list of { participantId, hadir }.":
+    "Data kehadiran kosong atau tidak valid.",
+  "Each kehadiran item needs an integer participantId and hadir true or false.":
+    "Setiap peserta harus ditandai hadir atau tidak hadir.",
+  "Each participantId may appear only once.": "Peserta yang sama tercantum lebih dari sekali.",
+  "periode must be one of: semua, tahun": "Periode tidak valid. Pilih Semua waktu atau Per tahun.",
+  "tahun can only be used with periode=tahun": "Tahun hanya bisa dipakai untuk periode Per tahun.",
+  "Attendance for this event has been confirmed or points were given; it cannot be deleted.":
+    "Kehadiran event ini sudah dikonfirmasi atau poin sudah diberikan; event tidak bisa dihapus.",
+  "Attendance for this event has been confirmed or the participant has points from it; the participant cannot be removed.":
+    "Kehadiran event ini sudah dikonfirmasi atau peserta sudah mendapat poin dari event ini; peserta tidak bisa dihapus atau dibatalkan.",
+  "Attendance for this event has been confirmed; status can only be closed or completed.":
+    "Kehadiran event ini sudah dikonfirmasi; status hanya bisa Ditutup atau Selesai.",
 };
 
 // Pesan dengan bagian dinamis: [regex, fungsi pembuat pesan Indonesia].
@@ -258,6 +276,14 @@ const ERROR_PATTERNS = [
     /^New formation\/number of teams leaves (\d+) place\(s\), but (\d+) participant\(s\) are registered\.$/,
     (m) =>
       `Formasi/jumlah tim baru hanya menyisakan ${m[1]} tempat, padahal sudah ada ${m[2]} peserta terdaftar.`,
+  ],
+  [
+    /^kehadiran may contain at most (\d+) items\.$/,
+    (m) => `Maksimal ${m[1]} peserta per penyimpanan kehadiran.`,
+  ],
+  [
+    /^tahun must be a year between (\d+) and (\d+)$/,
+    (m) => `Tahun harus antara ${m[1]} dan ${m[2]}.`,
   ],
 ];
 
@@ -339,6 +365,40 @@ export function registerForEvent(eventId, posisi) {
 /** Batalkan pendaftaran diri sendiri. */
 export function cancelEventRegistration(eventId) {
   return apiJson(`/events/${eventId}/registration`, { method: "DELETE" });
+}
+
+// --- Kehadiran & poin (F4) ---
+
+/** GET /events/:id/attendance (admin) -> ringkasan kehadiran + peserta. */
+export async function getEventAttendance(eventId) {
+  const res = await apiJson(`/events/${eventId}/attendance`);
+  return res?.data || null;
+}
+
+/** PUT /events/:id/attendance (admin). kehadiran: [{participantId, hadir: boolean}]. */
+export async function saveEventAttendance(eventId, kehadiran) {
+  const res = await apiJson(`/events/${eventId}/attendance`, {
+    method: "PUT",
+    body: { kehadiran },
+  });
+  return res?.data || null;
+}
+
+/** POST /events/:id/attendance/confirm (admin). Tidak bisa dibatalkan. */
+export async function confirmEventAttendance(eventId) {
+  const res = await apiJson(`/events/${eventId}/attendance/confirm`, { method: "POST" });
+  return res?.data || null;
+}
+
+/**
+ * GET /points/leaderboard. periode "semua" (tanpa tahun) atau "tahun" (+ tahun YYYY).
+ * @returns {Promise<{periode, tahun, peringkat: Array}>}
+ */
+export async function getLeaderboard(periode = "semua", tahun) {
+  const params = new URLSearchParams({ periode });
+  if (periode === "tahun" && tahun) params.set("tahun", String(tahun));
+  const res = await apiJson(`/points/leaderboard?${params}`);
+  return res?.data || null;
 }
 
 // --- Aksi sesi ---

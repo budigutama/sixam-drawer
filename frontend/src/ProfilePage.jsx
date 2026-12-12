@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import ChangePasswordForm from "./ChangePasswordForm";
 import { apiJson, cancelEventRegistration, useCurrentUser } from "./api";
 
@@ -35,6 +36,16 @@ const JENIS_LABELS = {
 const jenisLabel = (jenis) => JENIS_LABELS[jenis || "football"] || jenis;
 const positionLabel = (posisi) => POSITION_LABELS[posisi] || posisi || "-";
 const statusLabel = (status) => STATUS_LABELS[status] || status || "-";
+
+/** Kolom kehadiran: hanya pasti setelah admin mengonfirmasi kehadiran event. */
+function KehadiranCell({ ev }) {
+  if (!ev.kehadiranDikonfirmasi) {
+    return <span style={{ color: "#8a9bb5" }}>Belum dikonfirmasi</span>;
+  }
+  if (ev.hadir === true) return <span className="text-open">Hadir</span>;
+  if (ev.hadir === false) return <span style={{ color: "#ff6b6b" }}>Tidak hadir</span>;
+  return "-";
+}
 
 function TeamCell({ tim }) {
   if (!tim) return <span style={{ color: "#8a9bb5" }}>Belum ada tim</span>;
@@ -151,6 +162,21 @@ function ProfilePage() {
       {profile && (
         <fieldset className="config-section">
           <legend>
+            <h3>Poin Saya</h3>
+          </legend>
+          <p>
+            <span className="points-total">{profile.totalPoin ?? 0}</span> poin
+          </p>
+          <p className="form-hint">
+            Poin bertambah setelah admin mengonfirmasi kehadiran Anda di sebuah event.{" "}
+            <Link to="/leaderboard">Lihat leaderboard</Link>
+          </p>
+        </fieldset>
+      )}
+
+      {profile && (
+        <fieldset className="config-section">
+          <legend>
             <h3>Riwayat Event</h3>
           </legend>
           {eventMessage && (
@@ -169,6 +195,8 @@ function ProfilePage() {
                     <th>Status</th>
                     <th>Posisi</th>
                     <th>Tim</th>
+                    <th>Kehadiran</th>
+                    <th>Poin</th>
                     <th>Aksi</th>
                   </tr>
                 </thead>
@@ -183,6 +211,10 @@ function ProfilePage() {
                       <td>
                         {ev.jenis === "non_football" ? "-" : <TeamCell tim={ev.tim} />}
                       </td>
+                      <td>
+                        <KehadiranCell ev={ev} />
+                      </td>
+                      <td>{ev.kehadiranDikonfirmasi ? ev.poin ?? 0 : "-"}</td>
                       <td>
                         {ev.pendaftaranTerbuka ? (
                           <button

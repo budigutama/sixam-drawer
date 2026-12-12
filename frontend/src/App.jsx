@@ -15,6 +15,7 @@ import PlayerManagementPage from "./PlayerManagementPage";
 import EventManagementPage from "./EventManagementPage";
 import UserManagementPage from "./UserManagementPage";
 import ProfilePage from "./ProfilePage";
+import LeaderboardPage from "./LeaderboardPage";
 import ChangePasswordPage from "./ChangePasswordPage";
 import {
   LOGOUT_EVENT,
@@ -112,6 +113,7 @@ function App() {
                 <Link to="/players">Players</Link>
                 <Link to="/events">Events</Link>
                 <Link to="/results">Results</Link>
+                <Link to="/leaderboard">Leaderboard</Link>
                 {isAdmin && <Link to="/users">Kelola User</Link>}
                 {user && <Link to="/profile">Profil Saya</Link>}
               </>
@@ -168,6 +170,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <ResultsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/leaderboard"
+            element={
+              <ProtectedRoute>
+                <LeaderboardPage />
               </ProtectedRoute>
             }
           />
