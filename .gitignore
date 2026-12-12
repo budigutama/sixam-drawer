@@ -24,7 +24,7 @@ Thumbs.db
 nul
 
 # Claude
-.claude/
+.claude/settings.local.json
 
 # Database
 *.db

@@ -13,10 +13,17 @@ async function main() {
   const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
 
   // ============================================
-  // 1. Seed Users (from config.json)
+  // 1. Seed Users (passwords from env only, never from files)
   // ============================================
   console.log("Seeding users...");
-  for (const user of config.users) {
+  const users = [
+    { username: "admin", password: process.env.SEED_ADMIN_PASSWORD, role: "admin" },
+    { username: "user", password: process.env.SEED_USER_PASSWORD, role: "user" },
+  ].filter((u) => u.password);
+  if (users.length === 0) {
+    console.warn("  ! SEED_ADMIN_PASSWORD / SEED_USER_PASSWORD not set; skipping users");
+  }
+  for (const user of users) {
     const hashedPassword = await bcrypt.hash(user.password, 10);
     await prisma.user.upsert({
       where: { username: user.username },
@@ -24,7 +31,7 @@ async function main() {
       create: {
         username: user.username,
         passwordHash: hashedPassword,
-        role: user.username === "admin" ? "admin" : "user",
+        role: user.role,
       },
     });
     console.log(`  ✓ User created: ${user.username}`);
@@ -108,7 +115,7 @@ async function main() {
   console.log(`  ✓ ${playerCount} players migrated from config.json`);
 
   console.log("\n✅ Database seeded successfully!");
-  console.log(`   - ${config.users.length} users`);
+  console.log(`   - ${users.length} users`);
   console.log(`   - ${colors.length} team colors`);
   console.log(`   - ${playerCount} players`);
 }

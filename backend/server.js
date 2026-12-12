@@ -27,12 +27,18 @@ app.use(express.json());
 
 const configPath = path.join(__dirname, "config.json");
 
+// Config must never carry credentials: users live in the users table.
+function stripSecrets(config) {
+  const { users: _users, ...rest } = config || {};
+  return rest;
+}
+
 async function getConfig() {
   const row = await prisma.config.findUnique({ where: { key: "main" } });
-  if (row) return JSON.parse(row.value);
+  if (row) return stripSecrets(JSON.parse(row.value));
   // fallback: read from file and seed into DB
   const raw = fs.readFileSync(configPath, "utf8");
-  const config = JSON.parse(raw);
+  const config = stripSecrets(JSON.parse(raw));
   await prisma.config.create({ data: { key: "main", value: JSON.stringify(config) } });
   return config;
 }
@@ -92,7 +98,7 @@ app.get("/api/config", async (req, res) => {
 // Endpoint to update the config
 app.post("/api/config", async (req, res) => {
   try {
-    const newConfig = req.body;
+    const newConfig = stripSecrets(req.body);
     await prisma.config.upsert({
       where: { key: "main" },
       update: { value: JSON.stringify(newConfig) },
@@ -400,16 +406,23 @@ app.use((req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
-// Auto-seed default users if DB is empty
+// Auto-seed initial users if DB is empty. Passwords come from the
+// environment only (see backend/.env.example); never hard-code them.
 async function initDatabase() {
   try {
     const userCount = await prisma.user.count();
     if (userCount === 0) {
-      console.log("No users found, seeding default users...");
       const defaultUsers = [
-        { username: "admin", password: "admin123", role: "admin" },
-        { username: "user", password: "user123", role: "user" },
-      ];
+        { username: "admin", password: process.env.SEED_ADMIN_PASSWORD, role: "admin" },
+        { username: "user", password: process.env.SEED_USER_PASSWORD, role: "user" },
+      ].filter((u) => u.password);
+      if (defaultUsers.length === 0) {
+        console.warn(
+          "No users found and SEED_ADMIN_PASSWORD / SEED_USER_PASSWORD are not set; skipping user seed.",
+        );
+        return;
+      }
+      console.log("No users found, seeding initial users...");
       for (const u of defaultUsers) {
         const hashedPassword = await bcrypt.hash(u.password, 10);
         await prisma.user.create({
