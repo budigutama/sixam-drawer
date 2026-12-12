@@ -1,5 +1,26 @@
 import { useState, useEffect } from "react";
-import { apiFetch, useIsAdmin } from "./api";
+import { MIN_PASSWORD, apiFetch, apiJson, translateError, useIsAdmin } from "./api";
+
+const USERNAME_MIN = 3;
+const USERNAME_MAX = 32;
+const USERNAME_PATTERN = /^[A-Za-z0-9._-]+$/;
+
+/**
+ * Saran username dari nama pemain: huruf kecil, spasi jadi titik, hanya
+ * [a-z0-9._-], maksimal 32 karakter. Admin tetap bisa mengubahnya.
+ */
+function suggestUsername(nama) {
+  return String(nama || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, ".")
+    .replace(/[^a-z0-9._-]/g, "")
+    .replace(/\.{2,}/g, ".")
+    .replace(/^[._-]+|[._-]+$/g, "")
+    .slice(0, USERNAME_MAX);
+}
 
 function PlayerManagementPage() {
   const isAdmin = useIsAdmin();
@@ -10,6 +31,11 @@ function PlayerManagementPage() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+
+  const [accountTarget, setAccountTarget] = useState(null);
+  const [accountForm, setAccountForm] = useState({ username: "", password: "" });
+  const [accountError, setAccountError] = useState("");
+  const [accountSaving, setAccountSaving] = useState(false);
 
   const [formData, setFormData] = useState({
     nama: "",
@@ -109,8 +135,14 @@ function PlayerManagementPage() {
     setLoading(false);
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm("Are you sure you want to delete this player?")) return;
+  const handleDelete = async (player) => {
+    const { id } = player;
+    const question = player.account
+      ? `Hapus (nonaktifkan) pemain "${player.nama}"?\n\n` +
+        `Akun login "${player.account.username}" milik pemain ini juga akan ` +
+        "dinonaktifkan sehingga tidak bisa login lagi."
+      : "Are you sure you want to delete this player?";
+    if (!confirm(question)) return;
 
     setLoading(true);
     try {
@@ -120,7 +152,7 @@ function PlayerManagementPage() {
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Failed to delete player");
+        throw new Error(translateError(data.error) || "Failed to delete player");
       }
 
       setMessage("Player deleted successfully");
@@ -130,6 +162,52 @@ function PlayerManagementPage() {
       setMessage(`Error: ${err.message}`);
     }
     setLoading(false);
+  };
+
+  const openAccountModal = (player) => {
+    setAccountTarget(player);
+    setAccountForm({ username: suggestUsername(player.nama), password: "" });
+    setAccountError("");
+  };
+
+  const closeAccountModal = () => {
+    setAccountTarget(null);
+    setAccountForm({ username: "", password: "" });
+    setAccountError("");
+  };
+
+  const handleCreateAccount = async (e) => {
+    e.preventDefault();
+    setAccountError("");
+    const username = accountForm.username.trim();
+    if (username.length < USERNAME_MIN || username.length > USERNAME_MAX) {
+      setAccountError(`Username harus ${USERNAME_MIN}-${USERNAME_MAX} karakter.`);
+      return;
+    }
+    if (!USERNAME_PATTERN.test(username)) {
+      setAccountError("Username hanya boleh berisi huruf, angka, titik (.), garis bawah (_) dan tanda minus (-).");
+      return;
+    }
+    if (accountForm.password.length < MIN_PASSWORD) {
+      setAccountError(`Password awal minimal ${MIN_PASSWORD} karakter.`);
+      return;
+    }
+    setAccountSaving(true);
+    try {
+      await apiJson(`/players/${accountTarget.id}/account`, {
+        method: "POST",
+        body: { username, password: accountForm.password },
+      });
+      setMessage(
+        `Akun "${username}" untuk ${accountTarget.nama} berhasil dibuat. ` +
+          "Berikan password awal ke member; ia wajib menggantinya saat login pertama.",
+      );
+      closeAccountModal();
+      fetchPlayers();
+    } catch (err) {
+      setAccountError(err.message);
+    }
+    setAccountSaving(false);
   };
 
   const formatDate = (dateString) => {
@@ -217,9 +295,27 @@ function PlayerManagementPage() {
             <p><strong>Joined:</strong> {formatDate(player.tglBergabung)}</p>
             <p><strong>Status:</strong> {player.isActive ? "Active" : "Inactive"}</p>
             {isAdmin && (
+              <p>
+                <strong>Akun:</strong>{" "}
+                {player.account ? (
+                  <>
+                    {player.account.username}{" "}
+                    <span style={{ color: player.account.isActive ? "#4ade80" : "#ff6b6b" }}>
+                      ({player.account.isActive ? "aktif" : "nonaktif"})
+                    </span>
+                  </>
+                ) : (
+                  <span style={{ color: "#8a9bb5" }}>Belum punya akun</span>
+                )}
+              </p>
+            )}
+            {isAdmin && (
               <div className="player-actions">
                 <button onClick={() => handleEditClick(player)}>Edit</button>
-                <button onClick={() => handleDelete(player.id)} style={{ backgroundColor: "#555" }}>
+                {player.isActive && !player.account && (
+                  <button onClick={() => openAccountModal(player)}>Buat akun</button>
+                )}
+                <button onClick={() => handleDelete(player)} style={{ backgroundColor: "#555" }}>
                   Delete
                 </button>
               </div>
@@ -234,6 +330,61 @@ function PlayerManagementPage() {
             ? 'No players found. Click "Add New Player" to create one.'
             : "Belum ada pemain."}
         </p>
+      )}
+
+      {/* Create Account Modal */}
+      {isAdmin && accountTarget && (
+        <div className="modal-overlay" onClick={closeAccountModal}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>Buat Akun - {accountTarget.nama}</h3>
+            <form onSubmit={handleCreateAccount}>
+              <div className="form-group">
+                <label>
+                  Username * ({USERNAME_MIN}-{USERNAME_MAX} karakter: huruf, angka, . _ -)
+                </label>
+                <input
+                  type="text"
+                  value={accountForm.username}
+                  autoComplete="off"
+                  maxLength={USERNAME_MAX}
+                  onChange={(e) => {
+                    setAccountForm({ ...accountForm, username: e.target.value });
+                    setAccountError("");
+                  }}
+                  autoFocus
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>Password awal * (min. {MIN_PASSWORD} karakter)</label>
+                <input
+                  type="password"
+                  value={accountForm.password}
+                  autoComplete="new-password"
+                  minLength={MIN_PASSWORD}
+                  onChange={(e) => {
+                    setAccountForm({ ...accountForm, password: e.target.value });
+                    setAccountError("");
+                  }}
+                  required
+                />
+              </div>
+              <p style={{ color: "#8a9bb5", fontSize: "0.9em" }}>
+                Akun dibuat dengan peran Member. Member wajib mengganti password ini saat
+                login pertama.
+              </p>
+              {accountError && <p className="login-error">{accountError}</p>}
+              <div className="modal-actions">
+                <button type="button" onClick={closeAccountModal}>
+                  Batal
+                </button>
+                <button type="submit" className="primary-action" disabled={accountSaving}>
+                  {accountSaving ? "Menyimpan..." : "Buat Akun"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* Add/Edit Modal */}
