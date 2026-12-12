@@ -2,139 +2,24 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
-### 2026-12-12 — dokumentator — Koreksi status F2: CLAUDE.md selaras, perbaikan pasca-review selesai
-- Rencana: rencana/2026-12-12-akun-member.md (tugas T7)
-- Koreksi atas entri "dokumentator — Dokumentasi hasil F2 (akun member)" di bawah:
-  1. Perbedaan no. 1 ("CLAUDE.md belum mencerminkan F2") sudah tidak berlaku. CLAUDE.md diperbarui koordinator di commit `3257b27` dan sekarang selaras dengan F2: Peta fitur 1.4, 1.5, 2.1, 2.2 [ada]; akses member tidak lagi "hanya GET"; klaim `tv`, `mustChangePassword`, `/api/me/profile`, `/api/me/password`, `/api/logout`, aturan nonaktif pemain. Diverifikasi dari isi CLAUDE.md di `HEAD`.
-  2. Perbedaan no. 3 dan status "sedang dikerjakan" di entri api-dev dan reviewer: ketiga perbaikan sudah selesai (entri di bawah ini).
-- Yang dikerjakan: rencana F2 (T7, perbaikan kecil, CLAUDE.md dicentang; tabel temuan review diperbarui), FSD v0.4.1, README.
-- File berubah: `docs/rencana/2026-12-12-akun-member.md`, `docs/FSD.md`, `docs/README.md`, `docs/progres/LOG.md`
-- Tes / lint / build: tidak dijalankan (hanya dokumentasi)
-- Status: selesai
-- Tindak lanjut: pemilik menentukan urutan merge, menguji migrasi, dan memutuskan kasus admin A vs pemain admin B.
-
-### 2026-12-12 — web-dev — Sembunyikan reset password akun sendiri di Kelola User
-- Rencana: rencana/2026-12-12-akun-member.md (tindak lanjut temuan review T6 no. 7)
+### 2026-12-12 — agen utama — Port redesign form event ke auth server-side (F1)
+- Rencana: tidak ada file rencana (integrasi pekerjaan yang sudah ada, bukan fitur baru; dikerjakan langsung oleh agen utama, tanpa subagen)
+- Konteks: redesign form event adalah pekerjaan belum di-commit sejak 2026-03-28 di checkout `main` lokal pemilik. Disimpan sebagai commit `78e097e` di branch `feat/event-form-redesign` (sudah di-push ke origin). Isinya pada form event: warna jersey, kiper per tim, pot pemain yang menyesuaikan jumlah tim, dan memuat `/config` lengkap.
 - Yang dikerjakan:
-  1. `UserManagementPage.jsx`: tombol Reset Password tidak tampil di kartu akun sendiri; diganti tautan "Ganti password Anda lewat Profil Saya" (`/profile`).
-  2. `api.js`: terjemahan pesan `"Use your profile to change your own password."` dan `"Not found."` ("Data tidak ditemukan.").
-  3. Bundle `backend/public` di-build ulang (`index-DDMsQ4QQ.js` menggantikan `index-BfrvkC4f.js`).
-- File berubah: `frontend/src/UserManagementPage.jsx`, `frontend/src/api.js`, `backend/public/index.html`, `backend/public/assets/*` (commit `923daba`)
-- Tes / lint / build: lulus (lint frontend 0 error 0 warning; build sukses; backend 701 tes)
-- Status: selesai
-- Tindak lanjut: tidak ada.
-
-### 2026-12-12 — api-dev — Perbaikan pasca-review F2 + CLAUDE.md
-- Rencana: rencana/2026-12-12-akun-member.md (tindak lanjut temuan review T6 no. 3, 6, 7, 8)
-- Yang dikerjakan:
-  1. `server.js`: `app.use("/api", ...)` setelah semua route API membalas 404 `{ error: "Not found." }` untuk `/api` tak dikenal; tanpa middleware auth, jadi selalu 404 meski tanpa token. SPA fallback hanya untuk path non-API.
-  2. `userService.resetPassword(actor, id, password)`: target = diri sendiri -> 400 `"Use your profile to change your own password."`.
-  3. User seed (`initDatabase` di `server.js` dan `prisma/seed.js`) dibuat dengan `mustChangePassword = true`, hanya saat dibuat (user yang sudah ada tidak diubah).
-  4. CLAUDE.md diperbarui untuk F2 (oleh koordinator, dalam commit yang sama).
-- File berubah: `CLAUDE.md`, `backend/server.js`, `backend/services/userService.js`, `backend/prisma/seed.js`, `backend/tests/accessControl.test.js`, `backend/tests/seedUsers.test.js` (baru), `backend/tests/userServiceF2.test.js` (commit `3257b27`)
-- Tes / lint / build: lulus (backend 701 tes)
-- Status: selesai
-- Tindak lanjut: user lama di DB produksi tidak otomatis wajib ganti password; checklist deploy F1 (R-06) tetap berlaku.
-
-### 2026-12-12 — dokumentator — Dokumentasi hasil F2 (akun member)
-- Rencana: rencana/2026-12-12-akun-member.md (tugas T7)
-- Yang dikerjakan:
-  1. Rencana F2: T1-T6 dicentang, T7 berjalan; pertanyaan terbuka no. 1 dijawab, no. 4-6 ditambah; checklist deploy F2 diperbarui; tabel temuan review T6.
-  2. Koreksi `keputusan/2026-12-12-pencabutan-token.md`: klaim JWT `tv` (bukan `tokenVersion`); token tanpa `tv` -> 401, semua user login ulang sekali setelah deploy F2. Isi lama tidak dihapus.
-  3. Catatan implementasi di `keputusan/2026-12-12-nonaktif-pemain-dan-akun.md` (400 untuk pemain milik akun sendiri; pertanyaan admin A vs pemain admin B).
-  4. FSD v0.4: FR-14, FR-15 [ada] (branch `feat/member-f2`); endpoint, model data `User`, halaman `/profile` dan `/change-password`; R-04 teratasi setelah F2 dideploy. BRD v0.3: BR-04, BR-05 [ada]. README: status modul, rencana aktif, risiko.
-  5. Fakta diverifikasi dari `backend/server.js`, `middleware/auth.js`, `services/authService.js`, `userService.js`, `playerService.js`, `memberService.js`, `prisma/schema.prisma`, migrasi `20261212120000_link_user_player`, `frontend/src/api.js`, `App.jsx`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`, `PlayerManagementPage.jsx`, `UserManagementPage.jsx`, dan `git log feat/auth-f1..HEAD`.
-- Perbedaan dokumen vs kode / CLAUDE.md:
-  1. CLAUDE.md "Catatan yang diketahui" masih menyebut member hanya GET dan belum menyebut `GET /api/me/profile`, `POST /api/me/password`, `POST /api/logout`, klaim `tv`, dan `mustChangePassword`. Peta fitur 1.4 dan 2.2 masih [rencana]. Sedang diperbarui koordinator (dokumentator tidak mengubah CLAUDE.md).
-  2. Rencana F2 menyebut `POST /api/users` tidak berubah; di kode `createUser` kini juga menyetel `mustChangePassword = true` (akun buatan admin wajib ganti password). Dicatat di FSD.
-  3. Kode saat dokumentasi ditulis: `/api/...` tak dikenal masih dibalas `index.html`, admin masih bisa me-reset password sendiri, seed belum `mustChangePassword = true`. Perbaikan sedang dikerjakan api-dev; FSD menandainya "sedang dikerjakan".
-- File berubah: `docs/keputusan/2026-12-12-pencabutan-token.md`, `docs/keputusan/2026-12-12-nonaktif-pemain-dan-akun.md`, `docs/rencana/2026-12-12-akun-member.md`, `docs/FSD.md`, `docs/BRD.md`, `docs/README.md`, `docs/progres/LOG.md`
-- Tes / lint / build: tidak dijalankan (hanya dokumentasi)
-- Status: selesai
+  1. Merge `origin/main` (`54f164f`, sudah memuat F1 PR #1 dan #2) ke branch.
+  2. Konflik di `frontend/src/EventManagementPage.jsx` diselesaikan dengan mempertahankan redesign lalu menerapkan ulang perubahan auth dari `main`:
+     1. Ke-15 panggilan API memakai `apiFetch` dan `API_URL` bersama dari `./api`.
+     2. Kontrol khusus admin disembunyikan lewat `useIsAdmin` (buat/edit/acak/hapus event, tambah/hapus peserta), sama seperti `main`.
+     3. `fetchEvents` / `fetchPlayers` dibungkus `useCallback`.
+  3. Bundle `backend/public` di-build ulang (`index-CTMklPTl.js`).
+- File berubah: `frontend/src/EventManagementPage.jsx`, `backend/public/*` (hasil build)
+- Tes / lint / build: lulus (lint frontend 0 error 0 warning; build frontend OK; backend `npm test` 10 file / 395 tes lulus). Belum dites di browser.
+- Status: sebagian (merge commit `d59436b`, belum di-push; PR belum dibuat)
 - Tindak lanjut:
-  1. Dokumentator: catat hasil perbaikan kecil api-dev setelah selesai (status FSD, LOG).
-  2. Pemilik: urutan merge F1/F2, uji migrasi, keputusan admin A vs pemain admin B.
-
-### 2026-12-12 — agen utama — Merge `feat/auth-f1` ke `feat/member-f2`
-- Rencana: rencana/2026-12-12-akun-member.md (sinkronisasi branch; temuan review T6 no. 2)
-- Yang dikerjakan:
-  1. Merge `feat/auth-f1` ke `feat/member-f2` (commit `050c5ec`, merge biasa, bukan rebase); menarik `ebc9154` (perbaikan warning lint react-hooks/exhaustive-deps) dan `5e4c204` (entri LOG).
-  2. Konflik diselesaikan di `frontend/src/PlayerManagementPage.jsx`, `docs/progres/LOG.md`, dan `backend/public/index.html` (bundle di-build ulang, asset `index-BfrvkC4f.js` menggantikan `index-DW6xPop6.js`).
-- File berubah: `frontend/src/ConfigPage.jsx`, `frontend/src/EventManagementPage.jsx`, `frontend/src/PlayerManagementPage.jsx`, `backend/public/index.html`, `backend/public/assets/*`, `docs/progres/LOG.md`
-- Tes / lint / build: lulus (lint frontend 0 error 0 warning; backend 633 tes lulus; build OK)
-- Status: selesai
-- Tindak lanjut: urutan merge ke `main` diputuskan pemilik.
-
-### 2026-12-12 — reviewer — Review keamanan F2
-- Rencana: rencana/2026-12-12-akun-member.md (tugas T6)
-- Yang dikerjakan:
-  1. Review semua file F2: tidak ditemukan bug logika.
-  2. Harus sebelum merge: sinkron dengan F1 (selesai di `050c5ec`), perbarui CLAUDE.md, koreksi dokumen pencabutan token (klaim `tv`), uji migrasi di Neon dev + snapshot produksi.
-  3. Saran: 404 JSON untuk path `/api` tak dikenal (saat ini SPA fallback mengirim `index.html`); admin tidak boleh me-reset password sendiri lewat `/api/users/:id/reset-password`; user seed dibuat dengan `mustChangePassword = true`.
-  4. Perlu keputusan pemilik: admin A boleh menonaktifkan pemain yang terhubung ke akun admin B, dan akun B ikut nonaktif.
-- File berubah: tidak ada (review)
-- Tes / lint / build: lulus (633 tes backend; lint dan build frontend lulus)
-- Status: selesai
-- Tindak lanjut: saran no. 3 sedang dikerjakan api-dev; no. 4 menunggu pemilik; CLAUDE.md oleh koordinator.
-
-### 2026-12-12 — web-dev — UI akun member: profil, ganti password wajib, kelola akun pemain
-- Rencana: rencana/2026-12-12-akun-member.md (tugas T4, T5)
-- Yang dikerjakan:
-  1. `ProfilePage.jsx` baru (`/profile`, menu "Profil Saya"): akun, data pemain termasuk `noHp` sendiri, riwayat event (judul, tanggal, status, posisi, tim), form ganti password.
-  2. `ChangePasswordPage.jsx` baru (`/change-password`) dan `ChangePasswordForm.jsx` (komponen bersama): ganti password wajib; selama `mustChangePassword` semua route lain diarahkan ke sini dan menu disembunyikan.
-  3. `api.js`: `logout()` memanggil `POST /api/logout`; `changeOwnPassword()` menyimpan token baru; 403 `MUST_CHANGE_PASSWORD` memicu event `auth:must-change-password`; terjemahan pesan galat.
-  4. `PlayerManagementPage.jsx`: kolom akun (username, aktif/nonaktif atau "Belum punya akun"), tombol "Buat akun" (`POST /api/players/:id/account`), konfirmasi nonaktif pemain menyebut akun ikut nonaktif.
-  5. `UserManagementPage.jsx`: kolom pemain terhubung, badge wajib ganti password, "Hubungkan ke pemain" / "Lepas pemain" (`PATCH /api/users/:id` `playerId`).
-  6. `App.jsx`, `LoginPage.jsx`: redirect setelah login ke `/change-password` bila wajib; route `ProtectedRoute allowMustChange`.
-- File berubah: `frontend/src/ProfilePage.jsx` (baru), `frontend/src/ChangePasswordPage.jsx` (baru), `frontend/src/ChangePasswordForm.jsx` (baru), `frontend/src/App.jsx`, `frontend/src/App.css`, `frontend/src/LoginPage.jsx`, `frontend/src/PlayerManagementPage.jsx`, `frontend/src/UserManagementPage.jsx`, `frontend/src/api.js`, `backend/public/*` (commit `536c96e`)
-- Tes / lint / build: lulus (lint dan build frontend; hasil akhir setelah merge `050c5ec`: lint 0 warning)
-- Status: selesai
-- Tindak lanjut: uji manual oleh pemilik pada smoke test deploy F2.
-
-### 2026-12-12 — penguji — Tes akses route F2
-- Rencana: rencana/2026-12-12-akun-member.md (tugas T3)
-- Yang dikerjakan:
-  1. `accessControl.test.js`: route F2 ditambahkan ke tabel `ROUTES`; matriks akses untuk `GET /api/me/profile`, `POST /api/me/password`, `POST /api/logout`, `POST /api/players/:id/account`.
-  2. Tes 403 `MUST_CHANGE_PASSWORD` dan route yang dikecualikan, penolakan token dengan `tv` lama / tanpa `tv`, dan privasi profil (`noHp` hanya milik sendiri).
-- File berubah: `backend/tests/accessControl.test.js` (commit `2ed0ee1`)
-- Tes / lint / build: lulus (backend 633 tes)
-- Status: selesai
-- Tindak lanjut: route baru berikutnya tetap wajib masuk tabel `ROUTES`.
-
-### 2026-12-12 — api-dev — Backend F2: relasi Player-User, wajib ganti password, pencabutan token
-- Rencana: rencana/2026-12-12-akun-member.md (tugas T1, T2)
-- Yang dikerjakan:
-  1. Skema: `User.playerId` (`Int?` `@unique`, FK `ON DELETE SET NULL`), `mustChangePassword` (default `false`), `tokenVersion` (default `0`); migrasi `20261212120000_link_user_player`.
-  2. `authService`: JWT `{ sub, username, role, tv }`; `changeOwnPassword` (cek password lama, kosongkan `mustChangePassword`, naikkan `tokenVersion`, token baru); `logout` (naikkan `tokenVersion`); `toSessionUser` menambah `playerId`, `mustChangePassword`.
-  3. `middleware/auth.js`: token tanpa `tv` atau `tv` != DB -> 401; selama `mustChangePassword` hanya `GET /api/me`, `POST /api/me/password`, `POST /api/logout` yang lolos, lainnya 403 `code: "MUST_CHANGE_PASSWORD"`.
-  4. `userService`: `createAccountForPlayer` (pemain harus ada 404, aktif 400, belum punya akun 409); `PATCH /api/users/:id` menerima `playerId` (hubungkan / `null` = lepas); `createUser` dan `resetPassword` menyetel `mustChangePassword = true`; reset menaikkan `tokenVersion`; daftar user memuat `player { id, nama }`.
-  5. `playerService`: nonaktif pemain ikut menonaktifkan akun (satu transaksi); admin tidak bisa menonaktifkan pemain yang terhubung ke akunnya sendiri (400); daftar pemain untuk admin memuat `account`.
-  6. `memberService` baru: `GET /api/me/profile` (data pemain sendiri termasuk `noHp` + riwayat event dan tim).
-- File berubah: `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261212120000_link_user_player/migration.sql` (baru), `backend/server.js`, `backend/middleware/auth.js`, `backend/services/authService.js`, `backend/services/userService.js`, `backend/services/playerService.js`, `backend/services/memberService.js` (baru), `backend/tests/accessControl.test.js`, `backend/tests/authMiddleware.test.js`, `backend/tests/authService.test.js`, `backend/tests/memberService.test.js` (baru), `backend/tests/playerDeactivation.test.js` (baru), `backend/tests/userServiceF2.test.js` (baru) (commit `9c4ee0f`)
-- Tes / lint / build: lulus (hasil akhir 633 tes backend setelah `2ed0ee1` dan merge `050c5ec`); migrasi belum diuji di DB nyata
-- Status: selesai; perbaikan kecil pasca-review sedang dikerjakan (404 JSON untuk `/api` tak dikenal, larangan reset password sendiri, seed `mustChangePassword = true`)
-- Tindak lanjut: pemilik menguji migrasi di Neon dev dan snapshot produksi.
-
-### 2026-12-12 — perencana — Rencana F2 akun member (disetujui)
-- Rencana: rencana/2026-12-12-akun-member.md (T1-T7)
-- Yang dikerjakan:
-  1. Rencana F2: relasi `Player` <-> `User`, tampilan dan profil member (data diri + riwayat event), wajib ganti password saat login pertama, pencabutan token. Disetujui pemilik 2026-12-12.
-  2. Skema aditif: `User.playerId` (`Int?` `@unique`, FK ke `players`, `ON DELETE SET NULL`), `User.mustChangePassword` (default `false`), `User.tokenVersion` (default `0`); migrasi `20261212120000_link_user_player` dibuat offline dengan `prisma migrate diff`.
-  3. Tugas: T1 skema + migrasi (api-dev), T2 service + endpoint (api-dev), T3 tes akses (penguji), T4 UI admin (web-dev), T5 UI member `/profile` (web-dev), T6 review keamanan (reviewer), T7 dokumentasi (dokumentator).
-  4. Branch `feat/member-f2` bertumpuk di atas `feat/auth-f1`; perubahan F1 ditarik dengan merge, bukan rebase.
-  5. Keputusan baru: `keputusan/2026-12-12-pembuatan-akun-member.md`, `keputusan/2026-12-12-pencabutan-token.md`, `keputusan/2026-12-12-nonaktif-pemain-dan-akun.md`; tambahan F2 di `keputusan/2026-12-12-hak-akses-member.md`.
-  6. Dokumentator: FSD v0.3 (FR-14, FR-15 tetap [rencana] dengan rujukan rencana F2; update R-04, R-05; catatan 1.6), README, indeks rencana dan keputusan, peta fase di rencana F1.
-- Perbedaan dokumen vs CLAUDE.md:
-  1. CLAUDE.md (Aturan kerja) meminta migrasi dibuat dengan `npx prisma migrate dev` di DB dev; F2 membuat migrasi offline dengan `prisma migrate diff` karena tidak ada DB dev. Kompensasi: uji wajib oleh pemilik di branch Neon dev dan snapshot produksi sebelum merge. CLAUDE.md tidak diubah dokumentator.
-  2. CLAUDE.md "Catatan yang diketahui" menyebut member hanya GET; F2 menambah `POST /api/me/password` dan `POST /api/logout` untuk member (akun sendiri). Perlu diperbarui di CLAUDE.md setelah F2 selesai.
-  3. Isi kode F2 (backend sedang dikerjakan agen lain secara paralel) belum diperiksa; endpoint dan model data FSD baru ditulis setelah T1/T2 selesai.
-- File berubah: tidak ada file kode (rencana; file dokumentasi ditulis oleh dokumentator)
-- Tes / lint / build: tidak berlaku
-- Status: selesai
-- Tindak lanjut:
-  1. Pemilik: uji migrasi `20261212120000_link_user_player` di branch Neon dev dan snapshot DB produksi sebelum merge (merge = `migrate deploy` ke produksi).
-  2. Pemilik: rate limit login (R-05) makin mendesak karena akun bertambah; domain CORS (R-02) masih terbuka.
-  3. api-dev: tetapkan daftar endpoint yang dikecualikan dari 403 `MUST_CHANGE_PASSWORD` dan perilaku token lama tanpa `tokenVersion`.
+  1. Push branch dan buat PR ke `main` (oleh pemilik); uji manual di browser.
+  2. Untuk review (perilaku redesign sendiri, tidak diubah oleh port):
+     1. Menyimpan event juga menimpa config global (`POST /api/config`).
+     2. `formasi` di-hardcode `"4-4-2"` pada payload event.
 
 ### 2026-12-12 — agen utama — Perbaikan warning lint frontend (react-hooks/exhaustive-deps)
 - Rencana: tidak ada file rencana (perbaikan lint di branch `feat/auth-f1`; dikerjakan langsung oleh agen utama, tanpa subagen web-dev)
