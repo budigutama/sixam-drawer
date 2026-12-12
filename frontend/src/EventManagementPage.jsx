@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { API_URL, apiFetch, useIsAdmin } from "./api";
@@ -148,12 +148,7 @@ function EventManagementPage() {
     posisiUntukEvent: "DEF",
   });
 
-  useEffect(() => {
-    fetchEvents();
-    fetchPlayers();
-  }, [statusFilter]);
-
-  const fetchEvents = async () => {
+  const fetchEvents = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -166,9 +161,9 @@ function EventManagementPage() {
       setMessage("Error loading events");
     }
     setLoading(false);
-  };
+  }, [statusFilter]);
 
-  const fetchPlayers = async () => {
+  const fetchPlayers = useCallback(async () => {
     try {
       const res = await apiFetch(`${API_URL}/players?isActive=true`);
       const data = await res.json();
@@ -176,7 +171,12 @@ function EventManagementPage() {
     } catch (err) {
       console.error("Failed to fetch players:", err);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchEvents();
+    fetchPlayers();
+  }, [fetchEvents, fetchPlayers]);
 
   const handleAddEventClick = () => {
     setEditingEvent(null);

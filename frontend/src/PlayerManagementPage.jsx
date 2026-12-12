@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { apiFetch, useIsAdmin } from "./api";
 
 function PlayerManagementPage() {
@@ -19,12 +19,7 @@ function PlayerManagementPage() {
     skillPot: 1,
   });
 
-  useEffect(() => {
-    fetchPlayers();
-    fetchStats();
-  }, [filters]);
-
-  const fetchPlayers = async () => {
+  const fetchPlayers = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -40,9 +35,9 @@ function PlayerManagementPage() {
       setMessage("Error loading players");
     }
     setLoading(false);
-  };
+  }, [filters]);
 
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     try {
       const res = await apiFetch("/players-stats");
       const data = await res.json();
@@ -50,7 +45,12 @@ function PlayerManagementPage() {
     } catch (err) {
       console.error("Failed to fetch stats:", err);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchPlayers();
+    fetchStats();
+  }, [fetchPlayers, fetchStats]);
 
   const handleAddClick = () => {
     setEditingPlayer(null);
