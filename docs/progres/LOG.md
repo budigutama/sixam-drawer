@@ -2,6 +2,25 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-12 — agen utama — Perbaikan tampilan produksi rusak setelah deploy (rebuild bundle frontend)
+- Rencana: tidak ada file rencana (perbaikan bug; dikerjakan langsung oleh agen utama, tanpa subagen)
+- Masalah:
+  1. Setelah PR #4 (`feat/member-f2`) di-merge, `backend/public/index.html` merujuk `assets/index-DlNtPzHH.css` yang tidak ada di `main` (situs tampil tanpa CSS).
+  2. `index.html` juga merujuk `assets/index-CTMklPTl.js`, yaitu build redesign event yang belum memuat perubahan frontend F2.
+  3. File build F2 yang benar sebenarnya ada tetapi tidak dipakai: konflik merge di `index.html` diselesaikan dengan sisi yang salah.
+- Yang dikerjakan:
+  1. Frontend di-build ulang dari `main` dan isi `backend/public` diganti: asset baru `index-DviQPng5.js` + `index-CaUH8rzG.css`.
+  2. Asset usang `index-CTMklPTl.js` dan `index-DDMsQ4QQ.js` dihapus; `index.html` kini hanya merujuk file yang ada.
+- File berubah: `backend/public/*` (hasil build)
+- Tes / lint / build: lulus (lint frontend bersih; build frontend OK; backend `npm test` 14 file / 701 tes lulus)
+- Status: selesai (commit `cf97deb` di branch `fix/rebuild-frontend-bundle`, belum di-push; PR belum dibuat)
+- Konteks lain dari deploy hari yang sama:
+  1. Vercel kemungkinan terhubung ke repo GitHub lain (`team-drawer`), bukan `sixam-drawer`, sehingga merge tidak ter-deploy; sudah diperbaiki oleh pemilik.
+  2. Login gagal sampai `JWT_SECRET` di-set di env Vercel lalu redeploy.
+- Tindak lanjut:
+  1. Push branch dan buat PR ke `main` (oleh pemilik).
+  2. Bundle yang di-commit di `backend/public` mudah usang atau rusak saat merge; pertimbangkan cek CI bahwa `index.html` hanya merujuk asset yang ada, atau build frontend saat build Vercel alih-alih meng-commit hasil build.
+
 ### 2026-12-12 — agen utama — Port redesign form event ke auth server-side (F1)
 - Rencana: tidak ada file rencana (integrasi pekerjaan yang sudah ada, bukan fitur baru; dikerjakan langsung oleh agen utama, tanpa subagen)
 - Konteks: redesign form event adalah pekerjaan belum di-commit sejak 2026-03-28 di checkout `main` lokal pemilik. Disimpan sebagai commit `78e097e` di branch `feat/event-form-redesign` (sudah di-push ke origin). Isinya pada form event: warna jersey, kiper per tim, pot pemain yang menyesuaikan jumlah tim, dan memuat `/config` lengkap.
