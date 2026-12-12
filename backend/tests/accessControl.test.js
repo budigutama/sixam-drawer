@@ -650,10 +650,11 @@ describe("F2 privacy", () => {
   });
 
   it("GET /api/me/profile/2 does not return another player's data", async () => {
-    // Unknown paths fall through to the SPA fallback (index.html), so only
-    // check that no player lookup happened and no player data was sent.
+    // Unknown API path: 404 JSON, no player lookup, no player data.
     fakePrisma.player.findUnique.mockClear();
     const res = await as("linkedMember")(request(app).get("/api/me/profile/2"));
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Not found." });
     expect(fakePrisma.player.findUnique).not.toHaveBeenCalled();
     expect(res.text || "").not.toContain("080000000002");
     expect(res.text || "").not.toContain("Pemain 2");
@@ -742,5 +743,66 @@ describe("F2 account links are admin-only", () => {
       request(app).post("/api/players/1/account").send({ username: "akun_dummy2", password: "password-dummy-3" }),
     );
     expect(res.status).toBe(409);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Unknown API paths: 404 JSON, never the SPA index.html
+// ---------------------------------------------------------------------------
+describe("unknown /api paths", () => {
+  const UNKNOWN = [
+    ["get", "/api"],
+    ["get", "/api/"],
+    ["get", "/api/tidak-ada"],
+    ["get", "/api/users/1/tidak-ada"],
+    ["post", "/api/tidak-ada"],
+    ["delete", "/api/me"],
+    ["put", "/api/users/2"],
+    ["get", "/API/Tidak-Ada"],
+    ["get", "/api/tidak-ada?x=1"],
+  ];
+  const callers = [null, "member", "admin", "mustChangeMember", "mustChangeAdmin", "garbage"];
+
+  it.each(UNKNOWN.flatMap(([m, p]) => callers.map((t) => [m.toUpperCase(), p, t ?? "no token", m, t])))(
+    "%s %s as %s -> 404 { error: 'Not found.' } (JSON)",
+    async (_M, path, _l, method, t) => {
+      let req = request(app)[method](path);
+      if (t) req = req.set("Authorization", `Bearer ${TOKENS[t]()}`);
+      const res = await req;
+      expect(res.status).toBe(404);
+      expect(res.headers["content-type"]).toMatch(/application\/json/);
+      expect(res.body).toEqual({ error: "Not found." });
+    },
+  );
+
+  it.each(["/", "/events", "/profile", "/apix", "/api-docs"])("non-API path %s still serves index.html", async (path) => {
+    const res = await request(app).get(path);
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toMatch(/text\/html/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Admin cannot reset their own password via /api/users/:id/reset-password
+// ---------------------------------------------------------------------------
+describe("POST /api/users/:id/reset-password on self", () => {
+  it("admin targeting own id -> 400, nothing updated", async () => {
+    fakePrisma.user.update.mockClear();
+    const res = await request(app)
+      .post("/api/users/1/reset-password")
+      .set("Authorization", `Bearer ${TOKENS.admin()}`)
+      .send({ password: "password-dummy-2" });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "Use your profile to change your own password." });
+    expect(fakePrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("admin targeting another user -> 200", async () => {
+    const res = await request(app)
+      .post("/api/users/2/reset-password")
+      .set("Authorization", `Bearer ${TOKENS.admin()}`)
+      .send({ password: "password-dummy-2" });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ success: true });
   });
 });

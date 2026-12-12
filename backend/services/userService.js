@@ -291,10 +291,15 @@ async function updateUser(actor, id, patch, deps) {
 /**
  * Admin sets a new password. Old tokens are revoked (tokenVersion + 1) and
  * the user must change the password at next login.
+ * An admin cannot reset their own password here (400): they change it
+ * with POST /api/me/password, which checks the current password.
  */
-async function resetPassword(id, password, deps) {
+async function resetPassword(actor, id, password, deps) {
   const prisma = getPrisma(deps);
   const targetId = parseUserId(id);
+  if (actor && actor.id === targetId) {
+    throw validationError("Use your profile to change your own password.");
+  }
   validatePassword(password);
 
   const existing = await prisma.user.findUnique({ where: { id: targetId } });

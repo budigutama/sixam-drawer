@@ -160,9 +160,11 @@ describe("updateUser: link / unlink player", () => {
 });
 
 describe("resetPassword (admin)", () => {
+  const admin = { id: 10 };
+
   it("sets the hash, mustChangePassword=true and bumps tokenVersion", async () => {
     const db = makeDb({ users: USERS });
-    await resetPassword("11", "password-dummy-9", deps(db));
+    await resetPassword(admin, "11", "password-dummy-9", deps(db));
     const { where, data } = db.user.update.mock.calls[0][0];
     expect(where).toEqual({ id: 11 });
     expect(data).toEqual({
@@ -174,8 +176,35 @@ describe("resetPassword (admin)", () => {
 
   it("404 for unknown user, no update", async () => {
     const db = makeDb({ users: USERS });
-    await expect(resetPassword("999", "password-dummy-9", deps(db))).rejects.toMatchObject({ status: 404 });
+    await expect(resetPassword(admin, "999", "password-dummy-9", deps(db))).rejects.toMatchObject({ status: 404 });
     expect(db.user.update).not.toHaveBeenCalled();
+  });
+
+  it.each(["10", 10, "010"])(
+    "400 when the admin targets their own id (%s), no update",
+    async (id) => {
+      const db = makeDb({ users: USERS });
+      await expect(resetPassword(admin, id, "password-dummy-9", deps(db))).rejects.toMatchObject({
+        status: 400,
+        message: "Use your profile to change your own password.",
+      });
+      expect(db.user.findUnique).not.toHaveBeenCalled();
+      expect(db.user.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it("own id is rejected even when the password is invalid (clear message first)", async () => {
+    const db = makeDb({ users: USERS });
+    await expect(resetPassword(admin, "10", "x", deps(db))).rejects.toMatchObject({
+      status: 400,
+      message: "Use your profile to change your own password.",
+    });
+  });
+
+  it("another admin's password can still be reset", async () => {
+    const db = makeDb({ users: [...USERS, { id: 20, username: "admin_dua", role: "admin", playerId: null }] });
+    await resetPassword(admin, "20", "password-dummy-9", deps(db));
+    expect(db.user.update.mock.calls[0][0].where).toEqual({ id: 20 });
   });
 });
 

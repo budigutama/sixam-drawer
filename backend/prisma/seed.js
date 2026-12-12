@@ -32,6 +32,8 @@ async function main() {
         username: user.username,
         passwordHash: hashedPassword,
         role: user.role,
+        // Seed passwords come from env; force a change at first login.
+        mustChangePassword: true,
       },
     });
     console.log(`  ✓ User created: ${user.username}`);

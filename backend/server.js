@@ -436,7 +436,7 @@ app.patch("/api/users/:id", adminOnly, async (req, res) => {
 
 app.post("/api/users/:id/reset-password", adminOnly, async (req, res) => {
   try {
-    await userService.resetPassword(req.params.id, (req.body || {}).password);
+    await userService.resetPassword(req.user, req.params.id, (req.body || {}).password);
     res.json({ success: true });
   } catch (error) {
     sendServiceError(res, error, "Error resetting password:");
@@ -477,6 +477,13 @@ app.get("/api/config/positions", (req, res) => {
   res.json({ data: positions });
 });
 
+// Unknown API paths (/api and /api/...): 404 JSON, never index.html.
+// Registered after every API route, so it only catches unmatched paths; it
+// has no auth middleware, so an unknown path answers 404 even without a token.
+app.use("/api", (req, res) => {
+  res.status(404).json({ error: "Not found." });
+});
+
 // SPA fallback - serve index.html for all non-API routes
 app.use((req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
@@ -506,6 +513,8 @@ async function initDatabase() {
             username: u.username,
             passwordHash: hashedPassword,
             role: u.role,
+            // Seed passwords come from env; force a change at first login.
+            mustChangePassword: true,
           },
         });
         console.log(`  User seeded: ${u.username}`);
