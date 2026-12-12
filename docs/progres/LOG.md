@@ -2,6 +2,38 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-13 — dokumentator — Progres per fitur dibuat ulang dari `main` (`94c705d`)
+- Rencana: tidak ada file rencana (pelaporan progres)
+- Yang dikerjakan:
+  1. `progres/PER-FITUR.md` dibuat ulang dari kode `main` = `94c705d` (metode M/S/E/U/T, 28 sub-fitur mengikuti Peta fitur CLAUDE.md di `main`). Hasil: modul 1 = 83%, modul 2 = 46%, modul 3 = 23%, modul 4 = 80%, modul 5 = 0%, total 39%. Perkiraan bila `feat/event-f3` di-merge: total 54%.
+  2. Branch diperiksa (baca saja): hanya `feat/event-f3` (8 commit, ujung `6745d7e`, sama dengan `origin/feat/event-f3`) yang belum di-merge; `feat/auth-f1`, `feat/member-f2`, `feat/event-form-redesign`, `fix/rebuild-frontend-bundle` 0 commit di atas `main`.
+  3. Verifikasi ulang temuan lama (rincian di PER-FITUR bagian 4). Masih berlaku di `main`: `save-teams` tidak dipanggil frontend; `ResultsPage.jsx` membaca format generik `#CLR`; `validateParticipants` tidak dipakai; formasi hardcode `"4-4-2"` (teratasi di `feat/event-f3`); pemain bisa tidak dapat tim saat acak per event; CORS `origin: true`; `updateParticipant`/`removeParticipant` tanpa cek `eventId`. Tidak berlaku lagi: UI tanpa tampilan kuota, tidak ada tes login/validasi.
+  4. `docs/README.md` menautkan PER-FITUR; FSD v0.4.2 hanya menambah catatan status merge (lihat perbedaan no. 1).
+- Perbedaan dokumen/CLAUDE.md vs kode (tidak diubah, dilaporkan):
+  1. README, BRD, FSD, dan `rencana/README.md` di `main` masih menyebut F1/F2 "di branch, belum di-merge" (dan `rencana/README.md` menulis F2 "T1-T7 belum dimulai"), padahal F1/F2 sudah di `main` (PR #1, #2, #4, #5). Branch `feat/event-f3` sudah memuat koreksinya; di `main` hanya ditambah catatan agar tidak bentrok saat F3 di-merge.
+  2. CLAUDE.md Peta fitur 3.1.2 [ada] dan 3.1.4 [ada]: dari kode [sebagian]. 3.1.8 "hasil drawing tersimpan": tidak dari UI.
+  3. CLAUDE.md 1.4-1.6 tidak punya BR sendiri di BRD (dipetakan ke BR-01/BR-03/BR-05); rate limit (1.6) belum punya FR.
+- File berubah: `docs/progres/PER-FITUR.md` (baru), `docs/progres/LOG.md`, `docs/README.md`, `docs/FSD.md`
+- Tes / lint / build: `npx vitest run` backend 14 file / 701 tes lulus (dijalankan dokumentator); lint/build tidak dijalankan
+- Status: selesai
+- Tindak lanjut: pemilik menjawab keputusan di PER-FITUR bagian 5; saat merge F3, konflik dokumen (LOG, README, FSD) diselesaikan dengan menyimpan kedua sisi.
+
+### 2026-12-13 — agen utama — Sinkronisasi `main` lokal ke `origin/main`; `backend/config.json` diganti data dummy
+- Rencana: tidak ada file rencana (pemeliharaan repo lokal)
+- Yang dikerjakan / fakta (menurut ringkasan agen utama, diverifikasi dokumentator dengan `git log`, `git status`, `git stash list`):
+  1. `main` lokal di-fast-forward dari `05345b2` ke `origin/main` `94c705d`. Tidak ada riwayat git yang diubah (tanpa reset, rebase, atau force push).
+  2. Perubahan lokal sebelum sinkronisasi dicadangkan di folder `team-drawer-backup-2026-12-13/files/` milik pemilik (di luar repo) dan di `stash@{0}` ("lokal sebelum sinkron origin/main 2026-12-13"). Termasuk dokumen `docs/` lama buatan dokumentator (BRD, FSD, README, LOG, PER-FITUR versi `05345b2`); dokumen itu digantikan versi `origin/main`.
+  3. `backend/config.json` kembali diganti data dummy: struktur sama dengan versi `origin/main` (kunci `jumlah_tim`, `clr`, `gk`, `pots`; 3 kiper; 5 pot dengan jumlah pemain per posisi sama, total 33 nama). Belum di-commit.
+  4. `npm install --ignore-scripts` lalu `npx prisma generate` dijalankan di `backend/` (tanpa `postinstall`, jadi tanpa `prisma migrate deploy`).
+- File berubah: `backend/config.json` (working copy, belum di-commit)
+- Tes / lint / build: backend `npm test` 14 file / 701 tes lulus; lint/build frontend: belum diketahui
+- Status: selesai (perubahan `config.json` belum di-commit)
+- Tindak lanjut:
+  1. Commit `backend/config.json` lewat branch + PR (pemilik); nama lama tetap ada di riwayat git.
+  2. `backend/team_drawer.db` dilacak git; isinya belum diperiksa.
+  3. `config.json` di root (CLI Go, dilacak git) belum diperiksa ulang; versi lama tercatat masih berisi nama asli.
+  4. Pemilik memutuskan kapan `stash@{0}` dan folder cadangan boleh dibuang (dokumentator tidak menghapusnya).
+
 ### 2026-12-12 — agen utama — Perbaikan tampilan produksi rusak setelah deploy (rebuild bundle frontend)
 - Rencana: tidak ada file rencana (perbaikan bug; dikerjakan langsung oleh agen utama, tanpa subagen)
 - Masalah:
