@@ -33,3 +33,20 @@ Dengan bertambahnya akun member di F2, pencabutan sesi dibutuhkan.
 2. Butuh migrasi skema (`20261212120000_link_user_player`).
 3. Logout di satu perangkat mengeluarkan user dari semua perangkat (diterima sebagai perilaku).
 4. Tidak ada penyimpanan sesi tambahan; biaya cek tetap satu baca user per request.
+
+## Koreksi 2026-12-12 (setelah implementasi F2, commit `9c4ee0f`)
+
+Isi di atas tetap disimpan sebagai riwayat; bagian ini mengoreksinya sesuai kode (`backend/services/authService.js`, `backend/middleware/auth.js`).
+
+1. Nama klaim di JWT adalah **`tv`**, bukan `tokenVersion`. Payload: `{ sub, username, role, tv }`. Kolom DB tetap `User.tokenVersion` (`token_version`).
+2. `requireAuth` membalas 401 `"Invalid or expired token."` bila token tidak punya klaim `tv` (bukan bilangan bulat) atau `tv` berbeda dari `tokenVersion` di DB.
+3. Akibatnya semua token yang diterbitkan sebelum F2 (tanpa `tv`) ditolak: **semua user, termasuk admin, wajib login ulang sekali setelah F2 dideploy.** Masuk checklist deploy F2 (umumkan ke member).
+4. `tokenVersion` tidak pernah dikirim ke klien (`toSessionUser` hanya mengirim `id`, `username`, `role`, `playerId`, `mustChangePassword`).
+5. Peristiwa yang menaikkan `tokenVersion` sesuai keputusan no. 3 (ganti password sendiri, reset oleh admin, logout). Reset oleh admin juga menyetel `mustChangePassword = true`.
+
+## Riwayat perubahan
+
+| Tanggal | Perubahan | Oleh |
+| --- | --- | --- |
+| 2026-12-12 | Keputusan awal | pemilik proyek (dicatat dokumentator) |
+| 2026-12-12 | Koreksi: klaim JWT bernama `tv`; token tanpa `tv` atau `tv` berbeda -> 401, semua user wajib login ulang sekali setelah F2 dideploy | dokumentator |

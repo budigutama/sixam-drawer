@@ -61,7 +61,9 @@ Migrasi: `20261212120000_link_user_player`.
 Aturan lintas endpoint:
 
 1. Selama `mustChangePassword = true`, endpoint selain yang diperlukan untuk ganti password membalas 403 dengan `code: "MUST_CHANGE_PASSWORD"` (daftar endpoint yang dikecualikan: belum diketahui, ditetapkan api-dev).
+   Update 2026-12-12: dikecualikan `GET /api/me`, `POST /api/me/password`, `POST /api/logout` (+ route publik).
 2. JWT memuat `tokenVersion`; `requireAuth` menolak token bila versinya berbeda dari DB (401).
+   Update 2026-12-12: nama klaim di JWT adalah `tv`; token tanpa `tv` juga 401.
 3. Reset password oleh admin menaikkan `tokenVersion` dan menyetel `mustChangePassword = true` (lihat keputusan pencabutan token).
 
 ## Risiko
@@ -74,24 +76,72 @@ Aturan lintas endpoint:
 
 ## Pertanyaan terbuka
 
-1. Daftar pasti endpoint yang tetap boleh diakses saat `mustChangePassword = true` (belum diketahui).
+1. ~~Daftar pasti endpoint yang tetap boleh diakses saat `mustChangePassword = true` (belum diketahui).~~
+   Terjawab 2026-12-12 (`backend/middleware/auth.js`, `MUST_CHANGE_PASSWORD_ALLOWED`): `GET /api/me`, `POST /api/me/password`, `POST /api/logout`, ditambah route publik (tanpa `requireAuth`). Route terproteksi lain -> 403 `{ error: "Password must be changed.", code: "MUST_CHANGE_PASSWORD" }`.
 2. Rate limit login (R-05) dan domain CORS (R-02) masih menunggu pemilik.
-3. Urutan merge: `feat/auth-f1` dulu lalu `feat/member-f2`, atau sekaligus? (belum diketahui)
+3. Urutan merge: `feat/auth-f1` dulu lalu `feat/member-f2`, atau sekaligus? Masih keputusan pemilik (lihat checklist deploy). Per 2026-12-12 `feat/auth-f1` sudah di-merge ke `feat/member-f2` (commit `050c5ec`).
+4. Terjawab 2026-12-12: token lama tanpa klaim `tv` -> 401; semua user (termasuk admin) login ulang sekali setelah F2 dideploy (koreksi di `keputusan/2026-12-12-pencabutan-token.md`).
+5. Terjawab 2026-12-12: admin tidak bisa menonaktifkan pemain yang terhubung ke akunnya sendiri (400).
+6. Baru 2026-12-12 (reviewer, perlu keputusan pemilik): admin A boleh menonaktifkan pemain milik akun admin B, dan akun admin B ikut nonaktif. Pertahankan atau batasi?
 
 ## Checklist deploy (tambahan F2)
+
+Isi awal (disimpan sebagai riwayat):
 
 - [ ] Migrasi `20261212120000_link_user_player` diuji di branch Neon dev (pemilik).
 - [ ] Migrasi diuji pada snapshot DB produksi (pemilik).
 - [ ] Setelah rilis: semua token lama tanpa `tokenVersion` diperlakukan sesuai implementasi (perilaku belum diketahui; dicatat setelah T2).
 
+Diperbarui 2026-12-12 (menggantikan daftar di atas):
+
+1. [ ] Urutan merge: `feat/auth-f1` dulu lalu `feat/member-f2`, atau keduanya sekaligus (keputusan pemilik). Checklist deploy F1 tetap berlaku (`JWT_SECRET`, dst.).
+2. [ ] Uji migrasi di branch Neon dev: jalankan migrasi, lalu `\d users` harus menunjukkan kolom `player_id` (integer, null), `must_change_password` (boolean, default false), `token_version` (integer, default 0), index unik `users_player_id_key`, dan FK `users_player_id_fkey` ke `players(id)` `ON DELETE SET NULL`.
+3. [ ] Uji migrasi pada branch Neon yang dibuat dari snapshot produksi (bukan DB produksi langsung).
+4. [ ] Buat snapshot / branch cadangan DB produksi sebelum merge (merge = `prisma migrate deploy` otomatis).
+5. [ ] Umumkan ke semua user: wajib login ulang sekali (token tanpa `tv` ditolak 401).
+6. [ ] Smoke test setelah deploy (data dummy):
+   1. Login admin (login ulang).
+   2. Buat akun untuk pemain dummy dari halaman Pemain.
+   3. Login sebagai member itu -> diarahkan ke `/change-password` -> ganti password.
+   4. `/profile` menampilkan data pemain sendiri termasuk `noHp` dan riwayat event.
+   5. Logout -> request dengan token lama ditolak 401.
+   6. Admin reset password member -> token lama member ditolak 401; login berikutnya wajib ganti password.
+   7. Nonaktifkan pemain dummy -> akun terkait ikut nonaktif (login ditolak).
+
 ## Checklist progres
 
-- [ ] T1 skema + migrasi (api-dev)
-- [ ] T2 service + endpoint (api-dev)
-- [ ] T3 tes akses route baru (penguji)
-- [ ] T4 UI admin: buat akun, hubungkan / lepas (web-dev)
-- [ ] T5 UI member: `/profile`, ganti password, redirect paksa (web-dev)
-- [ ] T6 review keamanan (reviewer)
-- [ ] T7 dokumentasi (dokumentator)
+- [x] T1 skema + migrasi (api-dev) — commit `9c4ee0f`
+- [x] T2 service + endpoint (api-dev) — commit `9c4ee0f`
+- [x] T3 tes akses route baru (penguji) — commit `2ed0ee1`, 633 tes lulus
+- [x] T4 UI admin: buat akun, hubungkan / lepas (web-dev) — commit `536c96e`
+- [x] T5 UI member: `/profile`, ganti password, redirect paksa (web-dev) — commit `536c96e`
+- [x] T6 review keamanan (reviewer) — selesai 2026-12-12, tidak ada bug logika; temuan di bawah
+- [x] T7 dokumentasi (dokumentator) — selesai 2026-12-12 (termasuk koreksi status setelah `3257b27` dan `923daba`)
+- [x] Merge `feat/auth-f1` ke `feat/member-f2` — commit `050c5ec` (lint 0 warning, 633 tes lulus)
+- [x] Perbaikan kecil pasca-review (api-dev) — selesai 2026-12-12, commit `3257b27`: 404 JSON untuk `/api` tak dikenal, admin tidak bisa reset password sendiri lewat `/api/users/:id/reset-password`, user seed `mustChangePassword = true`
+- [x] UI pasca-review (web-dev) — selesai 2026-12-12, commit `923daba`: tombol Reset Password disembunyikan di kartu akun sendiri + link ke Profil Saya; terjemahan pesan baru
+- [x] CLAUDE.md diperbarui untuk F2 (koordinator) — commit `3257b27`
 - [ ] Uji migrasi oleh pemilik (Neon dev + snapshot produksi)
 - [ ] PR ke `main` (menunggu pemilik)
+
+### Temuan review T6 (2026-12-12)
+
+| No | Temuan | Kategori | Tindak lanjut |
+| --- | --- | --- | --- |
+| 1 | Tidak ada bug logika pada F2 | - | - |
+| 2 | Sinkronkan dengan F1 (merge `feat/auth-f1`) | harus sebelum merge | selesai (`050c5ec`) |
+| 3 | Perbarui CLAUDE.md (route member F2, klaim `tv`, `mustChangePassword`) | harus sebelum merge | koordinator; selesai (`3257b27`) |
+| 4 | Dokumen pencabutan token menyebut klaim `tokenVersion`, kode memakai `tv` | harus sebelum merge | dikoreksi dokumentator 2026-12-12 |
+| 5 | Uji migrasi di Neon dev + snapshot produksi | harus sebelum merge | pemilik |
+| 6 | Path `/api/...` tak dikenal dibalas `index.html` (SPA fallback), bukan 404 JSON | saran | api-dev; selesai (`3257b27`) |
+| 7 | Admin bisa me-reset password sendiri lewat `/api/users/:id/reset-password` (sesi sendiri tercabut, wajib ganti password) | saran | api-dev; selesai (`3257b27`), UI di `923daba` |
+| 8 | User seed (`SEED_ADMIN_PASSWORD` / `SEED_USER_PASSWORD`) tidak wajib ganti password | saran | api-dev; selesai (`3257b27`, hanya saat user dibuat) |
+| 9 | Admin A boleh menonaktifkan pemain milik akun admin B; akun B ikut nonaktif | perlu keputusan pemilik | pertanyaan terbuka no. 6 |
+
+## Riwayat perubahan
+
+| Tanggal | Perubahan | Oleh |
+| --- | --- | --- |
+| 2026-12-12 | Rencana dibuat dan disetujui | perencana (dicatat dokumentator) |
+| 2026-12-12 | T1-T6 selesai; pertanyaan terbuka no. 1 dijawab, no. 4-6 ditambah; checklist deploy diperbarui; temuan review | dokumentator |
+| 2026-12-12 | Koreksi status: CLAUDE.md sudah diperbarui (`3257b27`); perbaikan kecil api-dev (`3257b27`) dan web-dev (`923daba`) selesai; 701 tes lulus; T7 selesai | dokumentator |
