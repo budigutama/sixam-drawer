@@ -10,9 +10,15 @@ Terakhir diperbarui: 2026-12-13
 | [FSD.md](FSD.md) | Kebutuhan fungsional per modul (FR-xx), endpoint, model data, halaman, risiko |
 | [rencana/](rencana/README.md) | Satu file per rencana fitur (`YYYY-MM-DD-<slug-fitur>.md`) |
 | [progres/LOG.md](progres/LOG.md) | Log kronologis pekerjaan agen (terbaru di atas) |
+| [progres/PER-FITUR.md](progres/PER-FITUR.md) | Progres per sub-fitur dan per modul (metode M/S/E/U/T), branch belum di-merge, temuan terbuka (dari `main` = `94c705d`, 2026-12-13) |
 | [keputusan/](keputusan/README.md) | Catatan keputusan penting / ADR singkat (`YYYY-MM-DD-<slug>.md`) |
 
 ## Ringkasan status fitur
+
+> Update 2026-12-13: F1 dan F2 sudah di `main` (PR #1, #2, #4, #5; `main` = `94c705d`); keterangan "belum di-merge"
+> pada tabel di bawah sudah usang. Satu-satunya branch fitur yang belum di-merge: `feat/event-f3` (F3).
+> Progres terverifikasi dari kode `main`: total 39% (modul 1 = 83%, 2 = 46%, 3 = 23%, 4 = 80%, 5 = 0%);
+> rincian di [progres/PER-FITUR.md](progres/PER-FITUR.md).
 
 | No | Modul / fitur | Status | BR | Catatan |
 | --- | --- | --- | --- | --- |

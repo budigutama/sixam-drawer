@@ -9,6 +9,12 @@
 
 Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[rencana]** belum dibuat.
 
+> Catatan status 2026-12-13 (v0.4.2): F1 (`feat/auth-f1`) dan F2 (`feat/member-f2`) sudah di-merge ke `main`
+> (PR #1, #2, #4, #5; `main` = `94c705d`). Keterangan "branch ..., belum di-merge" di dokumen ini berarti kini sudah ada
+> di `main`. Tambahan dari kode `main`: panel "Kebutuhan" di kelola peserta (`EventManagementPage.jsx`) menampilkan
+> jumlah peserta / kuota per posisi (hanya tampilan, kuota tidak ditegakkan; FR-22 tetap [sebagian]). Rincian
+> verifikasi di [progres/PER-FITUR.md](progres/PER-FITUR.md).
+
 ## 0. Gambaran teknis
 
 | Lapisan | Teknologi | Catatan |
@@ -649,5 +655,6 @@ Endpoint, model data, dan halaman: belum ada.
 | 2026-12-12 | 0.3 | Rencana F2 disetujui: FR-14, FR-15 tetap [rencana] dengan rujukan `rencana/2026-12-12-akun-member.md`; catatan 1.6 no. 1; R-04 dan R-05 diberi update. Endpoint dan model data F2 belum ditulis (menunggu T1/T2) | dokumentator |
 | 2026-12-12 | 0.4 | F2 (branch `feat/member-f2` s.d. `050c5ec`): FR-14, FR-15 [ada]; FR-05 [ada] di branch F2; FR-06, FR-07, FR-17, FR-18 baru; alur 1.2d; aturan validasi 1.2c no. 8-11 dan 2.2 no. 6-7; endpoint F2 (`/api/me/password`, `/api/me/profile`, `/api/logout`, `/api/players/:id/account`, perubahan `/api/users`, `/api/players`); model `User` (`playerId`, `mustChangePassword`, `tokenVersion`); halaman `/profile`, `/change-password`; R-04 teratasi setelah F2 dideploy; 404 JSON `/api`, larangan reset password sendiri, seed `mustChangePassword` dicatat sedang dikerjakan | dokumentator |
 | 2026-12-12 | 0.4.1 | Koreksi status: 404 JSON `/api` tak dikenal, larangan reset password sendiri (400), seed `mustChangePassword = true` selesai di `3257b27`; UI Kelola User menyembunyikan Reset Password untuk akun sendiri (`923daba`); 701 tes lulus | dokumentator |
+| 2026-12-13 | 0.4.2 | Catatan status: F1/F2 sudah di `main` (`94c705d`); panel "Kebutuhan" (tampilan kuota per posisi) dicatat; isi FR dan endpoint tidak berubah | dokumentator |
 | 2026-12-12 | 0.5 | Rencana F3 disetujui: FR-20, FR-22, FR-23 diberi update [rencana] F3; FR-24, FR-40, FR-41 [rencana] dengan rujukan rencana F3; FR-50 sebagian di F3 (nilai poin disimpan); bagian 3.8 baru (model data, status, endpoint direncanakan); catatan modul 4 diperbarui | dokumentator |
 | 2026-12-13 | 0.6 | F3 (branch `feat/event-f3` s.d. `01f49fc`): FR-20, FR-22, FR-23, FR-24, FR-40, FR-41 menjadi [ada]; FR-50 dan FR-31 [sebagian] (nilai poin disimpan); FR-26, FR-27 diberi update; level akses v0.6 (daftar/batal diri sendiri, draft tersembunyi, 503); alur 3.2a; aturan 3.3a, 3.3b; endpoint 3.4a; model `Event` / `EventParticipant` v0.6; halaman v0.6; catatan 3.7 no. 1 dan 5 teratasi, no. 3 dan 4 ditunda ke F5, no. 7-9 baru; 3.8 no. 6; modul 4 dan 6.2 diperbarui | dokumentator |
