@@ -6,28 +6,28 @@
     "black"
   ],
   "gk": [
-    "DO",
-    "Mas PRAY",
-    "Marteen Paes"
+    "Kiper A",
+    "Kiper B",
+    "Kiper C"
   ],
   "pots": [
     {
       "name": "Pot 1",
       "players": {
         "#DEF": [
-          "PAK ALDO",
-          "SDE",
-          "RENO"
+          "Bek 01",
+          "Bek 02",
+          "Bek 03"
         ],
         "#MID": [
-          "ABAH",
-          "OJAN",
-          "RANGGA"
+          "Gelandang 01",
+          "Gelandang 02",
+          "Gelandang 03"
         ],
         "#FW": [
-          "BUDI",
-          "HENDAR",
-          "ABDUL ROHMAN"
+          "Penyerang 01",
+          "Penyerang 02",
+          "Penyerang 03"
         ]
       }
     },
@@ -35,19 +35,19 @@
       "name": "Pot 2",
       "players": {
         "#DEF": [
-          "RIANDEL",
-          "LUKMAN",
-          "ARVIEN"
+          "Bek 04",
+          "Bek 05",
+          "Bek 06"
         ],
         "#MID": [
-          "OSAN",
-          "MARCEL",
-          "IJAY"
+          "Gelandang 04",
+          "Gelandang 05",
+          "Gelandang 06"
         ],
         "#FW": [
-          "RAMA",
-          "PAK TOMMY",
-          "AFRI"
+          "Penyerang 04",
+          "Penyerang 05",
+          "Penyerang 06"
         ]
       }
     },
@@ -55,14 +55,14 @@
       "name": "Pot 3",
       "players": {
         "#DEF": [
-          "FIKO",
-          "OPICK",
-          "SYAM"
+          "Bek 07",
+          "Bek 08",
+          "Bek 09"
         ],
         "#MID": [
-          "HELMI",
-          "WAWAN",
-          "ERWIN"
+          "Gelandang 07",
+          "Gelandang 08",
+          "Gelandang 09"
         ]
       }
     },
@@ -70,9 +70,9 @@
       "name": "Pot 4",
       "players": {
         "#MID": [
-          "ABO",
-          "PANJI",
-          "HASDI"
+          "Gelandang 10",
+          "Gelandang 11",
+          "Gelandang 12"
         ]
       }
     },
@@ -80,9 +80,9 @@
       "name": "Pot 5",
       "players": {
         "#MID": [
-          "A ADE",
-          "DONI",
-          "IPEY"
+          "Gelandang 13",
+          "Gelandang 14",
+          "Gelandang 15"
         ]
       }
     }
