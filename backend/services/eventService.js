@@ -6,12 +6,28 @@
 const prisma = require('./database');
 const formationService = require('./formationService');
 const registrationService = require('./registrationService');
-const { validationError, notFoundError, conflictError } = require('./errors');
+const { validationError, notFoundError, conflictError, TX_OPTIONS } = require('./errors');
+const { isAdmin } = require('./roles');
 
-const { JENIS, VALID_JENIS, STATUS, VALID_STATUS, isFootball, assertKuotaCukup, lockEvent } = registrationService;
+const {
+  JENIS,
+  VALID_JENIS,
+  STATUS,
+  VALID_STATUS,
+  isFootball,
+  assertPenguranganKuota,
+  isHiddenFor,
+  lockEvent
+} = registrationService;
 
 const MAX_JUDUL = 200;
 const MAX_JENIS_KEGIATAN = 100;
+const MAX_NILAI_POIN = 100000;
+const MIN_KUOTA = 1;
+const MAX_KUOTA = 10000;
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 100;
+const MSG_BATAS_DAFTAR = 'batasDaftar must be on or before tglEvent';
 
 function parseId(id, notFoundMessage) {
   const n = parseInt(id, 10);
@@ -34,10 +50,27 @@ function toInt(value) {
 
 const isBlank = (v) => v === null || (typeof v === 'string' && v.trim() === '');
 
+// A date string must start with YYYY-MM-DD (ISO, as sent by the frontend).
+const DATE_STRING = /^\d{4}-\d{2}-\d{2}/;
+
+/** Valid Date object or ISO-like date string. Numbers (5, timestamps) are refused. */
 function isValidDate(value) {
   if (value instanceof Date) return !Number.isNaN(value.getTime());
-  if (typeof value !== 'string' && typeof value !== 'number') return false;
-  return !Number.isNaN(new Date(value).getTime());
+  if (typeof value !== 'string' || !DATE_STRING.test(value.trim())) return false;
+  return !Number.isNaN(new Date(value.trim()).getTime());
+}
+
+/** Epoch ms of a stored/sent date, or null when empty. */
+function timeOf(value) {
+  if (value === null || value === undefined || value === '') return null;
+  return new Date(value).getTime();
+}
+
+/** Integer in [min, max] from a query value; fallback when missing or invalid. */
+function clampInt(value, min, max, fallback) {
+  const n = toInt(value);
+  if (Number.isNaN(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
 }
 
 /**
@@ -152,6 +185,19 @@ function normalizeEventInput(input, existing = null) {
     throw validationError(errors.join(', '));
   }
 
+  // batasDaftar <= tglEvent. On update only checked when either date changes,
+  // so older rows that break the rule can still be edited otherwise.
+  const before = existing || {};
+  const tgl = data.tglEvent !== undefined ? data.tglEvent : before.tglEvent;
+  const batas = data.batasDaftar !== undefined ? data.batasDaftar : before.batasDaftar;
+  const datesChanged =
+    isCreate ||
+    timeOf(tgl) !== timeOf(before.tglEvent) ||
+    timeOf(batas) !== timeOf(before.batasDaftar);
+  if (datesChanged && timeOf(batas) !== null && timeOf(tgl) !== null && timeOf(batas) > timeOf(tgl)) {
+    throw validationError(MSG_BATAS_DAFTAR);
+  }
+
   if (isCreate) {
     data.jenis = jenis;
     if (data.status === undefined) data.status = STATUS.DRAFT;
@@ -211,15 +257,15 @@ function eventServiceValidate(data, { isCreate = false } = {}) {
 
   if (data.nilaiPoin !== undefined) {
     const n = toInt(data.nilaiPoin);
-    if (Number.isNaN(n) || n < 0) {
-      errors.push('nilaiPoin must be a whole number >= 0');
+    if (Number.isNaN(n) || n < 0 || n > MAX_NILAI_POIN) {
+      errors.push(`nilaiPoin must be a whole number between 0 and ${MAX_NILAI_POIN}`);
     }
   }
 
   if (data.kuota !== undefined && !isBlank(data.kuota)) {
     const n = toInt(data.kuota);
-    if (Number.isNaN(n) || n < 1) {
-      errors.push('kuota must be a whole number >= 1 (or empty for no limit)');
+    if (Number.isNaN(n) || n < MIN_KUOTA || n > MAX_KUOTA) {
+      errors.push(`kuota must be a whole number between ${MIN_KUOTA} and ${MAX_KUOTA} (or empty for no limit)`);
     }
   }
 
@@ -248,9 +294,14 @@ class EventService {
 
   /**
    * Get all events with pagination. Filters: ?status=, ?jenis=
+   * Non-admin viewers never see 'draft' events. limit is capped at 100.
+   * @param {object} options query (status, jenis, limit, offset)
+   * @param {object|null} viewer req.user; drafts are listed only for admins
    */
-  async getAllEvents(options = {}) {
-    const { status, jenis, limit = 20, offset = 0 } = options;
+  async getAllEvents(options = {}, viewer = null) {
+    const { status, jenis } = options || {};
+    const limit = clampInt(options && options.limit, 1, MAX_LIMIT, DEFAULT_LIMIT);
+    const offset = clampInt(options && options.offset, 0, Number.MAX_SAFE_INTEGER, 0);
 
     const where = {};
     if (status !== undefined && status !== '') {
@@ -265,6 +316,9 @@ class EventService {
       }
       where.jenis = jenis;
     }
+    if (!isAdmin(viewer)) {
+      where.NOT = { status: STATUS.DRAFT };
+    }
 
     const [events, total] = await Promise.all([
       this.db.event.findMany({
@@ -278,8 +332,8 @@ class EventService {
           }
         },
         orderBy: { tglEvent: 'desc' },
-        take: parseInt(limit, 10),
-        skip: parseInt(offset, 10)
+        take: limit,
+        skip: offset
       }),
       this.db.event.count({ where })
     ]);
@@ -288,16 +342,18 @@ class EventService {
       events,
       pagination: {
         total,
-        limit: parseInt(limit, 10),
-        offset: parseInt(offset, 10)
+        limit,
+        offset
       }
     };
   }
 
   /**
-   * Get event by ID with full details
+   * Get event by ID with full details. 'draft' events are 404 for non-admin
+   * viewers (same message as a missing event).
+   * @param {object|null} viewer req.user
    */
-  async getEventById(id) {
+  async getEventById(id, viewer = null) {
     const event = await this.db.event.findUnique({
       where: { id: parseId(id, 'Event not found') },
       include: {
@@ -318,7 +374,7 @@ class EventService {
       }
     });
 
-    if (!event) {
+    if (!event || isHiddenFor(viewer, event)) {
       throw notFoundError('Event not found');
     }
 
@@ -368,7 +424,8 @@ class EventService {
    * participant count used for the quota check cannot change meanwhile.
    * - jenis cannot change once the event has participants (409)
    * - formasi / jumlahTim / kuota cannot drop below the registered
-   *   participants (409)
+   *   participants (409). Only a lowered capacity is checked (compared with
+   *   the stored event), so events already over quota can still be edited.
    */
   async updateEvent(id, data) {
     const eventId = parseId(id, 'Event not found');
@@ -388,25 +445,29 @@ class EventService {
 
       const { data: updateData, effective } = normalizeEventInput(body, existing);
 
-      assertKuotaCukup(effective, participants);
+      assertPenguranganKuota(existing, effective, participants);
 
       return tx.event.update({
         where: { id: eventId },
         data: updateData
       });
-    });
+    }, TX_OPTIONS);
   }
 
   /**
    * Delete event
    */
   async deleteEvent(id) {
-    // Check if event exists
-    await this.getEventById(id);
+    // Check if event exists (admin route: drafts included)
+    const eventId = parseId(id, 'Event not found');
+    const event = await this.db.event.findUnique({ where: { id: eventId }, select: { id: true } });
+    if (!event) {
+      throw notFoundError('Event not found');
+    }
 
     // Delete event (cascade will delete participants and assignments)
     await this.db.event.delete({
-      where: { id: parseInt(id, 10) }
+      where: { id: eventId }
     });
 
     return { success: true };
@@ -447,5 +508,7 @@ const eventService = new EventService();
 eventService.buildEventUpdateData = buildEventUpdateData;
 eventService.normalizeEventInput = normalizeEventInput;
 eventService.isFootball = isFootball;
+eventService.isValidDate = isValidDate;
+eventService.MAX_LIMIT = MAX_LIMIT;
 
 module.exports = eventService;

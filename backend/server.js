@@ -249,10 +249,10 @@ app.get("/api/players-stats", memberOnly, async (req, res) => {
 // EVENT ENDPOINTS
 // ============================================
 
-// Get all events
+// Get all events (drafts hidden for non-admins; limit <= 100)
 app.get("/api/events", memberOnly, async (req, res) => {
   try {
-    const result = await eventService.getAllEvents(req.query);
+    const result = await eventService.getAllEvents(req.query, req.user);
     res.json(result);
   } catch (error) {
     sendServiceError(res, error, "Error fetching events:");
@@ -262,7 +262,7 @@ app.get("/api/events", memberOnly, async (req, res) => {
 // Get event by ID
 app.get("/api/events/:id", memberOnly, async (req, res) => {
   try {
-    const event = await eventService.getEventById(req.params.id);
+    const event = await eventService.getEventById(req.params.id, req.user);
     res.json({ data: forViewer(req.user, event) });
   } catch (error) {
     sendServiceError(res, error, "Error fetching event:");
@@ -306,7 +306,7 @@ app.delete("/api/events/:id", adminOnly, async (req, res) => {
 // Get participants for an event
 app.get("/api/events/:id/participants", memberOnly, async (req, res) => {
   try {
-    const event = await eventService.getEventById(req.params.id);
+    const event = await eventService.getEventById(req.params.id, req.user);
     res.json({ data: forViewer(req.user, event.participants) });
   } catch (error) {
     sendServiceError(res, error, "Error fetching participants:");
@@ -436,7 +436,7 @@ app.post("/api/events/:id/save-teams", adminOnly, async (req, res) => {
 // Get saved teams for an event
 app.get("/api/events/:id/teams", memberOnly, async (req, res) => {
   try {
-    const event = await eventService.getEventById(req.params.id);
+    const event = await eventService.getEventById(req.params.id, req.user);
     res.json({ data: forViewer(req.user, event.teams || []) });
   } catch (error) {
     sendServiceError(res, error, "Error fetching teams:");

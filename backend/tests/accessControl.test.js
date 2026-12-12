@@ -51,9 +51,11 @@ const PLAYERS = [
   { id: 3, nama: "Pemain 3", noHp: "080000000003", posisiDefault: "MID", skillPot: 3, isActive: true },
 ];
 
+// Not a draft: drafts are 404 for members (see "draft events" below).
 const EVENT = {
   id: 1,
   judul: "Event Dummy",
+  status: "open",
   jumlahTim: 2,
   participants: [{ id: 1, playerId: 1, posisiUntukEvent: "GK", player: PLAYERS[0] }],
   assignments: [],
@@ -488,12 +490,12 @@ describe("error responses", () => {
     expect(res.body).toEqual({ error: "Invalid phone number format. Must start with 08 or +62" });
   });
 
-  it("validation messages are still sent: duplicate participant", async () => {
+  it("validation messages are still sent: duplicate participant -> 409", async () => {
     fakePrisma.eventParticipant.findUnique.mockResolvedValueOnce({ id: 1 });
     const res = await asAdmin(
       request(app).post("/api/events/1/participants").send({ playerId: 1, posisiUntukEvent: "GK" }),
     );
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(409);
     expect(res.body).toEqual({ error: "Player is already a participant in this event" });
   });
 
@@ -1219,3 +1221,98 @@ describe("POST /api/users/:id/reset-password on self", () => {
     expect(res.body).toEqual({ success: true });
   });
 });
+
+// ---------------------------------------------------------------------------
+// F3 review: draft events are hidden from non-admins; limit capped; P2028
+// ---------------------------------------------------------------------------
+describe("draft events", () => {
+  const as = (t) => (req) => req.set("Authorization", `Bearer ${TOKENS[t]()}`);
+  const DRAFT = () => ({ ...JSON.parse(JSON.stringify(EVENT)), status: "draft", _count: { assignments: 0 } });
+  const DETAIL_PATHS = ["/api/events/1", "/api/events/1/participants", "/api/events/1/teams", "/api/events/1/quota"];
+
+  it.each(DETAIL_PATHS.flatMap((p) => ["member", "linkedMember"].map((t) => [p, t])))(
+    "GET %s on a draft as %s -> 404 Event not found",
+    async (path, t) => {
+      fakePrisma.event.findUnique.mockResolvedValueOnce(DRAFT());
+      const res = await as(t)(request(app).get(path));
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({ error: "Event not found" });
+      expect(JSON.stringify(res.body)).not.toContain("Event Dummy");
+    },
+  );
+
+  it.each(DETAIL_PATHS)("GET %s on a draft as admin -> 200", async (path) => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce(DRAFT());
+    const res = await as("admin")(request(app).get(path));
+    expect(res.status).toBe(200);
+  });
+
+  it.each(DETAIL_PATHS)("GET %s on an open event as member -> 200", async (path) => {
+    const res = await as("member")(request(app).get(path));
+    expect(res.status).toBe(200);
+  });
+
+  it("GET /api/events as member filters out drafts; admin does not", async () => {
+    fakePrisma.event.findMany.mockClear();
+    fakePrisma.event.count.mockClear();
+    const m = await as("member")(request(app).get("/api/events"));
+    expect(m.status).toBe(200);
+    expect(fakePrisma.event.findMany.mock.calls[0][0].where).toEqual({ NOT: { status: "draft" } });
+    expect(fakePrisma.event.count.mock.calls[0][0].where).toEqual({ NOT: { status: "draft" } });
+
+    fakePrisma.event.findMany.mockClear();
+    const a = await as("admin")(request(app).get("/api/events"));
+    expect(a.status).toBe(200);
+    expect(fakePrisma.event.findMany.mock.calls[0][0].where).toEqual({});
+  });
+
+  it("GET /api/events?status=draft as member matches nothing", async () => {
+    fakePrisma.event.findMany.mockClear();
+    const res = await as("member")(request(app).get("/api/events?status=draft"));
+    expect(res.status).toBe(200);
+    expect(fakePrisma.event.findMany.mock.calls[0][0].where).toEqual({ status: "draft", NOT: { status: "draft" } });
+  });
+
+  it("GET /api/events?limit=1000 is capped at 100", async () => {
+    fakePrisma.event.findMany.mockClear();
+    const res = await as("admin")(request(app).get("/api/events?limit=1000&offset=5"));
+    expect(res.status).toBe(200);
+    expect(fakePrisma.event.findMany.mock.calls[0][0].take).toBe(100);
+    expect(fakePrisma.event.findMany.mock.calls[0][0].skip).toBe(5);
+    expect(res.body.pagination).toMatchObject({ limit: 100, offset: 5 });
+  });
+
+  it("DELETE /api/events/:id on a draft (admin) still works", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce(DRAFT());
+    const res = await as("admin")(request(app).delete("/api/events/1"));
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ success: true });
+  });
+});
+
+describe("transaction timeout (Prisma P2028) -> 503", () => {
+  const as = (t) => (req) => req.set("Authorization", `Bearer ${TOKENS[t]()}`);
+  const p2028 = () =>
+    Object.assign(new Error("Transaction API error: Unable to start a transaction in the given time. secret-detail"), {
+      code: "P2028",
+    });
+
+  it.each([
+    ["post", "/api/events/1/registration", "linkedMember", { posisi: "DEF" }],
+    ["delete", "/api/events/1/registration", "linkedMember", undefined],
+    ["post", "/api/events/1/participants", "admin", { playerId: 2, posisiUntukEvent: "DEF" }],
+    ["put", "/api/events/1", "admin", { judul: "Event Dummy" }],
+    ["post", "/api/events/1/save-teams", "admin", { teams: [] }],
+  ])("%s %s -> 503 busy, no details", async (method, path, t, body) => {
+    // The event lock/load inside the transaction fails as Prisma does when
+    // the transaction cannot start or times out.
+    fakePrisma.event.findUnique.mockRejectedValueOnce(p2028());
+    let req = as(t)(request(app)[method](path));
+    if (body) req = req.send(body);
+    const res = await req;
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ error: "Server is busy, please try again." });
+    expect(JSON.stringify(res.body)).not.toContain("secret-detail");
+  });
+});
+

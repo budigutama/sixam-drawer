@@ -4,7 +4,8 @@
  */
 
 const prisma = require('./database');
-const { validationError, notFoundError } = require('./errors');
+const { validationError, notFoundError, TX_OPTIONS } = require('./errors');
+const { lockEvent } = require('./registrationService');
 
 const NOT_FOOTBALL_MSG = 'Team drawing is only available for football events.';
 
@@ -169,7 +170,8 @@ class RandomizerService {
   }
 
   /**
-   * Save randomized teams to database
+   * Save randomized teams to database. Runs in a transaction with the event
+   * row locked (registrationService.lockEvent).
    */
   async saveTeamAssignments(eventId, teams) {
     assertEventId(eventId);
@@ -180,50 +182,48 @@ class RandomizerService {
       throw validationError('Invalid teams data.');
     }
 
-    const event = await this.db.event.findUnique({
-      where: { id: eventId },
-      select: { id: true, jenis: true }
-    });
-    if (!event) {
-      throw notFoundError('Event not found');
-    }
-    if (!isFootballEvent(event)) {
-      throw validationError(NOT_FOOTBALL_MSG);
-    }
+    // Same row lock (SELECT ... FOR UPDATE) as registration, so saving teams
+    // cannot interleave with a registration or cancellation of this event.
+    return this.db.$transaction(async (tx) => {
+      const event = await lockEvent(tx, eventId);
+      if (!isFootballEvent(event)) {
+        throw validationError(NOT_FOOTBALL_MSG);
+      }
 
-    // Delete existing assignments
-    await this.db.teamAssignment.deleteMany({
-      where: { eventId }
-    });
+      // Delete existing assignments
+      await tx.teamAssignment.deleteMany({
+        where: { eventId }
+      });
 
-    // Create new assignments
-    const assignments = [];
+      // Create new assignments
+      const assignments = [];
 
-    for (const team of teams) {
-      for (const [position, players] of Object.entries(team.players)) {
-        for (const player of players) {
-          assignments.push({
-            eventId,
-            playerId: player.id,
-            teamNumber: team.teamId,
-            teamColor: team.teamColor,
-            posisi: position
-          });
+      for (const team of teams) {
+        for (const [position, players] of Object.entries(team.players)) {
+          for (const player of players) {
+            assignments.push({
+              eventId,
+              playerId: player.id,
+              teamNumber: team.teamId,
+              teamColor: team.teamColor,
+              posisi: position
+            });
+          }
         }
       }
-    }
 
-    await this.db.teamAssignment.createMany({
-      data: assignments
-    });
+      await tx.teamAssignment.createMany({
+        data: assignments
+      });
 
-    // Update event status
-    await this.db.event.update({
-      where: { id: eventId },
-      data: { status: 'completed' }
-    });
+      // Update event status
+      await tx.event.update({
+        where: { id: eventId },
+        data: { status: 'completed' }
+      });
 
-    return assignments;
+      return assignments;
+    }, TX_OPTIONS);
   }
 }
 

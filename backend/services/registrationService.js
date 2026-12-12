@@ -21,7 +21,8 @@
  */
 
 const formationService = require("./formationService");
-const { validationError, notFoundError, conflictError } = require("./errors");
+const { validationError, notFoundError, conflictError, TX_OPTIONS } = require("./errors");
+const { isAdmin } = require("./roles");
 
 const POSISI = Object.freeze(["GK", "DEF", "MID", "FW"]);
 const JENIS = Object.freeze({ FOOTBALL: "football", NON_FOOTBALL: "non_football" });
@@ -43,6 +44,7 @@ const MSG = Object.freeze({
   NO_FORMATION: "Event has no valid formation or number of teams.",
   PLAYER_INACTIVE: "Inactive players cannot be registered.",
   POSITION_NON_FOOTBALL: "Positions are only used for football events.",
+  ALREADY_PARTICIPANT: "Player is already a participant in this event",
 });
 
 function isFootball(event) {
@@ -205,6 +207,54 @@ function assertKuotaCukup(event, participants) {
   return k;
 }
 
+/**
+ * Pure. Like assertKuotaCukup, but only for the capacity that an event change
+ * actually lowers. `before` is the stored event, `after` the event as it
+ * would be saved. A change that keeps or raises every capacity always passes,
+ * even when the event is already over its quota (old rows), so admins can
+ * still edit judul / status / notes. A lowered capacity (per position, total,
+ * or non-football kuota) must still fit the registered participants (409).
+ */
+function assertPenguranganKuota(before, after, participants) {
+  if (isFootball(before) !== isFootball(after)) {
+    // Type change (only allowed without participants): check everything.
+    return assertKuotaCukup(after, participants);
+  }
+  const lama = hitungKuota(before, participants);
+  const baru = hitungKuota(after, participants);
+  // null = no limit (non-football) or no usable formation (football).
+  const turun = (kuotaLama, kuotaBaru) => kuotaBaru !== null && (kuotaLama === null || kuotaBaru < kuotaLama);
+
+  if (!isFootball(after)) {
+    if (turun(lama.total, baru.total) && baru.terisi > baru.total) {
+      throw conflictError(
+        `Quota cannot be lower than the number of registered participants (${baru.terisi}).`,
+      );
+    }
+    return baru;
+  }
+  if (baru.total === null) return baru;
+  for (const pos of POSISI) {
+    const p = baru.perPosisi[pos];
+    if (turun(lama.perPosisi[pos].kuota, p.kuota) && p.terisi > p.kuota) {
+      throw conflictError(
+        `New formation/number of teams leaves ${p.kuota} place(s) for ${pos}, but ${p.terisi} participant(s) are registered at ${pos}.`,
+      );
+    }
+  }
+  if (turun(lama.total, baru.total) && baru.terisi > baru.total) {
+    throw conflictError(
+      `New formation/number of teams leaves ${baru.total} place(s), but ${baru.terisi} participant(s) are registered.`,
+    );
+  }
+  return baru;
+}
+
+/** Drafts are visible to admins only; others get the same 404 as a missing event. */
+function isHiddenFor(viewer, event) {
+  return Boolean(event) && event.status === STATUS.DRAFT && !isAdmin(viewer);
+}
+
 function isUniqueViolation(err) {
   return Boolean(err && err.code === "P2002");
 }
@@ -251,10 +301,13 @@ function requireLinkedPlayer(user) {
   return playerId;
 }
 
-/** Runs fn in a transaction; P2002 (eventId+playerId unique) -> 409. */
+/**
+ * Runs fn in a transaction (TX_OPTIONS: maxWait/timeout; P2028 -> 503 via
+ * toHttpError); P2002 (eventId+playerId unique) -> 409.
+ */
 async function inTransaction(prisma, fn) {
   try {
-    return await prisma.$transaction(fn);
+    return await prisma.$transaction(fn, TX_OPTIONS);
   } catch (err) {
     if (isUniqueViolation(err)) {
       throw conflictError(MSG.ALREADY_REGISTERED);
@@ -324,7 +377,7 @@ async function cancelSelf(user, eventIdParam, deps = {}) {
   });
 }
 
-/** GET /api/events/:id/quota */
+/** GET /api/events/:id/quota. Draft events: 404 for non-admins. */
 async function getQuota(user, eventIdParam, deps = {}) {
   const eventId = parseIntId(eventIdParam, "Event not found");
   const prisma = getPrisma(deps);
@@ -337,7 +390,7 @@ async function getQuota(user, eventIdParam, deps = {}) {
       _count: { select: { assignments: true } },
     },
   });
-  if (!event) {
+  if (!event || isHiddenFor(user, event)) {
     throw notFoundError("Event not found");
   }
   const participants = event.participants || [];
@@ -375,7 +428,7 @@ async function adminAddParticipant(eventIdParam, playerIdParam, posisiParam, dep
       where: { eventId_playerId: { eventId, playerId } },
     });
     if (existing) {
-      throw validationError("Player is already a participant in this event");
+      throw conflictError(MSG.ALREADY_PARTICIPANT);
     }
     if (!player.isActive) {
       throw validationError(MSG.PLAYER_INACTIVE);
@@ -455,7 +508,10 @@ module.exports = {
   resolvePosisi,
   assertKuotaTersedia,
   assertKuotaCukup,
+  assertPenguranganKuota,
+  isHiddenFor,
   lockEvent,
+  TX_OPTIONS,
   registerSelf,
   cancelSelf,
   getQuota,

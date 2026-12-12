@@ -23,6 +23,14 @@ const conflictError = (msg) => new ServiceError(msg, 409);
 const GENERIC_SERVER_ERROR = "Server error.";
 const GENERIC_INVALID_INPUT = "Invalid request data.";
 const GENERIC_NOT_FOUND = "Data not found.";
+const GENERIC_BUSY = "Server is busy, please try again.";
+
+/**
+ * Options for interactive transactions ($transaction(fn, TX_OPTIONS)):
+ * wait at most 5 s for a connection, run at most 10 s. When either limit is
+ * hit Prisma throws P2028, which toHttpError maps to 503.
+ */
+const TX_OPTIONS = Object.freeze({ maxWait: 5000, timeout: 10000 });
 
 /**
  * Maps any thrown value to a safe HTTP response.
@@ -36,6 +44,11 @@ function toHttpError(err) {
   // Prisma: record to update/delete does not exist.
   if (err && err.code === "P2025") {
     return { status: 404, message: GENERIC_NOT_FOUND, expected: false };
+  }
+  // Prisma: interactive transaction could not start in time or timed out
+  // (e.g. many requests waiting on the same event row lock). Retryable.
+  if (err && err.code === "P2028") {
+    return { status: 503, message: GENERIC_BUSY, expected: false };
   }
   // Prisma: query arguments failed validation (wrong type, missing field).
   // Caused by client input, but the Prisma message itself is not sent.
@@ -54,4 +67,6 @@ module.exports = {
   GENERIC_SERVER_ERROR,
   GENERIC_INVALID_INPUT,
   GENERIC_NOT_FOUND,
+  GENERIC_BUSY,
+  TX_OPTIONS,
 };

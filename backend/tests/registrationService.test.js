@@ -10,6 +10,8 @@ const {
   hitungKuota,
   cekPendaftaranTerbuka,
   assertKuotaCukup,
+  assertPenguranganKuota,
+  isHiddenFor,
   registerSelf,
   cancelSelf,
   getQuota,
@@ -243,6 +245,72 @@ describe("assertKuotaCukup", () => {
   });
 });
 
+describe("assertPenguranganKuota (only lowered capacity is checked)", () => {
+  const over = [...peserta(5, "DEF"), ...peserta(2, "GK", 200)]; // DEF 5 > 4 places
+
+  it("unchanged capacity passes even when already over quota", () => {
+    expect(() => assertPenguranganKuota(footballEvent(), footballEvent({ judul: "Baru", status: "closed" }), over)).not.toThrow();
+  });
+
+  it("raised capacity passes even when still over quota", () => {
+    // 2-2-1 -> 2-2-2: FW up, DEF unchanged (still 5 > 4)
+    expect(() => assertPenguranganKuota(footballEvent(), footballEvent({ formasi: "2-2-2" }), over)).not.toThrow();
+  });
+
+  it("lowered position that no longer fits -> 409; lowered position that fits -> ok", () => {
+    const fewerTeams = footballEvent({ jumlahTim: 1 }); // GK 1 < 2 registered
+    expect(() => assertPenguranganKuota(footballEvent(), fewerTeams, peserta(2, "GK"))).toThrow(/GK/);
+    try {
+      assertPenguranganKuota(footballEvent(), fewerTeams, peserta(2, "GK"));
+    } catch (err) {
+      expect(err.status).toBe(409);
+    }
+    // MID 4 -> 2 with 0 MID registered; DEF is over quota but not lowered.
+    expect(() => assertPenguranganKuota(footballEvent(), footballEvent({ formasi: "3-1-1" }), peserta(5, "DEF"))).not.toThrow();
+  });
+
+  it("non-football: lower kuota checked, unchanged / higher / unlimited ok", () => {
+    const five = peserta(5, null);
+    expect(() => assertPenguranganKuota(touringEvent({ kuota: 3 }), touringEvent({ kuota: 3, judul: "x" }), five)).not.toThrow();
+    expect(() => assertPenguranganKuota(touringEvent({ kuota: 3 }), touringEvent({ kuota: 4 }), five)).not.toThrow();
+    expect(() => assertPenguranganKuota(touringEvent({ kuota: 3 }), touringEvent({ kuota: null }), five)).not.toThrow();
+    expect(() => assertPenguranganKuota(touringEvent({ kuota: 3 }), touringEvent({ kuota: 2 }), five)).toThrow(/Quota cannot be lower/);
+    expect(() => assertPenguranganKuota(touringEvent({ kuota: null }), touringEvent({ kuota: 4 }), five)).toThrow(/Quota cannot be lower/);
+    expect(() => assertPenguranganKuota(touringEvent({ kuota: null }), touringEvent({ kuota: 5 }), five)).not.toThrow();
+  });
+
+  it("type change falls back to the full check", () => {
+    expect(() => assertPenguranganKuota(touringEvent(), footballEvent({ jumlahTim: 1 }), peserta(2, "GK"))).toThrow(/GK/);
+  });
+});
+
+describe("transactions", () => {
+  it("interactive transactions use maxWait 5000 / timeout 10000", async () => {
+    const db = makeDb();
+    await registerSelf(MEMBER, 1, { posisi: "DEF" }, db.deps);
+    expect(db.prisma.$transaction.mock.calls[0][1]).toEqual({ maxWait: 5000, timeout: 10000 });
+  });
+
+  it("P2028 (transaction timeout) is rethrown for toHttpError -> 503", async () => {
+    const db = makeDb();
+    const p2028 = Object.assign(new Error("Transaction API error: Unable to start a transaction in the given time."), {
+      code: "P2028",
+    });
+    db.prisma.$transaction.mockRejectedValueOnce(p2028);
+    await expect(registerSelf(MEMBER, 1, { posisi: "DEF" }, db.deps)).rejects.toBe(p2028);
+  });
+});
+
+describe("isHiddenFor", () => {
+  it("drafts are hidden from everyone but admins", () => {
+    expect(isHiddenFor(MEMBER, footballEvent({ status: "draft" }))).toBe(true);
+    expect(isHiddenFor(null, footballEvent({ status: "draft" }))).toBe(true);
+    expect(isHiddenFor({ id: 1, role: "admin" }, footballEvent({ status: "draft" }))).toBe(false);
+    expect(isHiddenFor(MEMBER, footballEvent({ status: "open" }))).toBe(false);
+    expect(isHiddenFor(MEMBER, null)).toBe(false);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // registerSelf
 // ---------------------------------------------------------------------------
@@ -460,6 +528,14 @@ describe("getQuota", () => {
     expect(q.kuota).toEqual({ total: null, terisi: 0, sisa: null, perPosisi: null });
   });
 
+  it("draft event -> 404 for members, visible for admins", async () => {
+    const deps = withParticipants(footballEvent({ status: "draft" }), []);
+    await expectError(getQuota(MEMBER, 1, deps), 404, "Event not found");
+    const q = await getQuota({ id: 1, role: "admin", playerId: null }, 1, deps);
+    expect(q.status).toBe("draft");
+    expect(q.statusPendaftaran).toEqual({ terbuka: false, alasan: MSG.NOT_OPEN });
+  });
+
   it("unknown event -> 404", async () => {
     const deps = { prisma: { event: { findUnique: vi.fn(async () => null) } }, now: NOW };
     await expectError(getQuota(MEMBER, 1, deps), 404, "Event not found");
@@ -495,13 +571,11 @@ describe("adminAddParticipant", () => {
     await expectError(adminAddParticipant(1, 10, "MID", db.deps), 400, MSG.PLAYER_INACTIVE);
   });
 
-  it("unknown player -> 404; duplicate -> 400 (existing message)", async () => {
+  it("unknown player -> 404; duplicate -> 409 (same message)", async () => {
     await expectError(adminAddParticipant(1, 10, "MID", makeDb({ player: null }).deps), 404, "Player not found");
-    await expectError(
-      adminAddParticipant(1, 10, "MID", makeDb({ existing: { id: 3 } }).deps),
-      400,
-      "Player is already a participant in this event",
-    );
+    const db = makeDb({ existing: { id: 3 } });
+    await expectError(adminAddParticipant(1, 10, "MID", db.deps), 409, "Player is already a participant in this event");
+    expect(db.tx.eventParticipant.create).not.toHaveBeenCalled();
   });
 
   it("P2002 race -> 409 'Already registered'", async () => {
