@@ -16,31 +16,31 @@ const COLOR_OPTIONS = [
   { value: "grey", label: "Grey" },
 ];
 
+const adjustArrayToSize = (arr, size) => {
+  if (!arr) return Array(size).fill("");
+  if (arr.length < size) {
+    return [...arr, ...Array(size - arr.length).fill("")];
+  }
+  return arr.slice(0, size);
+};
+
+const adjustPotsToTeamCount = (pots, teamCount) => {
+  if (!pots) return [];
+  return pots.map((pot) => ({
+    ...pot,
+    players: Object.fromEntries(
+      Object.entries(pot.players).map(([role, players]) => [
+        role,
+        adjustArrayToSize(players, teamCount),
+      ]),
+    ),
+  }));
+};
+
 function ConfigPage() {
   const navigate = useNavigate();
   const [config, setConfig] = useState(null);
   const [status, setStatus] = useState("");
-
-  const adjustArrayToSize = (arr, size) => {
-    if (!arr) return Array(size).fill("");
-    if (arr.length < size) {
-      return [...arr, ...Array(size - arr.length).fill("")];
-    }
-    return arr.slice(0, size);
-  };
-
-  const adjustPotsToTeamCount = (pots, teamCount) => {
-    if (!pots) return [];
-    return pots.map((pot) => ({
-      ...pot,
-      players: Object.fromEntries(
-        Object.entries(pot.players).map(([role, players]) => [
-          role,
-          adjustArrayToSize(players, teamCount),
-        ]),
-      ),
-    }));
-  };
 
   useEffect(() => {
     apiFetch("/config")

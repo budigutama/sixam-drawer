@@ -2,6 +2,21 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-12 — agen utama — Perbaikan warning lint frontend (react-hooks/exhaustive-deps)
+- Rencana: tidak ada file rencana (perbaikan lint di branch `feat/auth-f1`; dikerjakan langsung oleh agen utama, tanpa subagen web-dev)
+- Konteks: sebelumnya pada hari yang sama tes/lint/build sudah diverifikasi pada `4b0ba04` dan PR `feat/auth-f1` -> `main` disiapkan (link compare diberikan ke pemilik; `gh` CLI tidak terpasang sehingga PR belum dibuat oleh agen).
+- Yang dikerjakan:
+  1. `ConfigPage.jsx`: helper murni `adjustArrayToSize` / `adjustPotsToTeamCount` dipindah ke module scope.
+  2. `EventManagementPage.jsx` dan `PlayerManagementPage.jsx`: fungsi fetch dibungkus `useCallback` (kunci `statusFilter` / `filters`) dan dipakai sebagai dependency effect.
+  3. Bundle `backend/public` di-build ulang (asset baru `index-CKMnQPFg.js` menggantikan `index-DItpgzlX.js`).
+  4. Tidak ada perubahan perilaku.
+- File berubah: `frontend/src/ConfigPage.jsx`, `frontend/src/EventManagementPage.jsx`, `frontend/src/PlayerManagementPage.jsx`, `backend/public/*` (hasil build)
+- Tes / lint / build: lulus (lint frontend 0 error 0 warning, sebelumnya 3 warning; build frontend OK; backend `npm test` 10 file / 395 tes lulus)
+- Status: selesai (commit `ebc9154`, belum di-push)
+- Tindak lanjut:
+  1. Push `feat/auth-f1` dan buat PR ke `main` (oleh pemilik).
+  2. Sebelum deploy: set `JWT_SECRET` di env Vercel.
+
 ### 2026-12-12 — dokumentator — Dokumentasi hasil F1 (auth server-side)
 - Rencana: rencana/2026-12-12-autentikasi-server.md (semua tugas)
 - Yang dikerjakan:
