@@ -1,0 +1,46 @@
+# Rencana fitur
+
+Satu file per rencana fitur dari perencana. Rencana harus disetujui manusia sebelum dikerjakan.
+
+## Daftar rencana
+
+| Tanggal | File | Fitur | Status persetujuan | Progres |
+| --- | --- | --- | --- | --- |
+| 2026-12-12 | [2026-12-12-autentikasi-server.md](2026-12-12-autentikasi-server.md) | F1: auth server-side, peran, kelola user | disetujui (2026-12-12) | T1-T6 selesai; PR dan deploy menunggu pemilik |
+
+## Nama file
+
+`YYYY-MM-DD-<slug-fitur>.md`, contoh: `2026-12-12-autentikasi-server.md` (tanggal rencana dibuat, slug huruf kecil dengan tanda hubung).
+
+## Kerangka isi
+
+```
+# Rencana: <judul fitur>
+
+| Atribut | Nilai |
+| --- | --- |
+| Tanggal | YYYY-MM-DD |
+| Perencana | <agen / orang> |
+| Rujukan | BR-xx, FR-xx |
+| Status persetujuan | menunggu / disetujui / ditolak (tanggal, oleh siapa) |
+
+## Tujuan
+...
+
+## Tugas
+| # | Tugas | Agen | File yang disentuh | Cara tes |
+| --- | --- | --- | --- | --- |
+| 1 | ... | ... | ... | ... |
+
+## Risiko
+1. ...
+
+## Pertanyaan terbuka
+1. ...
+
+## Checklist progres
+- [ ] #1 ...
+- [ ] #2 ...
+```
+
+Setelah rencana dibuat: tambahkan entri di `../progres/LOG.md` dan ubah status di `../FSD.md` menjadi [rencana] bila belum.

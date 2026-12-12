@@ -78,6 +78,9 @@ Install dependency backend dengan `npm install --ignore-scripts` lalu `npx prism
 - Sebelum bilang selesai: `npm test` di backend dan `npm run lint` + `npm run build` di frontend harus lulus.
 - Bahasa UI dan nama field domain pakai Bahasa Indonesia (`nama`, `judul`, `tglEvent`, `jumlahTim`), ikuti yang sudah ada.
 - Perubahan skema Prisma: buat migrasi baru (`npx prisma migrate dev --name ...`) di database dev, jangan edit migrasi lama.
+- Dokumentasi: setiap kali perencana, web-dev, api-dev, penguji, atau reviewer selesai, panggil agen
+  `dokumentator` dengan ringkasan hasil kerjanya (rencana, file berubah, hasil tes, status). Begitu juga
+  saat ada keputusan atau perubahan kebutuhan bisnis. BRD, FSD, rencana, dan log progres ada di `docs/`.
 
 ## Pagar pengaman (wajib, tanpa pengecualian)
 
