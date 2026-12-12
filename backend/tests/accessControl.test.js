@@ -22,12 +22,21 @@ const DUMMY_HASH = bcrypt.hashSync(DUMMY_PASSWORD, 4);
 // ---------------------------------------------------------------------------
 // Dummy data
 // ---------------------------------------------------------------------------
+// F2 fields: playerId, mustChangePassword, tokenVersion (tokens carry tv).
+const F2_DEFAULTS = { playerId: null, mustChangePassword: false, tokenVersion: 0 };
 const USERS = [
-  { id: 1, username: "admin_dummy", role: "admin", isActive: true, passwordHash: DUMMY_HASH },
-  { id: 2, username: "member_dummy", role: "user", isActive: true, passwordHash: DUMMY_HASH },
-  { id: 3, username: "nonaktif_dummy", role: "user", isActive: false, passwordHash: DUMMY_HASH },
-  { id: 4, username: "admin_nonaktif", role: "admin", isActive: false, passwordHash: DUMMY_HASH },
+  { id: 1, username: "admin_dummy", role: "admin", isActive: true, passwordHash: DUMMY_HASH, ...F2_DEFAULTS },
+  { id: 2, username: "member_dummy", role: "user", isActive: true, passwordHash: DUMMY_HASH, ...F2_DEFAULTS },
+  { id: 3, username: "nonaktif_dummy", role: "user", isActive: false, passwordHash: DUMMY_HASH, ...F2_DEFAULTS },
+  { id: 4, username: "admin_nonaktif", role: "admin", isActive: false, passwordHash: DUMMY_HASH, ...F2_DEFAULTS },
 ];
+const sessionUser = (u) => ({
+  id: u.id,
+  username: u.username,
+  role: u.role,
+  playerId: u.playerId,
+  mustChangePassword: u.mustChangePassword,
+});
 
 const PLAYERS = [
   { id: 1, nama: "Pemain 1", noHp: "080000000001", posisiDefault: "GK", skillPot: 1, isActive: true },
@@ -150,7 +159,7 @@ afterAll(() => {
 // Tokens
 // ---------------------------------------------------------------------------
 const tokenFor = (user, secret = TEST_SECRET, opts = { expiresIn: "1h" }) =>
-  jwt.sign({ sub: String(user.id), username: user.username, role: user.role }, secret, {
+  jwt.sign({ sub: String(user.id), username: user.username, role: user.role, tv: user.tokenVersion ?? 0 }, secret, {
     algorithm: "HS256",
     ...opts,
   });
@@ -164,7 +173,7 @@ const TOKENS = {
   forged: () => tokenFor(USERS[0], "wrong-secret"),
   // Member user, but token claims admin (role must come from DB)
   forgedRoleClaim: () =>
-    jwt.sign({ sub: "2", username: "member_dummy", role: "admin" }, "wrong-secret"),
+    jwt.sign({ sub: "2", username: "member_dummy", role: "admin", tv: 0 }, "wrong-secret"),
   expired: () => tokenFor(USERS[0], TEST_SECRET, { expiresIn: -10 }),
   garbage: () => "not.a.jwt",
   unknownUser: () => tokenFor({ id: 999, username: "hantu", role: "admin" }),
@@ -318,10 +327,10 @@ describe("player privacy (noHp)", () => {
 describe("/api/me", () => {
   it("returns role from DB, not from the token claims", async () => {
     // Valid signature, sub=2 (member) but claims admin
-    const token = jwt.sign({ sub: "2", username: "member_dummy", role: "admin" }, TEST_SECRET);
+    const token = jwt.sign({ sub: "2", username: "member_dummy", role: "admin", tv: 0 }, TEST_SECRET);
     const res = await request(app).get("/api/me").set("Authorization", `Bearer ${token}`);
     expect(res.status).toBe(200);
-    expect(res.body.user).toEqual({ id: 2, username: "member_dummy", role: "user" });
+    expect(res.body.user).toEqual(sessionUser(USERS[1]));
 
     const res2 = await request(app).get("/api/users").set("Authorization", `Bearer ${token}`);
     expect(res2.status).toBe(403);
@@ -336,7 +345,7 @@ describe("POST /api/login", () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(typeof res.body.token).toBe("string");
-    expect(res.body.user).toEqual({ id: 2, username: "member_dummy", role: "user" });
+    expect(res.body.user).toEqual(sessionUser(USERS[1]));
     expect(res.body.user).not.toHaveProperty("passwordHash");
     const payload = jwt.verify(res.body.token, TEST_SECRET);
     expect(String(payload.sub)).toBe("2");
