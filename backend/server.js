@@ -4,6 +4,9 @@ const fs = require("fs");
 const path = require("path");
 const bcrypt = require("bcryptjs");
 const { randomize } = require("./randomizer");
+const { requireAuth, requireRole } = require("./middleware/auth");
+const { ROLES } = require("./services/roles");
+const { forViewer } = require("./services/playerPrivacy");
 
 // Import services
 const prisma = require("./services/database");
@@ -11,6 +14,14 @@ const playerService = require("./services/playerService");
 const eventService = require("./services/eventService");
 const formationService = require("./services/formationService");
 const randomizerService = require("./services/randomizerService");
+const authService = require("./services/authService");
+const userService = require("./services/userService");
+
+// Access levels (see CLAUDE.md, F1):
+// - member: any logged-in active user, read-only (GET) on events, teams, players
+// - admin: every data change, randomization, config and user management
+const memberOnly = [requireAuth];
+const adminOnly = [requireAuth, requireRole(ROLES.ADMIN)];
 
 const app = express();
 const port = process.env.PORT || 3001;
@@ -19,7 +30,7 @@ app.use(
   cors({
     origin: true,
     credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
   }),
 );
@@ -46,46 +57,32 @@ async function getConfig() {
 // Serve frontend static files
 app.use(express.static(path.join(__dirname, "public")));
 
-// Endpoint for login (using database)
+// Endpoint for login (public). Response: { success, user, token }
 app.post("/api/login", async (req, res) => {
   try {
-    const { username, password } = req.body;
-
-    const user = await prisma.user.findUnique({
-      where: { username },
-    });
-
-    if (!user || !user.isActive) {
+    const { username, password } = req.body || {};
+    const result = await authService.login(username, password);
+    if (!result) {
       return res.json({ success: false });
     }
-
-    const isValid = await bcrypt.compare(password, user.passwordHash);
-
-    if (isValid) {
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { lastLogin: new Date() },
-      });
-
-      return res.json({
-        success: true,
-        user: {
-          id: user.id,
-          username: user.username,
-          role: user.role,
-        },
-      });
-    }
-
-    res.json({ success: false });
+    res.json({ success: true, user: result.user, token: result.token });
   } catch (error) {
-    console.error("Login error:", error);
+    if (error instanceof authService.AuthConfigError) {
+      console.error("Login error: auth is not configured:", error.message);
+    } else {
+      console.error("Login error:", error);
+    }
     res.status(500).json({ success: false, error: "Server error." });
   }
 });
 
+// Current user (from DB, via requireAuth)
+app.get("/api/me", requireAuth, (req, res) => {
+  res.json({ user: req.user });
+});
+
 // Endpoint to get the current config
-app.get("/api/config", async (req, res) => {
+app.get("/api/config", adminOnly, async (req, res) => {
   try {
     const config = await getConfig();
     res.json(config);
@@ -96,7 +93,7 @@ app.get("/api/config", async (req, res) => {
 });
 
 // Endpoint to update the config
-app.post("/api/config", async (req, res) => {
+app.post("/api/config", adminOnly, async (req, res) => {
   try {
     const newConfig = stripSecrets(req.body);
     await prisma.config.upsert({
@@ -112,7 +109,7 @@ app.post("/api/config", async (req, res) => {
 });
 
 // Endpoint to run the randomization
-app.post("/api/randomize", async (req, res) => {
+app.post("/api/randomize", adminOnly, async (req, res) => {
   try {
     const config = await getConfig();
     const teams = randomize(config);
@@ -132,10 +129,10 @@ app.post("/api/randomize", async (req, res) => {
 // ============================================
 
 // Get all players
-app.get("/api/players", async (req, res) => {
+app.get("/api/players", memberOnly, async (req, res) => {
   try {
     const players = await playerService.getAllPlayers(req.query);
-    res.json({ data: players });
+    res.json({ data: forViewer(req.user, players) });
   } catch (error) {
     console.error("Error fetching players:", error);
     res.status(500).json({ error: error.message });
@@ -143,10 +140,10 @@ app.get("/api/players", async (req, res) => {
 });
 
 // Get player by ID
-app.get("/api/players/:id", async (req, res) => {
+app.get("/api/players/:id", memberOnly, async (req, res) => {
   try {
     const player = await playerService.getPlayerById(req.params.id);
-    res.json({ data: player });
+    res.json({ data: forViewer(req.user, player) });
   } catch (error) {
     console.error("Error fetching player:", error);
     res.status(404).json({ error: error.message });
@@ -154,7 +151,7 @@ app.get("/api/players/:id", async (req, res) => {
 });
 
 // Create new player
-app.post("/api/players", async (req, res) => {
+app.post("/api/players", adminOnly, async (req, res) => {
   try {
     const player = await playerService.createPlayer(req.body);
     res.status(201).json({ data: player });
@@ -165,7 +162,7 @@ app.post("/api/players", async (req, res) => {
 });
 
 // Update player
-app.put("/api/players/:id", async (req, res) => {
+app.put("/api/players/:id", adminOnly, async (req, res) => {
   try {
     const player = await playerService.updatePlayer(req.params.id, req.body);
     res.json({ data: player });
@@ -176,7 +173,7 @@ app.put("/api/players/:id", async (req, res) => {
 });
 
 // Delete player
-app.delete("/api/players/:id", async (req, res) => {
+app.delete("/api/players/:id", adminOnly, async (req, res) => {
   try {
     await playerService.deletePlayer(req.params.id);
     res.json({ success: true });
@@ -187,7 +184,7 @@ app.delete("/api/players/:id", async (req, res) => {
 });
 
 // Get player statistics
-app.get("/api/players-stats", async (req, res) => {
+app.get("/api/players-stats", memberOnly, async (req, res) => {
   try {
     const stats = await playerService.getPlayerStats();
     res.json({ data: stats });
@@ -202,7 +199,7 @@ app.get("/api/players-stats", async (req, res) => {
 // ============================================
 
 // Get all events
-app.get("/api/events", async (req, res) => {
+app.get("/api/events", memberOnly, async (req, res) => {
   try {
     const result = await eventService.getAllEvents(req.query);
     res.json(result);
@@ -213,10 +210,10 @@ app.get("/api/events", async (req, res) => {
 });
 
 // Get event by ID
-app.get("/api/events/:id", async (req, res) => {
+app.get("/api/events/:id", memberOnly, async (req, res) => {
   try {
     const event = await eventService.getEventById(req.params.id);
-    res.json({ data: event });
+    res.json({ data: forViewer(req.user, event) });
   } catch (error) {
     console.error("Error fetching event:", error);
     res.status(404).json({ error: error.message });
@@ -224,7 +221,7 @@ app.get("/api/events/:id", async (req, res) => {
 });
 
 // Create new event
-app.post("/api/events", async (req, res) => {
+app.post("/api/events", adminOnly, async (req, res) => {
   try {
     const event = await eventService.createEvent(req.body);
     res.status(201).json({ data: event });
@@ -235,7 +232,7 @@ app.post("/api/events", async (req, res) => {
 });
 
 // Update event
-app.put("/api/events/:id", async (req, res) => {
+app.put("/api/events/:id", adminOnly, async (req, res) => {
   try {
     const event = await eventService.updateEvent(req.params.id, req.body);
     res.json({ data: event });
@@ -246,7 +243,7 @@ app.put("/api/events/:id", async (req, res) => {
 });
 
 // Delete event
-app.delete("/api/events/:id", async (req, res) => {
+app.delete("/api/events/:id", adminOnly, async (req, res) => {
   try {
     await eventService.deleteEvent(req.params.id);
     res.json({ success: true });
@@ -261,10 +258,10 @@ app.delete("/api/events/:id", async (req, res) => {
 // ============================================
 
 // Get participants for an event
-app.get("/api/events/:id/participants", async (req, res) => {
+app.get("/api/events/:id/participants", memberOnly, async (req, res) => {
   try {
     const event = await eventService.getEventById(req.params.id);
-    res.json({ data: event.participants });
+    res.json({ data: forViewer(req.user, event.participants) });
   } catch (error) {
     console.error("Error fetching participants:", error);
     res.status(404).json({ error: error.message });
@@ -272,7 +269,7 @@ app.get("/api/events/:id/participants", async (req, res) => {
 });
 
 // Add participant to event
-app.post("/api/events/:id/participants", async (req, res) => {
+app.post("/api/events/:id/participants", adminOnly, async (req, res) => {
   try {
     const { playerId, posisiUntukEvent } = req.body;
     const participant = await eventService.addParticipant(
@@ -290,6 +287,7 @@ app.post("/api/events/:id/participants", async (req, res) => {
 // Update participant position
 app.put(
   "/api/events/:eventId/participants/:participantId",
+  adminOnly,
   async (req, res) => {
     try {
       const { posisiUntukEvent } = req.body;
@@ -309,6 +307,7 @@ app.put(
 // Remove participant from event
 app.delete(
   "/api/events/:eventId/participants/:participantId",
+  adminOnly,
   async (req, res) => {
     try {
       await eventService.removeParticipant(
@@ -328,7 +327,7 @@ app.delete(
 // ============================================
 
 // Randomize teams for an event
-app.post("/api/events/:id/randomize", async (req, res) => {
+app.post("/api/events/:id/randomize", adminOnly, async (req, res) => {
   try {
     const teams = await randomizerService.randomizeEvent(
       parseInt(req.params.id, 10),
@@ -341,7 +340,7 @@ app.post("/api/events/:id/randomize", async (req, res) => {
 });
 
 // Save randomized teams to history
-app.post("/api/events/:id/save-teams", async (req, res) => {
+app.post("/api/events/:id/save-teams", adminOnly, async (req, res) => {
   try {
     const { teams } = req.body;
     const assignments = await randomizerService.saveTeamAssignments(
@@ -356,10 +355,10 @@ app.post("/api/events/:id/save-teams", async (req, res) => {
 });
 
 // Get saved teams for an event
-app.get("/api/events/:id/teams", async (req, res) => {
+app.get("/api/events/:id/teams", memberOnly, async (req, res) => {
   try {
     const event = await eventService.getEventById(req.params.id);
-    res.json({ data: event.teams || [] });
+    res.json({ data: forViewer(req.user, event.teams || []) });
   } catch (error) {
     console.error("Error fetching teams:", error);
     res.status(404).json({ error: error.message });
@@ -367,7 +366,55 @@ app.get("/api/events/:id/teams", async (req, res) => {
 });
 
 // ============================================
-// CONFIGURATION ENDPOINTS
+// USER MANAGEMENT ENDPOINTS (admin only)
+// ============================================
+
+function sendServiceError(res, error, fallbackMessage) {
+  if (error instanceof userService.ServiceError) {
+    return res.status(error.status).json({ error: error.message });
+  }
+  console.error(fallbackMessage, error);
+  return res.status(500).json({ error: "Server error." });
+}
+
+app.get("/api/users", adminOnly, async (req, res) => {
+  try {
+    const users = await userService.listUsers();
+    res.json({ data: users });
+  } catch (error) {
+    sendServiceError(res, error, "Error listing users:");
+  }
+});
+
+app.post("/api/users", adminOnly, async (req, res) => {
+  try {
+    const user = await userService.createUser(req.body);
+    res.status(201).json({ data: user });
+  } catch (error) {
+    sendServiceError(res, error, "Error creating user:");
+  }
+});
+
+app.patch("/api/users/:id", adminOnly, async (req, res) => {
+  try {
+    const user = await userService.updateUser(req.user, req.params.id, req.body);
+    res.json({ data: user });
+  } catch (error) {
+    sendServiceError(res, error, "Error updating user:");
+  }
+});
+
+app.post("/api/users/:id/reset-password", adminOnly, async (req, res) => {
+  try {
+    await userService.resetPassword(req.params.id, (req.body || {}).password);
+    res.json({ success: true });
+  } catch (error) {
+    sendServiceError(res, error, "Error resetting password:");
+  }
+});
+
+// ============================================
+// REFERENCE ENDPOINTS (public, read-only)
 // ============================================
 
 // Get available formations
