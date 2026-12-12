@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
-const API_URL = import.meta.env.VITE_API_URL || "/api";
+import { API_URL, apiFetch, useIsAdmin } from "./api";
 
 function EventFormPage({ editingEvent, onSaved, onCancel }) {
   const [formations, setFormations] = useState([]);
@@ -18,7 +18,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
   });
 
   useEffect(() => {
-    fetch(`${API_URL}/config/formations`)
+    apiFetch(`${API_URL}/config/formations`)
       .then((res) => res.json())
       .then((data) => setFormations(data.data || []))
       .catch((err) => console.error("Failed to fetch formations:", err));
@@ -33,7 +33,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
         ? `${API_URL}/events/${editingEvent.id}`
         : `${API_URL}/events`;
       const method = editingEvent ? "PUT" : "POST";
-      const res = await fetch(url, {
+      const res = await apiFetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
@@ -132,6 +132,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
 
 function EventManagementPage() {
   const navigate = useNavigate();
+  const isAdmin = useIsAdmin();
   const [view, setView] = useState("list"); // "list" | "form"
   const [events, setEvents] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
@@ -157,7 +158,7 @@ function EventManagementPage() {
     try {
       const params = new URLSearchParams();
       if (statusFilter) params.append("status", statusFilter);
-      const res = await fetch(`${API_URL}/events?${params}`);
+      const res = await apiFetch(`${API_URL}/events?${params}`);
       const data = await res.json();
       setEvents(data.events || []);
     } catch (err) {
@@ -169,7 +170,7 @@ function EventManagementPage() {
 
   const fetchPlayers = async () => {
     try {
-      const res = await fetch(`${API_URL}/players?isActive=true`);
+      const res = await apiFetch(`${API_URL}/players?isActive=true`);
       const data = await res.json();
       setAvailablePlayers(data.data || []);
     } catch (err) {
@@ -203,7 +204,7 @@ function EventManagementPage() {
     if (!confirm("Yakin ingin menghapus event ini?")) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/events/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`${API_URL}/events/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed to delete event");
       setMessage("Event berhasil dihapus");
       fetchEvents();
@@ -217,7 +218,7 @@ function EventManagementPage() {
     setSelectedEvent(event);
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/events/${event.id}/participants`);
+      const res = await apiFetch(`${API_URL}/events/${event.id}/participants`);
       const data = await res.json();
       setParticipants(data.data || []);
       setShowParticipantsModal(true);
@@ -235,7 +236,7 @@ function EventManagementPage() {
     }
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/events/${selectedEvent.id}/participants`, {
+      const res = await apiFetch(`${API_URL}/events/${selectedEvent.id}/participants`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(participantFormData),
@@ -243,7 +244,7 @@ function EventManagementPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to add participant");
       setParticipantFormData({ playerId: "", posisiUntukEvent: "DEF" });
-      const res2 = await fetch(`${API_URL}/events/${selectedEvent.id}/participants`);
+      const res2 = await apiFetch(`${API_URL}/events/${selectedEvent.id}/participants`);
       const data2 = await res2.json();
       setParticipants(data2.data || []);
     } catch (err) {
@@ -256,12 +257,12 @@ function EventManagementPage() {
     if (!confirm("Hapus participant ini?")) return;
     setLoading(true);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${API_URL}/events/${selectedEvent.id}/participants/${participantId}`,
         { method: "DELETE" }
       );
       if (!res.ok) throw new Error("Failed to remove participant");
-      const res2 = await fetch(`${API_URL}/events/${selectedEvent.id}/participants`);
+      const res2 = await apiFetch(`${API_URL}/events/${selectedEvent.id}/participants`);
       const data = await res2.json();
       setParticipants(data.data || []);
     } catch (err) {
@@ -273,7 +274,7 @@ function EventManagementPage() {
   const handleRandomizeTeams = async (eventId) => {
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/events/${eventId}/randomize`, {
+      const res = await apiFetch(`${API_URL}/events/${eventId}/randomize`, {
         method: "POST",
       });
       const data = await res.json();
@@ -335,9 +336,9 @@ function EventManagementPage() {
       </fieldset>
 
       <div style={{ marginTop: "1rem", marginBottom: "1rem" }}>
-        <button onClick={handleAddEventClick} className="primary-action">
+        {isAdmin && <button onClick={handleAddEventClick} className="primary-action">
           + Buat Event Baru
-        </button>
+        </button>}
       </div>
 
       {message && <p style={{ color: "#646cff", fontStyle: "italic" }}>{message}</p>}
@@ -353,8 +354,9 @@ function EventManagementPage() {
             <p><strong>Peserta:</strong> {event._count?.participants || 0}</p>
             {event.notes && <p><em>{event.notes}</em></p>}
             <div className="event-actions">
-              <button onClick={() => handleEditEventClick(event)}>Edit</button>
+              {isAdmin && <button onClick={() => handleEditEventClick(event)}>Edit</button>}
               <button onClick={() => handleManageParticipants(event)}>Peserta</button>
+              {isAdmin && <>
               <button
                 onClick={() => handleRandomizeTeams(event.id)}
                 className="primary-action"
@@ -368,6 +370,7 @@ function EventManagementPage() {
               >
                 Hapus
               </button>
+              </>}
             </div>
           </div>
         ))}
@@ -385,7 +388,7 @@ function EventManagementPage() {
           <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "800px" }}>
             <h3>Kelola Peserta - {selectedEvent.judul}</h3>
 
-            <fieldset className="config-section" style={{ marginBottom: "1rem" }}>
+            {isAdmin && <fieldset className="config-section" style={{ marginBottom: "1rem" }}>
               <legend><h4>Tambah Peserta</h4></legend>
               <form onSubmit={handleAddParticipant}>
                 <div style={{ display: "flex", gap: "1rem", alignItems: "flex-end" }}>
@@ -424,7 +427,7 @@ function EventManagementPage() {
                   </button>
                 </div>
               </form>
-            </fieldset>
+            </fieldset>}
 
             {selectedEvent && (
               <div style={{
@@ -463,12 +466,12 @@ function EventManagementPage() {
                         Posisi: {p.posisiUntukEvent} | Pot: {p.player.skillPot}
                       </span>
                     </div>
-                    <button
+                    {isAdmin && <button
                       onClick={() => handleRemoveParticipant(p.id)}
                       style={{ backgroundColor: "#555", padding: "0.3rem 0.6rem" }}
                     >
                       Hapus
-                    </button>
+                    </button>}
                   </div>
                 ))}
               </div>

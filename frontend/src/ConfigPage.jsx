@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-
-const API_URL = import.meta.env.VITE_API_URL || "/api";
+import { apiFetch } from "./api";
 
 const COLOR_OPTIONS = [
   { value: "", label: "Pilih Warna" },
@@ -44,8 +43,12 @@ function ConfigPage() {
   };
 
   useEffect(() => {
-    fetch(`${API_URL}/config`)
-      .then((res) => res.json())
+    apiFetch("/config")
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+        return data;
+      })
       .then((data) => {
         // Ensure clr/gk/pots arrays exist and match team count
         if (data) {
@@ -58,14 +61,14 @@ function ConfigPage() {
       })
       .catch((err) => {
         console.error("Failed to fetch config:", err);
-        setStatus("Error: Could not load configuration.");
+        setStatus(`Error: Could not load configuration. ${err.message}`);
       });
   }, []);
 
   const handleSave = () => {
     return new Promise((resolve, reject) => {
       setStatus("Saving...");
-      fetch(`${API_URL}/config`, {
+      apiFetch("/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(config, null, 2),
@@ -93,7 +96,7 @@ function ConfigPage() {
       await handleSave(); // Ensure latest config is saved
       setStatus("Randomizing teams...");
 
-      const response = await fetch(`${API_URL}/randomize`, { method: "POST" });
+      const response = await apiFetch("/randomize", { method: "POST" });
       const data = await response.json();
 
       if (!response.ok) {
