@@ -7,7 +7,10 @@ const PERIODE_OPTIONS = [
 ];
 
 // Pilihan tahun: tahun berjalan dan 9 tahun sebelumnya (server menerima 2000-2100).
-const TAHUN_SEKARANG = new Date().getFullYear();
+// Tahun berjalan dihitung dalam WIB (Asia/Jakarta), sama dengan server.
+const TAHUN_SEKARANG =
+  Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jakarta", year: "numeric" }).format(new Date())) ||
+  new Date().getFullYear();
 const TAHUN_OPTIONS = Array.from({ length: 10 }, (_, i) => TAHUN_SEKARANG - i).filter((t) => t >= 2000);
 
 /** Leaderboard poin member (F4): dilihat semua member dan admin. */

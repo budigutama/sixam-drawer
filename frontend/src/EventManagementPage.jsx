@@ -129,6 +129,14 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
   const jenisLocked = Boolean(editingEvent && (editingEvent._count?.participants || 0) > 0);
   // Setelah kehadiran dikonfirmasi, status tidak bisa kembali ke draft/open (server 409).
   const statusLocked = kehadiranDikonfirmasi(editingEvent);
+  // Setelah kehadiran dikonfirmasi, tanggal event juga dikunci (server 409).
+  const tglLocked = kehadiranDikonfirmasi(editingEvent);
+  const nilaiPoinAwal = editingEvent?.nilaiPoin ?? 0;
+  // Mengubah nilai poin setelah konfirmasi menyesuaikan poin semua peserta yang hadir.
+  const poinAkanDisesuaikan =
+    kehadiranDikonfirmasi(editingEvent) &&
+    eventData.nilaiPoin !== "" &&
+    Number(eventData.nilaiPoin) !== Number(nilaiPoinAwal);
 
   const [config, setConfig] = useState(null);
   const [formations, setFormations] = useState([]);
@@ -220,13 +228,14 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
   const buildEventPayload = () => {
     const payload = {
       judul: eventData.judul,
-      tglEvent: localInputToIso(eventData.tglEvent),
       notes: eventData.notes,
       jenis: eventData.jenis,
       nilaiPoin: Number(eventData.nilaiPoin),
       status: eventData.status,
       batasDaftar: localInputToIso(eventData.batasDaftar),
     };
+    // Tanggal terkunci tidak dikirim, agar pembulatan detik tidak dianggap perubahan.
+    if (!tglLocked) payload.tglEvent = localInputToIso(eventData.tglEvent);
     if (football) {
       payload.jumlahTim = config.jumlah_tim;
       payload.formasi = eventData.formasi;
@@ -258,12 +267,20 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     }
   };
 
+  /** Konfirmasi admin bila nilai poin berubah setelah kehadiran dikonfirmasi. */
+  const setujuPenyesuaianPoin = () =>
+    !poinAkanDisesuaikan ||
+    confirm(
+      `Poin peserta yang hadir akan disesuaikan dari ${nilaiPoinAwal} ke ${Number(eventData.nilaiPoin)}. Lanjutkan?`
+    );
+
   const handleSaveAndRandomize = async () => {
     const invalid = validateForm();
     if (invalid) {
       setMessage(`Error: ${invalid}`);
       return;
     }
+    if (!setujuPenyesuaianPoin()) return;
     setLoading(true);
     setMessage("");
     try {
@@ -290,6 +307,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
       setMessage(`Error: ${invalid}`);
       return;
     }
+    if (!setujuPenyesuaianPoin()) return;
     setLoading(true);
     setMessage("");
     try {
@@ -330,8 +348,14 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
             type="datetime-local"
             value={eventData.tglEvent}
             onChange={(e) => setEventData({ ...eventData, tglEvent: e.target.value })}
+            disabled={tglLocked}
             required
           />
+          {tglLocked && (
+            <small className="form-hint">
+              Kehadiran sudah dikonfirmasi; tanggal event tidak bisa diubah.
+            </small>
+          )}
         </div>
         <div className="form-group">
           <label>Notes</label>
@@ -402,6 +426,12 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
               value={eventData.nilaiPoin}
               onChange={setField("nilaiPoin")}
             />
+            {poinAkanDisesuaikan && (
+              <small className="form-hint">
+                Kehadiran sudah dikonfirmasi; mengubah nilai poin akan menyesuaikan poin semua peserta
+                yang hadir.
+              </small>
+            )}
           </div>
           {!football && (
             <div className="form-group">

@@ -260,6 +260,8 @@ const ERROR_MESSAGES = {
     "Kehadiran event ini sudah dikonfirmasi; status hanya bisa Ditutup atau Selesai.",
   "Attendance for this event has been confirmed; the event date (tglEvent) cannot be changed.":
     "Kehadiran event ini sudah dikonfirmasi; tanggal event tidak bisa diubah.",
+  "Cannot confirm attendance for an event without participants.":
+    "Tidak bisa mengonfirmasi kehadiran: event ini belum punya peserta.",
 };
 
 // Pesan dengan bagian dinamis: [regex, fungsi pembuat pesan Indonesia].

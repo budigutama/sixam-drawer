@@ -107,7 +107,8 @@ function AttendancePanel({ event, onClose, onChanged }) {
   };
 
   const handleConfirm = async () => {
-    setShowConfirm(false);
+    // Cegah klik ganda: dialog tetap terbuka (tombol nonaktif) sampai selesai.
+    if (saving) return;
     setSaving(true);
     setError("");
     setInfo("");
@@ -123,9 +124,11 @@ function AttendancePanel({ event, onClose, onChanged }) {
       setError(err.message);
     }
     setSaving(false);
+    setShowConfirm(false);
   };
 
   const handleClose = () => {
+    if (saving) return;
     if (perubahan.length > 0 && !confirm("Ada perubahan kehadiran yang belum disimpan. Tutup tanpa menyimpan?")) {
       return;
     }
@@ -289,7 +292,11 @@ function AttendancePanel({ event, onClose, onChanged }) {
       </div>
 
       {showConfirm && data && (
-        <div className="modal-overlay modal-overlay-top" onClick={(e) => { e.stopPropagation(); setShowConfirm(false); }}>
+        <div className="modal-overlay modal-overlay-top" onClick={(e) => {
+            e.stopPropagation();
+            if (!saving) setShowConfirm(false);
+          }}
+        >
           <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "480px" }}>
             <h3>Konfirmasi kehadiran?</h3>
             <p>
@@ -311,11 +318,11 @@ function AttendancePanel({ event, onClose, onChanged }) {
               poin akan langsung disesuaikan.
             </p>
             <div className="modal-actions">
-              <button type="button" onClick={() => setShowConfirm(false)}>
+              <button type="button" onClick={() => setShowConfirm(false)} disabled={saving}>
                 Batal
               </button>
-              <button type="button" className="primary-action" onClick={handleConfirm}>
-                Ya, konfirmasi &amp; beri poin
+              <button type="button" className="primary-action" onClick={handleConfirm} disabled={busy}>
+                {saving ? "Memproses..." : "Ya, konfirmasi & beri poin"}
               </button>
             </div>
           </div>
