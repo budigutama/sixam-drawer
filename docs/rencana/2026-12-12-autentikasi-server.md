@@ -21,7 +21,7 @@
 | Fase | Isi | BR terkait | Status |
 | --- | --- | --- | --- |
 | F1 | Auth server-side + peran + kelola user | BR-01 s.d. BR-03 | selesai (rencana ini) |
-| F2 | Akun member: relasi `Player` <-> `User` | BR-05 | belum direncanakan rinci |
+| F2 | Akun member: relasi `Player` <-> `User` | BR-05 | direncanakan dan disetujui 2026-12-12: [rencana/2026-12-12-akun-member.md](2026-12-12-akun-member.md) |
 | F3 | Pendaftaran event oleh member + kuota posisi | BR-06, BR-11, BR-17 | belum direncanakan rinci |
 | F4 | Kehadiran dan poin + leaderboard | BR-07, BR-08, BR-18 | belum direncanakan rinci |
 | F5 | Pertandingan, statistik, dokumentasi, riwayat event | BR-13 s.d. BR-16 | belum direncanakan rinci |

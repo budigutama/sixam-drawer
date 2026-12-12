@@ -7,6 +7,7 @@ Satu file per rencana fitur dari perencana. Rencana harus disetujui manusia sebe
 | Tanggal | File | Fitur | Status persetujuan | Progres |
 | --- | --- | --- | --- | --- |
 | 2026-12-12 | [2026-12-12-autentikasi-server.md](2026-12-12-autentikasi-server.md) | F1: auth server-side, peran, kelola user | disetujui (2026-12-12) | T1-T6 selesai; PR dan deploy menunggu pemilik |
+| 2026-12-12 | [2026-12-12-akun-member.md](2026-12-12-akun-member.md) | F2: akun member (`Player` <-> `User`), profil, wajib ganti password, `tokenVersion` | disetujui (2026-12-12) | T1-T7 belum dimulai; migrasi wajib diuji pemilik sebelum merge |
 
 ## Nama file
 

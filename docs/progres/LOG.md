@@ -2,6 +2,27 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-12 — perencana — Rencana F2 akun member (disetujui)
+- Rencana: rencana/2026-12-12-akun-member.md (T1-T7)
+- Yang dikerjakan:
+  1. Rencana F2: relasi `Player` <-> `User`, tampilan dan profil member (data diri + riwayat event), wajib ganti password saat login pertama, pencabutan token. Disetujui pemilik 2026-12-12.
+  2. Skema aditif: `User.playerId` (`Int?` `@unique`, FK ke `players`, `ON DELETE SET NULL`), `User.mustChangePassword` (default `false`), `User.tokenVersion` (default `0`); migrasi `20261212120000_link_user_player` dibuat offline dengan `prisma migrate diff`.
+  3. Tugas: T1 skema + migrasi (api-dev), T2 service + endpoint (api-dev), T3 tes akses (penguji), T4 UI admin (web-dev), T5 UI member `/profile` (web-dev), T6 review keamanan (reviewer), T7 dokumentasi (dokumentator).
+  4. Branch `feat/member-f2` bertumpuk di atas `feat/auth-f1`; perubahan F1 ditarik dengan merge, bukan rebase.
+  5. Keputusan baru: `keputusan/2026-12-12-pembuatan-akun-member.md`, `keputusan/2026-12-12-pencabutan-token.md`, `keputusan/2026-12-12-nonaktif-pemain-dan-akun.md`; tambahan F2 di `keputusan/2026-12-12-hak-akses-member.md`.
+  6. Dokumentator: FSD v0.3 (FR-14, FR-15 tetap [rencana] dengan rujukan rencana F2; update R-04, R-05; catatan 1.6), README, indeks rencana dan keputusan, peta fase di rencana F1.
+- Perbedaan dokumen vs CLAUDE.md:
+  1. CLAUDE.md (Aturan kerja) meminta migrasi dibuat dengan `npx prisma migrate dev` di DB dev; F2 membuat migrasi offline dengan `prisma migrate diff` karena tidak ada DB dev. Kompensasi: uji wajib oleh pemilik di branch Neon dev dan snapshot produksi sebelum merge. CLAUDE.md tidak diubah dokumentator.
+  2. CLAUDE.md "Catatan yang diketahui" menyebut member hanya GET; F2 menambah `POST /api/me/password` dan `POST /api/logout` untuk member (akun sendiri). Perlu diperbarui di CLAUDE.md setelah F2 selesai.
+  3. Isi kode F2 (backend sedang dikerjakan agen lain secara paralel) belum diperiksa; endpoint dan model data FSD baru ditulis setelah T1/T2 selesai.
+- File berubah: tidak ada file kode (rencana; file dokumentasi ditulis oleh dokumentator)
+- Tes / lint / build: tidak berlaku
+- Status: selesai
+- Tindak lanjut:
+  1. Pemilik: uji migrasi `20261212120000_link_user_player` di branch Neon dev dan snapshot DB produksi sebelum merge (merge = `migrate deploy` ke produksi).
+  2. Pemilik: rate limit login (R-05) makin mendesak karena akun bertambah; domain CORS (R-02) masih terbuka.
+  3. api-dev: tetapkan daftar endpoint yang dikecualikan dari 403 `MUST_CHANGE_PASSWORD` dan perilaku token lama tanpa `tokenVersion`.
+
 ### 2026-12-12 — dokumentator — Dokumentasi hasil F1 (auth server-side)
 - Rencana: rencana/2026-12-12-autentikasi-server.md (semua tugas)
 - Yang dikerjakan:

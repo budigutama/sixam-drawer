@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.2 |
+| Versi | 0.3 |
 | Tanggal | 2026-12-12 |
 | Acuan | [BRD.md](BRD.md) |
 | Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`) |
@@ -44,8 +44,8 @@ semua respons (`backend/services/playerPrivacy.js`, `forViewer`). Rujukan:
 | R-01 | **Endpoint API belum punya autentikasi server-side.** Login hanya mengembalikan `{ success, user }`; tidak ada token/sesi. Frontend hanya menyimpan `sessionStorage.authenticated = "true"`. | Siapa pun yang tahu URL dapat membaca/mengubah/menghapus member, event, dan config lewat API. | FR-03 (hak akses per peran di server). Jangan anggap endpoint aman. **Teratasi 2026-12-12 di branch `feat/auth-f1`** (JWT + `requireAuth`/`requireRole` di semua route, dites `accessControl.test.js`); berlaku di produksi setelah merge dan deploy. |
 | R-02 | CORS `origin: true` (semua origin diizinkan, dengan credentials). | Memperbesar dampak R-01. | Batasi origin saat FR-03 dikerjakan. **Tetap terbuka** per 2026-12-12: menunggu keputusan domain dari pemilik. |
 | R-03 | Data pemain dan config tersimpan di DB tanpa kontrol akses; `backend/config.json` di repo berisi daftar nama pemain. | Kebocoran data pribadi. | Ganti dengan data dummy / pindahkan ke DB; perlu keputusan pemilik. Sebagian teratasi 2026-12-12: kontrol akses ada, `noHp` disembunyikan dari non-admin; isi `config.json` belum diputuskan. |
-| R-04 | Token tidak dicabut saat reset password; token lama berlaku sampai kedaluwarsa (7 hari). | Akun yang dicuri tetap bisa dipakai sampai token habis, kecuali user dinonaktifkan. | Ditunda: butuh `tokenVersion` + migrasi skema. |
-| R-05 | Belum ada rate limit pada `POST /api/login`. | Tebak password (brute force). | Ditunda: butuh `express-rate-limit`, menunggu keputusan pemilik. |
+| R-04 | Token tidak dicabut saat reset password; token lama berlaku sampai kedaluwarsa (7 hari). | Akun yang dicuri tetap bisa dipakai sampai token habis, kecuali user dinonaktifkan. | Ditunda: butuh `tokenVersion` + migrasi skema. Update 2026-12-12: direncanakan di F2 (`keputusan/2026-12-12-pencabutan-token.md`); selesai setelah F2 di-merge. |
+| R-05 | Belum ada rate limit pada `POST /api/login`. | Tebak password (brute force). | Ditunda: butuh `express-rate-limit`, menunggu keputusan pemilik. Update 2026-12-12: risiko naik karena F2 menambah akun member. |
 | R-06 | Akun yang mungkin masih memakai password lama yang pernah tercatat di repo; field `users` lama mungkin masih ada di baris config `main` di DB. | Akses tidak sah. | Checklist deploy di `rencana/2026-12-12-autentikasi-server.md` (reset/nonaktifkan akun, simpan Configuration sekali). |
 
 ## 1. Modul User & login
@@ -141,6 +141,7 @@ Respons galat auth: 401 `{ error: "Authentication required." }`, `"Invalid or ex
 
 1. Peran di kode bernama `user`, sedangkan BRD/CLAUDE.md memakai istilah `member`. Belum ada relasi `User` ke `Player`.
    - Update 2026-12-12: diputuskan role DB tetap `user` dan dipetakan sebagai member di `backend/services/roles.js` (`keputusan/2026-12-12-pemetaan-peran.md`). Relasi `User`-`Player` direncanakan di fase F2.
+   - Update 2026-12-12: rencana F2 disetujui (`rencana/2026-12-12-akun-member.md`): `User.playerId` (`Int?` `@unique`, FK ke `players`, `ON DELETE SET NULL`), `mustChangePassword`, `tokenVersion`; migrasi `20261212120000_link_user_player`. Model data 1.4 diperbarui setelah T1 selesai.
 2. Tidak ada perubahan skema di F1 (`User` tetap seperti tabel 1.4).
 
 ## 2. Modul Member
@@ -153,8 +154,8 @@ Respons galat auth: 401 `{ error: "Authentication required." }`, `"Invalid or ex
 | FR-11 | Admin menambah dan mengubah pemain: `nama`, `noHp`, `tglBergabung`, `posisiDefault`, `skillPot`, `isActive`. | BR-04 | [ada] |
 | FR-12 | Hapus pemain bersifat soft delete (`isActive = false`). | BR-04 | [ada] |
 | FR-13 | Statistik pemain aktif: total, jumlah per posisi, jumlah per pot. | BR-04 | [ada] |
-| FR-14 | Data pemain terhubung ke akun user (satu member satu akun) dengan tampilan khusus member (profil, poin). | BR-05 | [rencana] |
-| FR-15 | Member melihat profil sendiri. | BR-05 | [rencana] |
+| FR-14 | Data pemain terhubung ke akun user (satu member satu akun) dengan tampilan khusus member (profil, poin). | BR-05 | [rencana] (F2, `rencana/2026-12-12-akun-member.md`, disetujui 2026-12-12; poin menyusul di F4) |
+| FR-15 | Member melihat profil sendiri. | BR-05 | [rencana] (F2, `rencana/2026-12-12-akun-member.md`, disetujui 2026-12-12: data diri termasuk `noHp` sendiri + riwayat event, hanya baca) |
 | FR-16 | Member (non-admin) dapat melihat daftar/detail pemain dan statistik tanpa `noHp`; tambah/ubah/hapus hanya admin (tombol aksi disembunyikan di UI untuk member). | BR-02, BR-04 | [ada] (branch `feat/auth-f1`) |
 
 ### 2.2 Aturan validasi (`playerService.validatePlayerData`)
@@ -429,3 +430,4 @@ Endpoint, model data, dan halaman: belum ada.
 | --- | --- | --- | --- |
 | 2026-12-12 | 0.1 | Dokumen awal dari kode di `main` (termasuk perubahan belum di-commit) | dokumentator |
 | 2026-12-12 | 0.2 | F1 (branch `feat/auth-f1`): FR-03, FR-04 [ada]; FR-05 diperbarui; FR-16 baru; alur login dan kelola user baru; endpoint `/api/me` dan `/api/users`; kolom Akses di semua tabel endpoint; level akses dan kode galat 401/403/409; R-01 teratasi, R-02 tetap, R-04 s.d. R-06 baru; catatan 3.7 no. 6 teratasi | dokumentator |
+| 2026-12-12 | 0.3 | Rencana F2 disetujui: FR-14, FR-15 tetap [rencana] dengan rujukan `rencana/2026-12-12-akun-member.md`; catatan 1.6 no. 1; R-04 dan R-05 diberi update. Endpoint dan model data F2 belum ditulis (menunggu T1/T2) | dokumentator |

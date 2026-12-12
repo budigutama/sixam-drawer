@@ -8,7 +8,10 @@ Satu file per keputusan penting (arsitektur, keamanan, model data, proses).
 | --- | --- | --- | --- |
 | 2026-12-12 | [2026-12-12-metode-autentikasi.md](2026-12-12-metode-autentikasi.md) | JWT HS256 7 hari di header Authorization, `JWT_SECRET` dari env tanpa default; `jsonwebtoken`, `supertest` | diterima |
 | 2026-12-12 | [2026-12-12-pemetaan-peran.md](2026-12-12-pemetaan-peran.md) | Role DB tetap `admin`/`user`; `user` = member dipetakan di `services/roles.js`, tanpa migrasi | diterima |
-| 2026-12-12 | [2026-12-12-hak-akses-member.md](2026-12-12-hak-akses-member.md) | Member hanya baca; semua perubahan data, randomize, config, kelola user = admin | diterima |
+| 2026-12-12 | [2026-12-12-hak-akses-member.md](2026-12-12-hak-akses-member.md) | Member hanya baca; semua perubahan data, randomize, config, kelola user = admin. Tambahan F2: `noHp` milik sendiri hanya via `/api/me/profile`, profil hanya-baca | diterima |
+| 2026-12-12 | [2026-12-12-pembuatan-akun-member.md](2026-12-12-pembuatan-akun-member.md) | Admin membuat akun per pemain (akun massal dan self-register ditolak); username dari nama, bukan `noHp`; wajib ganti password saat login pertama; admin-pemain satu akun | diterima |
+| 2026-12-12 | [2026-12-12-pencabutan-token.md](2026-12-12-pencabutan-token.md) | `tokenVersion` di User dan JWT; ganti password, reset oleh admin, dan logout menaikkannya; menyelesaikan R-04 setelah F2 di-merge | diterima |
+| 2026-12-12 | [2026-12-12-nonaktif-pemain-dan-akun.md](2026-12-12-nonaktif-pemain-dan-akun.md) | Nonaktif pemain ikut menonaktifkan akun; aktif kembali tidak mengaktifkan akun | diterima |
 
 ## Nama file
 
