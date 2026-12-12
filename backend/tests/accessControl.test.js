@@ -1413,3 +1413,128 @@ describe("F4: attendance and points routes", () => {
     expect(fakePrisma.eventParticipant.delete).not.toHaveBeenCalled();
   });
 });
+
+// ---------------------------------------------------------------------------
+// F4 (penguji): extra HTTP checks for leaderboard query, P2003 and status lock
+// ---------------------------------------------------------------------------
+describe("F4: extra HTTP checks", () => {
+  const as = (t) => (req) => req.set("Authorization", `Bearer ${TOKENS[t]()}`);
+  const CONFIRMED = () => ({
+    ...JSON.parse(JSON.stringify(EVENT)),
+    jenis: "football",
+    formasi: "2-2-1",
+    status: "closed",
+    tglEvent: "2026-01-01T00:00:00.000Z",
+    nilaiPoin: 10,
+    kehadiranDikonfirmasiPada: "2026-01-02T00:00:00.000Z",
+  });
+
+  it.each([
+    "/api/points/leaderboard?periode=tahun&tahun=2025&tahun=2026",
+    "/api/points/leaderboard?periode=tahun&tahun=2026%3BDROP%20TABLE%20players",
+    "/api/points/leaderboard?periode=tahun&tahun=2026'%20OR%20'1'%3D'1",
+    "/api/points/leaderboard?periode=tahun&tahun=2101",
+    "/api/points/leaderboard?periode=tahun&tahun=0x7E9",
+    "/api/points/leaderboard?periode=SEMUA",
+  ])("GET %s -> 400, database not queried", async (path) => {
+    fakePrisma.pointTransaction.groupBy.mockClear();
+    const res = await as("member")(request(app).get(path));
+    expect(res.status).toBe(400);
+    expect(typeof res.body.error).toBe("string");
+    expect(fakePrisma.pointTransaction.groupBy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["/api/points/leaderboard?periode=tahun&tahun=2100", 2100],
+    ["/api/points/leaderboard?periode=tahun&tahun=2000", 2000],
+    // Express 5 'simple' query parser: bracket keys are not objects, so they are ignored.
+    ["/api/points/leaderboard?periode[$ne]=x", null],
+  ])("GET %s -> 200 (tahun %s)", async (path, tahun) => {
+    const res = await as("member")(request(app).get(path));
+    expect(res.status).toBe(200);
+    expect(res.body.data.tahun).toBe(tahun);
+  });
+
+  it("GET /api/points/leaderboard?periode=tahun as mustChangeMember -> 403 MUST_CHANGE_PASSWORD", async () => {
+    const res = await as("mustChangeMember")(request(app).get("/api/points/leaderboard?periode=tahun"));
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("MUST_CHANGE_PASSWORD");
+  });
+
+  it("DELETE /api/events/:id when the delete hits a FK violation (P2003) -> 409, not 500", async () => {
+    fakePrisma.event.delete.mockRejectedValueOnce(Object.assign(new Error("Foreign key constraint failed on point_transactions"), { code: "P2003" }));
+    const res = await as("admin")(request(app).delete("/api/events/1"));
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/cannot be deleted/);
+    expect(JSON.stringify(res.body)).not.toContain("point_transactions");
+  });
+
+  it.each(["open", "draft"])("PUT /api/events/:id status=%s on a confirmed event -> 409", async (status) => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce(CONFIRMED());
+    fakePrisma.event.update.mockClear();
+    const res = await as("admin")(request(app).put("/api/events/1").send({ status }));
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/status can only be closed or completed/);
+    expect(fakePrisma.event.update).not.toHaveBeenCalled();
+  });
+
+  it("GET /api/events/:id/attendance for an unknown event -> 404", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce(null);
+    const res = await as("admin")(request(app).get("/api/events/999/attendance"));
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Event not found" });
+  });
+
+  it("POST /api/events/:id/attendance/confirm as member -> 403 and nothing written", async () => {
+    fakePrisma.pointTransaction.createMany.mockClear();
+    fakePrisma.eventParticipant.updateMany.mockClear();
+    const res = await as("member")(request(app).post("/api/events/1/attendance/confirm"));
+    expect(res.status).toBe(403);
+    expect(fakePrisma.pointTransaction.createMany).not.toHaveBeenCalled();
+    expect(fakePrisma.eventParticipant.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// F4 (penguji): BUG found, kept skipped until fixed (do not change production
+// code from the tester role). See the report for details.
+// ---------------------------------------------------------------------------
+describe("F4: attendance before confirmation is not visible to members", () => {
+  const as = (t) => (req) => req.set("Authorization", `Bearer ${TOKENS[t]()}`);
+  const UNCONFIRMED = () => ({
+    ...JSON.parse(JSON.stringify(EVENT)),
+    status: "closed",
+    kehadiranDikonfirmasiPada: null,
+    participants: [
+      {
+        id: 1, eventId: 1, playerId: 2, posisiUntukEvent: "DEF",
+        hadir: false, hadirDitandaiPada: "2026-01-01T01:00:00.000Z", hadirDitandaiOleh: 1,
+        player: PLAYERS[1],
+      },
+    ],
+  });
+
+  // BUG (F4): server.js GET /api/events/:id/participants and GET /api/events/:id
+  // return EventParticipant rows as-is (eventService.getEventById include
+  // participants, forViewer only strips noHp), so a member sees hadir,
+  // hadirDitandaiPada and hadirDitandaiOleh (admin users.id) of EVERY
+  // participant while the admin is still marking, before confirmation.
+  // memberService deliberately hides hadir until kehadiranDikonfirmasiPada is
+  // set, so the two endpoints disagree. Expected: for non-admins, hadir is null
+  // (or absent) until confirmation and hadirDitandaiOleh is never sent.
+  it.skip.each(["/api/events/1/participants", "/api/events/1"])("GET %s as member hides hadir before confirmation", async (path) => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce(UNCONFIRMED());
+    const res = await as("member")(request(app).get(path));
+    expect(res.status).toBe(200);
+    const rows = Array.isArray(res.body.data) ? res.body.data : res.body.data.participants;
+    expect(rows[0].hadir ?? null).toBeNull();
+    expect(rows[0]).not.toHaveProperty("hadirDitandaiOleh");
+  });
+
+  it("admin still sees the marks before confirmation", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce(UNCONFIRMED());
+    const res = await as("admin")(request(app).get("/api/events/1/participants"));
+    expect(res.status).toBe(200);
+    expect(res.body.data[0].hadir).toBe(false);
+  });
+});
