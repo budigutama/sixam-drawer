@@ -10,6 +10,9 @@ class FormationService {
    * @returns {Object} Position counts
    */
   parseFormation(formation) {
+    if (typeof formation !== 'string') {
+      throw new Error('Invalid formation format. Expected: DEF-MID-FW (e.g., "4-4-2")');
+    }
     const parts = formation.split('-');
 
     if (parts.length !== 3) {
@@ -63,6 +66,7 @@ class FormationService {
     // Count participants by position
     const countByPosition = participants.reduce((acc, p) => {
       const pos = p.posisiUntukEvent || p.posisi_untuk_event;
+      if (!pos) return acc; // non-football participants have no position
       acc[pos] = (acc[pos] || 0) + 1;
       return acc;
     }, {});

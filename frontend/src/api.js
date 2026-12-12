@@ -179,10 +179,13 @@ export async function apiJson(input, { body, headers, ...options } = {}) {
   }
 
   if (!res.ok) {
+    // 503 (server sibuk) hanya ditampilkan sebagai pesan; sesi tidak dihapus.
     const fallback =
       res.status === 403
         ? "Anda tidak punya izin untuk melakukan aksi ini."
-        : `Permintaan gagal (status ${res.status}).`;
+        : res.status === 503
+          ? "Server sedang sibuk, silakan coba lagi."
+          : `Permintaan gagal (status ${res.status}).`;
     const message =
       data?.code === MUST_CHANGE_PASSWORD_CODE
         ? "Anda wajib mengganti password terlebih dahulu."
@@ -213,12 +216,129 @@ const ERROR_MESSAGES = {
   "Use your profile to change your own password.":
     "Ganti password Anda lewat Profil Saya.",
   "Not found.": "Data tidak ditemukan.",
+  // Event & pendaftaran (F3)
+  "Event not found": "Event tidak ditemukan.",
+  "Player not found": "Pemain tidak ditemukan.",
+  "Participant not found": "Peserta tidak ditemukan.",
+  "Player is already a participant in this event": "Pemain sudah menjadi peserta event ini.",
+  "Your account is not linked to a player.":
+    "Akun belum terhubung ke data pemain. Hubungi admin.",
+  "Registration for this event is not open.": "Pendaftaran event ini tidak dibuka.",
+  "The registration deadline has passed.": "Batas waktu pendaftaran sudah lewat.",
+  "Teams for this event have already been drawn.": "Tim untuk event ini sudah diacak.",
+  "Already registered": "Sudah terdaftar di event ini.",
+  "You are not registered for this event.": "Anda tidak terdaftar di event ini.",
+  "Event quota is full.": "Kuota event sudah penuh.",
+  "Invalid position. Use GK, DEF, MID or FW.": "Posisi tidak valid. Gunakan GK, DEF, MID, atau FW.",
+  "Event has no valid formation or number of teams.":
+    "Event belum punya formasi atau jumlah tim yang valid.",
+  "Inactive players cannot be registered.": "Pemain nonaktif tidak bisa didaftarkan.",
+  "Positions are only used for football events.":
+    "Posisi hanya dipakai untuk event fun football.",
+  "Event type (jenis) cannot be changed once the event has participants.":
+    "Jenis event tidak bisa diubah karena sudah ada peserta.",
+  "Server is busy, please try again.": "Server sedang sibuk, silakan coba lagi.",
+  "batasDaftar must be on or before tglEvent":
+    "Batas daftar harus sebelum atau sama dengan tanggal event.",
 };
+
+// Pesan dengan bagian dinamis: [regex, fungsi pembuat pesan Indonesia].
+const ERROR_PATTERNS = [
+  [/^Position (GK|DEF|MID|FW) is full\.$/, (m) => `Posisi ${m[1]} sudah penuh.`],
+  [
+    /^Quota cannot be lower than the number of registered participants \((\d+)\)\.$/,
+    (m) => `Kuota tidak boleh lebih kecil dari jumlah peserta terdaftar (${m[1]}).`,
+  ],
+  [
+    /^New formation\/number of teams leaves (\d+) place\(s\) for (\w+), but (\d+) participant\(s\) are registered at \w+\.$/,
+    (m) =>
+      `Formasi/jumlah tim baru hanya menyisakan ${m[1]} tempat untuk ${m[2]}, padahal sudah ada ${m[3]} peserta terdaftar di ${m[2]}.`,
+  ],
+  [
+    /^New formation\/number of teams leaves (\d+) place\(s\), but (\d+) participant\(s\) are registered\.$/,
+    (m) =>
+      `Formasi/jumlah tim baru hanya menyisakan ${m[1]} tempat, padahal sudah ada ${m[2]} peserta terdaftar.`,
+  ],
+];
+
+// Pesan validasi event: server menggabungkan beberapa pesan dengan ", ",
+// jadi tiap frasa diganti di dalam string.
+const VALIDATION_PHRASES = [
+  ['Invalid formation format. Expected: DEF-MID-FW (e.g., "4-4-2")', 'Format formasi tidak valid (contoh: "4-4-2")'],
+  ["Formation must contain valid numbers", "Formasi harus berisi angka yang valid"],
+  ["Judul must be less than 200 characters", "Judul maksimal 200 karakter"],
+  ["Judul is required", "Judul wajib diisi"],
+  ["tglEvent is required", "Tanggal event wajib diisi"],
+  ["tglEvent must be a valid date", "Tanggal event tidak valid"],
+  ["Number of teams must be between 2 and 10", "Jumlah tim harus 2 sampai 10"],
+  ["Formasi is required for football events", "Formasi wajib diisi untuk event fun football"],
+  ["jumlahTim is required for football events", "Jumlah tim wajib diisi untuk event fun football"],
+  ["jenisKegiatan is required for non-football events", "Jenis kegiatan wajib diisi untuk event non-football"],
+  ["jenisKegiatan must be less than 100 characters", "Jenis kegiatan maksimal 100 karakter"],
+  ["jenisKegiatan must be text", "Jenis kegiatan harus berupa teks"],
+  ["jenis must be one of: football, non_football", "Jenis event tidak valid"],
+  ["status must be one of: draft, open, closed, completed", "Status event tidak valid"],
+  ["nilaiPoin must be a whole number >= 0", "Nilai poin harus bilangan bulat 0 atau lebih"],
+  [
+    "kuota must be a whole number >= 1 (or empty for no limit)",
+    "Kuota harus bilangan bulat 1 atau lebih (kosongkan bila tanpa batas)",
+  ],
+  ["batasDaftar must be a valid date", "Batas daftar tidak valid"],
+  ["batasDaftar must be on or before tglEvent", "Batas daftar harus sebelum atau sama dengan tanggal event"],
+];
+
+// Frasa validasi dengan batas angka (nilaiPoin 0..100000, kuota 1..10000);
+// rumusan server bisa bervariasi, jadi dicocokkan dengan regex dan angkanya diambil.
+const VALIDATION_PATTERNS = [
+  [
+    /nilaiPoin must be (?:a whole number |an integer )?(?:between )?(\d+) (?:and|to|-) (\d+)/g,
+    (_, min, max) => `Nilai poin harus bilangan bulat ${min} sampai ${max}`,
+  ],
+  [
+    /kuota must be (?:a whole number |an integer )?(?:between )?(\d+) (?:and|to|-) (\d+)(?: \(or empty for no limit\))?/g,
+    (_, min, max) => `Kuota harus bilangan bulat ${min} sampai ${max} (kosongkan bila tanpa batas)`,
+  ],
+  [/nilaiPoin must be (?:at most|<=) (\d+)/g, (_, max) => `Nilai poin maksimal ${max}`],
+  [/kuota must be (?:at most|<=) (\d+)/g, (_, max) => `Kuota maksimal ${max}`],
+];
 
 /** Terjemahkan pesan error server yang dikenal; pesan lain dikembalikan apa adanya. */
 export function translateError(message) {
   if (!message) return message;
-  return ERROR_MESSAGES[message] || message;
+  if (ERROR_MESSAGES[message]) return ERROR_MESSAGES[message];
+  for (const [pattern, build] of ERROR_PATTERNS) {
+    const m = message.match(pattern);
+    if (m) return build(m);
+  }
+  let translated = message;
+  for (const [en, id] of VALIDATION_PHRASES) {
+    translated = translated.split(en).join(id);
+  }
+  for (const [pattern, build] of VALIDATION_PATTERNS) {
+    translated = translated.replace(pattern, build);
+  }
+  return translated;
+}
+
+// --- Pendaftaran event (F3) ---
+
+/** GET /events/:id/quota -> data kuota, status pendaftaran, dan terdaftarSaya. */
+export async function getEventQuota(eventId) {
+  const res = await apiJson(`/events/${eventId}/quota`);
+  return res?.data || null;
+}
+
+/** Daftar diri sendiri ke event. posisi hanya untuk event fun football. */
+export function registerForEvent(eventId, posisi) {
+  return apiJson(`/events/${eventId}/registration`, {
+    method: "POST",
+    body: posisi ? { posisi } : {},
+  });
+}
+
+/** Batalkan pendaftaran diri sendiri. */
+export function cancelEventRegistration(eventId) {
+  return apiJson(`/events/${eventId}/registration`, { method: "DELETE" });
 }
 
 // --- Aksi sesi ---

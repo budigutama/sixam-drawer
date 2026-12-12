@@ -30,4 +30,17 @@ describe("toHttpError", () => {
     pv.name = "PrismaClientValidationError";
     expect(toHttpError(pv)).toEqual({ status: 400, message: "Invalid request data.", expected: false });
   });
+
+  it("maps Prisma P2028 (transaction timeout / unable to start) to 503 busy", () => {
+    const p2028 = Object.assign(
+      new Error("Transaction API error: Unable to start a transaction in the given time. " + "pool=secret-detail"),
+      { code: "P2028" },
+    );
+    expect(toHttpError(p2028)).toEqual({ status: 503, message: "Server is busy, please try again.", expected: false });
+  });
+
+  it("exports the interactive transaction options", () => {
+    expect(errors.TX_OPTIONS).toEqual({ maxWait: 5000, timeout: 10000 });
+    expect(Object.isFrozen(errors.TX_OPTIONS)).toBe(true);
+  });
 });
