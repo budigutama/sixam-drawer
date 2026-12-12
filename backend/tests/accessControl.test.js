@@ -1514,21 +1514,72 @@ describe("F4: attendance before confirmation is not visible to members", () => {
     ],
   });
 
-  // BUG (F4): server.js GET /api/events/:id/participants and GET /api/events/:id
-  // return EventParticipant rows as-is (eventService.getEventById include
-  // participants, forViewer only strips noHp), so a member sees hadir,
-  // hadirDitandaiPada and hadirDitandaiOleh (admin users.id) of EVERY
-  // participant while the admin is still marking, before confirmation.
-  // memberService deliberately hides hadir until kehadiranDikonfirmasiPada is
-  // set, so the two endpoints disagree. Expected: for non-admins, hadir is null
-  // (or absent) until confirmation and hadirDitandaiOleh is never sent.
-  it.skip.each(["/api/events/1/participants", "/api/events/1"])("GET %s as member hides hadir before confirmation", async (path) => {
+  // Fixed (F4): GET /api/events/:id and /participants used to return the
+  // EventParticipant rows as-is. services/attendancePrivacy.js now hides hadir
+  // until kehadiranDikonfirmasiPada is set (same rule as memberService) and
+  // never sends hadirDitandaiPada / hadirDitandaiOleh / kehadiranDikonfirmasiOleh
+  // to non-admins.
+  it.each(["/api/events/1/participants", "/api/events/1"])("GET %s as member hides hadir before confirmation", async (path) => {
     fakePrisma.event.findUnique.mockResolvedValueOnce(UNCONFIRMED());
     const res = await as("member")(request(app).get(path));
     expect(res.status).toBe(200);
     const rows = Array.isArray(res.body.data) ? res.body.data : res.body.data.participants;
     expect(rows[0].hadir ?? null).toBeNull();
     expect(rows[0]).not.toHaveProperty("hadirDitandaiOleh");
+    expect(rows[0]).not.toHaveProperty("hadirDitandaiPada");
+    expect(rows[0].player).not.toHaveProperty("noHp");
+  });
+
+  it.each(["/api/events/1/participants", "/api/events/1"])("GET %s as member shows hadir after confirmation, still without who/when", async (path) => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce({
+      ...UNCONFIRMED(),
+      kehadiranDikonfirmasiPada: "2026-01-01T02:00:00.000Z",
+      kehadiranDikonfirmasiOleh: 1,
+    });
+    const res = await as("member")(request(app).get(path));
+    expect(res.status).toBe(200);
+    const rows = Array.isArray(res.body.data) ? res.body.data : res.body.data.participants;
+    expect(rows[0].hadir).toBe(false);
+    expect(rows[0]).not.toHaveProperty("hadirDitandaiOleh");
+    expect(rows[0]).not.toHaveProperty("hadirDitandaiPada");
+    if (!Array.isArray(res.body.data)) {
+      expect(res.body.data.kehadiranDikonfirmasiPada).toBe("2026-01-01T02:00:00.000Z");
+      expect(res.body.data).not.toHaveProperty("kehadiranDikonfirmasiOleh");
+    }
+  });
+
+  it("GET /api/events as member never sends kehadiranDikonfirmasiOleh; admin does", async () => {
+    const row = { ...EVENT, participants: undefined, kehadiranDikonfirmasiPada: "2026-01-01T02:00:00.000Z", kehadiranDikonfirmasiOleh: 1 };
+    fakePrisma.event.findMany.mockResolvedValueOnce([row]);
+    const m = await as("member")(request(app).get("/api/events"));
+    expect(m.status).toBe(200);
+    expect(m.body.events[0]).not.toHaveProperty("kehadiranDikonfirmasiOleh");
+    expect(m.body.events[0].kehadiranDikonfirmasiPada).toBe("2026-01-01T02:00:00.000Z");
+    expect(m.body).toHaveProperty("pagination");
+
+    fakePrisma.event.findMany.mockResolvedValueOnce([row]);
+    const a = await as("admin")(request(app).get("/api/events"));
+    expect(a.body.events[0].kehadiranDikonfirmasiOleh).toBe(1);
+  });
+
+  it("GET /api/events/:id/teams as member carries no attendance fields", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce({
+      ...UNCONFIRMED(),
+      assignments: [{ teamNumber: 1, teamColor: "Merah", posisi: "DEF", player: PLAYERS[1] }],
+    });
+    const res = await as("member")(request(app).get("/api/events/1/teams"));
+    expect(res.status).toBe(200);
+    const text = JSON.stringify(res.body);
+    expect(text).not.toMatch(/hadir|kehadiran|noHp/);
+  });
+
+  it("admin sees hadirDitandaiOleh and kehadiranDikonfirmasiOleh", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce({ ...UNCONFIRMED(), kehadiranDikonfirmasiOleh: 1 });
+    const res = await as("admin")(request(app).get("/api/events/1"));
+    expect(res.status).toBe(200);
+    expect(res.body.data.kehadiranDikonfirmasiOleh).toBe(1);
+    expect(res.body.data.participants[0].hadirDitandaiOleh).toBe(1);
+    expect(res.body.data.participants[0].hadir).toBe(false);
   });
 
   it("admin still sees the marks before confirmation", async () => {

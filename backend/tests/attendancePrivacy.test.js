@@ -1,0 +1,126 @@
+/**
+ * services/attendancePrivacy.js: attendance fields seen by non-admins.
+ * Dummy data only.
+ */
+import { describe, it, expect } from "vitest";
+import attendancePrivacy from "../services/attendancePrivacy";
+
+const {
+  participantForMember,
+  eventForMember,
+  eventForViewer,
+  participantsForViewer,
+  eventListForViewer,
+  newParticipantForViewer,
+} = attendancePrivacy;
+
+const ADMIN = { id: 1, role: "admin" };
+const MEMBER = { id: 50, role: "user", playerId: 11 };
+const CONFIRMED_AT = "2026-06-08T03:00:00.000Z";
+
+const peserta = (over = {}) => ({
+  id: 101,
+  eventId: 1,
+  playerId: 11,
+  posisiUntukEvent: "MID",
+  hadir: true,
+  hadirDitandaiPada: "2026-06-08T02:00:00.000Z",
+  hadirDitandaiOleh: 1,
+  player: { id: 11, nama: "Pemain 11", noHp: "080000000011" },
+  ...over,
+});
+
+const event = (over = {}) => ({
+  id: 1,
+  judul: "Fun Football Dummy",
+  status: "closed",
+  kehadiranDikonfirmasiPada: null,
+  kehadiranDikonfirmasiOleh: null,
+  participants: [peserta(), peserta({ id: 102, playerId: 12, hadir: false })],
+  ...over,
+});
+
+describe("participantForMember", () => {
+  it("hides hadir before confirmation and always drops who/when", () => {
+    const out = participantForMember(peserta(), false);
+    expect(out.hadir).toBeNull();
+    expect(out).not.toHaveProperty("hadirDitandaiPada");
+    expect(out).not.toHaveProperty("hadirDitandaiOleh");
+    expect(out.posisiUntukEvent).toBe("MID");
+  });
+
+  it("shows hadir (true/false) after confirmation; a missing mark stays null", () => {
+    expect(participantForMember(peserta({ hadir: true }), true).hadir).toBe(true);
+    expect(participantForMember(peserta({ hadir: false }), true).hadir).toBe(false);
+    expect(participantForMember(peserta({ hadir: null }), true).hadir).toBeNull();
+  });
+
+  it("does not add hadir to a row selected without it, and does not mutate input", () => {
+    const row = { id: 1, playerId: 2 };
+    expect(participantForMember(row, true)).toEqual({ id: 1, playerId: 2 });
+    const p = peserta();
+    participantForMember(p, false);
+    expect(p.hadir).toBe(true);
+    expect(p.hadirDitandaiOleh).toBe(1);
+  });
+});
+
+describe("eventForMember / eventForViewer", () => {
+  it("member: drops kehadiranDikonfirmasiOleh, keeps kehadiranDikonfirmasiPada, masks participants", () => {
+    const out = eventForViewer(MEMBER, event({ kehadiranDikonfirmasiOleh: 1 }));
+    expect(out).not.toHaveProperty("kehadiranDikonfirmasiOleh");
+    expect(out.kehadiranDikonfirmasiPada).toBeNull();
+    expect(out.participants.map((p) => p.hadir)).toEqual([null, null]);
+    expect(out.participants[0].player).not.toHaveProperty("noHp");
+  });
+
+  it("member after confirmation sees hadir", () => {
+    const out = eventForViewer(MEMBER, event({ kehadiranDikonfirmasiPada: CONFIRMED_AT, kehadiranDikonfirmasiOleh: 1 }));
+    expect(out.participants.map((p) => p.hadir)).toEqual([true, false]);
+    expect(out.kehadiranDikonfirmasiPada).toBe(CONFIRMED_AT);
+    expect(out.participants[0]).not.toHaveProperty("hadirDitandaiOleh");
+  });
+
+  it("admin gets the event unchanged", () => {
+    const e = event({ kehadiranDikonfirmasiOleh: 1 });
+    expect(eventForViewer(ADMIN, e)).toBe(e);
+  });
+
+  it("event without participants (list row) and null are handled", () => {
+    const out = eventForMember({ id: 1, kehadiranDikonfirmasiOleh: 1 });
+    expect(out).toEqual({ id: 1 });
+    expect(eventForMember(null)).toBeNull();
+  });
+});
+
+describe("participantsForViewer", () => {
+  it("member: masked list; admin: raw list", () => {
+    const e = event();
+    expect(participantsForViewer(MEMBER, e).every((p) => p.hadir === null && !("hadirDitandaiOleh" in p))).toBe(true);
+    expect(participantsForViewer(ADMIN, e)).toBe(e.participants);
+  });
+
+  it("event without participants -> []", () => {
+    expect(participantsForViewer(MEMBER, { id: 1 })).toEqual([]);
+  });
+});
+
+describe("eventListForViewer", () => {
+  it("member: strips kehadiranDikonfirmasiOleh from every row and keeps pagination", () => {
+    const result = { events: [{ id: 1, kehadiranDikonfirmasiOleh: 1 }, { id: 2 }], pagination: { total: 2, limit: 20, offset: 0 } };
+    const out = eventListForViewer(MEMBER, result);
+    expect(out.events).toEqual([{ id: 1 }, { id: 2 }]);
+    expect(out.pagination).toEqual(result.pagination);
+    expect(eventListForViewer(ADMIN, result)).toBe(result);
+  });
+});
+
+describe("newParticipantForViewer", () => {
+  it("member: no hadir marks and no noHp in the registration response", () => {
+    const out = newParticipantForViewer(MEMBER, peserta({ hadir: null, hadirDitandaiPada: null, hadirDitandaiOleh: null }));
+    expect(out.hadir).toBeNull();
+    expect(out).not.toHaveProperty("hadirDitandaiOleh");
+    expect(out).not.toHaveProperty("hadirDitandaiPada");
+    expect(out.player).not.toHaveProperty("noHp");
+  });
+});

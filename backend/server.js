@@ -7,6 +7,12 @@ const { randomize } = require("./randomizer");
 const { requireAuth, requireRole } = require("./middleware/auth");
 const { ROLES, isAdmin } = require("./services/roles");
 const { forViewer } = require("./services/playerPrivacy");
+const {
+  eventForViewer,
+  participantsForViewer,
+  eventListForViewer,
+  newParticipantForViewer,
+} = require("./services/attendancePrivacy");
 
 // Import services
 const prisma = require("./services/database");
@@ -254,7 +260,7 @@ app.get("/api/players-stats", memberOnly, async (req, res) => {
 app.get("/api/events", memberOnly, async (req, res) => {
   try {
     const result = await eventService.getAllEvents(req.query, req.user);
-    res.json(result);
+    res.json(eventListForViewer(req.user, result));
   } catch (error) {
     sendServiceError(res, error, "Error fetching events:");
   }
@@ -264,7 +270,7 @@ app.get("/api/events", memberOnly, async (req, res) => {
 app.get("/api/events/:id", memberOnly, async (req, res) => {
   try {
     const event = await eventService.getEventById(req.params.id, req.user);
-    res.json({ data: forViewer(req.user, event) });
+    res.json({ data: eventForViewer(req.user, event) });
   } catch (error) {
     sendServiceError(res, error, "Error fetching event:");
   }
@@ -308,7 +314,7 @@ app.delete("/api/events/:id", adminOnly, async (req, res) => {
 app.get("/api/events/:id/participants", memberOnly, async (req, res) => {
   try {
     const event = await eventService.getEventById(req.params.id, req.user);
-    res.json({ data: forViewer(req.user, event.participants) });
+    res.json({ data: participantsForViewer(req.user, event) });
   } catch (error) {
     sendServiceError(res, error, "Error fetching participants:");
   }
@@ -388,7 +394,7 @@ app.post("/api/events/:id/registration", memberOnly, async (req, res) => {
       req.params.id,
       { posisi: (req.body || {}).posisi },
     );
-    res.status(201).json({ data: forViewer(req.user, participant) });
+    res.status(201).json({ data: newParticipantForViewer(req.user, participant) });
   } catch (error) {
     sendServiceError(res, error, "Error registering for event:");
   }

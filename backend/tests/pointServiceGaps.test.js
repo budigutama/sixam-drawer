@@ -1012,14 +1012,48 @@ describe("delete / remove / cancel guards", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 10. Findings to decide (not failures of the current spec)
+// 10. tglEvent is frozen after confirmation (decision: refuse with 409)
 // ---------------------------------------------------------------------------
-describe("findings (todo)", () => {
-  // Observed: after confirmation PUT /api/events/:id accepts a tglEvent in the
-  // future (eventService.updateEvent only guards status and nilaiPoin). The
-  // ledger keeps the points, but every correction then fails with 409
-  // MSG.NOT_STARTED, and the points move to another leaderboard year when the
-  // date crosses a year. Expected (to decide): refuse tglEvent changes after
-  // confirmation, or at least changes that make cekBolehTandaiKehadiran false.
-  it.todo("updateEvent: tglEvent moved to the future after confirmation should be refused (409)");
+// Moving the date after confirmation would make every correction fail with
+// MSG.NOT_STARTED (future date) or move the points to another leaderboard
+// year, so PUT /api/events/:id refuses any tglEvent change once confirmed.
+describe("updateEvent: tglEvent after confirmation", () => {
+  it("tglEvent moved to the future after confirmation -> 409, nothing written", async () => {
+    const db = makeDb({ participants: [peserta(101, 11, { hadir: true })] });
+    eventService.db = db.prisma;
+    await konfirmasiKehadiran(ADMIN, 1, db.deps);
+    await expectError(
+      eventService.updateEvent(1, { tglEvent: "2026-07-05T23:00:00.000Z", nilaiPoin: 50 }, ADMIN),
+      409,
+      MSG.TGL_AFTER_CONFIRM,
+    );
+    expect(new Date(db.state.events.get(1).tglEvent).getTime()).toBe(PAST.getTime());
+    expect(db.state.events.get(1).nilaiPoin).toBe(10);
+    expect(db.saldo(11)).toBe(10);
+  });
+
+  it("tglEvent moved to an earlier date after confirmation -> 409 as well", async () => {
+    const db = makeDb({ participants: [peserta(101, 11, { hadir: true })] });
+    eventService.db = db.prisma;
+    await konfirmasiKehadiran(ADMIN, 1, db.deps);
+    await expectError(eventService.updateEvent(1, { tglEvent: "2025-12-28" }, ADMIN), 409, MSG.TGL_AFTER_CONFIRM);
+    expect(new Date(db.state.events.get(1).tglEvent).getTime()).toBe(PAST.getTime());
+  });
+
+  it("the same tglEvent (as sent back by the edit form) is still allowed", async () => {
+    const db = makeDb({ participants: [peserta(101, 11, { hadir: true })] });
+    eventService.db = db.prisma;
+    await konfirmasiKehadiran(ADMIN, 1, db.deps);
+    await eventService.updateEvent(1, { tglEvent: PAST.toISOString(), judul: "Fun Football Dummy 2" }, ADMIN);
+    expect(db.state.events.get(1).judul).toBe("Fun Football Dummy 2");
+    expect(new Date(db.state.events.get(1).tglEvent).getTime()).toBe(PAST.getTime());
+    expect(db.saldo(11)).toBe(10);
+  });
+
+  it("before confirmation tglEvent can still be changed", async () => {
+    const db = makeDb({ participants: [peserta(101, 11, { hadir: true })] });
+    eventService.db = db.prisma;
+    await eventService.updateEvent(1, { tglEvent: "2026-06-01T23:00:00.000Z" }, ADMIN);
+    expect(new Date(db.state.events.get(1).tglEvent).toISOString()).toBe("2026-06-01T23:00:00.000Z");
+  });
 });

@@ -61,6 +61,7 @@ const MSG = Object.freeze({
   PARTICIPANT_HAS_POINTS:
     "Attendance for this event has been confirmed or the participant has points from it; the participant cannot be removed.",
   STATUS_AFTER_CONFIRM: "Attendance for this event has been confirmed; status can only be closed or completed.",
+  TGL_AFTER_CONFIRM: "Attendance for this event has been confirmed; the event date (tglEvent) cannot be changed.",
 });
 
 // ---------------------------------------------------------------------------

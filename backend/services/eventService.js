@@ -428,8 +428,9 @@ class EventService {
    *   participants (409). Only a lowered capacity is checked (compared with
    *   the stored event), so events already over quota can still be edited.
    * - F4: once attendance is confirmed, status can only be closed/completed
-   *   (409), and a changed nilaiPoin is reconciled into the point ledger in
-   *   the same transaction (difference rows, written by `actor`).
+   *   (409), tglEvent cannot change (409; the same date is allowed), and a
+   *   changed nilaiPoin is reconciled into the point ledger in the same
+   *   transaction (difference rows, written by `actor`).
    * @param {object|null} actor req.user (recorded as dibuatOleh)
    */
   async updateEvent(id, data, actor = null) {
@@ -459,6 +460,16 @@ class EventService {
         !pointService.STATUS_KEHADIRAN.includes(updateData.status)
       ) {
         throw conflictError(pointService.MSG.STATUS_AFTER_CONFIRM);
+      }
+
+      // Points were given for the confirmed date; moving it would rewrite
+      // history (leaderboard periods). Sending the same date is allowed.
+      if (
+        dikonfirmasi &&
+        updateData.tglEvent !== undefined &&
+        timeOf(updateData.tglEvent) !== timeOf(existing.tglEvent)
+      ) {
+        throw conflictError(pointService.MSG.TGL_AFTER_CONFIRM);
       }
 
       const updated = await tx.event.update({
