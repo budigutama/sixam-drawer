@@ -250,7 +250,7 @@ function App() {
       <Route
         path="/results"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute adminOnly>
             <ResultsPage />
           </ProtectedRoute>
         }

@@ -28,6 +28,7 @@ Pilihan 1. Tautan `/results` di sidebar dibungkus `isAdmin &&` di `frontend/src/
 
 1. Menu member: 4 item (Players, Events, Leaderboard, Profil Saya). Menu admin tetap 7 item.
 2. Route `/results` TIDAK diubah: tetap `ProtectedRoute` tanpa `adminOnly`. Member yang membuka URL langsung masih masuk ke halaman kosong. Server tetap menolak `POST /api/randomize` dari member.
+   Update 2026-12-13: digantikan oleh opsi lanjutan no. 1 (diputuskan), route kini `adminOnly`; lihat bagian "Opsi lanjutan".
 3. Hanya frontend; tidak ada perubahan endpoint, akses server, model data, atau migrasi.
 4. Kondisi mati `if (i < 7)` di dalam `for (i < 5)` (`ResultsPage.jsx` baris 61) tidak termasuk keputusan ini; tetap terbuka di rencana penutupan T3.
 
@@ -37,8 +38,27 @@ Pilihan 1. Tautan `/results` di sidebar dibungkus `isAdmin &&` di `frontend/src/
 | --- | --- | --- |
 | 1 | Jadikan route `/results` `adminOnly` (`<ProtectedRoute adminOnly>`) | Member yang membuka URL langsung akan dialihkan seperti route admin lain (`/`, `/users`). Perubahan kecil di `App.jsx`; menunggu keputusan pemilik |
 
+Update 2026-12-13: opsi no. 1 **diputuskan pemilik (diterima)**; tabel di atas dipertahankan sebagai riwayat.
+
+## Keputusan lanjutan (2026-12-13): route `/results` khusus admin
+
+| Atribut | Nilai |
+| --- | --- |
+| Tanggal | 2026-12-13 |
+| Status | diterima |
+| Pengambil keputusan | pemilik |
+
+1. `frontend/src/App.jsx`: route `/results` kini `<ProtectedRoute adminOnly>` (sebelumnya `<ProtectedRoute>`).
+2. Member yang membuka `/results` langsung diarahkan ke `homeFor(member)` = `/events`, sama seperti `/` dan `/users`. Admin tetap di `/results`.
+3. Hanya frontend; akses server tidak berubah (`POST /api/randomize` sudah admin). Tidak ada endpoint, model data, atau migrasi baru.
+4. Build baru: `backend/public/assets/index-D2oSOXRZ.js` menggantikan `index-D1hsqd23.js`; CSS tetap `index-DO1tmKvk.css`.
+5. Verifikasi sesi utama: `npm run lint` lulus, `npm run build` lulus, `npm test` backend 21 file, 1435 tes lulus. Cek Edge headless (sesi palsu, API dimatikan, tanpa DB): member ke `/results` berakhir di `/events`; admin tetap di `/results`. Belum diuji dengan login sungguhan.
+6. Sisa: `ResultsPage.jsx` masih punya cabang tampilan member (`isAdmin ? ... : ...` sekitar baris 85 dan `isAdmin &&` sekitar baris 106) yang kini tidak terjangkau, plus kondisi mati `if (i < 7)` di dalam `for (i < 5)` (baris 61). Belum dibersihkan; tercatat di rencana penutupan T3.
+
 ## Riwayat perubahan
 
 | Tanggal | Perubahan | Oleh |
 | --- | --- | --- |
 | 2026-12-13 | Dibuat dari keputusan pemilik; perubahan dikerjakan sesi utama di branch `feat/sidebar-menu` (belum di-commit) | dokumentator |
+| 2026-12-13 | Koreksi: perubahan menu (pilihan 1) sudah di-commit `29eeaa5` | dokumentator |
+| 2026-12-13 | Opsi lanjutan no. 1 diputuskan pemilik: route `/results` `adminOnly`; konsekuensi no. 2 digantikan; sisa pembersihan `ResultsPage.jsx` dicatat. Perubahan di working copy `feat/sidebar-menu`, belum di-commit | dokumentator |

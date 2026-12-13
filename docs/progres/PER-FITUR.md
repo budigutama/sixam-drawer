@@ -78,7 +78,7 @@ F4 menambah satu route halaman: `/leaderboard` (`ProtectedRoute` tanpa `adminOnl
 | 3.2.2 | Member mendaftar (non-football) | [ada] | 100 | https://sixam-drawer.vercel.app/events **(F3)** | member | `POST`/`DELETE /api/events/:id/registration` **(F3)** |
 | 3.2.3 | Link dokumentasi (non-football) | [rencana] | 0 | - | - | - |
 | 3.3 | Kehadiran + poin otomatis **(F4)** | [ada] | 100 | https://sixam-drawer.vercel.app/events (tombol "Kehadiran" pada event `closed`/`completed`, panel `AttendancePanel`) **(F4)** | admin (tandai + konfirmasi); member (melihat `hadir` dan poin di `/profile` setelah konfirmasi) | `GET`/`PUT /api/events/:id/attendance`; `POST /api/events/:id/attendance/confirm` **(F4)** |
-| 4 | Pengacakan tim generik | [ada] | 80 | https://sixam-drawer.vercel.app/ (Configuration); https://sixam-drawer.vercel.app/results (sejak F5a khusus hasil generik) | admin (`/`, acak, acak ulang); member (`/results` hanya baca; menu tetap tampil walau hasil hanya ada di state navigasi admin) | `GET`/`POST /api/config`; `POST /api/randomize` |
+| 4 | Pengacakan tim generik | [ada] | 80 | https://sixam-drawer.vercel.app/ (Configuration); https://sixam-drawer.vercel.app/results (sejak F5a khusus hasil generik) | admin (`/`, acak, acak ulang); member (`/results` hanya baca; menu tetap tampil walau hasil hanya ada di state navigasi admin). **Update 2026-12-13: `/results` admin saja** (route `adminOnly`, member diarahkan ke `/events`; menu Results disembunyikan untuk member) | `GET`/`POST /api/config`; `POST /api/randomize` |
 | 5 | Pre-order merchandise | [rencana] | 0 | | | |
 | 5.1 | Katalog merchandise | [rencana] | 0 | - | - | - |
 | 5.2 | Member memesan | [rencana] | 0 | - | - | - |
@@ -112,7 +112,7 @@ bertanda F3/F4 hanya berlaku di prod bila prod sudah menjalankan commit tersebut
 
 1. Semua URL halaman di A.2 kecuali `/login` butuh login (`ProtectedRoute` mengarahkan ke `/login` bila belum ada sesi).
 2. Selama user wajib ganti password, semua halaman kecuali `/change-password` diarahkan ke `/change-password`.
-3. Halaman khusus admin: `/` dan `/users`. Member yang membukanya diarahkan ke halaman awal member (`/events`, `homeFor` di
+3. Halaman khusus admin: `/` dan `/users` (update 2026-12-13: juga `/results`, branch `feat/sidebar-menu`). Member yang membukanya diarahkan ke halaman awal member (`/events`, `homeFor` di
    `api.js` baris 14). Halaman awal admin: `/`. `/leaderboard` (F4) terbuka untuk admin dan member.
 4. Menu header (v3): Configuration (admin), Players, Events, Results, Leaderboard (F4), Kelola User (admin), Profil Saya;
    `/change-password` tidak ada di menu (dibuka otomatis saat wajib ganti password); ganti password biasa ada sebagai form di
@@ -483,7 +483,7 @@ perlu `git pull` oleh pemilik (dokumentator tidak mengubah branch).
 | 12 | `backend/config.json` berisi nama pemain | Masih berlaku | Teratasi (file saat ini) | Tidak berubah | Tidak berubah | `72e009c` |
 | 13 | Rate limit percobaan login belum ada (Peta fitur 1.6, FSD R-05) | Masih berlaku | Masih berlaku | **Masih berlaku** | Masih berlaku (tidak ada `rate`/`limit` di `server.js`, `middleware/`) | Tidak ada `rate`/`limit` di `server.js`, `middleware/`, `backend/package.json` |
 | 14 | (baru v3) Poin hanya teruji simulasi/mock; uji browser F4 belum | - | - | **Terbuka** | Terbuka; ditambah uji browser F5a belum | Rencana F4, checklist progres "Uji di browser (belum)" |
-| 15 | (baru v4) Menu "Results" tampil untuk member, padahal hasil generik hanya ada di state navigasi admin; kondisi mati `if (i < 7)` di dalam `for (i < 5)` | - | - | - | **Terbuka** (rencana penutupan T3, opsional). Update 2026-12-13: bagian menu **teratasi** (disembunyikan untuk member, branch `feat/sidebar-menu`, [keputusan](../keputusan/2026-12-13-menu-results-member.md)); `if (i < 7)` masih terbuka | `App.jsx` baris 116; `ResultsPage.jsx` baris 45, 61 |
+| 15 | (baru v4) Menu "Results" tampil untuk member, padahal hasil generik hanya ada di state navigasi admin; kondisi mati `if (i < 7)` di dalam `for (i < 5)` | - | - | - | **Terbuka** (rencana penutupan T3, opsional). Update 2026-12-13: bagian menu **teratasi** (disembunyikan untuk member, branch `feat/sidebar-menu`, [keputusan](../keputusan/2026-12-13-menu-results-member.md)); `if (i < 7)` masih terbuka. Update 2026-12-13: route `/results` juga `adminOnly`; sisa: `if (i < 7)` dan cabang tampilan member yang kini tidak terjangkau di `ResultsPage.jsx` (sekitar baris 85, 106) | `App.jsx` baris 116; `ResultsPage.jsx` baris 45, 61 |
 
 ## 5. Perlu keputusan pemilik (v3; diperbarui v4)
 
@@ -506,7 +506,7 @@ perlu `git pull` oleh pemilik (dokumentator tidak mengubah branch).
 | 15 | (baru v4) Rencana penutupan drawing per event: setuju ditutup sebagai "sudah ditangani F5a" + T1-T6? | Menunggu | [rencana](../rencana/2026-12-13-penutupan-drawing-event.md) |
 | 16 | (baru v4) Kunci acak/simpan tim (409) setelah konfirmasi kehadiran | Belum ada di kode; UI hanya peringatan | Pemilik memutuskan; bila ya, T4 rencana penutupan |
 | 17 | (baru v4) Empat default [aturan simpan tim](../keputusan/2026-12-13-aturan-simpan-tim.md) | Berjalan di kode, status diusulkan | Pemilik mengonfirmasi atau mengoreksi |
-| 18 | (baru v4) Menu "Results" untuk member; riwayat versi drawing (fitur baru + migrasi) | Menu tampil untuk semua user; simpan ulang menimpa hasil lama | Pemilik memutuskan; riwayat versi butuh rencana terpisah. Update 2026-12-13: menu Results **diputuskan** (disembunyikan untuk member, [keputusan](../keputusan/2026-12-13-menu-results-member.md)); lanjutan route `/results` `adminOnly` dan riwayat versi drawing belum diputuskan |
+| 18 | (baru v4) Menu "Results" untuk member; riwayat versi drawing (fitur baru + migrasi) | Menu tampil untuk semua user; simpan ulang menimpa hasil lama | Pemilik memutuskan; riwayat versi butuh rencana terpisah. Update 2026-12-13: menu Results **diputuskan** (disembunyikan untuk member, [keputusan](../keputusan/2026-12-13-menu-results-member.md)); lanjutan route `/results` `adminOnly` dan riwayat versi drawing belum diputuskan. Update 2026-12-13: route `/results` `adminOnly` **diputuskan** (ya); riwayat versi drawing masih belum diputuskan |
 | 19 | (baru v4) Status deploy F5a ke prod + snapshot DB sebelumnya | PR #12 di-merge 2026-12-13 16:16 +0700; build/deploy: belum diketahui | Pemilik mengecek log build Vercel; F5a tanpa migrasi |
 
 ## 6. Riwayat perubahan
@@ -520,3 +520,4 @@ perlu `git pull` oleh pemilik (dokumentator tidak mengubah branch).
 | 2026-12-13 | v4: diperbarui dari `origin/main` = `8eb8ca7` (F5a PR #12 `ce78924`, docs PR #13); `npx vitest run` 21 file, 1435 tes lulus. Hanya sub-fitur yang tersentuh F5a: 3.1.4 80->100 (U, T 0,5->1; status [ada]); 3.1.8 tetap 50 (teks diperbarui); modul 3 61->63, sub-total 3.1 66->69, total tetap 65. Kolom v4 ditambah di 1.1, 1.2, dan bagian 4 (v3/v2/v1 dipertahankan). A.2: URL `/events/:id/tim`. Bagian 3: catatan v4 (F5a dan PR #13 di `main`). Bagian 4: temuan 1, 2, 5, 11 teratasi; temuan 15 baru. Bagian 5: no. 1 dan 2 diberi catatan v4; no. 15-19 baru (rencana penutupan). Status deploy prod: belum diketahui | dokumentator |
 | 2026-12-13 | Catatan UI di A (menu header -> sidebar kiri, branch `feat/sidebar-menu`); angka progres tidak berubah | dokumentator |
 | 2026-12-13 | Menu Results disembunyikan untuk member: catatan di A, temuan 15 (bagian menu teratasi), keputusan no. 18 (bagian menu diputuskan); angka progres tidak berubah | dokumentator |
+| 2026-12-13 | Route `/results` admin saja (keputusan pemilik): A.2 baris 4 kolom peran, A.4 no. 3, temuan 15, keputusan no. 18; angka progres tidak berubah | dokumentator |

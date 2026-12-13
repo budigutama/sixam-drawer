@@ -2,6 +2,19 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-13 — sesi utama + dokumentator — Route `/results` khusus admin
+- Rencana: rencana/2026-12-13-sidebar-menu.md (tugas T6, baru); rencana/2026-12-13-penutupan-drawing-event.md (tugas T3)
+- Yang dikerjakan: keputusan pemilik 2026-12-13 atas opsi lanjutan di `keputusan/2026-12-13-menu-results-member.md`: route `/results` dijadikan `<ProtectedRoute adminOnly>` di `frontend/src/App.jsx`. Member yang membuka `/results` diarahkan ke `homeFor(member)` = `/events`; admin tetap di `/results`. Akses server tidak berubah (`POST /api/randomize` sudah admin). Dokumentator: keputusan (bagian "Keputusan lanjutan", status diterima), indeks keputusan (item ditunda ditandai diputuskan), rencana sidebar T6 [x] + pertanyaan no. 4 terjawab, rencana penutupan T3 (sub-tugas route [x], sub-tugas baru pembersihan [ ]), FSD v0.10.4 (1.2a, 1.5, 6.5: hak akses halaman `/results` = admin), PER-FITUR A.2 baris 4 (peran `/results`: admin saja) + A.4 + temuan 15 + keputusan 18 + riwayat, `docs/README.md`, indeks rencana. Fakta diverifikasi dari `git diff frontend/src/App.jsx` (baris 253), `ProtectedRoute` (`App.jsx` baris 97-98), `ResultsPage.jsx` baris 61, 85, 106, `git show --stat 29eeaa5`, dan isi `backend/public/assets/`.
+- Perbedaan dokumen vs kode (dilaporkan):
+  1. Dokumen menulis perubahan T5 (menu Results disembunyikan) "belum di-commit"; kenyataannya sudah di-commit `29eeaa5`. Dikoreksi lewat catatan update, teks lama tidak dihapus.
+  2. Header FSD menulis Versi 0.10.2 padahal riwayat sudah 0.10.3; kini 0.10.4.
+  3. `CLAUDE.md` "Catatan yang diketahui" tidak menyebut hak akses halaman frontend; tidak perlu diubah. Dokumentator tidak mengubah `CLAUDE.md`.
+- File berubah (kode, oleh sesi utama, belum di-commit): `frontend/src/App.jsx` (route `/results` `adminOnly`), `backend/public/index.html`, `backend/public/assets/index-D2oSOXRZ.js` (baru), `backend/public/assets/index-D1hsqd23.js` (dihapus); CSS tetap `index-DO1tmKvk.css`.
+- File berubah (docs): `docs/keputusan/2026-12-13-menu-results-member.md`, `docs/keputusan/README.md`, `docs/rencana/2026-12-13-sidebar-menu.md`, `docs/rencana/2026-12-13-penutupan-drawing-event.md`, `docs/rencana/README.md`, `docs/FSD.md`, `docs/README.md`, `docs/progres/PER-FITUR.md`, `docs/progres/LOG.md`
+- Tes / lint / build: lulus (sesi utama): `npm run lint` lulus, `npm run build` lulus, `npm test` backend 21 file, 1435 tes lulus. Cek Edge headless (sesi palsu, API dimatikan, tanpa DB): member ke `/results` berakhir di `/events`; admin tetap di `/results`.
+- Status: selesai (route); T3 rencana penutupan tetap sebagian
+- Tindak lanjut: (1) bersihkan cabang tampilan member yang kini tidak terjangkau di `ResultsPage.jsx` (`isAdmin ? ... : ...` sekitar baris 85, `isAdmin &&` sekitar baris 106) bersama kondisi mati `if (i < 7)` (baris 61); (2) commit T6, PR ke `main`, review dan merge oleh manusia; (3) uji login sungguhan ke backend (DB dev).
+
 ### 2026-12-13 — dokumentator — Keputusan menu Results untuk member ditutup
 - Rencana: rencana/2026-12-13-sidebar-menu.md (tugas T5, baru); rencana/2026-12-13-penutupan-drawing-event.md (tugas T3, bagian menu)
 - Yang dikerjakan: keputusan baru `keputusan/2026-12-13-menu-results-member.md` (diterima); indeks keputusan (baris baru, item ditunda ditandai diputuskan, item ditunda baru "route `/results` `adminOnly`?"); rencana sidebar T5 + pertanyaan no. 4 + riwayat; rencana penutupan T3 dipecah (menu [x], `if (i < 7)` [ ]) dan pertanyaan no. 4 terjawab; FSD v0.10.3 (1.5: member 4 item); `docs/README.md`, indeks rencana, PER-FITUR (A, temuan 15, keputusan 18) diberi catatan. Fakta diverifikasi dari `git diff frontend/src/App.jsx`, `App.jsx` baris 251-254 (route `/results` tanpa `adminOnly`), `ResultsPage.jsx` baris 45 dan 61, dan isi `backend/public/assets/`.
