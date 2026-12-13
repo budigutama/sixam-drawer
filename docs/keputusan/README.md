@@ -24,7 +24,7 @@ Satu file per keputusan penting (arsitektur, keamanan, model data, proses).
 | 2026-12-13 | [2026-12-13-peserta-cadangan.md](2026-12-13-peserta-cadangan.md) | F5a: peserta melebihi kapasitas formasi x jumlah tim atau tanpa posisi valid menjadi cadangan; tampil di pratinjau, tidak disimpan ke tim; admin bisa ubah formasi/jumlah tim lalu acak ulang | diterima |
 | 2026-12-13 | [2026-12-13-branch-f5a-stacked.md](2026-12-13-branch-f5a-stacked.md) | F5a: branch `feat/teams-f5a` stacked dari `feat/points-f4`; base PR diganti ke `main` setelah F4 di-merge; update via merge, bukan rebase | diterima |
 | 2026-12-13 | [2026-12-13-aturan-simpan-tim.md](2026-12-13-aturan-simpan-tim.md) | F5a: simpan tim pada `draft` boleh dengan dialog peringatan (draft jadi terlihat member); body tanpa pemain ditolak 400; posisi di body bebas GK/DEF/MID/FW (admin boleh pindah posisi); hapus peserta/batal daftar ikut menghapus penugasan tim | diusulkan (default Claude; menunggu pemilik) |
-| 2026-12-13 | [2026-12-13-menu-results-member.md](2026-12-13-menu-results-member.md) | Menu "Results" disembunyikan untuk member (menu member 4 item); route `/results` tidak diubah. Opsi lanjutan route `/results` `adminOnly` belum diputuskan | diterima |
+| 2026-12-13 | [2026-12-13-menu-results-member.md](2026-12-13-menu-results-member.md) | Menu "Results" disembunyikan untuk member (menu member 4 item); route `/results` tidak diubah. Opsi lanjutan route `/results` `adminOnly` belum diputuskan. **Update 2026-12-13: opsi lanjutan diputuskan, route `/results` `adminOnly` (member diarahkan ke `/events`)** | diterima |
 
 ## Keputusan yang ditunda
 
@@ -32,7 +32,7 @@ Satu file per keputusan penting (arsitektur, keamanan, model data, proses).
 | --- | --- | --- |
 | 2026-12-13 | Apakah statistik pertandingan (gol, assist, MOTM) memberi poin? | Perencanaan F5b ([rencana/2026-12-13-drawing-jadwal-statistik.md](../rencana/2026-12-13-drawing-jadwal-statistik.md)) |
 | 2026-12-13 | Menu "Results" untuk member: sembunyikan, arahkan ke `/events`, atau biarkan? (hasil generik `/results` hanya ada di state navigasi admin). Sementara tetap tampil (default yang disetujui pemilik untuk sidebar, 2026-12-13) | Rencana penutupan drawing T3 ([rencana/2026-12-13-penutupan-drawing-event.md](../rencana/2026-12-13-penutupan-drawing-event.md)); lihat juga [rencana/2026-12-13-sidebar-menu.md](../rencana/2026-12-13-sidebar-menu.md). **Diputuskan 2026-12-13**: disembunyikan untuk member, lihat [2026-12-13-menu-results-member.md](2026-12-13-menu-results-member.md) |
-| 2026-12-13 | Jadikan route `/results` `adminOnly` (member yang membuka URL langsung dialihkan)? | Belum diputuskan; lihat opsi lanjutan di [2026-12-13-menu-results-member.md](2026-12-13-menu-results-member.md) |
+| 2026-12-13 | Jadikan route `/results` `adminOnly` (member yang membuka URL langsung dialihkan)? | Belum diputuskan; lihat opsi lanjutan di [2026-12-13-menu-results-member.md](2026-12-13-menu-results-member.md). **Diputuskan 2026-12-13**: ya, route `/results` `adminOnly`; lihat bagian "Keputusan lanjutan" di file yang sama |
 
 ## Nama file
 

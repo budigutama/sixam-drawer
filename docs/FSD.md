@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.10.2 |
+| Versi | 0.10.4 |
 | Tanggal | 2026-12-13 |
 | Acuan | [BRD.md](BRD.md) |
 | Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`; v0.8: branch `feat/points-f4` s.d. `168668f`, ditambah `services/pointService.js`, `services/attendancePrivacy.js`, migrasi `20261214090000_points_attendance`, `AttendancePanel.jsx`, `LeaderboardPage.jsx`; v0.10: branch `feat/teams-f5a` s.d. `66a34ce` (stacked di atas `feat/points-f4` `a1e99df`), ditambah `EventTeamsPage.jsx`, `tests/saveTeams.test.js`, `tests/teamsF5aGaps.test.js`; tanpa migrasi) |
@@ -108,6 +108,7 @@ Tambahan v0.8 (F4, branch `feat/points-f4`, belum di `main`):
 6. Bila API membalas 401, sesi dihapus, event `auth:logout` dikirim, dan pengguna diarahkan ke `/login`.
    Respons 403 ditampilkan sebagai pesan "Anda tidak punya izin untuk melakukan aksi ini." (bila server tidak memberi pesan).
 7. `ProtectedRoute` mengecek user + token; route `adminOnly` (`/` dan `/users`) mengarahkan member ke `/events`.
+   Update v0.10.4 (2026-12-13): `/results` juga `adminOnly` ([keputusan](keputusan/2026-12-13-menu-results-member.md)); route admin halaman kini `/`, `/users`, `/results`.
 8. Logout: `clearSession()` menghapus `authToken`, `authUser`, dan flag lama `authenticated`.
 
 ### 1.2b Alur kelola user (admin)
@@ -209,6 +210,7 @@ Perubahan v0.10.2 (2026-12-13, branch `feat/sidebar-menu`, di-stage, belum di `m
 
 1. Menu memakai `NavLink` dengan penanda menu aktif. Isi menu per peran tidak berubah: admin 7 item (Configuration, Players, Events, Results, Leaderboard, Kelola User, Profil Saya), member 5 item (tanpa Configuration dan Kelola User). Menu "Results" tetap tampil untuk member (keputusan terbuka).
    Update v0.10.3 (2026-12-13, [keputusan](keputusan/2026-12-13-menu-results-member.md)): menu "Results" disembunyikan untuk member (`isAdmin &&`). Menu member kini **4 item** (Players, Events, Leaderboard, Profil Saya); admin tetap 7. Route `/results` tidak diubah (`ProtectedRoute` tanpa `adminOnly`): member yang membuka URL langsung masih melihat halaman kosong; `POST /api/randomize` tetap admin di server. Menjadikan route `adminOnly`: belum diputuskan.
+   Update v0.10.4 (2026-12-13, keputusan pemilik): route `/results` kini `<ProtectedRoute adminOnly>`; member yang membuka URL langsung diarahkan ke `homeFor(member)` = `/events`. Hak akses halaman `/results`: **admin saja**. Branch `feat/sidebar-menu`, belum di-commit.
 2. Selama `mustChangePassword`, menu tetap disembunyikan (hanya Logout). Halaman `/login` tampil tanpa sidebar.
 3. Kaki sidebar: username, label peran "Admin"/"Member", tombol Logout (menggantikan label "(Admin)"/"(Member)" di header).
 4. Tombol ☰ di topbar (`aria-label` "Buka menu"/"Tutup menu", `aria-expanded`, `aria-controls="app-sidebar"`) menyembunyikan/menampilkan sidebar. Saat disembunyikan, sidebar hilang penuh.
@@ -808,7 +810,7 @@ setelah config disimpan sekali (lihat checklist deploy F1).
 | Halaman | Route | Fungsi |
 | --- | --- | --- |
 | `ConfigPage.jsx` | `/` | Edit jumlah tim, warna, GK, pot pemain; simpan config; acak (route admin-only sejak v0.2) |
-| `ResultsPage.jsx` | `/results` | Tampilkan hasil; acak ulang dengan animasi (5 kali panggilan `/api/randomize`; admin saja sejak v0.2). v0.10: hanya hasil generik; hasil per event di `/events/:id/tim` |
+| `ResultsPage.jsx` | `/results` | Tampilkan hasil; acak ulang dengan animasi (5 kali panggilan `/api/randomize`; admin saja sejak v0.2). v0.10: hanya hasil generik; hasil per event di `/events/:id/tim`. v0.10.4: halaman khusus admin (`ProtectedRoute adminOnly`; member diarahkan ke `/events`); cabang tampilan member di `ResultsPage.jsx` kini tidak terjangkau (belum dibersihkan) |
 
 ## 7. Modul Merchandise
 
@@ -865,3 +867,4 @@ Endpoint, model data, dan halaman: belum ada.
 | 2026-12-13 | 0.10.1 | F5a di `main` (PR #12, `ce78924`): catatan di 3.10; rencana penutupan drawing per event (`rencana/2026-12-13-penutupan-drawing-event.md`, menunggu) dirujuk. Tidak ada FR baru, status FR tidak berubah | dokumentator |
 | 2026-12-13 | 0.10.2 | Navigasi sidebar (branch `feat/sidebar-menu`, belum di `main`): catatan di 1.5 (sidebar kiri, `NavLink` aktif, ☰ + `localStorage` `sidebarHidden`, overlay HP ≤ 768px). Tidak ada FR, endpoint, atau model data baru; status FR tidak berubah | dokumentator |
 | 2026-12-13 | 0.10.3 | Menu "Results" disembunyikan untuk member (catatan di 1.5; menu member 4 item); route `/results` tidak berubah. Tidak ada FR, endpoint, atau model data baru | dokumentator |
+| 2026-12-13 | 0.10.4 | Route `/results` `adminOnly` (keputusan pemilik): catatan di 1.2a no. 7, 1.5, dan 6.5; hak akses halaman `/results` = admin. Tidak ada FR, endpoint, atau model data baru. Koreksi: kolom Versi di header tertulis 0.10.2 padahal riwayat sudah 0.10.3; kini 0.10.4 | dokumentator |

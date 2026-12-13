@@ -64,7 +64,7 @@ Pendukung lain:
 1. Setuju permintaan ini ditutup sebagai "sudah ditangani F5a" + tugas T1-T6 di atas (tanpa fitur baru)?
 2. Kunci acak/simpan setelah konfirmasi kehadiran (T4): ya atau tidak? (Default sekarang: dibiarkan, lihat [keputusan kunci setelah konfirmasi](../keputusan/2026-12-13-kunci-setelah-konfirmasi.md).)
 3. Empat default di [keputusan aturan simpan tim](../keputusan/2026-12-13-aturan-simpan-tim.md) (simpan pada draft, body tanpa pemain, posisi bebas, hapus peserta menghapus penugasan): disetujui?
-4. Menu "Results" untuk member: sembunyikan, arahkan ke `/events`, atau biarkan? **Terjawab 2026-12-13: disembunyikan** ([keputusan](../keputusan/2026-12-13-menu-results-member.md)). Lanjutan belum diputuskan: route `/results` dijadikan `adminOnly`?
+4. Menu "Results" untuk member: sembunyikan, arahkan ke `/events`, atau biarkan? **Terjawab 2026-12-13: disembunyikan** ([keputusan](../keputusan/2026-12-13-menu-results-member.md)). Lanjutan belum diputuskan: route `/results` dijadikan `adminOnly`? **Terjawab 2026-12-13: ya, `adminOnly`** (dikerjakan di `feat/sidebar-menu`, rencana sidebar T6).
 5. Perlu riwayat versi drawing (menyimpan hasil lama saat simpan ulang)? Bila ya, ini fitur baru dengan migrasi dan rencana terpisah.
 6. Selaraskan Peta fitur `CLAUDE.md` (mis. modul 2 masih [sebagian] padahal 2.1-2.5 [ada]; 3.1.4 sudah [ada] dengan rincian F5a). Dokumentator tidak mengubah `CLAUDE.md`.
 7. Status deploy F5a ke produksi dan snapshot DB sebelum deploy: belum diketahui; mohon konfirmasi pemilik.
@@ -77,6 +77,8 @@ Pendukung lain:
 - [ ] T3 (opsional) menu Results untuk member + hapus `if (i < 7)`
   - [x] Bagian menu: `NavLink` `/results` disembunyikan untuk member (`isAdmin &&` di `App.jsx`), dikerjakan sesi utama 2026-12-13 di branch `feat/sidebar-menu` (belum di-commit); lint, build, 1435 tes lulus
   - [ ] Bagian hapus kondisi mati `if (i < 7)` di `ResultsPage.jsx` (baris 61): masih terbuka
+  - [x] (tambahan 2026-12-13) Route `/results` `adminOnly`: member diarahkan ke `/events`; dikerjakan sesi utama di `feat/sidebar-menu` (belum di-commit); lint, build, 1435 tes lulus
+  - [ ] (tambahan 2026-12-13) Bersihkan cabang tampilan member yang kini tidak terjangkau di `ResultsPage.jsx` (`isAdmin ? ... : ...` sekitar baris 85, `isAdmin &&` sekitar baris 106); dapat digabung dengan penghapusan `if (i < 7)`
 - [ ] T4 (bersyarat) kunci acak/simpan 409 setelah konfirmasi kehadiran
 - [ ] T5 review
 - [ ] T6 dokumentasi (PER-FITUR v4 sudah disusun 2026-12-13; sisa: LOG per tugas dan centang)
@@ -87,3 +89,4 @@ Pendukung lain:
 | --- | --- | --- |
 | 2026-12-13 | Rencana dicatat dari hasil perencana; status menunggu persetujuan | dokumentator |
 | 2026-12-13 | T3 bagian menu selesai (keputusan pemilik: menu Results disembunyikan untuk member, dikerjakan di `feat/sidebar-menu`); pertanyaan no. 4 terjawab; bagian `if (i < 7)` tetap terbuka. Rujukan "menu baris 116" di T3 usang (kini blok `NavLink` sidebar) | dokumentator |
+| 2026-12-13 | T3: route `/results` `adminOnly` selesai (keputusan pemilik, `feat/sidebar-menu`); sub-tugas baru bersihkan cabang member mati di `ResultsPage.jsx`; `if (i < 7)` tetap terbuka | dokumentator |
