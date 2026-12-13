@@ -15,10 +15,12 @@
 | Fase | Isi | Skema | Status |
 | --- | --- | --- | --- |
 | F5a | Drawing dan hasil tim per event: acak dari peserta, pratinjau, simpan, tampil hasil | Tanpa migrasi | **disetujui (2026-12-13), dikerjakan**. Update 2026-12-13: selesai di branch `feat/teams-f5a` (`66a34ce`), PR belum |
-| F5b | Jadwal pertandingan + skor + statistik (gol, assist, kartu kuning, kartu merah) + MOTM | Tabel aditif `pertandingan`, `statistik_pertandingan`; kolom `events.motm_player_id`. `save-teams` membalas 409 bila event sudah punya pertandingan | usulan, belum disetujui |
+| F5b | Jadwal pertandingan + skor + statistik (gol, assist, kartu kuning, kartu merah) + MOTM | Tabel aditif `pertandingan`, `statistik_pertandingan`; kolom `events.motm_player_id`. `save-teams` membalas 409 bila event sudah punya pertandingan | usulan, belum disetujui. Update 2026-12-13: rincian di file baru [2026-12-13-pertandingan-f5b.md](2026-12-13-pertandingan-f5b.md) (menunggu); tabel diganti `pertandingan`, `kejadian_pertandingan`, `motm_event` (tanpa kolom baru di `events`) |
 | F5c | Link dokumentasi event + pencarian riwayat event + halaman detail event | Tabel aditif `dokumentasi_event`; hanya URL `https`, panjang maks. 2048, tanpa upload file | usulan, belum disetujui |
 
 Rincian F5b dan F5c (kolom, endpoint, tugas) ditulis saat rencananya disetujui. Nama tabel/kolom di atas masih usulan.
+
+Update 2026-12-13: rincian F5b ditulis lebih dulu (sebelum disetujui) di [2026-12-13-pertandingan-f5b.md](2026-12-13-pertandingan-f5b.md), status menunggu. Usulan `statistik_pertandingan` dan `events.motm_player_id` di atas digantikan oleh `kejadian_pertandingan` dan `motm_event`.
 
 ## Temuan kode yang mendasari F5a
 
@@ -76,7 +78,7 @@ Update 2026-12-13 (hasil T1/T2, `aa64523`, `66a34ce`): kontrak akhir ada di FSD 
 
 ## Pertanyaan terbuka
 
-1. Apakah statistik (gol, assist, MOTM) memberi poin? Ditunda ke perencanaan F5b.
+1. Apakah statistik (gol, assist, MOTM) memberi poin? Ditunda ke perencanaan F5b. Update 2026-12-13: menjadi Q1 di [rencana F5b](2026-12-13-pertandingan-f5b.md), default tidak memberi poin.
 2. Persetujuan F5b dan F5c: menunggu pemilik.
 
 ## Strategi branch

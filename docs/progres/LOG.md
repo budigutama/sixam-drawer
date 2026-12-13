@@ -2,6 +2,17 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-13 — perencana + dokumentator — Rencana rinci F5b: jadwal pertandingan, skor, statistik, MOTM (menunggu)
+- Rencana: rencana/2026-12-13-pertandingan-f5b.md (baru, status **menunggu** persetujuan pemilik; induk: rencana/2026-12-13-drawing-jadwal-statistik.md baris F5b)
+- Yang dikerjakan:
+  1. Perencana menyusun rencana F5b (Peta fitur 3.1.5, 3.1.6, dampak 3.1.8; BR-13, BR-14, BR-16; FR-27, FR-28, FR-29): migrasi aditif `pertandingan_statistik` (tabel `pertandingan`, `kejadian_pertandingan`, `motm_event`; CHECK manual lewat `migrate dev --create-only` di DB dev; tanpa kolom baru di tabel lama), aturan A1-A16, 9 endpoint (termasuk round robin dan statistik di `GET /api/me/profile`), halaman `EventMatchesPage.jsx` di `/events/:id/pertandingan`, tugas T1-T7, risiko, syarat merge deploy, pertanyaan Q1-Q13 dengan default, dan konfirmasi K1-K2 (keputusan aturan simpan tim; kunci setelah konfirmasi no. 7 dibatasi A15).
+  2. Usulan awal di rencana induk (`statistik_pertandingan`, kolom `events.motm_player_id`) digantikan; alasan: kolom baru di `events` membuat semua query `prisma.event` gagal bila migrasi belum jalan.
+  3. Dokumentator mengecek ulang temuan kode no. 1-6 dan 8 di branch `docs/rencana-f5b`: tidak ada model tim di `schema.prisma`; `deleteMany` + `createMany` di `randomizerService.js` ~235; `lockEvent` (`registrationService.js` ~273) dan `TX_OPTIONS` (`errors.js` ~33); `updateEvent` (`eventService.js`) masih menerima `jumlahTim`; `adminRemoveParticipant` (`registrationService.js` ~502) menghapus penugasan tim (~307); `translateError` di `frontend/src/api.js`; `render.yaml` `buildCommand: npm install && npm run build`. No. 7 dan 9 (dampak kolom baru, bukti `vercel-build`) dari analisis perencana.
+- File berubah (docs): `docs/rencana/2026-12-13-pertandingan-f5b.md` (baru), `docs/rencana/2026-12-13-drawing-jadwal-statistik.md`, `docs/rencana/README.md`, `docs/README.md`, `docs/FSD.md` (v0.10.5), `docs/progres/LOG.md`
+- Tes / lint / build: tidak relevan (belum ada kode)
+- Status: menunggu persetujuan
+- Tindak lanjut: (1) pemilik menyetujui/menolak F5b dan menjawab Q1-Q13, K1-K2; (2) syarat merge: snapshot Neon prod, migrasi diuji di DB dev dan branch Neon dari snapshot prod, bukti log Production `vercel-build: migrate deploy (sumber: ..., pooler: ...)` (dari LOG sebelumnya masih terbuka), status Render; (3) setelah disetujui: branch `feat/pertandingan-f5b`, mulai T1; BRD tidak diubah karena tidak ada kebutuhan bisnis baru (BR-13/14/16 tetap [rencana]/[sebagian]).
+
 ### 2026-12-13 — sesi utama + dokumentator — `CLAUDE.md` dan `.env.example` diselaraskan dengan migrasi deploy; PR #18 dan #19 di-merge
 - Rencana: rencana/2026-12-13-migrasi-deploy-aman.md (tugas T6; status setelah merge)
 - Yang dikerjakan:
