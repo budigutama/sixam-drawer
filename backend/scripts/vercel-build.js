@@ -4,11 +4,12 @@
  * `prisma migrate deploy` HANYA untuk build Production (VERCEL_ENV=production),
  * memakai DIRECT_URL (koneksi direct Neon) bila ada, fallback DATABASE_URL.
  *
+ * Di production, `prisma generate` dijalankan lagi sebelum `migrate deploy`
+ * (defensif bila postinstall tidak berjalan).
+ *
  * Aturan keamanan: URL/credential database tidak pernah dicetak ke log.
- * `prisma generate` sudah dijalankan oleh `postinstall`.
  */
 
-const path = require("path");
 const { spawnSync } = require("child_process");
 
 function isFilled(value) {
@@ -38,6 +39,19 @@ function detectPooler(url) {
 function planMigration(env = {}) {
   const vercelEnv = isFilled(env.VERCEL_ENV) ? env.VERCEL_ENV : null;
   const warnings = [];
+
+  // Di Vercel (VERCEL=1) VERCEL_ENV wajib ada; jangan diam-diam skip migrasi.
+  if (vercelEnv === null && env.VERCEL === "1") {
+    return {
+      run: false,
+      reason: "VERCEL=1, VERCEL_ENV=tidak ada",
+      urlSource: null,
+      isPooler: null,
+      warnings,
+      error:
+        "VERCEL_ENV tidak tersedia saat build; aktifkan 'Automatically expose System Environment Variables' di pengaturan proyek Vercel.",
+    };
+  }
 
   if (vercelEnv !== "production") {
     return {
@@ -84,22 +98,42 @@ function poolerLabel(isPooler) {
   return "tidak diketahui";
 }
 
-/** Default: jalankan `prisma migrate deploy` dari node_modules/.bin. */
-function defaultRunPrisma({ args, env }) {
-  const isWindows = process.platform === "win32";
-  const bin = path.join(__dirname, "..", "node_modules", ".bin", isWindows ? "prisma.cmd" : "prisma");
-  // Di Windows .cmd butuh shell; path dikutip karena bisa berisi spasi.
-  const command = isWindows ? `"${bin}"` : bin;
-  const result = spawnSync(command, args, { stdio: "inherit", env, shell: isWindows });
-  if (result.error) return 1;
-  return typeof result.status === "number" ? result.status : 1;
+/**
+ * Membuat runner prisma. `spawn` bisa diinjeksi untuk tes.
+ * Menjalankan CLI prisma lewat node langsung (tanpa shell, tanpa .cmd).
+ * Hanya error.code / signal yang dicatat, tidak pernah objek error utuh.
+ */
+function createRunPrisma({ spawn = spawnSync, log = console.log, prismaCli } = {}) {
+  return function runPrisma({ args, env }) {
+    let cli = prismaCli;
+    if (!cli) {
+      try {
+        cli = require.resolve("prisma/build/index.js");
+      } catch (err) {
+        log(`vercel-build: CLI prisma tidak ditemukan (${err.code || "UNKNOWN"})`);
+        return 1;
+      }
+    }
+    const result = spawn(process.execPath, [cli, ...args], { stdio: "inherit", env });
+    if (result.error) {
+      log(`vercel-build: gagal menjalankan prisma (${result.error.code || "UNKNOWN"})`);
+      return 1;
+    }
+    if (typeof result.status !== "number") {
+      log(`vercel-build: prisma dihentikan oleh signal ${result.signal || "tidak diketahui"}`);
+      return 1;
+    }
+    return result.status;
+  };
 }
+
+const defaultRunPrisma = createRunPrisma();
 
 /**
  * @param {{ env?: object, runPrisma?: Function, log?: Function }} opts
  * @returns {number} exit code
  */
-function main({ env = process.env, runPrisma = defaultRunPrisma, log = console.log } = {}) {
+function main({ env = process.env, log = console.log, runPrisma = createRunPrisma({ log }) } = {}) {
   const plan = planMigration(env);
 
   if (plan.error) {
@@ -118,15 +152,22 @@ function main({ env = process.env, runPrisma = defaultRunPrisma, log = console.l
   }
 
   const childEnv = { ...env, DATABASE_URL: env[plan.urlSource] };
-  const code = runPrisma({ args: ["migrate", "deploy"], env: childEnv });
-  const exitCode = typeof code === "number" ? code : 1;
-  if (exitCode !== 0) {
-    log(`vercel-build: migrate deploy gagal (exit ${exitCode})`);
+  const steps = [
+    { label: "prisma generate", args: ["generate"] },
+    { label: "migrate deploy", args: ["migrate", "deploy"] },
+  ];
+  for (const step of steps) {
+    const code = runPrisma({ args: step.args, env: childEnv });
+    const exitCode = typeof code === "number" ? code : 1;
+    if (exitCode !== 0) {
+      log(`vercel-build: ${step.label} gagal (exit ${exitCode})`);
+      return exitCode;
+    }
   }
-  return exitCode;
+  return 0;
 }
 
-module.exports = { planMigration, main, detectPooler };
+module.exports = { planMigration, main, detectPooler, createRunPrisma, defaultRunPrisma };
 
 if (require.main === module) {
   process.exit(main());
