@@ -2,6 +2,82 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-13 — dokumentator — Dokumentasi hasil F5a (drawing dan hasil tim per event)
+- Rencana: rencana/2026-12-13-drawing-jadwal-statistik.md (tugas T7)
+- Yang dikerjakan:
+  1. Rencana F5: T1-T7 dicentang dengan commit; ringkasan kontrak akhir; checklist deploy F5a no. 1-7 (merge F4 dulu, env Preview Vercel, query read-only DB dev untuk formasi null/rusak, posisi non-standar di `team_assignments`, warna aktif vs `jumlahTim` maksimum, uji manual admin/member dummy).
+  2. Keputusan baru `keputusan/2026-12-13-aturan-simpan-tim.md` (diusulkan, empat default Claude); keputusan status setelah simpan tim diberi konsekuensi no. 4-6 (draft jadi terlihat member); indeks keputusan dan rencana diperbarui.
+  3. FSD v0.10: FR-25, FR-26, FR-61 [ada] di branch `feat/teams-f5a`; bagian 3.10 baru (kontrak randomize/save-teams, 14 pesan galat, cadangan, hapus peserta menghapus penugasan tim, halaman); 6.2 per event no. 5-8; catatan 3.7 teratasi; koreksi 5.1. README: status, rencana aktif, risiko no. 17-18, keputusan no. 16.
+  4. CLAUDE.md (atas permintaan agen utama): Peta fitur 3.1.4 diberi rincian F5a; Catatan yang diketahui: butir baru "Drawing tim (F5a)".
+- Perbedaan dokumen vs kode (dilaporkan):
+  1. Rencana F5a menulis respons `save-teams` `{ data: assignments[] }` dan galat "400/409"; di kode `data` = format `GET /teams` dan semua galat validasi 400.
+  2. Rencana menulis kapasitas "formasi x jumlah tim"; implementasi awal (`aa64523`) masih memakai kolom `jumlah*`, baru disamakan dengan formasi di `66a34ce`.
+  3. Cadangan di respons API tidak membawa field alasan; alasan disusun di frontend dari `posisiUntukEvent`.
+  4. Dokumen rencana dan keputusan F5a awal ikut ter-commit di `aa64523` (commit api-dev), bukan commit dokumentasi terpisah.
+  5. BRD tidak diubah: BR-12 sudah [ada] sejak v0.1, tidak ada kebutuhan bisnis baru.
+- File berubah: `docs/rencana/2026-12-13-drawing-jadwal-statistik.md`, `docs/rencana/README.md`, `docs/keputusan/2026-12-13-aturan-simpan-tim.md` (baru), `docs/keputusan/2026-12-13-status-setelah-simpan-tim.md`, `docs/keputusan/README.md`, `docs/FSD.md`, `docs/README.md`, `docs/progres/LOG.md`, `CLAUDE.md`
+- Tes / lint / build: tidak dijalankan dokumentator; hasil agen: 1435 tes lulus (21 file, 0 skip), lint 0/0, build sukses
+- Status: selesai
+- Tindak lanjut: pemilik menjawab keputusan aturan simpan tim, merge F4, cek env Preview Vercel, jalankan checklist deploy F5a, uji browser, lalu PR F5a.
+
+### 2026-12-13 — api-dev — Perbaikan review F5a backend (`66a34ce`)
+- Rencana: rencana/2026-12-13-drawing-jadwal-statistik.md (tugas T1, T2, perbaikan pasca-review T6 dan temuan T3)
+- Yang dikerjakan:
+  1. `req.body || {}` di `save-teams` dan route tulis lain; tanpa body -> 400, bukan 500 (bug penguji).
+  2. Hapus peserta oleh admin dan `cancelSelf` menghapus penugasan tim pemain itu di transaksi yang sama; `adminRemoveParticipant` membaca peserta setelah `lockEvent` (bug penguji; keputusan default Claude, dicatat di `keputusan/2026-12-13-aturan-simpan-tim.md` no. 4).
+  3. `assertDrawable` dan kapasitas randomize memakai formasi lewat `footballLayout` (sumber sama dengan kuota; reviewer S2). Akibat: event football lama dengan formasi null/rusak ditolak 400.
+  4. `formatTeams` tahan posisi tak dikenal (reviewer R3).
+- File berubah: `backend/server.js`, `backend/services/randomizerService.js`, `backend/services/registrationService.js`, `backend/tests/accessControl.test.js`, `backend/tests/pointService.test.js`, `backend/tests/pointServiceGaps.test.js`, `backend/tests/randomizerService.test.js`, `backend/tests/registrationService.test.js`, `backend/tests/saveTeams.test.js`, `backend/tests/teamsF5aGaps.test.js`
+- Tes / lint / build: lulus (1435 tes / 21 file, 0 skip; lint 0/0; build sukses)
+- Status: selesai
+- Tindak lanjut: query read-only di DB dev untuk event dengan formasi null/rusak (checklist deploy F5a no. 3).
+
+### 2026-12-13 — web-dev — Perbaikan review F5a frontend (`1eb8ee5`)
+- Rencana: rencana/2026-12-13-drawing-jadwal-statistik.md (tugas T4, T5, perbaikan pasca-review T6)
+- Yang dikerjakan: dialog konfirmasi simpan juga untuk `draft`/`open` (pendaftaran ditutup; draft jadi terlihat member; S1); daftar "Peserta tanpa tim" untuk admin (S3); "Buka Pendaftaran" disembunyikan bila sudah ada tim (R2); peringatan bila warna aktif kurang dari `jumlahTim` (R1); posisi non-standar tetap dirender (R3).
+- File berubah: `frontend/src/EventTeamsPage.jsx`, `frontend/src/EventManagementPage.jsx`, bundel `backend/public/`
+- Tes / lint / build: lint 0/0, build sukses
+- Status: selesai
+- Tindak lanjut: uji browser.
+
+### 2026-12-13 — reviewer — Review F5a
+- Rencana: rencana/2026-12-13-drawing-jadwal-statistik.md (tugas T6)
+- Yang dikerjakan: review keamanan, validasi, privasi, lock. Tidak ada temuan kritis/tinggi.
+  1. Sedang: S1 simpan pada `draft` membuat event terlihat member tanpa konfirmasi (`1eb8ee5`); S2 kapasitas randomize dari kolom `jumlah*` berbeda dengan kuota (formasi) (`66a34ce`); S3 peserta tanpa tim tidak terlihat (`1eb8ee5`).
+  2. Rendah: R1 warna aktif < `jumlahTim` (`1eb8ee5`); R2 tombol Buka Pendaftaran menyesatkan setelah tim disimpan (`1eb8ee5`); R3 posisi lama non-standar (`1eb8ee5`, `66a34ce`); R4 pemain nonaktif ikut diacak (dibiarkan); R6 performa `GET /teams` (dibiarkan).
+- File berubah: tidak ada (review)
+- Tes / lint / build: tidak tercatat terpisah
+- Status: selesai
+- Tindak lanjut: R4, R6 dibiarkan; simpan pada draft masuk keputusan diusulkan.
+
+### 2026-12-13 — penguji — Tes F5a (`fb19223`)
+- Rencana: rencana/2026-12-13-drawing-jadwal-statistik.md (tugas T3)
+- Yang dikerjakan: 90 tes baru: matriks akses route drawing (`noHp` tidak bocor), race simpan tim vs pendaftaran, body jahat (termasuk `__proto__`), properti 500 kasus `distributeByPot` dan 200 event acak, interaksi dengan F4.
+- Bug ditemukan: (1) `save-teams` tanpa body -> 500; (2) peserta yang dihapus setelah simpan tetap ada di tim, dan peserta dibaca sebelum lock. Keduanya diperbaiki `66a34ce`.
+- File berubah: `backend/tests/accessControl.test.js`, `backend/tests/teamsF5aGaps.test.js` (baru)
+- Tes / lint / build: tes baru menangkap 2 bug di atas (lulus setelah `66a34ce`)
+- Status: selesai
+- Tindak lanjut: -
+
+### 2026-12-13 — web-dev — Halaman tim per event (`4ed9c76`)
+- Rencana: rencana/2026-12-13-drawing-jadwal-statistik.md (tugas T4, T5)
+- Yang dikerjakan: `EventTeamsPage` di `/events/:id/tim`: admin Acak / Acak ulang -> pratinjau "Belum disimpan", cadangan dengan alasan, "Simpan hasil" dengan dialog; member melihat hasil tersimpan hanya-baca atau "Tim belum diumumkan". Tombol "Drawing tim" dan "Lihat tim" di `EventManagementPage`; "Simpan & Randomize" menjadi "Simpan & Drawing tim" -> `/events/:id/tim`; `ResultsPage` hanya generik; tautan "Lihat tim" di Profil Saya; fungsi API di `api.js`.
+- File berubah: `frontend/src/EventTeamsPage.jsx` (baru), `frontend/src/App.jsx`, `frontend/src/EventManagementPage.jsx`, `frontend/src/ProfilePage.jsx`, `frontend/src/ResultsPage.jsx`, `frontend/src/api.js`, bundel `backend/public/`
+- Tes / lint / build: lint dan build lulus (rincian angka: belum diketahui)
+- Status: selesai
+- Tindak lanjut: perbaikan review di `1eb8ee5`; uji browser.
+
+### 2026-12-13 — api-dev — Backend F5a (`aa64523`)
+- Rencana: rencana/2026-12-13-drawing-jadwal-statistik.md (tugas T1, T2)
+- Yang dikerjakan:
+  1. `distributeByPot` menaruh pemain ke tim yang masih ada tempat dengan isi paling sedikit; sisa + peserta tanpa posisi valid = `cadangan`.
+  2. `POST /api/events/:id/randomize` -> `{ teams, cadangan }` tanpa `noHp` (pemain `{ id, nama, skillPot, posisiDefault }`; cadangan + `posisiUntukEvent`).
+  3. `save-teams` divalidasi ketat setelah `lockEvent` (jumlah tim = `jumlahTim`, `teamId` 1..n unik, warna 1-30 unik, posisi GK/DEF/MID/FW, pemain harus peserta dan unik, minimal satu pemain, `P2003` -> 400); status `draft`/`open` -> `closed`, `closed`/`completed` tetap; respons = format `GET /teams`. Komentar `pointService.js` diperbarui.
+- File berubah: `backend/server.js`, `backend/services/randomizerService.js`, `backend/services/pointService.js`, `backend/tests/accessControl.test.js`, `backend/tests/eventServiceF3.test.js`, `backend/tests/randomizerService.test.js`, `backend/tests/saveTeams.test.js` (baru); commit ini juga memuat dokumen rencana/keputusan F5a awal di `docs/`
+- Tes / lint / build: lulus (angka per commit: belum diketahui)
+- Status: selesai
+- Tindak lanjut: perbaikan review di `66a34ce`.
+
 ### 2026-12-13 — perencana + pemilik — Rencana F5 (drawing, jadwal, statistik) dan keputusan F5a
 - Rencana: rencana/2026-12-13-drawing-jadwal-statistik.md (F5a T1-T7)
 - Yang dikerjakan:

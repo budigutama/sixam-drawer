@@ -35,7 +35,7 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
       1. Data event: tanggal, nama event, jumlah tim, formasi tim, nilai poin, status, batas daftar. [ada; poin diberikan setelah kehadiran dikonfirmasi, lihat 3.3]
       2. Kuota peserta per posisi dihitung dari formasi x jumlah tim. [ada: `services/registrationService.js`]
       3. Member mendaftar dengan memilih posisi yang diinginkan; pendaftaran posisi yang sudah penuh ditolak. [ada]
-      4. Setelah kuota terpenuhi, admin melakukan drawing tim: menentukan pot pemain dan warna jersey. [ada]
+      4. Setelah kuota terpenuhi, admin melakukan drawing tim: menentukan pot pemain dan warna jersey. [ada: halaman `/events/:id/tim` (pratinjau, acak ulang, simpan), `save-teams` tervalidasi]
       5. Menentukan jumlah pertandingan dan jadwalnya (misalnya Tim Merah vs Tim Hitam). [rencana]
       6. Input statistik saat event berlangsung: skor, pencetak gol, assist, kartu kuning, kartu merah, dan MOTM. [rencana]
       7. Menyimpan link dokumentasi event (foto/video). [rencana]
@@ -113,6 +113,11 @@ Install dependency backend dengan `npm install --ignore-scripts` lalu `npx prism
 - Pendaftaran event: hanya bila status `open`, sebelum `batasDaftar ?? tglEvent`, dan sebelum tim diacak/disimpan.
   Kuota dicek di dalam transaksi dengan `SELECT ... FOR UPDATE` pada baris event; admin juga tidak boleh melebihi kuota.
   Status event: `draft` -> `open` -> `closed` -> `completed`. Event `non_football` tidak bisa diacak.
+- Drawing tim (F5a, `services/randomizerService.js`): kapasitas dari `formasi` x `jumlahTim` (sumber sama dengan kuota;
+  formasi null/rusak -> 400). Peserta yang tidak muat atau tanpa posisi valid menjadi `cadangan` (tidak disimpan).
+  `save-teams` divalidasi setelah `lockEvent` (jumlah tim, `teamId`, warna unik, posisi, pemain = peserta, tanpa duplikat);
+  simpan mengubah `draft`/`open` -> `closed` (draft jadi terlihat member), `closed`/`completed` tetap.
+  Hapus peserta (admin) dan batal daftar ikut menghapus penugasan tim pemain itu di transaksi yang sama.
 - Poin (F4, `services/pointService.js`): total = `SUM(poin)` ledger `point_transactions`; ditulis lewat rekonsiliasi delta
   dalam transaksi + `lockEvent`. Kehadiran hanya untuk event `closed`/`completed` yang `tglEvent`-nya sudah lewat.
   Setelah konfirmasi (`kehadiranDikonfirmasiPada`, tidak bisa dibatalkan): `tglEvent` dan status kembali ke `draft`/`open`
