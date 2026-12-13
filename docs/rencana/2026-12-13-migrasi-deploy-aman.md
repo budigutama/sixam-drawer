@@ -8,7 +8,9 @@
 | Pemicu | Insiden deploy Vercel PR #16 gagal (2026-12-13), lihat bagian Insiden |
 | Branch dokumen | `docs/rencana-migrasi-deploy` (= `origin/main` `7a8a6d9`); branch kerja kode: belum ditentukan |
 | Status persetujuan | **menunggu** persetujuan pemilik. Rencana mengubah `vercel.json` dan script `backend/package.json`; `CLAUDE.md` melarang mengubah konfigurasi deploy tanpa izin |
+| Update status (2026-12-13) | **disetujui sebagian** oleh pemilik 2026-12-13: boleh ubah `vercel.json` (hapus `buildCommand`), `postinstall`, dan menambah script `vercel-build` (wajib agar migrasi prod tetap jalan). `CLAUDE.md` **belum diizinkan**. Branch kerja kode: `feat/migrasi-deploy-aman` (dari `origin/main` `7a8a6d9`) |
 | Migrasi Prisma | tidak ada migrasi baru |
+| Catatan salinan | File ini disalin dari `origin/docs/rencana-migrasi-deploy` ke branch `feat/migrasi-deploy-aman` lalu diperbarui (2026-12-13). File yang sama ada di kedua branch: saat merge, simpan versi ini (lebih baru) |
 
 ## Insiden pemicu (2026-12-13)
 
@@ -36,6 +38,27 @@ Dampak: PR #15 dan #16 (sidebar, menu Results disembunyikan untuk member, route 
 | 7 | Migrasi terakhir di repo | `20261214090000_points_attendance` (F4) |
 
 Akibat no. 1 + 4: satu build Vercel bisa menjalankan `prisma migrate deploy` lebih dari sekali (lewat `postinstall` saat `npm install`, lalu lagi di `buildCommand`), dan setiap build Preview ikut migrasi ke DB di env Preview (README Risiko no. 14). Berapa kali migrate jalan per build: belum diketahui (T0).
+
+### Konfigurasi setelah perubahan (branch `feat/migrasi-deploy-aman`, 2026-12-13)
+
+| No | File | Isi sekarang |
+| --- | --- | --- |
+| 1 | `vercel.json` (root) | `buildCommand` dihapus; `builds` `@vercel/node` dan `routes` tetap (`cdc7022`) |
+| 2 | `backend/vercel.json` | tidak berubah (tanpa `buildCommand`) |
+| 3 | `backend/package.json` | `postinstall`: `npx prisma generate`; `vercel-build`: `node scripts/vercel-build.js` (baru); `build` tetap `prisma generate && prisma migrate deploy` (dipakai Render, tidak disentuh) |
+| 4 | `backend/scripts/vercel-build.js` | Fungsi murni `planMigration(env)`: `VERCEL_ENV=production` -> `prisma generate` lalu `migrate deploy` dengan `DATABASE_URL` anak proses = `DIRECT_URL` bila ada, selain itu `DATABASE_URL` + peringatan; selain production -> skip, exit 0; `VERCEL=1` tanpa `VERCEL_ENV` -> exit 1; kedua URL kosong di production -> exit 1. Prisma dijalankan lewat `process.execPath` + `require.resolve("prisma/build/index.js")` tanpa shell; hanya `error.code`/signal yang dicatat; URL tidak pernah dicetak |
+| 5 | `.github/workflows/ci.yml` | hanya komentar diperbarui (CI tetap `npm ci --ignore-scripts` + `prisma generate`) |
+| 6 | `backend/tests/vercelBuild.test.js` | tes baru untuk `planMigration`, `main`, `createRunPrisma` |
+| 7 | `schema.prisma`, `render.yaml`, `backend/.env.example`, `CLAUDE.md` | tidak berubah (`.env.example` belum memuat `DIRECT_URL`) |
+
+Pesan penanda di log build (dari `main()` di script):
+
+| Kondisi | Baris log | Exit |
+| --- | --- | --- |
+| Preview / lokal | `vercel-build: skip migrate (VERCEL_ENV=preview)` / `(VERCEL_ENV=tidak ada)` | 0 |
+| Production | `vercel-build: migrate deploy (sumber: DIRECT_URL\|DATABASE_URL, pooler: ya\|tidak\|tidak diketahui)` + `PERINGATAN ...` bila ada | kode exit prisma |
+| `VERCEL=1` tanpa `VERCEL_ENV` | `vercel-build: ERROR VERCEL_ENV tidak tersedia saat build; aktifkan 'Automatically expose System Environment Variables' ...` | 1 |
+| Production tanpa URL | `vercel-build: ERROR DIRECT_URL dan DATABASE_URL tidak diset; ...` | 1 |
 
 ## Tujuan
 
@@ -65,6 +88,24 @@ Akibat no. 1 + 4: satu build Vercel bisa menjalankan `prisma migrate deploy` leb
 5. Pemakaian pooler saat runtime (transaksi + `SELECT ... FOR UPDATE`) di luar cakupan rencana ini (README Risiko no. 10).
 6. Jangan menjalankan `vercel env pull` untuk Production (env produksi tidak boleh ada di laptop).
 
+Update risiko 2026-12-13 (setelah T1-T3 dan review):
+
+1. Risiko no. 1 tetap terbuka: reviewer cukup yakin (sedang-tinggi) `@vercel/node` memanggil script `vercel-build`, tetapi itu dari ingatan kode builder, **belum terverifikasi**. Karena itu T4 menjadi syarat merge.
+2. Prisma sendiri mencetak host dan nama DB (bukan password) saat `migrate deploy` di log build; ini sudah terjadi sebelum perubahan. Script tidak mencetak URL.
+3. Bila "Automatically expose System Environment Variables" mati di Vercel, `VERCEL_ENV` tidak ada: build kini gagal (exit 1) dengan pesan jelas, bukan diam-diam melewati migrasi.
+4. Fallback `DATABASE_URL` (bila `DIRECT_URL` Production belum diisi) masih bisa memakai host pooler; log menulis `pooler: ya` + PERINGATAN.
+
+## Jawaban / default pertanyaan (2026-12-13)
+
+| No | Jawaban |
+| --- | --- |
+| 1 | Izin pemilik 2026-12-13: `vercel.json`, `postinstall`, dan `vercel-build` **boleh**. `CLAUDE.md` **tidak diizinkan** (menunggu izin terpisah) |
+| 2 | Belum dijawab (T0 menunggu pemilik) |
+| 3 | Belum dijawab |
+| 4 | Default dipakai: `DIRECT_URL` lewat script, fallback `DATABASE_URL` + peringatan (bukan `directUrl` di `schema.prisma`) |
+| 5 | Default dipakai: `render.yaml` tidak disentuh (`build` tetap migrate) |
+| 6 | Default dipakai: Preview tanpa migrate |
+
 ## Pertanyaan terbuka (untuk pemilik)
 
 1. Izin mengubah `vercel.json` (hapus `buildCommand`), `postinstall`, menambah `vercel-build`, dan memperbarui `CLAUDE.md` bagian Perintah?
@@ -76,18 +117,21 @@ Akibat no. 1 + 4: satu build Vercel bisa menjalankan `prisma migrate deploy` leb
 
 ## Checklist progres
 
-- [ ] Persetujuan pemilik (pertanyaan no. 1)
-- [ ] T0 pra-cek dashboard (pemilik)
-- [ ] T1 `vercel-build.js` + `planMigration` + tes (api-dev)
-- [ ] T2 `postinstall` hanya `prisma generate` (api-dev)
-- [ ] T3 hapus `buildCommand` dari `vercel.json` (api-dev, atas izin)
-- [ ] T4 verifikasi Preview via log
-- [ ] T5 review (reviewer)
-- [ ] T6 dokumentasi (`docs/`, lalu `CLAUDE.md`/`ci.yml`/`.env.example` atas izin)
-- [ ] Build Production pertama setelah merge: pesan penanda migrasi terlihat di log
+- [x] Persetujuan pemilik (pertanyaan no. 1), 2026-12-13, sebagian: tanpa `CLAUDE.md`
+- [ ] T0 pra-cek dashboard (pemilik): (a) Root Directory, (b) `DATABASE_URL` Preview vs Production + host `-pooler`, (c) error asli PR #16, (d) `DIRECT_URL` Production, (e) snapshot Neon produksi
+- [x] T1 `vercel-build.js` + `planMigration` + tes (api-dev, `cdc7022`)
+- [x] T2 `postinstall` hanya `prisma generate` (api-dev, `cdc7022`)
+- [x] T3 hapus `buildCommand` dari `vercel.json` (api-dev, `cdc7022`, atas izin)
+- [ ] T4 verifikasi Preview via log: harus memuat `vercel-build: skip migrate (VERCEL_ENV=preview)` (**syarat merge**)
+- [x] T5 review (reviewer): tanpa bug pasti; perbaikan review dikerjakan (belum di-commit per 2026-12-13): `VERCEL=1` tanpa `VERCEL_ENV` -> exit 1, spawn prisma tanpa shell, `generate` sebelum `migrate deploy`, tes tambahan
+- [ ] T6 dokumentasi, sebagian: [x] `docs/`; [x] komentar `ci.yml` (`cdc7022`); [ ] `CLAUDE.md` bagian Perintah (menunggu izin); [ ] `DIRECT_URL` di `backend/.env.example` (menunggu)
+- [ ] Build Production pertama setelah merge: log harus memuat `vercel-build: migrate deploy (sumber: ...)`
+
+Hasil tes 2026-12-13: `npm test` backend 22 file, 1470 tes lulus (termasuk perbaikan review). Uji manual tanpa koneksi DB: `VERCEL_ENV=preview` -> skip, exit 0; tanpa env -> skip, exit 0; `VERCEL=1` tanpa `VERCEL_ENV` -> ERROR, exit 1.
 
 ## Riwayat perubahan
 
 | Tanggal | Perubahan | Oleh |
 | --- | --- | --- |
 | 2026-12-13 | Rencana dicatat (status menunggu), beserta insiden deploy PR #16 | dokumentator |
+| 2026-12-13 | Disalin ke branch `feat/migrasi-deploy-aman`; status disetujui sebagian (tanpa `CLAUDE.md`); konfigurasi setelah perubahan, pesan penanda log, jawaban/default pertanyaan, update risiko; T1-T3 dan T5 dicentang, T6 sebagian | dokumentator |
