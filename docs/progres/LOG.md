@@ -2,6 +2,32 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-13 — perencana + dokumentator — Rencana migrasi database lebih aman saat deploy (menunggu)
+- Rencana: rencana/2026-12-13-migrasi-deploy-aman.md (baru, status **menunggu** persetujuan pemilik; mengubah `vercel.json` dan script `backend/package.json`, yang menurut `CLAUDE.md` butuh izin)
+- Yang dikerjakan: rencana T0-T6 dicatat: T0 pra-cek dashboard oleh pemilik (Root Directory, `DATABASE_URL` Preview vs Production + host `-pooler`, log build PR #16, `DIRECT_URL` Production, snapshot); T1 `backend/scripts/vercel-build.js` + script `vercel-build` (migrate hanya `VERCEL_ENV=production`, `DIRECT_URL` dengan fallback `DATABASE_URL` + peringatan, tanpa mencetak URL, fungsi murni `planMigration` diuji di `backend/tests/vercelBuild.test.js`); T2 `postinstall` hanya `prisma generate`; T3 hapus `buildCommand` `vercel.json`; T4 verifikasi Preview via log; T5 reviewer; T6 dokumentasi. Enam pertanyaan untuk pemilik dicatat di file rencana. Checklist deploy F3 no. 1 dan README Risiko no. 10/14 ditautkan ke rencana ini.
+- Fakta diverifikasi dokumentator dari repo `7a8a6d9`: `vercel.json` root punya `buildCommand` dengan `prisma migrate deploy` + `builds` legacy `@vercel/node`; `backend/vercel.json` ada (tanpa `buildCommand`); `backend/package.json` `postinstall` dan `build` sama-sama `prisma generate && prisma migrate deploy`; `render.yaml` `rootDir: backend` dengan DB Render sendiri; `schema.prisma` tanpa `directUrl`; `backend/scripts/` belum ada.
+- File berubah: hanya `docs/` (lihat entri insiden di bawah); tidak ada perubahan kode.
+- Tes / lint / build: tidak relevan (belum ada kode)
+- Status: menunggu persetujuan
+- Tindak lanjut: pemilik menjawab pertanyaan no. 1-6 dan menjalankan T0; tanpa izin, T1-T3 tidak dikerjakan.
+
+### 2026-12-13 — sesi utama + dokumentator — Insiden deploy Vercel PR #16 gagal; sidebar dan `/results` adminOnly live di prod
+- Rencana: rencana/2026-12-13-sidebar-menu.md (penutup: commit/PR/merge); rencana/2026-12-13-migrasi-deploy-aman.md (pemicu)
+- Yang dikerjakan:
+  1. PR #15 (`75a5020`, 22:16 +0700) dan PR #16 (`7a8a6d9`, 22:19 +0700) di-merge ke `main` oleh pemilik. PR #16 hanya mengubah `frontend/src/App.jsx`, `backend/public/` (bundel `index-D1hsqd23.js` -> `index-D2oSOXRZ.js`), dan `docs/`.
+  2. Deploy Vercel untuk PR #16 gagal; pemilik menekan Redeploy tanpa perubahan dan berhasil.
+  3. Sesi utama memverifikasi prod kini menyajikan `index-D2oSOXRZ.js` (= `main` `7a8a6d9`); sebelumnya `index-D1hsqd23.js` (PR #15). Jadi sidebar, menu Results disembunyikan untuk member, dan route `/results` `adminOnly` sudah live di prod.
+  4. Log error build gagal tidak terlihat. Baris yang terlihat hanya peringatan: `builds` di `vercel.json` membuat Build Settings dashboard tidak berlaku; `engines` node `>=18.0.0` auto-upgrade; `npm warn Unknown env config "cache-dir"` (sumber tidak ditemukan di `.npmrc`/env Windows di laptop; tidak berbahaya).
+  5. Penyebab: belum diketahui. Dugaan (belum terbukti): tabrakan advisory lock `prisma migrate deploy` (P1002) antar build bersamaan.
+  6. Sesi utama: `/api/points/leaderboard` di prod membalas 401, jadi kode F4 berjalan di prod; keberadaan tabel migrasi F4 di DB prod belum dibuktikan.
+- Perbedaan dokumen vs kode (dilaporkan):
+  1. Rencana sidebar, `docs/README.md`, dan indeks rencana menulis T6 "belum di-commit"; kenyataannya sudah di-commit `f540a0b` dan di-merge (PR #16). Dikoreksi lewat catatan update.
+  2. `CLAUDE.md` bagian Perintah dan "Install dependency backend" menyebut `postinstall` menjalankan `prisma migrate deploy`; benar untuk kode saat ini, perlu diubah bila rencana migrasi deploy disetujui (T6, atas izin pemilik). Dokumentator tidak mengubah `CLAUDE.md`.
+- File berubah (docs): `docs/rencana/2026-12-13-migrasi-deploy-aman.md` (baru), `docs/rencana/README.md`, `docs/rencana/2026-12-13-sidebar-menu.md`, `docs/rencana/2026-12-12-pendaftaran-event.md`, `docs/README.md`, `docs/progres/PER-FITUR.md`, `docs/progres/LOG.md`
+- Tes / lint / build: tidak dijalankan dokumentator (hasil T6 sidebar: lihat entri "Route `/results` khusus admin" di bawah)
+- Status: selesai (sidebar live); penyebab insiden belum diketahui
+- Tindak lanjut: uji login sungguhan di prod (admin 7 menu, member 4 menu, member ke `/results` diarahkan ke `/events`); log error asli build PR #16 (T0c rencana migrasi deploy).
+
 ### 2026-12-13 — sesi utama + dokumentator — Route `/results` khusus admin
 - Rencana: rencana/2026-12-13-sidebar-menu.md (tugas T6, baru); rencana/2026-12-13-penutupan-drawing-event.md (tugas T3)
 - Yang dikerjakan: keputusan pemilik 2026-12-13 atas opsi lanjutan di `keputusan/2026-12-13-menu-results-member.md`: route `/results` dijadikan `<ProtectedRoute adminOnly>` di `frontend/src/App.jsx`. Member yang membuka `/results` diarahkan ke `homeFor(member)` = `/events`; admin tetap di `/results`. Akses server tidak berubah (`POST /api/randomize` sudah admin). Dokumentator: keputusan (bagian "Keputusan lanjutan", status diterima), indeks keputusan (item ditunda ditandai diputuskan), rencana sidebar T6 [x] + pertanyaan no. 4 terjawab, rencana penutupan T3 (sub-tugas route [x], sub-tugas baru pembersihan [ ]), FSD v0.10.4 (1.2a, 1.5, 6.5: hak akses halaman `/results` = admin), PER-FITUR A.2 baris 4 (peran `/results`: admin saja) + A.4 + temuan 15 + keputusan 18 + riwayat, `docs/README.md`, indeks rencana. Fakta diverifikasi dari `git diff frontend/src/App.jsx` (baris 253), `ProtectedRoute` (`App.jsx` baris 97-98), `ResultsPage.jsx` baris 61, 85, 106, `git show --stat 29eeaa5`, dan isi `backend/public/assets/`.
