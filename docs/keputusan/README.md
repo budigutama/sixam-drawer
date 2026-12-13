@@ -20,6 +20,15 @@ Satu file per keputusan penting (arsitektur, keamanan, model data, proses).
 | 2026-12-13 | [2026-12-13-poin-event-lama.md](2026-12-13-poin-event-lama.md) | F4 (Q3): tanpa poin retroaktif otomatis / skrip massal; admin isi `nilaiPoin` lalu konfirmasi kehadiran per event | diterima |
 | 2026-12-13 | [2026-12-13-bonus-poin-manual.md](2026-12-13-bonus-poin-manual.md) | F4 (Q4): bonus poin manual ditunda; ledger sudah mendukung `jenis = 'manual'` | diterima (ditunda) |
 | 2026-12-13 | [2026-12-13-kunci-setelah-konfirmasi.md](2026-12-13-kunci-setelah-konfirmasi.md) | F4: setelah konfirmasi kehadiran `tglEvent` dan status dikunci, `nilaiPoin` boleh diubah (rekonsiliasi + peringatan UI), konfirmasi tidak bisa dibatalkan, konfirmasi tanpa peserta ditolak, hapus peserta hanya bila belum hadir dan tanpa ledger, drawing ulang dibiarkan | diusulkan (default aman oleh Claude; menunggu pemilik) |
+| 2026-12-13 | [2026-12-13-status-setelah-simpan-tim.md](2026-12-13-status-setelah-simpan-tim.md) | F5a: simpan hasil drawing mengubah `draft`/`open` -> `closed`; `closed`/`completed` dibiarkan; admin menandai `completed` sendiri (sebelumnya selalu `completed`) | diterima |
+| 2026-12-13 | [2026-12-13-peserta-cadangan.md](2026-12-13-peserta-cadangan.md) | F5a: peserta melebihi kapasitas formasi x jumlah tim atau tanpa posisi valid menjadi cadangan; tampil di pratinjau, tidak disimpan ke tim; admin bisa ubah formasi/jumlah tim lalu acak ulang | diterima |
+| 2026-12-13 | [2026-12-13-branch-f5a-stacked.md](2026-12-13-branch-f5a-stacked.md) | F5a: branch `feat/teams-f5a` stacked dari `feat/points-f4`; base PR diganti ke `main` setelah F4 di-merge; update via merge, bukan rebase | diterima |
+
+## Keputusan yang ditunda
+
+| Tanggal | Pertanyaan | Ditunda ke |
+| --- | --- | --- |
+| 2026-12-13 | Apakah statistik pertandingan (gol, assist, MOTM) memberi poin? | Perencanaan F5b ([rencana/2026-12-13-drawing-jadwal-statistik.md](../rencana/2026-12-13-drawing-jadwal-statistik.md)) |
 
 ## Nama file
 

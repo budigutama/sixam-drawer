@@ -2,6 +2,22 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-13 — perencana + pemilik — Rencana F5 (drawing, jadwal, statistik) dan keputusan F5a
+- Rencana: rencana/2026-12-13-drawing-jadwal-statistik.md (F5a T1-T7)
+- Yang dikerjakan:
+  1. Perencana memecah F5: F5a drawing dan hasil tim per event (tanpa migrasi) **disetujui pemilik 2026-12-13**; F5b jadwal + skor + statistik + MOTM (tabel aditif `pertandingan`, `statistik_pertandingan`, `events.motm_player_id`; `save-teams` 409 bila sudah ada pertandingan) dan F5c link dokumentasi + pencarian riwayat + detail event (`dokumentasi_event`; hanya `https`, maks. 2048, tanpa upload) masih usulan.
+  2. Temuan kode dasar F5a: `save-teams` tidak dipanggil UI; `ResultsPage` membaca format generik dan "acak ulang" memanggil pengacakan generik; `saveTeamAssignments` percaya body klien (`{ teams: [] }` menghapus semua assignment dan set `completed`, `playerId`/duplikat/posisi tidak dicek, `P2003` jadi 500); `distributeByPot` membuang pemain walau tim lain masih ada tempat; `randomizeEvent` mengirim `noHp`. Dicek dokumentator terhadap `a1e99df` (lokasi kode cocok).
+  3. Keputusan pemilik: `keputusan/2026-12-13-status-setelah-simpan-tim.md` (`draft`/`open` -> `closed`, admin menandai `completed` sendiri), `keputusan/2026-12-13-peserta-cadangan.md`, `keputusan/2026-12-13-branch-f5a-stacked.md`. Pertanyaan "statistik memberi poin atau tidak" ditunda ke perencanaan F5b.
+  4. Tugas: T1, T2 api-dev; T3 penguji; T4 (`EventTeamsPage` `/events/:id/tim`), T5 web-dev; T6 reviewer; T7 dokumentator. Semua belum mulai.
+  5. Branch `feat/teams-f5a` stacked dari `feat/points-f4` (`a1e99df`); base PR diganti ke `main` setelah F4 di-merge; update via merge.
+- Perbedaan dokumen vs kode (dilaporkan):
+  1. FSD 5.1 dan komentar `backend/services/pointService.js` menyebut `save-teams` men-set `completed`; setelah T2 tidak lagi benar.
+  2. CLAUDE.md "Catatan yang diketahui" belum memuat perilaku status setelah simpan tim dan cadangan; tidak diubah dokumentator.
+- File berubah: `docs/rencana/2026-12-13-drawing-jadwal-statistik.md` (baru), `docs/rencana/README.md`, `docs/keputusan/2026-12-13-status-setelah-simpan-tim.md` (baru), `docs/keputusan/2026-12-13-peserta-cadangan.md` (baru), `docs/keputusan/2026-12-13-branch-f5a-stacked.md` (baru), `docs/keputusan/README.md`, `docs/FSD.md`, `docs/README.md`, `docs/progres/LOG.md`
+- Tes / lint / build: tidak dijalankan (perencanaan)
+- Status: selesai (rencana); F5a belum mulai
+- Tindak lanjut: api-dev mengerjakan T1-T2 (sedang berjalan paralel); pemilik mengecek env Preview Vercel sebelum push `feat/teams-f5a` (README risiko no. 14, 16); persetujuan F5b/F5c menunggu pemilik.
+
 ### 2026-12-13 — dokumentator — Dokumentasi hasil F4 (kehadiran, poin, leaderboard)
 - Rencana: rencana/2026-12-13-kehadiran-poin.md (tugas T7, bagian dokumentasi)
 - Yang dikerjakan:

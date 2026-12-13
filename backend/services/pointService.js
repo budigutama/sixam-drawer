@@ -6,7 +6,8 @@
  * Owner decisions (F4):
  * - Points are given only after the admin confirms attendance of an event
  *   (events.kehadiran_dikonfirmasi_pada), not on registration and not by the
- *   event status (save-teams already sets 'completed').
+ *   event status (since F5a save-teams moves draft/open to 'closed' and
+ *   leaves closed/completed unchanged).
  * - Leaderboard is visible to every logged-in user; periods: all time or one
  *   calendar year.
  * - Old events (nilaiPoin 0) may get a nilaiPoin and be confirmed one by one;

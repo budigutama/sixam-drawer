@@ -462,10 +462,10 @@ app.get("/api/points/leaderboard", memberOnly, async (req, res) => {
 // Randomize teams for an event
 app.post("/api/events/:id/randomize", adminOnly, async (req, res) => {
   try {
-    const teams = await randomizerService.randomizeEvent(
+    const { teams, cadangan } = await randomizerService.randomizeEvent(
       parseInt(req.params.id, 10),
     );
-    res.json({ data: { teams } });
+    res.json({ data: { teams, cadangan } });
   } catch (error) {
     sendServiceError(res, error, "Randomization error:");
   }
@@ -475,11 +475,12 @@ app.post("/api/events/:id/randomize", adminOnly, async (req, res) => {
 app.post("/api/events/:id/save-teams", adminOnly, async (req, res) => {
   try {
     const { teams } = req.body;
-    const assignments = await randomizerService.saveTeamAssignments(
+    const saved = await randomizerService.saveTeamAssignments(
       parseInt(req.params.id, 10),
       teams,
     );
-    res.json({ data: assignments, success: true });
+    // Same shape as GET /api/events/:id/teams.
+    res.json({ data: saved, success: true });
   } catch (error) {
     sendServiceError(res, error, "Error saving teams:");
   }

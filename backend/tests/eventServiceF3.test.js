@@ -435,6 +435,11 @@ describe("randomizer: non-football events", () => {
       state,
       event: { findUnique: track("event.findUnique", async () => event), update: track("event.update", async () => ({})) },
       teamColor: { findMany: vi.fn(async () => [{ colorName: "Merah" }, { colorName: "Hitam" }]) },
+      eventParticipant: {
+        findMany: track("eventParticipant.findMany", async () => [
+          { playerId: 1, player: { id: 1, nama: "Pemain Dummy", skillPot: 1 } },
+        ]),
+      },
       teamAssignment: {
         deleteMany: track("teamAssignment.deleteMany", async () => ({})),
         createMany: track("teamAssignment.createMany", async () => ({})),
@@ -470,9 +475,10 @@ describe("randomizer: non-football events", () => {
       ...storedFootball({ jumlahDef: null }),
       participants: [{ id: 1, posisiUntukEvent: "GK", player: { id: 1, nama: "Pemain Dummy", skillPot: 1 } }],
     });
-    const teams = await randomizerService.randomizeEvent(1);
+    const { teams, cadangan } = await randomizerService.randomizeEvent(1);
     expect(teams).toHaveLength(2);
     expect(teams.flatMap((t) => t.players.GK)).toHaveLength(1);
+    expect(cadangan).toEqual([]);
   });
 
   it("saveTeamAssignments -> 400 for non-football, nothing written", async () => {
@@ -491,13 +497,14 @@ describe("randomizer: non-football events", () => {
     await expect(randomizerService.saveTeamAssignments(5, [])).rejects.toMatchObject({ status: 404 });
   });
 
-  it("saveTeamAssignments on football still sets status 'completed'", async () => {
+  it("saveTeamAssignments on a draft football event sets status 'closed' (F5a Q1)", async () => {
     const db = fakeDb(storedFootball());
     randomizerService.db = db;
     await randomizerService.saveTeamAssignments(1, [
       { teamId: 1, teamColor: "Merah", players: { GK: [{ id: 1 }], DEF: [], MID: [], FW: [] } },
+      { teamId: 2, teamColor: "Hitam", players: { GK: [], DEF: [], MID: [], FW: [] } },
     ]);
-    expect(db.event.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { status: "completed" } });
+    expect(db.event.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { status: "closed" } });
   });
 });
 
@@ -520,6 +527,11 @@ describe("randomizer: saveTeamAssignments locks the event", () => {
     const tx = {
       $queryRaw: track("$queryRaw", async () => []),
       event: { findUnique: track("event.findUnique", async () => event), update: track("event.update", async () => ({})) },
+      eventParticipant: {
+        findMany: track("eventParticipant.findMany", async () => [
+          { playerId: 1, player: { id: 1, nama: "Pemain Dummy", skillPot: 1 } },
+        ]),
+      },
       teamAssignment: {
         deleteMany: track("teamAssignment.deleteMany", async () => ({})),
         createMany: track("teamAssignment.createMany", async () => ({})),
@@ -543,7 +555,10 @@ describe("randomizer: saveTeamAssignments locks the event", () => {
     return { db, tx, state };
   }
 
-  const TEAMS = [{ teamId: 1, teamColor: "Merah", players: { GK: [{ id: 1 }], DEF: [], MID: [], FW: [] } }];
+  const TEAMS = [
+    { teamId: 1, teamColor: "Merah", players: { GK: [{ id: 1 }], DEF: [], MID: [], FW: [] } },
+    { teamId: 2, teamColor: "Hitam", players: { GK: [], DEF: [], MID: [], FW: [] } },
+  ];
 
   it("locks with SELECT ... FOR UPDATE first, then writes, all inside one transaction", async () => {
     const f = txDb(storedFootball());
@@ -559,6 +574,7 @@ describe("randomizer: saveTeamAssignments locks the event", () => {
     expect(f.state.calls.map(([name]) => name)).toEqual([
       "$queryRaw",
       "event.findUnique",
+      "eventParticipant.findMany",
       "teamAssignment.deleteMany",
       "teamAssignment.createMany",
       "event.update",
