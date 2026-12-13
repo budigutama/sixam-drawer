@@ -209,7 +209,19 @@ function ProfilePage() {
                       <td>{statusLabel(ev.status)}</td>
                       <td>{ev.posisiUntukEvent || "-"}</td>
                       <td>
-                        {ev.jenis === "non_football" ? "-" : <TeamCell tim={ev.tim} />}
+                        {ev.jenis === "non_football" ? (
+                          "-"
+                        ) : (
+                          <>
+                            <TeamCell tim={ev.tim} />
+                            {ev.status !== "draft" && (
+                              <>
+                                {" "}
+                                <Link to={`/events/${ev.eventId}/tim`}>Lihat tim</Link>
+                              </>
+                            )}
+                          </>
+                        )}
                       </td>
                       <td>
                         <KehadiranCell ev={ev} />

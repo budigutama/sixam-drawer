@@ -51,11 +51,18 @@ const PLAYERS = [
   { id: 3, nama: "Pemain 3", noHp: "080000000003", posisiDefault: "MID", skillPot: 3, isActive: true },
 ];
 
+// F5a: well-formed save-teams body for the dummy event (jumlahTim 2).
+const VALID_SAVE_TEAMS = [
+  { teamId: 1, teamColor: "Merah", players: { GK: [{ id: 1 }] } },
+  { teamId: 2, teamColor: "Hitam", players: { GK: [] } },
+];
+
 // Not a draft: drafts are 404 for members (see "draft events" below).
 const EVENT = {
   id: 1,
   judul: "Event Dummy",
   status: "open",
+  formasi: "2-2-1",
   jumlahTim: 2,
   participants: [{ id: 1, playerId: 1, posisiUntukEvent: "GK", player: PLAYERS[0] }],
   assignments: [],
@@ -241,7 +248,9 @@ const ROUTES = [
   { method: "put", path: "/api/events/1/participants/1", access: "admin", body: { posisiUntukEvent: "DEF" } },
   { method: "delete", path: "/api/events/1/participants/1", access: "admin" },
   { method: "post", path: "/api/events/1/randomize", access: "admin" },
-  { method: "post", path: "/api/events/1/save-teams", access: "admin", body: { teams: [] } },
+  // F5a: a well-formed body; the dummy event has no participants in the
+  // transaction, so admin gets a 400 (not 401/403), never a write.
+  { method: "post", path: "/api/events/1/save-teams", access: "admin", body: { teams: VALID_SAVE_TEAMS } },
   // F4: attendance (admin)
   { method: "get", path: "/api/events/1/attendance", access: "admin" },
   { method: "put", path: "/api/events/1/attendance", access: "admin", body: { kehadiran: [{ participantId: 1, hadir: true }] } },
@@ -426,8 +435,14 @@ describe("error responses", () => {
     ["post", "/api/events/1/save-teams", "teamAssignment", "deleteMany", asAdmin],
   ])("%s %s: unexpected error -> 500 generic message", async (method, path, model, fn, auth) => {
     fakePrisma[model][fn].mockRejectedValueOnce(new Error(SECRET_DETAIL));
+    // F5a: save-teams validates first; player 1 must be a participant to reach deleteMany.
+    if (path.endsWith("/save-teams")) {
+      fakePrisma.eventParticipant.findMany.mockResolvedValueOnce([
+        { playerId: 1, player: { id: 1, nama: "Pemain 1", skillPot: 1 } },
+      ]);
+    }
     let req = auth(request(app)[method](path));
-    if (method === "post") req = req.send({ teams: [] });
+    if (method === "post") req = req.send({ teams: VALID_SAVE_TEAMS });
     const res = await req;
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: "Server error." });
@@ -1587,5 +1602,182 @@ describe("F4: attendance before confirmation is not visible to members", () => {
     const res = await as("admin")(request(app).get("/api/events/1/participants"));
     expect(res.status).toBe(200);
     expect(res.body.data[0].hadir).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// F5a: event drawing (randomize / save-teams) at the route level
+// ---------------------------------------------------------------------------
+describe("F5a: event drawing routes", () => {
+  const asAdmin = (req) => req.set("Authorization", `Bearer ${TOKENS.admin()}`);
+  const footballEvent = (participants) => ({
+    ...JSON.parse(JSON.stringify(EVENT)),
+    jenis: "football",
+    formasi: "1-0-0",
+    jumlahTim: 2,
+    jumlahGk: 1,
+    jumlahDef: 1,
+    jumlahMid: 0,
+    jumlahFw: 0,
+    participants,
+  });
+
+  it("POST /api/events/:id/randomize returns { teams, cadangan } without noHp", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce(
+      footballEvent([
+        { id: 1, playerId: 1, posisiUntukEvent: "GK", player: PLAYERS[0] },
+        { id: 2, playerId: 2, posisiUntukEvent: "DEF", player: PLAYERS[1] },
+        { id: 3, playerId: 3, posisiUntukEvent: null, player: PLAYERS[2] },
+      ]),
+    );
+    const res = await asAdmin(request(app).post("/api/events/1/randomize"));
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body.data).sort()).toEqual(["cadangan", "teams"]);
+    expect(res.body.data.teams).toHaveLength(2);
+    expect(res.body.data.cadangan.map((p) => p.id)).toEqual([3]);
+    const text = JSON.stringify(res.body);
+    expect(text).not.toContain("noHp");
+    for (const p of PLAYERS) expect(text).not.toContain(p.noHp);
+  });
+
+  it("POST /api/events/:id/save-teams with { teams: [] } -> 400, nothing written", async () => {
+    fakePrisma.teamAssignment.deleteMany.mockClear();
+    fakePrisma.teamAssignment.createMany.mockClear();
+    const res = await asAdmin(request(app).post("/api/events/1/save-teams").send({ teams: [] }));
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "At least one team is required." });
+    expect(fakePrisma.teamAssignment.deleteMany).not.toHaveBeenCalled();
+    expect(fakePrisma.teamAssignment.createMany).not.toHaveBeenCalled();
+  });
+
+  it("POST /api/events/:id/save-teams with a non-participant -> 400", async () => {
+    const res = await asAdmin(request(app).post("/api/events/1/save-teams").send({ teams: VALID_SAVE_TEAMS }));
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "Player 1 is not a participant of this event." });
+  });
+
+  it("POST /api/events/:id/save-teams success -> GET /teams format, open event closed", async () => {
+    fakePrisma.event.update.mockClear();
+    fakePrisma.eventParticipant.findMany.mockResolvedValueOnce([
+      { playerId: 1, player: { id: 1, nama: "Pemain 1", skillPot: 1 } },
+    ]);
+    const res = await asAdmin(request(app).post("/api/events/1/save-teams").send({ teams: VALID_SAVE_TEAMS }));
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      success: true,
+      data: [
+        { teamNumber: 1, teamColor: "Merah", players: { GK: [{ id: 1, nama: "Pemain 1", skillPot: 1 }], DEF: [], MID: [], FW: [] } },
+      ],
+    });
+    expect(fakePrisma.event.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { status: "closed" } });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// F5a (penguji): route-level gaps for save-teams / GET teams
+// ---------------------------------------------------------------------------
+describe("F5a: save-teams / teams route gaps", () => {
+  const asAdmin = (req) => req.set("Authorization", `Bearer ${TOKENS.admin()}`);
+  const asMember = (req) => req.set("Authorization", `Bearer ${TOKENS.member()}`);
+
+  it("raw JSON with a '__proto__' position key -> 400, nothing written, prototype not polluted", async () => {
+    fakePrisma.teamAssignment.deleteMany.mockClear();
+    fakePrisma.teamAssignment.createMany.mockClear();
+    fakePrisma.eventParticipant.findMany.mockResolvedValueOnce([
+      { playerId: 1, player: { id: 1, nama: "Pemain 1", skillPot: 1 } },
+    ]);
+    const raw =
+      '{"teams":[{"teamId":1,"teamColor":"Merah","players":{"__proto__":[{"id":1}],"GK":[]}},' +
+      '{"teamId":2,"teamColor":"Hitam","players":{"GK":[]}}]}';
+    const res = await asAdmin(request(app).post("/api/events/1/save-teams"))
+      .set("Content-Type", "application/json")
+      .send(raw);
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "Unknown position. Allowed: GK, DEF, MID, FW." });
+    expect(fakePrisma.teamAssignment.deleteMany).not.toHaveBeenCalled();
+    expect(fakePrisma.teamAssignment.createMany).not.toHaveBeenCalled();
+    expect({}.GK).toBeUndefined();
+  });
+
+  it("malformed JSON body -> 4xx, never 500", async () => {
+    const res = await asAdmin(request(app).post("/api/events/1/save-teams"))
+      .set("Content-Type", "application/json")
+      .send('{"teams":[');
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.status).toBeLessThan(500);
+  });
+
+  it("{ teams: \"x\" } / { } -> 400 Invalid teams data", async () => {
+    for (const body of [{ teams: "x" }, {}, { teams: null }]) {
+      const res = await asAdmin(request(app).post("/api/events/1/save-teams")).send(body);
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ error: "Invalid teams data." });
+    }
+  });
+
+  // Regression: in Express 5 req.body is undefined when no JSON body is sent;
+  // the route must fall back to {} and answer 400, not crash with 500.
+  it("save-teams without a JSON body -> 400 Invalid teams data", async () => {
+    const res = await asAdmin(request(app).post("/api/events/1/save-teams"));
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "Invalid teams data." });
+    const res2 = await asAdmin(request(app).post("/api/events/1/save-teams"))
+      .set("Content-Type", "text/plain")
+      .send("teams");
+    expect(res2.status).toBe(400);
+    expect(res2.body).toEqual({ error: "Invalid teams data." });
+  });
+
+  it("admin write routes without a JSON body never crash with 500", async () => {
+    const calls = [
+      () => request(app).post("/api/players"),
+      () => request(app).put("/api/players/1"),
+      () => request(app).post("/api/players/1/account"),
+      () => request(app).post("/api/events"),
+      () => request(app).put("/api/events/1"),
+      () => request(app).put("/api/events/1/attendance"),
+      () => request(app).post("/api/users"),
+    ];
+    for (const make of calls) {
+      const res = await asAdmin(make());
+      expect(res.status).toBeLessThan(500);
+      if (res.status >= 400) expect(typeof res.body.error).toBe("string");
+    }
+  });
+
+  it("save-teams with a non-numeric id -> 404", async () => {
+    const res = await asAdmin(request(app).post("/api/events/abc/save-teams")).send({ teams: VALID_SAVE_TEAMS });
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Event not found" });
+  });
+
+  it("member cannot save teams or randomize (403), nothing written", async () => {
+    fakePrisma.teamAssignment.deleteMany.mockClear();
+    const a = await asMember(request(app).post("/api/events/1/save-teams")).send({ teams: VALID_SAVE_TEAMS });
+    const b = await asMember(request(app).post("/api/events/1/randomize"));
+    expect(a.status).toBe(403);
+    expect(b.status).toBe(403);
+    expect(fakePrisma.teamAssignment.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("GET /api/events/:id/teams as member: only id/nama/skillPot per player, no noHp", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce({
+      ...JSON.parse(JSON.stringify(EVENT)),
+      status: "closed",
+      assignments: [
+        { teamNumber: 1, teamColor: "Merah", posisi: "GK", player: PLAYERS[0] },
+        { teamNumber: 2, teamColor: "Hitam", posisi: "DEF", player: PLAYERS[1] },
+      ],
+    });
+    const res = await asMember(request(app).get("/api/events/1/teams"));
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(2);
+    for (const t of res.body.data) {
+      for (const p of Object.values(t.players).flat()) {
+        expect(Object.keys(p).sort()).toEqual(["id", "nama", "skillPot"]);
+      }
+    }
+    const text = JSON.stringify(res.body);
+    for (const p of PLAYERS) expect(text).not.toContain(p.noHp);
   });
 });

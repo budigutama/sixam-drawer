@@ -302,6 +302,11 @@ async function assertTanpaPoinPeserta(tx, event, playerId) {
   await pointService.assertTanpaPoin(tx, event, playerId, pointService.MSG.PARTICIPANT_HAS_POINTS);
 }
 
+/** Removes the player's saved team assignment for this event (same tx). */
+async function hapusPenugasanTim(tx, eventId, playerId) {
+  await tx.teamAssignment.deleteMany({ where: { eventId, playerId } });
+}
+
 function requireLinkedPlayer(user) {
   const playerId = user && user.playerId;
   if (!Number.isInteger(playerId)) {
@@ -383,6 +388,9 @@ async function cancelSelf(user, eventIdParam, deps = {}) {
     }
     await assertTanpaPoinPeserta(tx, event, playerId);
     await tx.eventParticipant.delete({ where: { id: participant.id } });
+    // Normally a no-op (cancelling is refused once teams are saved); kept so a
+    // former participant can never stay in the saved teams.
+    await hapusPenugasanTim(tx, eventId, playerId);
     return { success: true };
   });
 }
@@ -497,16 +505,18 @@ async function adminRemoveParticipant(eventIdParam, participantIdParam, deps = {
   const prisma = getPrisma(deps);
 
   return prisma.$transaction(async (tx) => {
-    const participant = await tx.eventParticipant.findUnique({ where: { id: participantId } });
-    if (!participant || participant.eventId !== eventId) {
-      throw notFoundError("Participant not found");
-    }
+    // Lock first, then read: a concurrent save-teams (same lock) either sees
+    // the participant gone, or its assignment is removed below.
     let event;
     try {
       event = await lockEvent(tx, eventId);
     } catch (err) {
       if (err && err.status === 404) throw notFoundError("Participant not found");
       throw err;
+    }
+    const participant = await tx.eventParticipant.findUnique({ where: { id: participantId } });
+    if (!participant || participant.eventId !== eventId) {
+      throw notFoundError("Participant not found");
     }
     // Lazy require: pointService depends on this module.
     await require("./pointService").assertBolehHapusPeserta(tx, event, participant);
@@ -518,6 +528,7 @@ async function adminRemoveParticipant(eventIdParam, participantIdParam, deps = {
       }
       throw err;
     }
+    await hapusPenugasanTim(tx, eventId, participant.playerId);
     return { success: true };
   }, TX_OPTIONS);
 }
@@ -531,6 +542,7 @@ module.exports = {
   DIDAFTARKAN_OLEH,
   MSG,
   isFootball,
+  footballLayout,
   hitungKuota,
   cekPendaftaranTerbuka,
   resolvePosisi,

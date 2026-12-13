@@ -2,10 +2,10 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.8 |
+| Versi | 0.10 |
 | Tanggal | 2026-12-13 |
 | Acuan | [BRD.md](BRD.md) |
-| Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`; v0.8: branch `feat/points-f4` s.d. `168668f`, ditambah `services/pointService.js`, `services/attendancePrivacy.js`, migrasi `20261214090000_points_attendance`, `AttendancePanel.jsx`, `LeaderboardPage.jsx`) |
+| Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`; v0.8: branch `feat/points-f4` s.d. `168668f`, ditambah `services/pointService.js`, `services/attendancePrivacy.js`, migrasi `20261214090000_points_attendance`, `AttendancePanel.jsx`, `LeaderboardPage.jsx`; v0.10: branch `feat/teams-f5a` s.d. `66a34ce` (stacked di atas `feat/points-f4` `a1e99df`), ditambah `EventTeamsPage.jsx`, `tests/saveTeams.test.js`, `tests/teamsF5aGaps.test.js`; tanpa migrasi) |
 
 Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[rencana]** belum dibuat.
 
@@ -21,7 +21,7 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
 | --- | --- | --- |
 | Backend | Express 5 + Prisma 5 (PostgreSQL/Neon) | Entry `backend/server.js`, port 3001; juga menyajikan build frontend dari `backend/public/` |
 | Frontend | React 18 + Vite + react-router | Base URL API: `VITE_API_URL` atau `/api` |
-| Tes | Vitest + supertest (`backend/tests/`) | v0.2: 395 tes lulus, termasuk `accessControl.test.js` (tabel semua route), `authService`, `authMiddleware`, `userService`, `playerPrivacy`, `errors`, `partialUpdate`, `randomizerErrors`, `formationService`, `randomizerService`. v0.4 (branch `feat/member-f2`): 633 tes lulus, ditambah `memberService`, `playerDeactivation`, `userServiceF2` dan matriks akses F2. v0.4.1 (`3257b27`): 701 tes lulus, ditambah `seedUsers`. v0.6 (branch `feat/event-f3`): 1018 tes lulus (16 file), ditambah `registrationService`, `eventServiceF3` dan matriks akses F3; penguncian baris hanya teruji dengan mock. v0.8 (branch `feat/points-f4`, `168668f`): 1282 tes lulus (19 file), ditambah `pointService`, `pointServiceGaps` (transaksi bersamaan disimulasikan), `attendancePrivacy` dan matriks akses F4 |
+| Tes | Vitest + supertest (`backend/tests/`) | v0.2: 395 tes lulus, termasuk `accessControl.test.js` (tabel semua route), `authService`, `authMiddleware`, `userService`, `playerPrivacy`, `errors`, `partialUpdate`, `randomizerErrors`, `formationService`, `randomizerService`. v0.4 (branch `feat/member-f2`): 633 tes lulus, ditambah `memberService`, `playerDeactivation`, `userServiceF2` dan matriks akses F2. v0.4.1 (`3257b27`): 701 tes lulus, ditambah `seedUsers`. v0.6 (branch `feat/event-f3`): 1018 tes lulus (16 file), ditambah `registrationService`, `eventServiceF3` dan matriks akses F3; penguncian baris hanya teruji dengan mock. v0.8 (branch `feat/points-f4`, `168668f`): 1282 tes lulus (19 file), ditambah `pointService`, `pointServiceGaps` (transaksi bersamaan disimulasikan), `attendancePrivacy` dan matriks akses F4. v0.10 (branch `feat/teams-f5a`, `66a34ce`): 1435 tes lulus (21 file), 0 skip, ditambah `saveTeams`, `teamsF5aGaps` (race simpan vs daftar, body jahat termasuk `__proto__`, properti 500 kasus `distributeByPot` dan 200 event acak) |
 | Auth | JWT HS256 7 hari (`jsonwebtoken`), header `Authorization: Bearer <token>` | Secret dari env `JWT_SECRET`, tanpa default; lihat `keputusan/2026-12-12-metode-autentikasi.md`. Sejak v0.4 payload `{ sub, username, role, tv }` (`keputusan/2026-12-12-pencabutan-token.md`) |
 
 Format respons umum: sukses `{ data: ... }` (kecuali disebut lain), gagal `{ error: "<pesan>" }` dengan
@@ -298,12 +298,12 @@ Perubahan dan endpoint baru v0.4 (F2, branch `feat/member-f2`):
 | FR-22 | Validasi kecukupan peserta per posisi terhadap formasi x jumlah tim (`formationService.validateParticipants`). | BR-10 | [sebagian] (fungsi ada dan dites, belum dipanggil endpoint mana pun). Update 2026-12-12: [rencana] F3, cek kuota saat daftar dan tambah/pindah peserta (`hitungKuota`, rencana F3 `rencana/2026-12-12-pendaftaran-event.md`). **Update 2026-12-13: [ada] (branch `feat/event-f3`)**: `registrationService.hitungKuota` dipakai saat daftar, tambah/pindah peserta oleh admin, dan `GET /quota`; `validateParticipants` tetap tidak dipanggil endpoint |
 | FR-23 | Admin menambah, mengubah posisi, dan menghapus peserta event (satu pemain satu kali per event). Posisi default = `posisiDefault` pemain. | BR-06, BR-11 | [sebagian] (oleh admin, tanpa cek kuota). Update 2026-12-12: [rencana] F3, admin memakai cek kuota yang sama dan tidak boleh melebihi kuota; cek peserta milik `eventId` (rencana F3 `rencana/2026-12-12-pendaftaran-event.md`). **Update 2026-12-13: [ada] (branch `feat/event-f3`)**: cek kuota dalam transaksi + lock, pemain nonaktif ditolak, peserta harus milik `eventId` di path (404), duplikat 409; admin tidak terikat status/batas daftar (pertanyaan terbuka (b)) |
 | FR-24 | Member mendaftar sendiri dengan memilih posisi; ditolak bila kuota posisi penuh; member dapat membatalkan. | BR-06, BR-11 | [ada] (branch `feat/event-f3`, belum di-merge; `5d86634`, `5d463c2`). Riwayat: [rencana] v0.5 |
-| FR-25 | Drawing tim per event dari peserta (lihat Modul 6, FR-61). | BR-12 | [ada] |
-| FR-26 | Simpan hasil drawing ke `TeamAssignment` dan ubah status event menjadi `completed`. | BR-12, BR-16 | [sebagian] (endpoint ada, belum dipanggil frontend). Update 2026-12-13: dalam transaksi dengan lock baris event (`a163ffd`); event non-football 400; pemanggilan dari UI ditunda ke F5 |
+| FR-25 | Drawing tim per event dari peserta (lihat Modul 6, FR-61). | BR-12 | [ada]. Update 2026-12-13: [rencana] F5a (disetujui), halaman `/events/:id/tim` dengan pratinjau tim + cadangan, acak ulang dari peserta event (rencana F5 `rencana/2026-12-13-drawing-jadwal-statistik.md`). **Update 2026-12-13 (v0.10): [ada] di branch `feat/teams-f5a` (`aa64523`, `4ed9c76`, `66a34ce`), belum di `main`**; rincian 3.10 |
+| FR-26 | Simpan hasil drawing ke `TeamAssignment` dan ubah status event menjadi `completed`. | BR-12, BR-16 | [sebagian] (endpoint ada, belum dipanggil frontend). Update 2026-12-13: dalam transaksi dengan lock baris event (`a163ffd`); event non-football 400; pemanggilan dari UI ditunda ke F5. Update 2026-12-13: [rencana] F5a (disetujui): dipanggil dari `/events/:id/tim`, validasi body ketat, status `draft`/`open` -> `closed` (bukan lagi `completed`; keputusan `keputusan/2026-12-13-status-setelah-simpan-tim.md`). **Update 2026-12-13 (v0.10): [ada] di branch `feat/teams-f5a`**: dipanggil dari `/events/:id/tim` dengan dialog konfirmasi, validasi setelah `lockEvent` (3.10 no. 3); aturan simpan diusulkan di `keputusan/2026-12-13-aturan-simpan-tim.md` |
 | FR-27 | Daftar event dengan filter `status` dan paginasi (`limit` default 20, `offset`), urut `tglEvent` desc; detail event berisi peserta dan tim. | BR-16 | [sebagian] (belum ada pencarian, jadwal, skor, statistik). Update 2026-12-13 (F3): filter `jenis` ditambah, `limit` dibatasi 1..100, draft disembunyikan dari non-admin |
-| FR-28 | Jumlah pertandingan dan jadwal (Tim A vs Tim B). | BR-13 | [rencana] |
-| FR-29 | Input statistik: skor, pencetak gol, assist, kartu kuning, kartu merah, MOTM. | BR-14 | [rencana] |
-| FR-30 | Simpan link dokumentasi event (foto/video). | BR-15 | [rencana] |
+| FR-28 | Jumlah pertandingan dan jadwal (Tim A vs Tim B). | BR-13 | [rencana]. Update 2026-12-13: diusulkan di F5b (tabel `pertandingan`), belum disetujui (rencana F5 `rencana/2026-12-13-drawing-jadwal-statistik.md`) |
+| FR-29 | Input statistik: skor, pencetak gol, assist, kartu kuning, kartu merah, MOTM. | BR-14 | [rencana]. Update 2026-12-13: diusulkan di F5b (`statistik_pertandingan`, `events.motm_player_id`), belum disetujui; apakah statistik memberi poin ditunda ke perencanaan F5b |
+| FR-30 | Simpan link dokumentasi event (foto/video). | BR-15 | [rencana]. Update 2026-12-13: diusulkan di F5c (`dokumentasi_event`; hanya `https`, maks. 2048, tanpa upload), belum disetujui |
 | FR-31 | Nilai poin per event. | BR-09, BR-07 | [rencana]. Update 2026-12-13: [sebagian], `nilaiPoin` disimpan (branch `feat/event-f3`); sama dengan FR-50. Update 2026-12-13 (v0.8): [ada] (branch `feat/points-f4`), poin diberikan saat konfirmasi kehadiran |
 
 ### 3.2 Alur pengguna (saat ini)
@@ -384,8 +384,8 @@ Semua galat validasi digabung dengan koma, 400.
 | POST | `/api/events/:id/participants` | admin | `{ playerId, posisiUntukEvent? }` | 201 `{ data: EventParticipant }` | [ada] |
 | PUT | `/api/events/:eventId/participants/:participantId` | admin | `{ posisiUntukEvent }` | `{ data: EventParticipant }` | [ada] |
 | DELETE | `/api/events/:eventId/participants/:participantId` | admin | | `{ success: true }` | [ada] |
-| POST | `/api/events/:id/randomize` | admin | | `{ data: { teams } }` | [ada] |
-| POST | `/api/events/:id/save-teams` | admin | `{ teams }` | `{ data: assignments[], success: true }` | [ada] |
+| POST | `/api/events/:id/randomize` | admin | | `{ data: { teams } }`. v0.10: `{ data: { teams, cadangan } }` (3.10) | [ada] |
+| POST | `/api/events/:id/save-teams` | admin | `{ teams }` | `{ data: assignments[], success: true }`. v0.10: `data` = format `GET /teams` (3.10) | [ada] |
 | GET | `/api/events/:id/teams` | member | | `{ data: teams[] }` (`[{ teamNumber, teamColor, players: { GK, DEF, MID, FW: [{ id, nama, skillPot }] } }]`) | [ada] |
 | GET | `/api/config/formations` | publik | | `{ data: [{ value, label, total }] }` (9 formasi, termasuk `2-3-1` dan `2-2-1`) | [ada] |
 | GET | `/api/config/colors` | publik | | `{ data: TeamColor[] }` aktif, urut `displayOrder` | [ada] |
@@ -408,8 +408,8 @@ Perubahan endpoint lama dan endpoint baru. Galat umum: 400 validasi, 401/403 aut
 | GET | `/api/events/:id/quota` | member | | `{ data: { eventId, jenis, status, batasDaftar (= batasDaftar ?? tglEvent), kuota: { total, terisi, sisa, perPosisi }, statusPendaftaran: { terbuka, alasan? }, terdaftarSaya: { posisi, didaftarkanOleh } \| null } }`. Football: `perPosisi = { GK, DEF, MID, FW: { kuota, terisi, sisa } }`; non-football: `perPosisi: null`, `total`/`sisa` `null` = tanpa batas. Tidak memuat data peserta lain | 404 (termasuk draft untuk non-admin) | [ada] (baru v0.6) |
 | POST | `/api/events/:id/registration` | member (diri sendiri) | `{ posisi? }` (football; kosong = `posisiDefault`); `playerId` di body diabaikan | 201 `{ data: EventParticipant (+player) }`, `didaftarkanOleh: "self"` | 400 `"Your account is not linked to a player."`, pemain nonaktif, posisi tidak valid; 404 event/pemain; 409 `"Registration for this event is not open."`, `"The registration deadline has passed."`, `"Teams for this event have already been drawn."`, `"Already registered"`, `"Event quota is full."`, `"Position <POS> is full."`; 503 | [ada] (baru v0.6) |
 | DELETE | `/api/events/:id/registration` | member (diri sendiri) | | `{ success: true }` | 400 akun tidak terhubung; 404 event / `"You are not registered for this event."`; 409 pendaftaran tidak terbuka / batas lewat / tim sudah diacak; 503 | [ada] (baru v0.6) |
-| POST | `/api/events/:id/randomize` | admin | | `{ data: { teams } }` | 400 `"Team drawing is only available for football events."`; 400 formasi/jumlah tim tidak valid | [ada] (diubah v0.6) |
-| POST | `/api/events/:id/save-teams` | admin | `{ teams }` | `{ data: assignments[], success: true }`; status event -> `completed` | 400 `"Invalid teams data."`, non-football; 503 | [ada] (diubah v0.6: transaksi + lock) |
+| POST | `/api/events/:id/randomize` | admin | | `{ data: { teams } }` | 400 `"Team drawing is only available for football events."`; 400 formasi/jumlah tim tidak valid | [ada] (diubah v0.6). Diubah v0.10, lihat 3.10 |
+| POST | `/api/events/:id/save-teams` | admin | `{ teams }` | `{ data: assignments[], success: true }`; status event -> `completed` | 400 `"Invalid teams data."`, non-football; 503 | [ada] (diubah v0.6: transaksi + lock). Diubah v0.10 (status -> `closed`, validasi ketat, respons format `GET /teams`), lihat 3.10 |
 | GET | `/api/events/:id/teams` | member | | sama seperti 3.4 | 404 untuk draft bila non-admin | [ada] (diubah v0.6) |
 
 Perubahan `GET /api/me/profile` (v0.6): setiap item `events` ditambah `jenis` dan `pendaftaranTerbuka` (boolean, aturan 3.3b no. 1); `posisiUntukEvent` bisa `null` (non-football).
@@ -494,14 +494,20 @@ Perubahan v0.6 (F3, `5d463c2`, `01f49fc`):
    `/api/events/:id/randomize` mengembalikan `teamColor` di level tim dan `players.GK/DEF/MID/FW` berisi objek pemain.
    Hasil drawing per event kemungkinan tidak tampil dengan benar; tombol acak ulang di `/results` selalu memanggil `/api/randomize` generik.
    Update 2026-12-13: tetap terbuka, ditunda ke F5.
+   Update 2026-12-13 (rencana F5a disetujui): diselesaikan lewat halaman `/events/:id/tim` (T4, T5); `ResultsPage` hanya untuk pengacakan generik.
+   **Teratasi 2026-12-13 (`4ed9c76`, branch `feat/teams-f5a`)**: "Simpan & Randomize" menjadi "Simpan & Drawing tim" -> `/events/:id/tim`; `ResultsPage` hanya generik. Catatan no. 2 juga teratasi.
 4. `/api/events/:id/save-teams` tidak dipanggil frontend, sehingga hasil drawing belum tersimpan dari UI.
    Update 2026-12-13: tetap terbuka, ditunda ke F5. Akibatnya penutupan pendaftaran otomatis karena "tim sudah diacak" baru terjadi bila hasil drawing disimpan lewat API.
+   Update 2026-12-13 (rencana F5a): `save-teams` dipanggil dari UI (T4); ditemukan juga `{ teams: [] }` menghapus semua assignment dan men-set `completed`, `playerId`/duplikat/posisi tidak dicek, `P2003` menjadi 500 (diperbaiki T2).
+   **Teratasi 2026-12-13 (`aa64523`, `4ed9c76`, `66a34ce`, branch `feat/teams-f5a`)**: dipanggil dari `/events/:id/tim`; validasi 3.10 no. 3.
 5. `updateParticipant` dan `removeParticipant` tidak memeriksa bahwa peserta milik `eventId` di path.
    Masih terbuka per 2026-12-12 (temuan review F1 ditunda; dampak terbatas karena endpoint admin-only).
    **Teratasi 2026-12-13 (`5d86634`, branch `feat/event-f3`)**: peserta bukan milik `eventId` -> 404 `"Participant not found"`.
 6. `POST /api/events/:id/randomize` membalas 500 untuk event yang tidak ditemukan (bukan 404).
    **Teratasi 2026-12-12** (commit `1e37d45`): `randomizerService` melempar `notFoundError`, endpoint membalas 404 (dites `randomizerErrors.test.js`).
 7. (v0.6) Randomizer tetap membuang pemain yang melebihi kapasitas posisi (6.2 per event no. 3); event lama yang pesertanya melebihi kuota kehilangan pemain saat drawing. Pendaftaran baru tidak bisa melebihi kuota.
+   Update 2026-12-13 (rencana F5a, T1): pemain tidak muat menjadi `cadangan` dan ditampilkan; `randomizeEvent` juga berhenti mengirim `noHp`.
+   **Teratasi 2026-12-13 (`aa64523`, `66a34ce`, branch `feat/teams-f5a`)**.
 8. (v0.6) Bila `POST /api/events` berhasil tetapi `POST /api/config` gagal, form tetap mode "buat"; simpan ulang membuat event kedua (pertanyaan terbuka (d) di rencana F3).
 9. (v0.6) Zona waktu: event lama dari form lama menyimpan jam WIB sebagai UTC sehingga tampil +7 jam; event lama dengan jam tengah malam UTC menutup pendaftaran pukul 07:00 WIB (pertanyaan terbuka (a)).
 
@@ -531,14 +537,92 @@ Rincian di `rencana/2026-12-12-pendaftaran-event.md`; keputusan: `keputusan/2026
 5. Catatan 3.7 no. 1 (formasi tetap `"4-4-2"`) dan no. 5 (cek `eventId` peserta) direncanakan diperbaiki di F3 (T5, T2).
 6. **Update 2026-12-13**: rencana F3 sudah diimplementasikan di branch `feat/event-f3` (s.d. `01f49fc`, 1018 tes lulus). Endpoint di tabel no. 3 kini [ada]; rincian di 3.3a, 3.3b, 3.4a, 3.5 (update v0.6) dan 3.6. Belum di-merge ke `main`; checklist deploy F3 di rencana.
 
+### 3.9 Rencana F5 (F5a disetujui 2026-12-13)
+
+Rincian di `rencana/2026-12-13-drawing-jadwal-statistik.md`; keputusan: `keputusan/2026-12-13-status-setelah-simpan-tim.md`,
+`keputusan/2026-12-13-peserta-cadangan.md`, `keputusan/2026-12-13-branch-f5a-stacked.md`. Belum ada di kode.
+Update 2026-12-13: F5a sudah diimplementasikan di branch `feat/teams-f5a`; kontrak akhir di 3.10 (tabel di bawah = rencana, disimpan sebagai riwayat).
+
+1. F5a (disetujui, tanpa migrasi), endpoint direncanakan:
+
+| Method | Path | Akses | Isi | Status |
+| --- | --- | --- | --- | --- |
+| POST | `/api/events/:id/randomize` | admin | `{ data: { teams, cadangan } }`, tanpa `noHp` | [rencana] |
+| POST | `/api/events/:id/save-teams` | admin | Validasi ketat (tim tidak kosong, `playerId` peserta, tanpa duplikat, posisi valid; 400/409 bukan 500); status `draft`/`open` -> `closed` | [rencana] |
+| GET | `/api/events/:id/teams` | member | Tidak berubah | [ada] |
+
+2. Halaman direncanakan: `EventTeamsPage.jsx` di `/events/:id/tim` (admin: acak, pratinjau, cadangan, simpan); `EventManagementPage`, `ResultsPage`, `ProfilePage` disambungkan.
+3. F5b (usulan, belum disetujui): tabel aditif `pertandingan`, `statistik_pertandingan`, kolom `events.motm_player_id`; `save-teams` 409 bila event sudah punya pertandingan. Pertanyaan "statistik memberi poin" ditunda ke perencanaan F5b.
+4. F5c (usulan, belum disetujui): tabel `dokumentasi_event` (hanya `https`, maks. 2048, tanpa upload), pencarian riwayat, halaman detail event.
+
+### 3.10 Implementasi F5a (v0.10, branch `feat/teams-f5a` s.d. `66a34ce`, belum di `main`)
+
+Commit: `aa64523` (api-dev), `4ed9c76` (web-dev), `fb19223` (penguji), `1eb8ee5` (web-dev, perbaikan review), `66a34ce` (api-dev, perbaikan review). Tanpa migrasi.
+
+1. Endpoint:
+
+| Method | Path | Akses | Request | Response | Galat | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| POST | `/api/events/:id/randomize` | admin | - | `{ data: { teams: [{ teamId, teamColor, players: { GK, DEF, MID, FW } }], cadangan: [{ id, nama, skillPot, posisiDefault, posisiUntukEvent }] } }`; pemain `{ id, nama, skillPot, posisiDefault }`, tanpa `noHp`. Pratinjau, tidak disimpan | 404 event; 400 non-football; 400 formasi/jumlah tim tidak valid | [ada] |
+| POST | `/api/events/:id/save-teams` | admin | `{ teams: [{ teamId, teamColor, players: { GK: [{ id }], DEF, MID, FW } }] }` | `{ data: [{ teamNumber, teamColor, players: { GK: [{ id, nama, skillPot }], ... } }], success: true }` (format sama dengan `GET /teams`) | 400 (no. 3); 404 event; 503 | [ada] |
+| GET | `/api/events/:id/teams` | member | - | Tidak berubah | 404 draft untuk non-admin | [ada] |
+
+2. Contoh respons randomize (data dummy):
+
+```json
+{ "data": {
+  "teams": [{ "teamId": 1, "teamColor": "Merah",
+    "players": { "GK": [{ "id": 11, "nama": "Pemain A", "skillPot": 1, "posisiDefault": "GK" }], "DEF": [], "MID": [], "FW": [] } }],
+  "cadangan": [{ "id": 12, "nama": "Pemain B", "skillPot": 2, "posisiDefault": "MID", "posisiUntukEvent": null }]
+} }
+```
+
+3. Aturan validasi `save-teams` (`randomizerService.saveTeamAssignments`), semua 400:
+
+| No | Aturan | Pesan |
+| --- | --- | --- |
+| 1 | `teams` berupa array objek dengan `players` objek; tanpa body juga 400 (`req.body \|\| {}`) | `"Invalid teams data."` |
+| 2 | Event football | `"Team drawing is only available for football events."` |
+| 3 | Formasi dan `jumlahTim` valid | `"Event has no valid formation or number of teams."` |
+| 4 | `teams` tidak kosong | `"At least one team is required."` |
+| 5 | Jumlah tim = `jumlahTim` | `"Number of teams must match the event (expected {n})."` |
+| 6 | `teamId` bilangan bulat 1..n, unik | `"Each teamId must be a unique whole number from 1 to {n}."` |
+| 7 | `teamColor` 1-30 karakter (di-trim) | `"Each team needs a color of 1 to 30 characters."` |
+| 8 | Warna unik (tanpa beda huruf besar/kecil) | `"Each team must have a different color."` |
+| 9 | Kunci `players` hanya GK/DEF/MID/FW (kunci lain, termasuk `__proto__`, ditolak) | `"Unknown position. Allowed: GK, DEF, MID, FW."` |
+| 10 | Tiap pemain punya `id` bilangan bulat | `"Each player must have a valid id."` |
+| 11 | Pemain adalah peserta event (dibaca setelah `lockEvent`) | `"Player {id} is not a participant of this event."` |
+| 12 | Pemain tidak ganda | `"Player {id} appears more than once."` |
+| 13 | Minimal satu pemain | `"At least one player must be assigned to a team."` |
+| 14 | FK gagal (`P2003`, pemain/event terhapus bersamaan) | `"Player or event no longer exists. Reload and try again."` |
+
+4. Penulisan: satu transaksi dengan `lockEvent` (kunci yang sama dengan pendaftaran dan konfirmasi kehadiran); semua `TeamAssignment` event dihapus lalu ditulis ulang; status `draft`/`open` -> `closed`, `closed`/`completed` tetap. Posisi di body tidak harus sama dengan `posisiUntukEvent` dan tidak dicek terhadap kapasitas formasi (diusulkan, `keputusan/2026-12-13-aturan-simpan-tim.md`).
+5. Hapus peserta oleh admin dan `cancelSelf` menghapus `TeamAssignment` pemain itu di transaksi yang sama; `adminRemoveParticipant` kini mengunci event dulu baru membaca peserta (`66a34ce`).
+6. `GET /teams` dan respons simpan tetap merender posisi lama di luar GK/DEF/MID/FW dalam kelompok sendiri.
+7. Route tulis lain (`/api/config`, `/api/players`, `/api/events`, `/api/users`, `/attendance`) memakai `req.body || {}`: permintaan tanpa body tidak lagi 500.
+8. Halaman:
+
+| Halaman | Route | Fungsi |
+| --- | --- | --- |
+| `EventTeamsPage.jsx` (baru) | `/events/:id/tim` | Admin: Acak / Acak ulang -> pratinjau berlabel "Belum disimpan", cadangan dengan alasan, "Simpan hasil" dengan dialog (untuk `draft`/`open`: pendaftaran ditutup, draft menjadi terlihat member), daftar "Peserta tanpa tim", peringatan bila warna aktif kurang. Member: hasil tersimpan hanya-baca, atau "Tim belum diumumkan". Non-football: pesan drawing hanya untuk fun football |
+| `EventManagementPage.jsx` | `/events` | Tombol "Drawing tim" (admin) dan "Lihat tim"; "Simpan & Randomize" menjadi "Simpan & Drawing tim" -> `/events/:id/tim`; "Buka Pendaftaran" disembunyikan bila sudah ada tim tersimpan |
+| `ResultsPage.jsx` | `/results` | Hanya pengacakan generik |
+| `ProfilePage.jsx` | `/profile` | Tautan "Lihat tim" per event di riwayat |
+| `api.js` | - | `randomizeEventTeams`, `saveEventTeams` (pemain dikirim hanya `id`), pembaca tim event |
+
+9. Risiko / catatan:
+   1. Event football lama dengan `formasi` null/tidak dikenal kini ditolak 400 saat randomize dan simpan. Jumlahnya di DB: belum diketahui (checklist deploy F5a no. 3 di rencana).
+   2. Pemain nonaktif yang masih peserta ikut diacak (reviewer R4, dibiarkan). Performa `GET /teams` (R6) dibiarkan.
+   3. Belum diuji di browser.
+
 ## 4. Modul Event non-football
 
 | ID | Kebutuhan | BR | Status |
 | --- | --- | --- | --- |
 | FR-40 | Admin membuat event non-football: tanggal, nama event, jenis kegiatan (misalnya touring, jalan-jalan), nilai poin, kuota peserta opsional. | BR-17 | [ada] (branch `feat/event-f3`, belum di-merge; `jenis = non_football`). Riwayat: [rencana] v0.5 |
 | FR-41 | Member mendaftar dan membatalkan pendaftaran; ditolak bila kuota (jika ada) penuh. | BR-17, BR-06 | [ada] (branch `feat/event-f3`, belum di-merge; tanpa posisi). Riwayat: [rencana] v0.5 |
-| FR-42 | Simpan link dokumentasi event. | BR-15 | [rencana] |
-| FR-43 | Riwayat event non-football dapat dicari dan dilihat. | BR-16 | [rencana] |
+| FR-42 | Simpan link dokumentasi event. | BR-15 | [rencana]. Update 2026-12-13: diusulkan di F5c, belum disetujui |
+| FR-43 | Riwayat event non-football dapat dicari dan dilihat. | BR-16 | [rencana]. Update 2026-12-13: diusulkan di F5c (pencarian riwayat + halaman detail event), belum disetujui |
 
 Endpoint, model data, dan halaman: belum ada; akan ditentukan di rencana fitur.
 Update 2026-12-12: ditentukan di rencana F3 (`rencana/2026-12-12-pendaftaran-event.md`), lihat 3.8 (field `jenis = non_football`, `jenisKegiatan`, `kuota`).
@@ -568,7 +652,7 @@ Rincian: [rencana/2026-12-13-kehadiran-poin.md](rencana/2026-12-13-kehadiran-poi
    4. Q4 bonus poin manual: ditunda; ledger mendukung `jenis = 'manual'` ([keputusan](keputusan/2026-12-13-bonus-poin-manual.md)).
 2. Model data (aditif):
    1. `EventParticipant`: `hadir`, `hadirDitandaiPada`, `hadirDitandaiOleh`.
-   2. `Event`: `kehadiranDikonfirmasiPada`, `kehadiranDikonfirmasiOleh`. Pemicu poin = `kehadiranDikonfirmasiPada`, bukan status `completed` (sudah dipakai `save-teams`).
+   2. `Event`: `kehadiranDikonfirmasiPada`, `kehadiranDikonfirmasiOleh`. Pemicu poin = `kehadiranDikonfirmasiPada`, bukan status `completed` (sudah dipakai `save-teams`). Koreksi 2026-12-13 (v0.10, F5a): `save-teams` kini mengubah `draft`/`open` -> `closed` saja, tidak lagi `completed`.
    3. Tabel baru `point_transactions` (ledger): FK `RESTRICT` ke `players` dan `events`, `dibuat_oleh` FK `SET NULL` ke `users`, `jumlah` (boleh negatif), `jenis` `'kehadiran'` | `'manual'`.
    4. Total poin = `SUM` ledger, tidak disimpan.
 3. Aturan poin: rekonsiliasi delta dalam transaksi + `lockEvent`; klik ganda tidak dobel, koreksi menulis baris negatif, perubahan `nilaiPoin` menulis baris selisih.
@@ -651,7 +735,7 @@ Indeks: `point_transactions(player_id)`, `point_transactions(event_id, player_id
 | ID | Kebutuhan | BR | Status |
 | --- | --- | --- | --- |
 | FR-60 | Pengacakan generik dari config (`jumlah_tim`, `clr`, `gk`, `pots`) tanpa membuat event. | BR-19 | [ada] |
-| FR-61 | Pengacakan per event dari peserta: dikelompokkan per `posisiUntukEvent`, lalu per `skillPot`; tiap pot dibagi round-robin ke urutan tim yang diacak; kapasitas per tim mengikuti formasi; warna dari `TeamColor` aktif (diambil sebanyak `jumlahTim`, diacak). | BR-12 | [ada] |
+| FR-61 | Pengacakan per event dari peserta: dikelompokkan per `posisiUntukEvent`, lalu per `skillPot`; tiap pot dibagi round-robin ke urutan tim yang diacak; kapasitas per tim mengikuti formasi; warna dari `TeamColor` aktif (diambil sebanyak `jumlahTim`, diacak). | BR-12 | [ada]. Update 2026-12-13: [rencana] F5a: pemain dipindah ke tim lain yang masih ada tempat; sisa dan peserta tanpa posisi valid menjadi `cadangan`; respons tanpa `noHp` (keputusan `keputusan/2026-12-13-peserta-cadangan.md`). **Update 2026-12-13 (v0.10): [ada] di branch `feat/teams-f5a`**: pemain ke tim yang masih ada tempat dengan isi paling sedikit; kapasitas dari `formasi` x `jumlahTim` (bukan kolom `jumlah*`); 6.2 per event no. 5-8 |
 | FR-62 | Admin menyimpan dan mengubah config pengacakan generik. | BR-19 | [ada] |
 
 ### 6.2 Algoritma
@@ -671,6 +755,13 @@ Indeks: `point_transactions(player_id)`, `point_transactions(event_id, player_id
 3. Pemain tidak ditempatkan bila tim tujuannya sudah penuh untuk posisi itu (pemain tersebut tidak masuk tim mana pun).
 4. Hasil: `[{ teamId, teamColor, players: { GK: [Player], DEF, MID, FW } }]`.
 
+Perubahan v0.10 (F5a, branch `feat/teams-f5a`, `aa64523`, `66a34ce`); no. 3 dan 4 di atas tidak berlaku lagi:
+
+5. Kapasitas per tim dari `formasi` lewat `registrationService.footballLayout` (sumber sama dengan kuota pendaftaran), bukan kolom `jumlahDef/Mid/Fw`. Formasi null/tidak dikenal atau `jumlahTim` tidak valid -> 400 `"Event has no valid formation or number of teams."`.
+6. Per posisi, per pot (urut naik): pot diacak, urutan tim diacak, tiap pemain masuk tim yang **masih ada tempat dengan isi paling sedikit** untuk posisi itu.
+7. Cadangan = pemain yang tetap tidak muat + peserta dengan `posisiUntukEvent` bukan GK/DEF/MID/FW. Cadangan tidak disimpan.
+8. Hasil: `{ teams: [{ teamId, teamColor, players: { GK, DEF, MID, FW } }], cadangan: [...] }`. Pemain `{ id, nama, skillPot, posisiDefault }`; cadangan + `posisiUntukEvent`; tanpa `noHp`. Warna dari `TeamColor` aktif (`take: jumlahTim`, diacak); bila warna aktif kurang dari `jumlahTim`, tim sisa bernama `"Tim n"`.
+
 Tes: `backend/tests/randomizerService.test.js` (shuffle tidak memutasi input, satu pemain per pot per tim,
 tidak melebihi kapasitas, tidak ada pemain ganda) dan `backend/tests/formationService.test.js`.
 
@@ -681,7 +772,7 @@ tidak melebihi kapasitas, tidak ada pemain ganda) dan `backend/tests/formationSe
 | GET | `/api/config` | admin | | Objek config (`jumlah_tim`, `clr`, `gk`, `pots`); field `users` dibuang | [ada] |
 | POST | `/api/config` | admin | Objek config | `{ success: true, message }` | [ada] |
 | POST | `/api/randomize` | admin | | Array tim (format generik, tanpa pembungkus `data`) | [ada] |
-| POST | `/api/events/:id/randomize` | admin | | `{ data: { teams } }` | [ada] |
+| POST | `/api/events/:id/randomize` | admin | | `{ data: { teams } }`. v0.10: `{ data: { teams, cadangan } }` (3.10) | [ada] |
 
 ### 6.4 Model data: `Config` (tabel `configs`)
 
@@ -701,7 +792,7 @@ setelah config disimpan sekali (lihat checklist deploy F1).
 | Halaman | Route | Fungsi |
 | --- | --- | --- |
 | `ConfigPage.jsx` | `/` | Edit jumlah tim, warna, GK, pot pemain; simpan config; acak (route admin-only sejak v0.2) |
-| `ResultsPage.jsx` | `/results` | Tampilkan hasil; acak ulang dengan animasi (5 kali panggilan `/api/randomize`; admin saja sejak v0.2) |
+| `ResultsPage.jsx` | `/results` | Tampilkan hasil; acak ulang dengan animasi (5 kali panggilan `/api/randomize`; admin saja sejak v0.2). v0.10: hanya hasil generik; hasil per event di `/events/:id/tim` |
 
 ## 7. Modul Merchandise
 
@@ -753,3 +844,5 @@ Endpoint, model data, dan halaman: belum ada.
 | 2026-12-13 | 0.6 | F3 (branch `feat/event-f3` s.d. `01f49fc`): FR-20, FR-22, FR-23, FR-24, FR-40, FR-41 menjadi [ada]; FR-50 dan FR-31 [sebagian] (nilai poin disimpan); FR-26, FR-27 diberi update; level akses v0.6 (daftar/batal diri sendiri, draft tersembunyi, 503); alur 3.2a; aturan 3.3a, 3.3b; endpoint 3.4a; model `Event` / `EventParticipant` v0.6; halaman v0.6; catatan 3.7 no. 1 dan 5 teratasi, no. 3 dan 4 ditunda ke F5, no. 7-9 baru; 3.8 no. 6; modul 4 dan 6.2 diperbarui | dokumentator |
 | 2026-12-13 | 0.7 | Rencana F4 disetujui: FR-51 s.d. FR-54 tetap [rencana] dengan rujukan rencana F4; bagian 5.1 baru (keputusan Q1-Q4, model data, aturan rekonsiliasi, endpoint direncanakan) | dokumentator |
 | 2026-12-13 | 0.8 | F4 (branch `feat/points-f4` s.d. `168668f`): FR-50 s.d. FR-54 menjadi [ada]; level akses v0.8 (route F4, privasi kehadiran); bagian 5.2 baru (endpoint, aturan rekonsiliasi dan leaderboard, kunci setelah konfirmasi, model data, halaman); tes 1282 | dokumentator |
+| 2026-12-13 | 0.9 | Rencana F5 (F5a disetujui, F5b/F5c usulan): FR-25, FR-26, FR-61 diberi update [rencana] F5a; FR-28, FR-29, FR-30, FR-42, FR-43 diberi rujukan usulan F5b/F5c; catatan 3.7 no. 3, 4, 7 diperbarui; bagian 3.9 baru | dokumentator |
+| 2026-12-13 | 0.10 | F5a (branch `feat/teams-f5a` s.d. `66a34ce`, belum di `main`): FR-25, FR-26, FR-61 [ada] di branch; bagian 3.10 baru (kontrak randomize/save-teams, 14 pesan galat, cadangan, hapus peserta menghapus penugasan tim, halaman `/events/:id/tim`); 6.2 per event no. 5-8; catatan 3.7 no. 2-4, 7 teratasi; koreksi 5.1 (`save-teams` tidak lagi `completed`); tes 1435 | dokumentator |

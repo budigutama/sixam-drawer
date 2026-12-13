@@ -144,7 +144,7 @@ function makeDb({ event = eventDummy(), participants = [], ledger = [], players 
         return { id: where.id };
       }),
     },
-    teamAssignment: { count: vi.fn(async () => 0) },
+    teamAssignment: { count: vi.fn(async () => 0), deleteMany: vi.fn(async () => ({ count: 0 })) },
     pointTransaction: {
       groupBy: vi.fn(async ({ by, where }) => {
         const key = by[0];
