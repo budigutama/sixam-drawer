@@ -6,10 +6,10 @@
 | Perencana | perencana (agen) |
 | Rujukan | Peta fitur 3.1.5, 3.1.6, dampak ke 3.1.8; BR-13, BR-14, BR-16; FR-27, FR-28, FR-29 |
 | Induk | [2026-12-13-drawing-jadwal-statistik.md](2026-12-13-drawing-jadwal-statistik.md) (baris F5b) |
-| Status persetujuan | **menunggu** (usulan, 2026-12-13; belum disetujui pemilik) |
-| Branch | `feat/pertandingan-f5b` (dibuat setelah disetujui) |
+| Status persetujuan | ~~**menunggu** (usulan, 2026-12-13; belum disetujui pemilik)~~ **disetujui** (2026-12-13, pemilik) dengan semua default Q1-Q13 dan konfirmasi K1-K2 |
+| Branch | `feat/pertandingan-f5b` (dibuat setelah disetujui). Update 2026-12-13: dibuat dari `docs/rencana-f5b` (`8339f6a`); T1 sedang dikerjakan api-dev. Update 2026-12-13: T1 selesai (belum di-commit); migrasi menunggu diterapkan ke DB dev |
 | Migrasi | Ya, aditif: `pertandingan_statistik` (3 tabel baru, tanpa kolom baru di tabel lama) |
-| Keputusan terkait | [aturan simpan tim](../keputusan/2026-12-13-aturan-simpan-tim.md) (diusulkan), [kunci setelah konfirmasi](../keputusan/2026-12-13-kunci-setelah-konfirmasi.md) no. 7 (diusulkan; dibatasi A15) |
+| Keputusan terkait | [aturan simpan tim](../keputusan/2026-12-13-aturan-simpan-tim.md) (diusulkan), [kunci setelah konfirmasi](../keputusan/2026-12-13-kunci-setelah-konfirmasi.md) no. 7 (diusulkan; dibatasi A15). Update 2026-12-13: keduanya **diterima** (K1, K2); keputusan Q1-Q13 di [statistik pertandingan](../keputusan/2026-12-13-statistik-pertandingan.md) (diterima) |
 
 ## Tujuan
 
@@ -48,6 +48,25 @@ Migrasi aditif `pertandingan_statistik`; CHECK ditambahkan manual ke SQL lewat `
 | `motm_event` | `event_id` (PK, FK `events`), `player_id` (FK `players`), `ditetapkan_oleh`, `updated_at` | Satu MOTM per event (Q7) |
 
 Skor pertandingan tidak disimpan; dihitung dari jumlah kejadian `gol` per `tim` (A7).
+
+### Hasil T1 (api-dev, 2026-12-13; belum di-commit)
+
+1. `schema.prisma`: 3 model baru `Pertandingan`, `KejadianPertandingan`, `MotmEvent`; FK `onDelete: Restrict`; relasi balik di `Event` dan `Player` hanya di Prisma (tanpa kolom SQL baru di tabel lama).
+2. Migrasi `backend/prisma/migrations/20261215090000_pertandingan_statistik/migration.sql`: dibuat offline dengan `prisma migrate diff --from-schema-datamodel/--to-schema-datamodel`; isinya hanya CREATE TABLE / CREATE INDEX / ADD CONSTRAINT untuk 3 tabel baru + 13 CHECK manual (dicek dokumentator: 5 di `pertandingan`, 8 di `kejadian_pertandingan`).
+3. `backend/services/pertandinganService.js` (fungsi murni, pesan `MSG` berbahasa Inggris): `buatJadwalRoundRobin`, `hitungSkor`, `validasiKejadian`, `rekapPemain`, `cekBatasPertandingan`.
+4. `backend/tests/pertandinganService.test.js`: 45 tes.
+
+### Keputusan desain T1 (wajib diikuti T2 dan T4)
+
+| No | Keputusan |
+| --- | --- |
+| D1 | Arti kolom `tim` di `kejadian_pertandingan` = **tim yang dihitung**: gol -> tim yang mendapat gol; gol bunuh diri -> tim yang mendapat gol (pemainnya dari tim lawan); kartu -> tim pemain penerima kartu. Dengan begitu skor = jumlah kejadian `gol` per `tim` |
+| D2 | Assist hanya boleh bila pencetak diketahui (`player_id` terisi), dan `assist_player_id <> player_id` (juga CHECK) |
+| D3 | Gol bunuh diri wajib `player_id` dan tanpa assist (juga CHECK) |
+| D4 | Kartu kuning / merah wajib `player_id` (juga CHECK) |
+| D5 | Setelah konfirmasi kehadiran, hanya pemain dengan `hadir === false` yang ditolak (A9); `hadir = null` tidak ditolak |
+| D6 | Pelanggaran batas A12 menghasilkan **409** |
+| D7 | `jumlahTim` bisa sampai 10 -> round robin 2 putaran = 90 pertandingan, melebihi batas 50. T2 **wajib** memanggil `cekBatasPertandingan` sebelum membuat jadwal round robin (dan pertandingan manual) |
 
 ## Aturan (A1-A16)
 
@@ -142,10 +161,20 @@ Semua route baru wajib diberi middleware akses dan ditambahkan ke tabel `ROUTES`
 | K1 | Konfirmasi keputusan [aturan simpan tim](../keputusan/2026-12-13-aturan-simpan-tim.md) (masih diusulkan) | Tetap seperti default yang berlaku |
 | K2 | Konfirmasi [kunci setelah konfirmasi](../keputusan/2026-12-13-kunci-setelah-konfirmasi.md) no. 7 (drawing ulang dibiarkan) | Berlaku, tetapi dibatasi A15 (409 bila ada pertandingan) |
 
+## Persetujuan (2026-12-13)
+
+1. Pemilik menyetujui rencana pada 2026-12-13 dengan **semua default** Q1-Q13 (kolom "Default bila tidak dijawab" di atas menjadi keputusan). Ringkasan: [keputusan/2026-12-13-statistik-pertandingan.md](../keputusan/2026-12-13-statistik-pertandingan.md).
+2. K1: keputusan [aturan simpan tim](../keputusan/2026-12-13-aturan-simpan-tim.md) diterima sesuai default yang berjalan di kode.
+3. K2: keputusan [kunci setelah konfirmasi](../keputusan/2026-12-13-kunci-setelah-konfirmasi.md) diterima; no. 7 (drawing ulang dibiarkan) berlaku dengan batasan A15 (`save-teams` 409 bila event punya pertandingan).
+4. Catatan T1 (api-dev, 2026-12-13): SQL migrasi dibuat **offline** dengan `prisma migrate diff` antar file skema (tanpa koneksi DB), karena belum dipastikan `DATABASE_URL` lokal = DB dev. Ini berbeda dari cara di tabel Tugas (`migrate dev --create-only` di DB dev). Penerapan migrasi ke DB dev dilakukan pemilik. Folder migrasi di working copy (belum di-commit, dilihat dokumentator lewat `git status`): `backend/prisma/migrations/20261215090000_pertandingan_statistik/`; `schema.prisma` berubah. Hasil tes T1: belum diketahui.
+5. Update T1 (2026-12-13): T1 selesai (lihat "Hasil T1" dan "Keputusan desain T1"). `npm test`: 23 file, 1515 tes lulus (diverifikasi sesi utama). `prisma generate` selesai setelah sesi utama menghentikan backend lokal miliknya sendiri (`node server.js` port 3001) yang mengunci engine Prisma.
+6. Status DB dev (2026-12-13): pemilik membuat branch Neon `dev` dan memasangnya di `backend/.env`. `prisma migrate status` (baca saja, sesi utama) terhubung ke endpoint dengan host `-pooler`; 5 migrasi lama sudah ada, hanya `20261215090000_pertandingan_statistik` pending. **Menunggu pemilik**: (a) konfirmasi endpoint itu milik branch `dev` (bukan prod); (b) host diganti ke non-pooler. Setelah itu baru `npx prisma migrate dev` di DB dev.
+
 ## Checklist progres
 
-- [ ] Persetujuan pemilik (status: menunggu)
-- [ ] T1 skema, migrasi, fungsi murni + tes (api-dev)
+- [x] Persetujuan pemilik (disetujui 2026-12-13; semua default Q1-Q13, K1-K2)
+- [x] T1 skema, migrasi, fungsi murni + tes (api-dev) (selesai 2026-12-13, belum di-commit; 45 tes baru, total 1515 lulus; SQL migrasi offline)
+  - [ ] Migrasi diterapkan ke DB dev (`npx prisma migrate dev`), menunggu konfirmasi endpoint branch Neon `dev` dan host non-pooler
 - [ ] T2 route, guard, profil (api-dev)
 - [ ] T3 `ROUTES` + tes celah (penguji)
 - [ ] T4 `EventMatchesPage.jsx` (web-dev)
@@ -159,3 +188,5 @@ Semua route baru wajib diberi middleware akses dan ditambahkan ke tabel `ROUTES`
 | Tanggal | Perubahan | Oleh |
 | --- | --- | --- |
 | 2026-12-13 | Rencana rinci dibuat (usulan, menunggu) | perencana, ditulis dokumentator |
+| 2026-12-13 | Disetujui pemilik (semua default Q1-Q13, K1-K2); bagian Persetujuan ditambah; T1 mulai di `feat/pertandingan-f5b` (SQL migrasi offline via `prisma migrate diff`) | pemilik, dicatat dokumentator |
+| 2026-12-13 | T1 selesai (belum di-commit): hasil T1, keputusan desain D1-D7, status DB dev; checklist T1 dicentang | api-dev + sesi utama, dicatat dokumentator |

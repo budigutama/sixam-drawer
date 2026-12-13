@@ -2,6 +2,35 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-13 — api-dev + dokumentator — F5b T1 selesai: skema, migrasi `pertandingan_statistik`, fungsi murni
+- Rencana: rencana/2026-12-13-pertandingan-f5b.md (tugas T1)
+- Yang dikerjakan:
+  1. `schema.prisma`: model `Pertandingan`, `KejadianPertandingan`, `MotmEvent`; FK `onDelete: Restrict`; relasi balik di `Event` dan `Player` tanpa kolom SQL baru di tabel lama.
+  2. Migrasi `20261215090000_pertandingan_statistik` dibuat offline (`prisma migrate diff --from-schema-datamodel/--to-schema-datamodel`): hanya CREATE TABLE/INDEX/ADD CONSTRAINT untuk 3 tabel baru + 13 CHECK manual (jumlah CHECK dicek dokumentator lewat isi file).
+  3. `services/pertandinganService.js` (fungsi murni, `MSG` Inggris): `buatJadwalRoundRobin`, `hitungSkor`, `validasiKejadian`, `rekapPemain`, `cekBatasPertandingan`; `tests/pertandinganService.test.js` (45 tes).
+  4. Keputusan desain D1-D7 dicatat di rencana: `tim` di kejadian = tim yang dihitung (skor = jumlah gol per `tim`; gol bunuh diri: pemain dari tim lawan; kartu: tim pemain); assist hanya bila pencetak diketahui; gol bunuh diri dan kartu wajib pemain (juga CHECK); setelah konfirmasi kehadiran hanya `hadir === false` ditolak (`null` tidak); pelanggaran batas -> 409; `jumlahTim` 10 x round robin 2 putaran = 90 > batas 50, jadi T2 wajib memanggil `cekBatasPertandingan`.
+  5. `prisma generate` selesai setelah sesi utama menghentikan backend lokal miliknya sendiri (`node server.js` port 3001) yang mengunci engine.
+  6. DB dev: pemilik membuat branch Neon `dev` dan memasangnya di `backend/.env`. `prisma migrate status` (baca saja, sesi utama) terhubung ke host `-pooler`; 5 migrasi lama ada, hanya `20261215090000_pertandingan_statistik` pending.
+- File berubah (kode, belum di-commit): `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261215090000_pertandingan_statistik/migration.sql` (baru), `backend/services/pertandinganService.js` (baru), `backend/tests/pertandinganService.test.js` (baru)
+- File berubah (docs): `docs/rencana/2026-12-13-pertandingan-f5b.md`, `docs/rencana/README.md`, `docs/progres/LOG.md`
+- Tes / lint / build: lulus. `npm test` backend 23 file, 1515 tes lulus (diverifikasi sesi utama). Lint/build frontend tidak relevan (tanpa perubahan frontend).
+- Perbedaan dokumen vs kode: (1) cara pembuatan migrasi berbeda dari tabel Tugas (`migrate dev --create-only` di DB dev) karena dibuat offline; dicatat di rencana. (2) Rencana "Model data" belum menyebut CHECK tambahan D2-D4 (kartu wajib pemain, assist butuh pencetak, bunuh diri wajib pemain); kini ada di "Keputusan desain T1". (3) FSD belum diperbarui di entri ini (status fitur tetap [rencana] sampai route T2 ada).
+- Status: selesai (T1); penerapan migrasi ke DB dev terblokir menunggu pemilik
+- Tindak lanjut: (1) pemilik mengonfirmasi endpoint di `backend/.env` milik branch Neon `dev` (bukan prod) dan mengganti host ke non-pooler, lalu `npx prisma migrate dev` di DB dev; pastikan tidak ada migrasi tambahan yang diminta (cek kecocokan SQL offline); (2) commit T1 oleh manusia/sesi utama; (3) T2 (api-dev) mengikuti D1-D7, terutama `cekBatasPertandingan` untuk round robin; (4) syarat merge deploy no. 1-5 tetap terbuka.
+
+### 2026-12-13 — pemilik + dokumentator — F5b disetujui (semua default Q1-Q13, K1-K2); T1 mulai
+- Rencana: rencana/2026-12-13-pertandingan-f5b.md (persetujuan; tugas T1 sedang berjalan)
+- Yang dikerjakan:
+  1. Pemilik menyetujui rencana F5b pada 2026-12-13 dengan semua default Q1-Q13 (antara lain: statistik/MOTM tanpa poin, round robin + manual, skor dari kejadian `gol`, satu MOTM per event, statistik tidak dikunci, hapus event berjadwal 409, tanpa klasemen).
+  2. K1: keputusan aturan simpan tim diterima. K2: keputusan kunci setelah konfirmasi diterima, no. 7 (drawing ulang dibiarkan) dibatasi A15 (`save-teams` 409 bila event punya pertandingan).
+  3. Branch `feat/pertandingan-f5b` dibuat dari `docs/rencana-f5b` (`8339f6a`). T1 (skema, migrasi `pertandingan_statistik`, fungsi murni + tes) sedang dikerjakan api-dev.
+  4. Catatan T1: SQL migrasi dibuat offline dengan `prisma migrate diff` antar file skema, tanpa koneksi DB, karena belum dipastikan `DATABASE_URL` lokal = DB dev. Ini berbeda dari cara di rencana (`migrate dev --create-only` di DB dev); penerapan ke DB dev dilakukan pemilik. Per `git status` saat entri ini ditulis: `backend/prisma/schema.prisma` berubah dan folder `backend/prisma/migrations/20261215090000_pertandingan_statistik/` baru (belum di-commit, isi belum diperiksa dokumentator).
+  5. Dokumentator: keputusan baru `statistik-pertandingan` (Q1-Q13, diterima); dua keputusan lama diberi catatan penerimaan (teks lama tidak dihapus); status persetujuan di rencana F5b, rencana induk, indeks, README, FSD diperbarui.
+- File berubah (docs): `docs/rencana/2026-12-13-pertandingan-f5b.md`, `docs/rencana/2026-12-13-drawing-jadwal-statistik.md`, `docs/rencana/README.md`, `docs/keputusan/2026-12-13-statistik-pertandingan.md` (baru), `docs/keputusan/2026-12-13-aturan-simpan-tim.md`, `docs/keputusan/2026-12-13-kunci-setelah-konfirmasi.md`, `docs/keputusan/README.md`, `docs/README.md`, `docs/FSD.md` (v0.10.6), `docs/progres/LOG.md`
+- Tes / lint / build: belum diketahui (T1 masih berjalan; tidak dijalankan dokumentator)
+- Status: sebagian (rencana disetujui; T1 berjalan, T2-T7 belum mulai)
+- Tindak lanjut: (1) api-dev melaporkan hasil T1 (nama folder migrasi, file berubah, hasil `npm test`) ke dokumentator; (2) pemilik menerapkan migrasi ke DB dev (bukan produksi) dan memastikan `DATABASE_URL` lokal = DB dev; (3) karena SQL dibuat offline, CHECK manual dan kecocokan dengan skema perlu diverifikasi saat diterapkan di DB dev (mis. `prisma migrate status` / `migrate dev` tidak meminta migrasi tambahan); (4) syarat merge deploy no. 1-5 tetap terbuka; (5) BRD tidak diubah (tidak ada kebutuhan bisnis baru).
+
 ### 2026-12-13 — perencana + dokumentator — Rencana rinci F5b: jadwal pertandingan, skor, statistik, MOTM (menunggu)
 - Rencana: rencana/2026-12-13-pertandingan-f5b.md (baru, status **menunggu** persetujuan pemilik; induk: rencana/2026-12-13-drawing-jadwal-statistik.md baris F5b)
 - Yang dikerjakan:

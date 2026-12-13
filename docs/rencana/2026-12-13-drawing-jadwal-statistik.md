@@ -5,17 +5,17 @@
 | Tanggal | 2026-12-13 |
 | Perencana | perencana (agen) |
 | Rujukan | BR-12, BR-13, BR-14, BR-15, BR-16; FR-25, FR-26, FR-27, FR-28, FR-29, FR-30, FR-42, FR-43, FR-61 |
-| Status persetujuan | F5a: disetujui (2026-12-13, oleh pemilik). F5b: usulan, menunggu. F5c: usulan, menunggu |
+| Status persetujuan | F5a: disetujui (2026-12-13, oleh pemilik). F5b: usulan, menunggu. F5c: usulan, menunggu. Update 2026-12-13: **F5b disetujui** pemilik (rencana rinci [2026-12-13-pertandingan-f5b.md](2026-12-13-pertandingan-f5b.md), semua default Q1-Q13, K1-K2); F5c tetap menunggu |
 | Progres | F5a: T1-T7 belum mulai (2026-12-13). Update 2026-12-13: T1-T7 selesai s.d. `66a34ce` (1435 tes lulus, lint 0/0, build sukses); belum diuji di browser; PR belum dibuat |
 | Branch | `feat/teams-f5a` (stacked dari `feat/points-f4` = `a1e99df`) |
-| Keputusan terkait | [keputusan/2026-12-13-aturan-simpan-tim.md](../keputusan/2026-12-13-aturan-simpan-tim.md) (diusulkan), [keputusan/2026-12-13-status-setelah-simpan-tim.md](../keputusan/2026-12-13-status-setelah-simpan-tim.md), [keputusan/2026-12-13-peserta-cadangan.md](../keputusan/2026-12-13-peserta-cadangan.md), [keputusan/2026-12-13-branch-f5a-stacked.md](../keputusan/2026-12-13-branch-f5a-stacked.md) |
+| Keputusan terkait | [keputusan/2026-12-13-aturan-simpan-tim.md](../keputusan/2026-12-13-aturan-simpan-tim.md) (diusulkan; update 2026-12-13: diterima), [keputusan/2026-12-13-statistik-pertandingan.md](../keputusan/2026-12-13-statistik-pertandingan.md) (F5b, diterima), [keputusan/2026-12-13-status-setelah-simpan-tim.md](../keputusan/2026-12-13-status-setelah-simpan-tim.md), [keputusan/2026-12-13-peserta-cadangan.md](../keputusan/2026-12-13-peserta-cadangan.md), [keputusan/2026-12-13-branch-f5a-stacked.md](../keputusan/2026-12-13-branch-f5a-stacked.md) |
 
 ## Pemecahan fase
 
 | Fase | Isi | Skema | Status |
 | --- | --- | --- | --- |
 | F5a | Drawing dan hasil tim per event: acak dari peserta, pratinjau, simpan, tampil hasil | Tanpa migrasi | **disetujui (2026-12-13), dikerjakan**. Update 2026-12-13: selesai di branch `feat/teams-f5a` (`66a34ce`), PR belum |
-| F5b | Jadwal pertandingan + skor + statistik (gol, assist, kartu kuning, kartu merah) + MOTM | Tabel aditif `pertandingan`, `statistik_pertandingan`; kolom `events.motm_player_id`. `save-teams` membalas 409 bila event sudah punya pertandingan | usulan, belum disetujui. Update 2026-12-13: rincian di file baru [2026-12-13-pertandingan-f5b.md](2026-12-13-pertandingan-f5b.md) (menunggu); tabel diganti `pertandingan`, `kejadian_pertandingan`, `motm_event` (tanpa kolom baru di `events`) |
+| F5b | Jadwal pertandingan + skor + statistik (gol, assist, kartu kuning, kartu merah) + MOTM | Tabel aditif `pertandingan`, `statistik_pertandingan`; kolom `events.motm_player_id`. `save-teams` membalas 409 bila event sudah punya pertandingan | usulan, belum disetujui. Update 2026-12-13: rincian di file baru [2026-12-13-pertandingan-f5b.md](2026-12-13-pertandingan-f5b.md) (menunggu); tabel diganti `pertandingan`, `kejadian_pertandingan`, `motm_event` (tanpa kolom baru di `events`). Update 2026-12-13: disetujui pemilik; T1 sedang dikerjakan di `feat/pertandingan-f5b` |
 | F5c | Link dokumentasi event + pencarian riwayat event + halaman detail event | Tabel aditif `dokumentasi_event`; hanya URL `https`, panjang maks. 2048, tanpa upload file | usulan, belum disetujui |
 
 Rincian F5b dan F5c (kolom, endpoint, tugas) ditulis saat rencananya disetujui. Nama tabel/kolom di atas masih usulan.
@@ -78,8 +78,8 @@ Update 2026-12-13 (hasil T1/T2, `aa64523`, `66a34ce`): kontrak akhir ada di FSD 
 
 ## Pertanyaan terbuka
 
-1. Apakah statistik (gol, assist, MOTM) memberi poin? Ditunda ke perencanaan F5b. Update 2026-12-13: menjadi Q1 di [rencana F5b](2026-12-13-pertandingan-f5b.md), default tidak memberi poin.
-2. Persetujuan F5b dan F5c: menunggu pemilik.
+1. Apakah statistik (gol, assist, MOTM) memberi poin? Ditunda ke perencanaan F5b. Update 2026-12-13: menjadi Q1 di [rencana F5b](2026-12-13-pertandingan-f5b.md), default tidak memberi poin. Update 2026-12-13: diputuskan tidak memberi poin di F5b ([keputusan](../keputusan/2026-12-13-statistik-pertandingan.md)).
+2. Persetujuan F5b dan F5c: menunggu pemilik. Update 2026-12-13: F5b disetujui pemilik; F5c masih menunggu.
 
 ## Strategi branch
 
