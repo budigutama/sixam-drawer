@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.10 |
+| Versi | 0.10.1 |
 | Tanggal | 2026-12-13 |
 | Acuan | [BRD.md](BRD.md) |
 | Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`; v0.8: branch `feat/points-f4` s.d. `168668f`, ditambah `services/pointService.js`, `services/attendancePrivacy.js`, migrasi `20261214090000_points_attendance`, `AttendancePanel.jsx`, `LeaderboardPage.jsx`; v0.10: branch `feat/teams-f5a` s.d. `66a34ce` (stacked di atas `feat/points-f4` `a1e99df`), ditambah `EventTeamsPage.jsx`, `tests/saveTeams.test.js`, `tests/teamsF5aGaps.test.js`; tanpa migrasi) |
@@ -557,6 +557,8 @@ Update 2026-12-13: F5a sudah diimplementasikan di branch `feat/teams-f5a`; kontr
 
 ### 3.10 Implementasi F5a (v0.10, branch `feat/teams-f5a` s.d. `66a34ce`, belum di `main`)
 
+> Update 2026-12-13 (v0.10.1): F5a sudah di `main` lewat PR #12 (`ce78924`; `origin/main` = `8eb8ca7`). Keterangan "belum di `main`" di bagian ini dan di FR-25, FR-26, FR-61 sudah usang. Sisa (uji browser, kunci acak/simpan setelah konfirmasi kehadiran, menu Results member) ada di [rencana penutupan](rencana/2026-12-13-penutupan-drawing-event.md) (menunggu persetujuan); status FR tidak berubah.
+
 Commit: `aa64523` (api-dev), `4ed9c76` (web-dev), `fb19223` (penguji), `1eb8ee5` (web-dev, perbaikan review), `66a34ce` (api-dev, perbaikan review). Tanpa migrasi.
 
 1. Endpoint:
@@ -848,3 +850,4 @@ Endpoint, model data, dan halaman: belum ada.
 | 2026-12-13 | 0.8 | F4 (branch `feat/points-f4` s.d. `168668f`): FR-50 s.d. FR-54 menjadi [ada]; level akses v0.8 (route F4, privasi kehadiran); bagian 5.2 baru (endpoint, aturan rekonsiliasi dan leaderboard, kunci setelah konfirmasi, model data, halaman); tes 1282 | dokumentator |
 | 2026-12-13 | 0.9 | Rencana F5 (F5a disetujui, F5b/F5c usulan): FR-25, FR-26, FR-61 diberi update [rencana] F5a; FR-28, FR-29, FR-30, FR-42, FR-43 diberi rujukan usulan F5b/F5c; catatan 3.7 no. 3, 4, 7 diperbarui; bagian 3.9 baru | dokumentator |
 | 2026-12-13 | 0.10 | F5a (branch `feat/teams-f5a` s.d. `66a34ce`, belum di `main`): FR-25, FR-26, FR-61 [ada] di branch; bagian 3.10 baru (kontrak randomize/save-teams, 14 pesan galat, cadangan, hapus peserta menghapus penugasan tim, halaman `/events/:id/tim`); 6.2 per event no. 5-8; catatan 3.7 no. 2-4, 7 teratasi; koreksi 5.1 (`save-teams` tidak lagi `completed`); tes 1435 | dokumentator |
+| 2026-12-13 | 0.10.1 | F5a di `main` (PR #12, `ce78924`): catatan di 3.10; rencana penutupan drawing per event (`rencana/2026-12-13-penutupan-drawing-event.md`, menunggu) dirujuk. Tidak ada FR baru, status FR tidak berubah | dokumentator |

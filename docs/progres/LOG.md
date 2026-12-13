@@ -2,6 +2,31 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-13 — dokumentator — Rencana penutupan drawing per event dicatat; PER-FITUR v4
+- Rencana: rencana/2026-12-13-penutupan-drawing-event.md (tugas T6, sebagian: PER-FITUR v4)
+- Yang dikerjakan:
+  1. File rencana baru (status menunggu), indeks rencana dan `docs/README.md` diperbarui.
+  2. PER-FITUR v4 dari `origin/main` = `8eb8ca7`: 3.1.4 80 -> 100 [ada] (U dan T 0,5 -> 1); 3.1.8 tetap 50 (hasil drawing kini tersimpan dan terlihat, tetapi pencarian, jadwal, skor, statistik belum); modul 3 61 -> 63; total tetap 65 (1830/28 = 65,4). Temuan lama 1, 2, 5, 11 teratasi; temuan 15 baru (menu Results member, `if (i < 7)`); keputusan no. 15-19 baru.
+  3. FSD v0.10.1: catatan bahwa F5a sudah di `main` (PR #12, `ce78924`); status FR tidak berubah.
+  4. Verifikasi dari kode `8eb8ca7` (bukan hanya ringkasan): `api.js` `saveEventTeams` baris 457; route `/events/:id/tim` `App.jsx` baris 170-176; `randomizerService.js` `cadangan` baris 98-128; tidak ada cek `kehadiranDikonfirmasiPada` di `randomizerService.js`; `ResultsPage.jsx` baris 61 `if (i < 7)` di dalam `for (i < 5)`; `npx vitest run`: 21 file, 1435 tes lulus.
+- Perbedaan dokumen vs kode (dilaporkan):
+  1. PER-FITUR v3 (dari `8dab262`) di-merge lewat PR #13 setelah F5a (PR #12) masuk `main`, jadi sudah usang saat merge (3.1.4 tertulis 80% dan "save-teams tidak dipanggil UI"). Dikoreksi di v4.
+  2. FSD 3.10 dan FR-25/26/61 masih menulis "branch `feat/teams-f5a`, belum di `main`"; dikoreksi lewat catatan v0.10.1 (teks lama tidak dihapus).
+  3. Peta fitur `CLAUDE.md`: modul 2 masih [sebagian] padahal 2.1-2.5 [ada]. Dokumentator tidak mengubah `CLAUDE.md` (pertanyaan terbuka no. 6 rencana penutupan).
+  4. Tugas T1 rencana (tes "tidak ada peserta hilang") tampaknya sudah tercakup: `randomizerService.test.js` baris 62, `teamsF5aGaps.test.js` baris 814 dan 886.
+- File berubah: `docs/rencana/2026-12-13-penutupan-drawing-event.md` (baru), `docs/rencana/README.md`, `docs/progres/PER-FITUR.md`, `docs/progres/LOG.md`, `docs/FSD.md`, `docs/README.md`
+- Tes / lint / build: `npx vitest run` di `backend/` lulus (21 file, 1435 tes, `8eb8ca7`); lint/build frontend tidak dijalankan dokumentator
+- Status: selesai
+- Tindak lanjut: pemilik menjawab 7 pertanyaan terbuka rencana penutupan; setelah disetujui, T1-T5 dijalankan dan dicatat.
+
+### 2026-12-13 — perencana — Rencana penutupan "perbaiki simpan dan tampil hasil drawing per event"
+- Rencana: rencana/2026-12-13-penutupan-drawing-event.md (semua tugas)
+- Yang dikerjakan: menelaah permintaan pemilik terhadap kode `8eb8ca7`. Kesimpulan (diverifikasi sesi utama): temuan lama 1 (`save-teams` tidak dipanggil UI), 2 (`ResultsPage` format generik untuk event), 3 (acak ulang generik), 4 (pemain hilang saat tim penuh) sudah ditangani F5a (PR #12, `ce78924`); tidak perlu migrasi. Disusun rencana penutupan T1-T6: T1 tes regresi bila belum ada, T2 uji browser checklist F5a di DB dev, T3 (opsional) menu Results member + hapus `if (i < 7)`, T4 (bersyarat) kunci acak/simpan 409 setelah konfirmasi kehadiran, T5 review, T6 dokumentasi.
+- File berubah: tidak ada (perencanaan)
+- Tes / lint / build: sesi utama: `npm test` backend di `8eb8ca7` 21 file, 1435 tes lulus
+- Status: selesai (rencana menunggu persetujuan pemilik)
+- Tindak lanjut: pemilik menjawab pertanyaan terbuka (setuju penutupan; kunci setelah konfirmasi; 4 default aturan simpan tim; menu Results member; riwayat versi drawing; selaraskan `CLAUDE.md`; status deploy F5a + snapshot DB).
+
 ### 2026-12-13 — dokumentator — Dokumentasi hasil F5a (drawing dan hasil tim per event)
 - Rencana: rencana/2026-12-13-drawing-jadwal-statistik.md (tugas T7)
 - Yang dikerjakan:

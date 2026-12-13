@@ -10,7 +10,7 @@ Terakhir diperbarui: 2026-12-13
 | [FSD.md](FSD.md) | Kebutuhan fungsional per modul (FR-xx), endpoint, model data, halaman, risiko |
 | [rencana/](rencana/README.md) | Satu file per rencana fitur (`YYYY-MM-DD-<slug-fitur>.md`) |
 | [progres/LOG.md](progres/LOG.md) | Log kronologis pekerjaan agen (terbaru di atas) |
-| [progres/PER-FITUR.md](progres/PER-FITUR.md) | Progres per sub-fitur dan per modul (metode M/S/E/U/T), branch belum di-merge, temuan terbuka, keputusan terbuka, URL per fitur (v3 dari `origin/main` = `8dab262`, 2026-12-13, total 65%; v2 dari `f5d80a4`; v1 dari `94c705d`) |
+| [progres/PER-FITUR.md](progres/PER-FITUR.md) | Progres per sub-fitur dan per modul (metode M/S/E/U/T), branch belum di-merge, temuan terbuka, keputusan terbuka, URL per fitur (v4 dari `origin/main` = `8eb8ca7`, 2026-12-13, total 65%, modul 3 = 63%; v3 dari `8dab262`; v2 dari `f5d80a4`; v1 dari `94c705d`) |
 | [keputusan/](keputusan/README.md) | Catatan keputusan penting / ADR singkat (`YYYY-MM-DD-<slug>.md`) |
 
 ## Ringkasan status fitur
@@ -31,15 +31,21 @@ Terakhir diperbarui: 2026-12-13
 >
 > **Update 2026-12-13: F5a selesai di branch `feat/teams-f5a`** (`aa64523` s.d. `66a34ce`; 1435 tes lulus, lint 0/0, build sukses; tanpa migrasi).
 > Belum diuji di browser; PR belum dibuat (menunggu F4 di-merge). Keputusan [aturan simpan tim](keputusan/2026-12-13-aturan-simpan-tim.md) diusulkan, menunggu pemilik.
+>
+> **Update 2026-12-13 (v4): F4 dan F5a sudah di `main`** (F4 PR #11 `8dab262`; F5a PR #12 `ce78924`; `origin/main` = `8eb8ca7`).
+> Keterangan "di branch `feat/points-f4` / `feat/teams-f5a`, belum di `main`" di tabel di bawah sudah usang.
+> Progres terverifikasi dari kode `8eb8ca7`: total 65% (modul 1 = 83%, 2 = 100%, 3 = 63%, 4 = 80%, 5 = 0%); drawing per event (3.1.4) 100% [ada].
+> Permintaan pemilik "perbaiki simpan dan tampil hasil drawing per event" sudah ditangani F5a; sisa kecil ada di
+> [rencana/2026-12-13-penutupan-drawing-event.md](rencana/2026-12-13-penutupan-drawing-event.md) (**menunggu persetujuan**). Status deploy prod: belum diketahui.
 
 | No | Modul / fitur | Status | BR | Catatan |
 | --- | --- | --- | --- | --- |
 | 1 | User & login | [ada] (F1 dan F2 sudah di `main`: PR #1, #2, #4, #5; update 2026-12-13) | BR-01 s.d. BR-03 | JWT + cek peran di server, `/api/me`, Kelola User (`/users`). F2: pencabutan token (`tv`), logout di server, ganti password, wajib ganti password (`/change-password`). Sisa: rate limit login (R-05) |
 | 2 | Member | [sebagian] | BR-04 s.d. BR-08 | BR-04, BR-05 [ada] (di `main`): akun member per pemain, profil `/profile` (`noHp` sendiri + riwayat event), nonaktif pemain ikut menonaktifkan akun. BR-06 [ada] di branch `feat/event-f3` (2026-12-13): daftar/batal diri sendiri, batal juga dari Profil Saya. Belum: poin dan leaderboard (F4). Update 2026-12-13: BR-06 sudah di `main` (PR #7). Update 2026-12-13: BR-07, BR-08 [ada] di branch `feat/points-f4` (lihat baris 3.3) |
-| 3.1 | Event fun football | [sebagian] | BR-09 s.d. BR-16 | CRUD event, peserta (oleh admin), drawing per event ada. F3 [ada] di branch `feat/event-f3` (2026-12-13): pendaftaran member + kuota per posisi, `nilaiPoin` (disimpan), status `draft`/`open`/`closed`/`completed`, batas daftar, dropdown formasi. Belum: pemberian poin (F4), jadwal, statistik, dokumentasi, simpan/tampil hasil drawing dari UI (F5). Update 2026-12-13: F3 sudah di `main` (PR #7); drawing per event [sebagian] menurut kode (PER-FITUR 3.1.4). Update 2026-12-13: F5a (simpan/tampil hasil drawing dari UI, cadangan, validasi `save-teams`) [rencana], disetujui; F5b/F5c (jadwal, statistik, dokumentasi, pencarian) usulan. Update 2026-12-13: drawing per event [ada] di branch `feat/teams-f5a` (belum di `main`): halaman `/events/:id/tim` (pratinjau, cadangan, simpan dengan dialog), `save-teams` tervalidasi, status `draft`/`open` -> `closed` |
+| 3.1 | Event fun football | [sebagian] | BR-09 s.d. BR-16 | CRUD event, peserta (oleh admin), drawing per event ada. F3 [ada] di branch `feat/event-f3` (2026-12-13): pendaftaran member + kuota per posisi, `nilaiPoin` (disimpan), status `draft`/`open`/`closed`/`completed`, batas daftar, dropdown formasi. Belum: pemberian poin (F4), jadwal, statistik, dokumentasi, simpan/tampil hasil drawing dari UI (F5). Update 2026-12-13: F3 sudah di `main` (PR #7); drawing per event [sebagian] menurut kode (PER-FITUR 3.1.4). Update 2026-12-13: F5a (simpan/tampil hasil drawing dari UI, cadangan, validasi `save-teams`) [rencana], disetujui; F5b/F5c (jadwal, statistik, dokumentasi, pencarian) usulan. Update 2026-12-13: drawing per event [ada] di branch `feat/teams-f5a` (belum di `main`): halaman `/events/:id/tim` (pratinjau, cadangan, simpan dengan dialog), `save-teams` tervalidasi, status `draft`/`open` -> `closed`. Update 2026-12-13 (v4): F5a di `main` (PR #12); sisa: uji browser F5a, kunci drawing setelah konfirmasi (bersyarat), jadwal, statistik, dokumentasi, pencarian riwayat |
 | 3.2 | Event non-football | [sebagian] | BR-15, BR-17 | BR-17 [ada] di branch `feat/event-f3` (2026-12-13): `jenis = non_football`, `jenisKegiatan`, `kuota` opsional, pendaftaran member, tidak bisa diacak. Dokumentasi (BR-15) di F5. Update 2026-12-13: sudah di `main` (PR #7) |
 | 3.3 | Kehadiran dan poin otomatis | [ada] di branch `feat/points-f4`, belum di `main` (update 2026-12-13; sebelumnya [rencana]) | BR-07, BR-08, BR-18 | Rencana F4 ([rencana/2026-12-13-kehadiran-poin.md](rencana/2026-12-13-kehadiran-poin.md)): T1-T7 selesai s.d. `168668f` (1282 tes lulus, lint 0, build sukses). Tandai hadir + konfirmasi (`/api/events/:id/attendance`), ledger `point_transactions`, poin di Profil Saya, leaderboard `/leaderboard`. Belum diuji di browser; migrasi belum dijalankan ke DB mana pun. Update 2026-12-13 (v3): [ada] di `main` (PR #11, `8dab262`); uji browser dan status migrasi/deploy prod: belum diketahui |
-| 4 | Pengacakan tim generik | [ada] | BR-19 | Berbasis config (`/` dan `/results`) |
+| 4 | Pengacakan tim generik | [ada] | BR-19 | Berbasis config (`/` dan `/results`). Update 2026-12-13 (F5a): `/results` khusus hasil generik; menu Results untuk member dibahas di rencana penutupan drawing (T3) |
 | 5 | Pre-order merchandise | [rencana] | BR-20 s.d. BR-23 | |
 
 ## Risiko utama
@@ -98,6 +104,7 @@ Terakhir diperbarui: 2026-12-13
 | [rencana/2026-12-12-pendaftaran-event.md](rencana/2026-12-12-pendaftaran-event.md) (F3) | disetujui 2026-12-12 | T1-T8 belum dimulai; branch `feat/event-f3` (di atas `feat/member-f2`); migrasi `20261213090000_event_registration` wajib diuji pemilik sebelum merge. Update 2026-12-13: T1-T8 selesai (s.d. `01f49fc`, 1018 tes lulus); menunggu checklist deploy F3 (Risiko no. 9), pertanyaan terbuka (a)-(d), dan PR ke `main` |
 | [rencana/2026-12-13-drawing-jadwal-statistik.md](rencana/2026-12-13-drawing-jadwal-statistik.md) (F5a) | F5a disetujui 2026-12-13; F5b/F5c usulan | F5a T1-T7 selesai (`aa64523`, `4ed9c76`, `fb19223`, `1eb8ee5`, `66a34ce`; 1435 tes lulus); branch `feat/teams-f5a` stacked dari `feat/points-f4`; menunggu merge F4, checklist deploy F5a, uji browser, keputusan aturan simpan tim, lalu PR |
 | [rencana/2026-12-13-kehadiran-poin.md](rencana/2026-12-13-kehadiran-poin.md) (F4) | disetujui 2026-12-13 | T1-T7 belum mulai; branch `feat/points-f4` (dari `main` = `3144ae8`); migrasi aditif (`point_transactions`, kolom kehadiran) wajib diuji pemilik di Neon dev + snapshot produksi sebelum merge. Update 2026-12-13: T1-T7 selesai (s.d. `168668f`, 1282 tes lulus); menunggu uji browser, checklist deploy F4 (Risiko no. 13-15), dan PR ke `main` |
+| [rencana/2026-12-13-penutupan-drawing-event.md](rencana/2026-12-13-penutupan-drawing-event.md) (penutupan drawing per event) | menunggu (2026-12-13) | T1-T6 belum mulai; temuan lama drawing 1-4 sudah ditangani F5a (PR #12); tanpa migrasi; PER-FITUR v4 sudah disusun |
 
 Update 2026-12-12: F1 di-merge ke `main` (PR #1, #2); F2 di-merge ke `main` lewat PR #4 tanpa `e27b566` (lihat Risiko no. 8).
 Update 2026-12-13: F2 lengkap di `main` (PR #5) beserta perbaikan bundel (PR #6); baris F1 dan F2 di tabel ini tetap sebagai riwayat.
