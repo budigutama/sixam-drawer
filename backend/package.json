@@ -4,11 +4,12 @@
   "description": "Team Drawer Backend API",
   "main": "server.js",
   "scripts": {
-    "postinstall": "npx prisma generate && npx prisma migrate deploy",
+    "postinstall": "npx prisma generate",
     "build": "npx prisma generate && npx prisma migrate deploy",
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "vercel-build": "node scripts/vercel-build.js"
   },
   "prisma": {
     "seed": "node prisma/seed.js"
