@@ -2,6 +2,20 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-13 — sesi utama + dokumentator — `CLAUDE.md` dan `.env.example` diselaraskan dengan migrasi deploy; PR #18 dan #19 di-merge
+- Rencana: rencana/2026-12-13-migrasi-deploy-aman.md (tugas T6; status setelah merge)
+- Yang dikerjakan:
+  1. PR #18 (`cdc7022`, merge `46999b7`) dan PR #19 (`a650ea3` perbaikan review, merge `8c1da4b`) sudah di-merge ke `main` (sumber: `git log`). Ini mengoreksi teks lama "belum di-merge" / "perbaikan review belum di-commit" di entri bawah dan di README; teks lama dibiarkan, diberi catatan update.
+  2. Sesi utama memastikan prod hidup setelah PR #18: `/` dan `/api/config/formations` membalas 200.
+  3. Atas izin pemilik 2026-12-13, sesi utama mengubah di branch `docs/claude-md-migrasi` (dari `origin/main` `8c1da4b`, belum di-commit): `CLAUDE.md` bagian Perintah (kalimat lama `npm install --ignore-scripts` + "`postinstall` menjalankan `prisma migrate deploy`" diganti: `npm install` biasa, `postinstall` hanya `prisma generate`; migrasi Vercel hanya lewat `vercel-build` saat `VERCEL_ENV=production` dengan `DIRECT_URL` bila ada; Preview/lokal tidak migrate; Render masih migrate lewat `build`; jangan jalankan `npm run build` di `backend/` lokal) dan `backend/.env.example` (komentar `# DIRECT_URL=`, khusus deploy Vercel Production, kosongkan di lokal). Diverifikasi dokumentator lewat `git diff CLAUDE.md backend/.env.example`.
+  4. Dokumentator: T6 `CLAUDE.md` dan `.env.example` dicentang di rencana; status, update risiko, indeks rencana, dan README Risiko no. 10/14 diberi catatan update.
+- File berubah (di luar docs, oleh sesi utama, belum di-commit): `CLAUDE.md`, `backend/.env.example`
+- File berubah (docs): `docs/rencana/2026-12-13-migrasi-deploy-aman.md`, `docs/rencana/README.md`, `docs/README.md`, `docs/progres/LOG.md`
+- Tes / lint / build: tidak relevan (hanya dokumentasi dan komentar); tidak dijalankan dokumentator
+- Perbedaan dokumen vs kode: perbedaan no. 1 dan 2 di entri "Migrasi database hanya di build Production" (`CLAUDE.md` baris 75 basi, `DIRECT_URL` belum di `.env.example`) selesai di branch ini setelah di-commit dan di-merge. Checklist deploy F3 no. 1 (`rencana/2026-12-12-pendaftaran-event.md`) masih belum dicentang, menunggu T0.
+- Status: sebagian (T6 lengkap setelah commit/merge branch ini; T0 dan konfirmasi log Production terbuka; hasil T4 belum diketahui)
+- Tindak lanjut: (1) commit, PR, dan merge branch `docs/claude-md-migrasi` oleh manusia; (2) pemilik mengonfirmasi log build Production memuat `vercel-build: migrate deploy (sumber: ...)` dan melaporkan sumbernya; (3) pemilik menjalankan T0 (Root Directory, env Preview vs Production, host `-pooler`, isi `DIRECT_URL` Production, snapshot Neon); (4) laporkan hasil T4 (log Preview) bila ada.
+
 ### 2026-12-13 — api-dev + reviewer + dokumentator — Migrasi database hanya di build Production (`vercel-build`)
 - Rencana: rencana/2026-12-13-migrasi-deploy-aman.md (tugas T1, T2, T3, T5; T6 sebagian)
 - Izin pemilik 2026-12-13: boleh ubah `vercel.json` dan `postinstall`, serta menambah `vercel-build` (wajib agar migrasi prod tetap jalan). `CLAUDE.md` tidak diizinkan. Default untuk pertanyaan yang belum dijawab: `DIRECT_URL` lewat script dengan fallback `DATABASE_URL` + peringatan; `render.yaml` tidak disentuh; Preview tanpa migrate.
