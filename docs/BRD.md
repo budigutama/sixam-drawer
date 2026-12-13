@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.6 |
+| Versi | 0.6.1 |
 | Tanggal | 2026-12-13 |
 | Sumber | `CLAUDE.md` (Tentang aplikasi, Peran pengguna, Peta fitur), kode di branch `main`; v0.2: branch `feat/auth-f1`; v0.3: branch `feat/member-f2`; v0.4: branch `feat/event-f3` s.d. `01f49fc`; v0.6: branch `feat/points-f4` s.d. `168668f` |
 | Penyusun | dokumentator |
@@ -113,3 +113,4 @@ Status mengikuti Peta fitur di `CLAUDE.md`: **[ada]**, **[sebagian]**, **[rencan
 | 2026-12-13 | 0.4 | F3 selesai di branch `feat/event-f3` (belum di-merge): BR-06, BR-11, BR-17 dari [rencana] dan BR-09 dari [sebagian] menjadi [ada]; batasan no. 7 ditambah (aturan pendaftaran) | dokumentator |
 | 2026-12-13 | 0.5 | Rencana F4 disetujui: BR-07, BR-08, BR-18 tetap [rencana] dengan rujukan rencana F4; asumsi no. 6 (Q1 waktu pemberian poin diputuskan, Q3, Q4) dan batasan no. 8 (leaderboard) ditambah | dokumentator |
 | 2026-12-13 | 0.6 | F4 selesai di branch `feat/points-f4` (s.d. `168668f`, belum di-merge): BR-07, BR-08, BR-18 menjadi [ada] di branch; batasan no. 9 ditambah (kunci setelah konfirmasi, diusulkan) | dokumentator |
+| 2026-12-13 | 0.6.1 | Catatan status: BR-07, BR-08, BR-18 [ada] di `main` (PR #11, `8dab262`); keterangan "belum di `main`" pada BR-07, BR-08, BR-18 sudah usang. Isi kebutuhan tidak berubah | dokumentator |

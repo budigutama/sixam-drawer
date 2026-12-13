@@ -2,6 +2,21 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-13 — dokumentator — PER-FITUR v3 dari `origin/main` = `8dab262` (setelah F4 di-merge)
+- Rencana: rencana/2026-12-13-kehadiran-poin.md (pasca-merge; tidak ada tugas baru)
+- Yang dikerjakan:
+  1. `progres/PER-FITUR.md` v3: dihitung ulang dari `8dab262` (PR #11 `feat/points-f4`, 2026-12-13 15:46 +0700). 2.4, 2.5, 3.3: 0 -> 100. Modul 2: 60 -> 100 ([ada] menurut kode); modul 3: 53 -> 61; total: 54 -> 65 (1810/28). Kolom v3 ditambah di tabel 1.1/1.2, v2 dan v1 dipertahankan.
+  2. A.2: item F4 ditandai **(F4)**; route `/leaderboard` diverifikasi dari `App.jsx` (baris 176-183, `ProtectedRoute` tanpa `adminOnly`, menu baris 116); endpoint `GET/PUT /api/events/:id/attendance`, `POST /api/events/:id/attendance/confirm` (`adminOnly`) dan `GET /api/points/leaderboard` (`memberOnly`) dari `server.js` baris 419-458.
+  3. Temuan lama diperiksa ulang di `8dab262`, semuanya masih berlaku: `save-teams` tidak dipanggil UI; `ResultsPage.jsx` format generik (`#CLR` baris 110, `#GK` dkk.); pemain bisa tidak dapat tim (`randomizerService.js` baris 152); CORS `origin: true` (`server.js` baris 50-57); rate limit login belum ada; pencarian pemain peka huruf besar/kecil.
+  4. Rencana F4: "PR ke `main`" dicentang (PR #11); README dan indeks rencana diperbarui; FSD (v0.8.1) dan BRD (v0.6.1) diberi catatan bahwa F4 kini di `main`.
+- Perbedaan dokumen vs kode (dilaporkan, `CLAUDE.md` tidak diubah):
+  1. Peta fitur `CLAUDE.md` modul 2 masih [sebagian], padahal 2.1-2.5 semuanya [ada] di kode `8dab262`.
+  2. Peta fitur 3.1.4 [ada] vs kode [sebagian] (hasil drawing tidak tersimpan dari UI); 3.1.8 "hasil drawing tersimpan" tidak sesuai (sama seperti v2).
+- File berubah: `docs/progres/PER-FITUR.md`, `docs/progres/LOG.md`, `docs/README.md`, `docs/rencana/2026-12-13-kehadiran-poin.md`, `docs/rencana/README.md`, `docs/FSD.md`, `docs/BRD.md`
+- Tes / lint / build: `npx vitest run` di `backend/` oleh dokumentator di `8dab262`: lulus, 19 file, 1282 tes (25,5 dtk). Lint/build frontend tidak dijalankan. Tidak ada perintah prisma migrate/db push.
+- Status: selesai
+- Tindak lanjut: status deploy prod belum diketahui (dokumentator tidak membuka prod); pemilik mengecek log build Vercel setelah merge PR #11 (migrasi `20261214090000_points_attendance`), menjalankan checklist deploy F4 dan uji browser, menjawab keputusan kunci setelah konfirmasi, dan menyelaraskan Peta fitur `CLAUDE.md` (modul 2, 3.1.4); `git pull` di `main` lokal (tertinggal 25 commit).
+
 ### 2026-12-13 — dokumentator — Dokumentasi hasil F4 (kehadiran, poin, leaderboard)
 - Rencana: rencana/2026-12-13-kehadiran-poin.md (tugas T7, bagian dokumentasi)
 - Yang dikerjakan:

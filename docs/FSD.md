@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.8 |
+| Versi | 0.8.1 |
 | Tanggal | 2026-12-13 |
 | Acuan | [BRD.md](BRD.md) |
 | Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`; v0.8: branch `feat/points-f4` s.d. `168668f`, ditambah `services/pointService.js`, `services/attendancePrivacy.js`, migrasi `20261214090000_points_attendance`, `AttendancePanel.jsx`, `LeaderboardPage.jsx`) |
@@ -591,6 +591,8 @@ Update 2026-12-13: semua butir 5.1 sudah diimplementasikan di branch `feat/point
 
 Migrasi belum dijalankan ke DB mana pun; belum diuji di browser. Checklist deploy di [rencana F4](rencana/2026-12-13-kehadiran-poin.md).
 
+Update 2026-12-13 (v0.8.1): F4 sudah di `main` lewat PR #11 (`8dab262`); keterangan "branch `feat/points-f4`, belum di `main`" di dokumen ini sudah usang. FR-50 s.d. FR-54 [ada] di `main`. Uji browser dan status migrasi/deploy prod: belum diketahui. 1282 tes lulus di `8dab262` (dokumentator).
+
 **Endpoint**
 
 | Method | Path | Akses | Request | Response | Galat | Status |
@@ -753,3 +755,4 @@ Endpoint, model data, dan halaman: belum ada.
 | 2026-12-13 | 0.6 | F3 (branch `feat/event-f3` s.d. `01f49fc`): FR-20, FR-22, FR-23, FR-24, FR-40, FR-41 menjadi [ada]; FR-50 dan FR-31 [sebagian] (nilai poin disimpan); FR-26, FR-27 diberi update; level akses v0.6 (daftar/batal diri sendiri, draft tersembunyi, 503); alur 3.2a; aturan 3.3a, 3.3b; endpoint 3.4a; model `Event` / `EventParticipant` v0.6; halaman v0.6; catatan 3.7 no. 1 dan 5 teratasi, no. 3 dan 4 ditunda ke F5, no. 7-9 baru; 3.8 no. 6; modul 4 dan 6.2 diperbarui | dokumentator |
 | 2026-12-13 | 0.7 | Rencana F4 disetujui: FR-51 s.d. FR-54 tetap [rencana] dengan rujukan rencana F4; bagian 5.1 baru (keputusan Q1-Q4, model data, aturan rekonsiliasi, endpoint direncanakan) | dokumentator |
 | 2026-12-13 | 0.8 | F4 (branch `feat/points-f4` s.d. `168668f`): FR-50 s.d. FR-54 menjadi [ada]; level akses v0.8 (route F4, privasi kehadiran); bagian 5.2 baru (endpoint, aturan rekonsiliasi dan leaderboard, kunci setelah konfirmasi, model data, halaman); tes 1282 | dokumentator |
+| 2026-12-13 | 0.8.1 | Catatan status: F4 di `main` (PR #11, `8dab262`); isi FR, endpoint, dan model data tidak berubah | dokumentator |
