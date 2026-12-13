@@ -8,7 +8,7 @@
 | Rujukan | Perubahan UI/navigasi saja; tidak menambah BR/FR. Terkait FSD 1.5 (`App.jsx`) |
 | Branch kerja | `feat/sidebar-menu` (dari `origin/main` = `c1c28d2`) |
 | Status persetujuan | **disetujui** pemilik 2026-12-13 |
-| Status pengerjaan | dikerjakan (T1-T4 selesai di working copy, sudah di-stage); menunggu commit, PR, dan merge oleh manusia. Update 2026-12-13: T1-T4 sudah di-commit `fec336f`; perubahan T5 (menu Results member) belum di-commit; menunggu PR dan merge oleh manusia. Update 2026-12-13: T5 di-commit `29eeaa5`; T6 (route `/results` `adminOnly`) selesai di working copy, belum di-commit |
+| Status pengerjaan | dikerjakan (T1-T4 selesai di working copy, sudah di-stage); menunggu commit, PR, dan merge oleh manusia. Update 2026-12-13: T1-T4 sudah di-commit `fec336f`; perubahan T5 (menu Results member) belum di-commit; menunggu PR dan merge oleh manusia. Update 2026-12-13: T5 di-commit `29eeaa5`; T6 (route `/results` `adminOnly`) selesai di working copy, belum di-commit. Update 2026-12-13: T6 di-commit `f540a0b`; PR #15 (`75a5020`) dan PR #16 (`7a8a6d9`) di-merge ke `main` dan **live di prod** (prod menyajikan `index-D2oSOXRZ.js`, diverifikasi sesi utama setelah redeploy; deploy PR #16 sempat gagal) |
 | Migrasi | tidak perlu (hanya frontend) |
 
 ## Tujuan
@@ -58,7 +58,7 @@
 - [x] T5 menu "Results" disembunyikan untuk member (sesi utama, 2026-12-13; aset `index-D1hsqd23.js` menggantikan `index-hvo9Gr5b.js`, CSS tetap `index-DO1tmKvk.css`; belum di-commit). Update 2026-12-13: di-commit `29eeaa5`
 - [x] T6 route `/results` `adminOnly` (sesi utama, 2026-12-13; aset `index-D2oSOXRZ.js` menggantikan `index-D1hsqd23.js`, CSS tetap `index-DO1tmKvk.css`; belum di-commit)
 - [ ] Uji dengan login sungguhan ke backend (DB dev)
-- [ ] Commit, PR ke `main`, review dan merge oleh manusia
+- [x] Commit, PR ke `main`, review dan merge oleh manusia (PR #15 `75a5020`, PR #16 `7a8a6d9`; live di prod 2026-12-13 setelah redeploy, prod menyajikan `index-D2oSOXRZ.js`, diverifikasi sesi utama)
 
 ## Hasil
 
@@ -76,3 +76,4 @@
 | 2026-12-13 | Rencana dicatat (disetujui, T1-T4 selesai) | dokumentator |
 | 2026-12-13 | T5 ditambahkan: menu Results disembunyikan untuk member (menu member 4 item); pertanyaan terbuka no. 1 terjawab, no. 4 baru (route `/results` `adminOnly`); catatan commit `fec336f` | dokumentator |
 | 2026-12-13 | T6 ditambahkan dan dicentang: route `/results` `adminOnly` (keputusan pemilik); pertanyaan no. 4 terjawab; koreksi: T5 sudah di-commit `29eeaa5` | dokumentator |
+| 2026-12-13 | Commit/PR/merge dicentang: PR #15 dan #16 di `main` dan live di prod (deploy PR #16 sempat gagal, berhasil setelah redeploy; lihat [rencana migrasi deploy aman](2026-12-13-migrasi-deploy-aman.md)). Uji login sungguhan: belum diketahui | dokumentator |

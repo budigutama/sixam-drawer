@@ -28,6 +28,13 @@
 > Tanda **(F4)** = halaman/endpoint/kemampuan yang ada sejak `8dab262`, tidak ada di `f5d80a4`. Tanda **(F3)** tetap berarti
 > "ada sejak `f5d80a4` (PR #7)". Kolom Status dan Progres di A.2 = angka v3; angka v2 dan v1 ada di bagian 1.1.
 >
+> **Update status deploy (2026-12-13, diverifikasi sesi utama, bukan dokumentator):** prod menyajikan bundel
+> `index-D2oSOXRZ.js` = `main` `7a8a6d9` (PR #16). Jadi sidebar (PR #15), menu Results disembunyikan untuk member, dan route
+> `/results` `adminOnly` (PR #16) **sudah live di prod**. Deploy PR #16 sempat gagal dan berhasil setelah pemilik Redeploy tanpa
+> perubahan; penyebab belum diketahui (dugaan P1002 advisory lock `prisma migrate deploy`), ditindaklanjuti di
+> [rencana migrasi deploy aman](../rencana/2026-12-13-migrasi-deploy-aman.md) (menunggu). Kode F4 berjalan di prod
+> (`/api/points/leaderboard` membalas 401); keberadaan tabel migrasi F4 di DB prod: belum dibuktikan. Paragraf di bawah tetap sebagai riwayat.
+>
 > **Status deploy prod: belum diketahui.** Dokumentator tidak membuka atau login ke prod. `vercel.json` `buildCommand`
 > menjalankan `prisma migrate deploy`, jadi bila Vercel membangun ulang dari `main`, migrasi F4
 > `20261214090000_points_attendance` ikut jalan ke DB yang ada di env deploy; apakah build itu sudah terjadi: belum diketahui.

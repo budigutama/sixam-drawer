@@ -138,7 +138,7 @@ Hasil tes terakhir: 1018 tes lulus (`a163ffd`; diverifikasi ulang dokumentator 2
 
 ## Checklist deploy F3 (wajib saat rilis, oleh pemilik)
 
-1. [ ] Cek `DATABASE_URL` deploy (Vercel) memakai koneksi direct Neon, bukan host `-pooler`; atau tambahkan `directUrl = env("DIRECT_URL")` di `schema.prisma` bersamaan dengan env `DIRECT_URL` di deploy (keduanya sekaligus). Saat ini `schema.prisma` hanya punya `url = env("DATABASE_URL")`.
+1. [ ] Cek `DATABASE_URL` deploy (Vercel) memakai koneksi direct Neon, bukan host `-pooler`; atau tambahkan `directUrl = env("DIRECT_URL")` di `schema.prisma` bersamaan dengan env `DIRECT_URL` di deploy (keduanya sekaligus). Saat ini `schema.prisma` hanya punya `url = env("DATABASE_URL")`. Update 2026-12-13: ditindaklanjuti di [rencana migrasi deploy aman](2026-12-13-migrasi-deploy-aman.md) (menunggu persetujuan pemilik; T0 pra-cek `-pooler` dan `DIRECT_URL`, pertanyaan no. 4 `directUrl` vs script). Belum dicentang.
 2. [ ] Snapshot Neon produksi sebelum merge (merge ke `main` = `prisma migrate deploy`).
 3. [ ] Uji migrasi `20261213090000_event_registration` di Neon dev dan di branch Neon dari snapshot produksi. Cek data lama: semua event `jenis = 'football'`, `nilai_poin = 0`; semua peserta `didaftarkan_oleh = 'admin'`.
 4. [ ] Uji penguncian di Neon dev: dua pendaftaran bersamaan untuk tempat terakhir; hanya satu yang berhasil, yang lain 409.
@@ -152,3 +152,4 @@ Hasil tes terakhir: 1018 tes lulus (`a163ffd`; diverifikasi ulang dokumentator 2
 | 2026-12-12 | Rencana dibuat dan disetujui | perencana (dicatat dokumentator) |
 | 2026-12-13 | T1-T8 dicentang dengan commit; checklist deploy F3; pertanyaan terbuka (a)-(d) untuk pemilik; jawaban pertanyaan no. 1-2 | dokumentator |
 | 2026-12-13 | "PR ke `main`" dicentang: PR #7 di-merge (`2866fb8`). Status uji migrasi dan checklist deploy F3 no. 1-5: belum diketahui (tidak dicentang) | dokumentator |
+| 2026-12-13 | Checklist deploy F3 no. 1 ditautkan ke rencana `2026-12-13-migrasi-deploy-aman.md` | dokumentator |
