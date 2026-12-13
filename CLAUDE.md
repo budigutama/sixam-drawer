@@ -71,8 +71,13 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
 | Build frontend | `cd frontend && npm run build` lalu salin `frontend/dist/*` ke `backend/public/` |
 | Dev frontend | `cd frontend && npm run dev` (port 5173) |
 
-Install dependency backend dengan `npm install --ignore-scripts` lalu `npx prisma generate`:
-`postinstall` menjalankan `prisma migrate deploy` ke database di `DATABASE_URL`.
+Install dependency backend dengan `npm install` (`postinstall` hanya menjalankan `prisma generate`).
+Migrasi database saat deploy:
+- Vercel: hanya lewat script `vercel-build` (`backend/scripts/vercel-build.js`), dan hanya bila
+  `VERCEL_ENV=production`. Memakai `DIRECT_URL` (koneksi Neon tanpa `-pooler`) bila ada, selain itu `DATABASE_URL`.
+  Preview dan build lokal tidak menjalankan migrasi.
+- Render: script `build` masih menjalankan `prisma migrate deploy` ke database Render.
+- Jangan jalankan `npm run build` di `backend/` secara lokal: script itu menjalankan `prisma migrate deploy`.
 
 ## Aturan kerja
 
