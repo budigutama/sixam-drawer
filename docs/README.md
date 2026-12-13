@@ -37,6 +37,10 @@ Terakhir diperbarui: 2026-12-13
 > Progres terverifikasi dari kode `8eb8ca7`: total 65% (modul 1 = 83%, 2 = 100%, 3 = 63%, 4 = 80%, 5 = 0%); drawing per event (3.1.4) 100% [ada].
 > Permintaan pemilik "perbaiki simpan dan tampil hasil drawing per event" sudah ditangani F5a; sisa kecil ada di
 > [rencana/2026-12-13-penutupan-drawing-event.md](rencana/2026-12-13-penutupan-drawing-event.md) (**menunggu persetujuan**). Status deploy prod: belum diketahui.
+>
+> **Update 2026-12-13 (UI): navigasi sidebar** di branch `feat/sidebar-menu` ([rencana](rencana/2026-12-13-sidebar-menu.md), disetujui pemilik 2026-12-13):
+> menu header diganti sidebar kiri yang bisa disembunyikan (☰; overlay di HP ≤ 768px). Lint 0, build sukses, 1435 tes lulus; belum diuji login
+> sungguhan; perubahan di-stage, menunggu commit/PR/merge. Status fitur dan angka progres tidak berubah.
 
 | No | Modul / fitur | Status | BR | Catatan |
 | --- | --- | --- | --- | --- |
@@ -105,6 +109,7 @@ Terakhir diperbarui: 2026-12-13
 | [rencana/2026-12-13-drawing-jadwal-statistik.md](rencana/2026-12-13-drawing-jadwal-statistik.md) (F5a) | F5a disetujui 2026-12-13; F5b/F5c usulan | F5a T1-T7 selesai (`aa64523`, `4ed9c76`, `fb19223`, `1eb8ee5`, `66a34ce`; 1435 tes lulus); branch `feat/teams-f5a` stacked dari `feat/points-f4`; menunggu merge F4, checklist deploy F5a, uji browser, keputusan aturan simpan tim, lalu PR |
 | [rencana/2026-12-13-kehadiran-poin.md](rencana/2026-12-13-kehadiran-poin.md) (F4) | disetujui 2026-12-13 | T1-T7 belum mulai; branch `feat/points-f4` (dari `main` = `3144ae8`); migrasi aditif (`point_transactions`, kolom kehadiran) wajib diuji pemilik di Neon dev + snapshot produksi sebelum merge. Update 2026-12-13: T1-T7 selesai (s.d. `168668f`, 1282 tes lulus); menunggu uji browser, checklist deploy F4 (Risiko no. 13-15), dan PR ke `main` |
 | [rencana/2026-12-13-penutupan-drawing-event.md](rencana/2026-12-13-penutupan-drawing-event.md) (penutupan drawing per event) | menunggu (2026-12-13) | T1-T6 belum mulai; temuan lama drawing 1-4 sudah ditangani F5a (PR #12); tanpa migrasi; PER-FITUR v4 sudah disusun |
+| [rencana/2026-12-13-sidebar-menu.md](rencana/2026-12-13-sidebar-menu.md) (UI sidebar) | disetujui 2026-12-13 | T1-T4 selesai di `feat/sidebar-menu` (di-stage); menunggu uji login sungguhan, commit, PR, dan merge oleh manusia |
 
 Update 2026-12-12: F1 di-merge ke `main` (PR #1, #2); F2 di-merge ke `main` lewat PR #4 tanpa `e27b566` (lihat Risiko no. 8).
 Update 2026-12-13: F2 lengkap di `main` (PR #5) beserta perbaikan bundel (PR #6); baris F1 dan F2 di tabel ini tetap sebagai riwayat.

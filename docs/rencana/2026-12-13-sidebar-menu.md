@@ -1,0 +1,63 @@
+# Rencana: Menu sidebar kiri yang bisa disembunyikan
+
+| Atribut | Nilai |
+| --- | --- |
+| Tanggal | 2026-12-13 |
+| Perencana | perencana / sesi utama (dicatat dokumentator) |
+| Permintaan pemilik | Ubah menu atas menjadi sidebar kiri yang bisa di-hide |
+| Rujukan | Perubahan UI/navigasi saja; tidak menambah BR/FR. Terkait FSD 1.5 (`App.jsx`) |
+| Branch kerja | `feat/sidebar-menu` (dari `origin/main` = `c1c28d2`) |
+| Status persetujuan | **disetujui** pemilik 2026-12-13 |
+| Status pengerjaan | dikerjakan (T1-T4 selesai di working copy, sudah di-stage); menunggu commit, PR, dan merge oleh manusia |
+| Migrasi | tidak perlu (hanya frontend) |
+
+## Tujuan
+
+1. Mengganti menu header atas dengan sidebar kiri, dengan penanda menu aktif.
+2. Sidebar bisa disembunyikan di desktop (preferensi diingat) dan menjadi overlay di HP.
+3. Tidak mengubah logika menu per peran maupun alur `mustChangePassword`.
+
+## Default yang disetujui pemilik (2026-12-13)
+
+| No | Pilihan | Default |
+| --- | --- | --- |
+| 1 | Saat di-hide | Sidebar hilang penuh (bukan mode ikon) |
+| 2 | Label menu | Tetap sama (Configuration, Players, Events, Results, Leaderboard, Kelola User, Profil Saya) |
+| 3 | Menu "Results" untuk member | Tetap tampil; keputusan akhir masih terbuka (lihat [keputusan/README.md](../keputusan/README.md), bagian ditunda) |
+
+## Tugas
+
+| # | Tugas | Agen | File yang disentuh | Cara tes |
+| --- | --- | --- | --- | --- |
+| T1 | Sidebar kiri + `NavLink` dengan penanda menu aktif; `/login` tanpa sidebar | web-dev | `frontend/src/App.jsx`, `App.css`, `index.css` | lint, build, cek visual |
+| T2 | Tombol ☰ untuk hide/show; preferensi desktop di `localStorage` kunci `sidebarHidden` | web-dev | `frontend/src/App.jsx`, `App.css` | cek visual desktop terbuka/tersembunyi |
+| T3 | Mode HP (lebar ≤ 768px): sidebar tertutup default, overlay saat ☰; tertutup saat navigasi, klik backdrop, atau Escape | web-dev | `frontend/src/App.jsx`, `App.css` | cek visual emulasi 390px |
+| T4 | Build ke `backend/public/`, review, dokumentasi | web-dev, reviewer, dokumentator | `backend/public/index.html`, `backend/public/assets/*`, `docs/` | `npm run lint`, `npm run build`, `npm test` backend |
+
+## Risiko
+
+1. Belum diuji dengan login sungguhan ke backend (cek visual memakai sesi palsu dan data API dimatikan).
+2. Overlay HP belum punya focus trap / `inert`; fokus keyboard bisa keluar dari overlay (saran reviewer, tidak dikerjakan).
+3. Nomor baris `App.jsx` yang dirujuk dokumen lain (mis. PER-FITUR temuan 15 "baris 116") berubah karena `App.jsx` ditulis ulang.
+
+## Pertanyaan terbuka
+
+1. Menu "Results" untuk member: sembunyikan, arahkan ke `/events`, atau biarkan? (sama dengan pertanyaan no. 4 [rencana penutupan drawing](2026-12-13-penutupan-drawing-event.md) dan PER-FITUR bagian 5 no. 18)
+2. Perlu focus trap / `inert` di overlay HP?
+3. Ikon tab `/vite.svg` tidak ada (sudah begitu sebelum perubahan ini): diganti logo atau dibiarkan?
+
+## Checklist progres
+
+- [x] T1 sidebar + `NavLink` aktif (web-dev, 2026-12-13)
+- [x] T2 tombol ☰ + `localStorage` `sidebarHidden` (web-dev, 2026-12-13)
+- [x] T3 overlay HP ≤ 768px, tutup saat navigasi/backdrop/Escape (web-dev, 2026-12-13)
+- [x] T4 build (aset `index-hvo9Gr5b.js`, `index-DO1tmKvk.css`), review, dokumentasi (2026-12-13)
+- [ ] Uji dengan login sungguhan ke backend (DB dev)
+- [ ] Commit, PR ke `main`, review dan merge oleh manusia
+
+## Hasil
+
+1. Perbaikan dari review: (1) overlay HP terbuka lagi setelah logout/login, Back/Forward, atau resize: diganti boolean `mobileOpen` yang di-reset saat pindah halaman, logout, atau ganti mode; (2) rata teks konten dikembalikan ke tengah; (3) batas lebar 1280px dikembalikan di `.app-main`; plus `.login-card` `box-sizing: border-box`, fokus pindah ke menu saat overlay dibuka dan kembali ke ☰ setelah Escape, `aria-label` "Buka menu"/"Tutup menu".
+2. Reviewer: tidak ada masalah keamanan.
+3. Tes: `npm run lint` 0 error/warning; `npm run build` berhasil; `npm test` backend 21 file, 1435 tes lulus.
+4. Cek visual (Edge headless + emulasi perangkat, data API dimatikan, sesi palsu, tanpa DB): sidebar desktop terbuka/tersembunyi; menu admin 7 item, member 5 item; menu aktif ditandai; HP 390px tertutup default dan overlay saat ☰; halaman login HP tanpa overflow (`scrollWidth` = 390).

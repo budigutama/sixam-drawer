@@ -30,6 +30,7 @@ Satu file per keputusan penting (arsitektur, keamanan, model data, proses).
 | Tanggal | Pertanyaan | Ditunda ke |
 | --- | --- | --- |
 | 2026-12-13 | Apakah statistik pertandingan (gol, assist, MOTM) memberi poin? | Perencanaan F5b ([rencana/2026-12-13-drawing-jadwal-statistik.md](../rencana/2026-12-13-drawing-jadwal-statistik.md)) |
+| 2026-12-13 | Menu "Results" untuk member: sembunyikan, arahkan ke `/events`, atau biarkan? (hasil generik `/results` hanya ada di state navigasi admin). Sementara tetap tampil (default yang disetujui pemilik untuk sidebar, 2026-12-13) | Rencana penutupan drawing T3 ([rencana/2026-12-13-penutupan-drawing-event.md](../rencana/2026-12-13-penutupan-drawing-event.md)); lihat juga [rencana/2026-12-13-sidebar-menu.md](../rencana/2026-12-13-sidebar-menu.md) |
 
 ## Nama file
 
