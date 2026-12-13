@@ -21,8 +21,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
-      # --ignore-scripts: postinstall runs `prisma migrate deploy`, which must
-      # never touch a real database from CI.
+      # --ignore-scripts: keeps install free of lifecycle scripts; `prisma generate`
+      # runs explicitly below. CI must never run `prisma migrate deploy` against
+      # a real database (migrations run only in the Vercel production build).
       - run: npm ci --ignore-scripts
       - run: npx prisma generate
       - run: node --check server.js
