@@ -6,7 +6,7 @@
 | Perencana | perencana (agen) |
 | Rujukan | BR-07, BR-08, BR-18; FR-50, FR-51, FR-52, FR-53, FR-54 |
 | Status persetujuan | disetujui (2026-12-13, oleh pemilik) |
-| Progres | T1-T7 belum dimulai. Update 2026-12-13: T1-T7 selesai di branch (s.d. `168668f`; 1282 tes lulus, lint 0, build sukses); belum diuji di browser; migrasi belum dijalankan ke DB mana pun; PR ke `main` belum |
+| Progres | T1-T7 belum dimulai. Update 2026-12-13: T1-T7 selesai di branch (s.d. `168668f`; 1282 tes lulus, lint 0, build sukses); belum diuji di browser; migrasi belum dijalankan ke DB mana pun; PR ke `main` belum. Update 2026-12-13: di-merge ke `main` lewat PR #11 (`8dab262`, 15:46 +0700); 1282 tes lulus di `8dab262` (dijalankan dokumentator); uji browser dan status deploy prod: belum diketahui |
 | Branch | `feat/points-f4` (dari `main` = `3144ae8`) |
 | Keputusan terkait | [keputusan/2026-12-13-waktu-pemberian-poin.md](../keputusan/2026-12-13-waktu-pemberian-poin.md), [keputusan/2026-12-13-leaderboard.md](../keputusan/2026-12-13-leaderboard.md), [keputusan/2026-12-13-poin-event-lama.md](../keputusan/2026-12-13-poin-event-lama.md), [keputusan/2026-12-13-bonus-poin-manual.md](../keputusan/2026-12-13-bonus-poin-manual.md), [keputusan/2026-12-13-kunci-setelah-konfirmasi.md](../keputusan/2026-12-13-kunci-setelah-konfirmasi.md) (diusulkan, menunggu pemilik) |
 
@@ -102,7 +102,7 @@ Keputusan yang sudah diambil pemilik (2026-12-13): Q1 waktu pemberian poin, Q2 l
 2. [ ] Uji migrasi F4 di branch Neon dev dan di branch Neon dari snapshot produksi.
 3. [ ] Cek `DATABASE_URL` deploy memakai koneksi direct Neon (lihat README Risiko no. 10).
 4. [ ] Uji manual: tandai hadir, konfirmasi dua kali (poin tidak dobel), koreksi tidak hadir (baris negatif), ubah `nilaiPoin`, hapus event berpoin (409), leaderboard semua waktu / per tahun.
-5. [ ] PR ke `main`; pemilik yang merge.
+5. [x] PR ke `main`; pemilik yang merge. (PR #11, `8dab262`, 2026-12-13; dicentang dokumentator dari `git log`. No. 1-4 tidak bisa dipastikan dari git: belum diketahui apakah dijalankan sebelum merge)
 
 Tambahan 2026-12-13 (dari reviewer F4; melengkapi daftar di atas, wajib sebelum merge):
 
@@ -126,7 +126,7 @@ Tambahan 2026-12-13 (dari reviewer F4; melengkapi daftar di atas, wajib sebelum 
 - [x] T7 review + dokumentasi (reviewer, dokumentator) — review: tidak ada temuan kritis/tinggi; S1, S2, R3, R4, R6, R7, R8 ditangani; R1, R2 masuk checklist deploy; R5 dibiarkan. Dokumentasi 2026-12-13
 - [ ] Uji di browser (belum)
 - [ ] Checklist deploy F4 no. 1-4 dan 6-13 (pemilik)
-- [ ] PR `feat/points-f4` ke `main` (pemilik yang merge)
+- [x] PR `feat/points-f4` ke `main` (pemilik yang merge) — PR #11, merge `8dab262` (2026-12-13 15:46 +0700)
 
 Hasil tes terakhir (`168668f`, menurut ringkasan agen): backend 1282 tes lulus (19 file), lint frontend 0 error 0 warning, build sukses.
 
@@ -136,3 +136,4 @@ Hasil tes terakhir (`168668f`, menurut ringkasan agen): backend 1282 tes lulus (
 | --- | --- | --- |
 | 2026-12-13 | Rencana dibuat dan disetujui | perencana (dicatat dokumentator) |
 | 2026-12-13 | T1-T7 dicentang dengan commit; hasil T1 (nama migrasi, kolom `poin`/`alasan`); jawaban pertanyaan no. 2; checklist deploy no. 6-13 (env Preview Vercel, jam sepi, rollback tanpa drop ledger, event lama) | dokumentator |
+| 2026-12-13 | PR #11 di-merge (`8dab262`): checklist deploy no. 5 dan checklist progres PR dicentang; 1282 tes lulus di `8dab262`; status deploy prod belum diketahui | dokumentator |

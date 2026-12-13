@@ -675,6 +675,8 @@ Update 2026-12-13: semua butir 5.1 sudah diimplementasikan di branch `feat/point
 
 Migrasi belum dijalankan ke DB mana pun; belum diuji di browser. Checklist deploy di [rencana F4](rencana/2026-12-13-kehadiran-poin.md).
 
+Update 2026-12-13 (v0.8.1): F4 sudah di `main` lewat PR #11 (`8dab262`); keterangan "branch `feat/points-f4`, belum di `main`" di dokumen ini sudah usang. FR-50 s.d. FR-54 [ada] di `main`. Uji browser dan status migrasi/deploy prod: belum diketahui. 1282 tes lulus di `8dab262` (dokumentator).
+
 **Endpoint**
 
 | Method | Path | Akses | Request | Response | Galat | Status |

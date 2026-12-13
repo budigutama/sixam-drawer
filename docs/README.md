@@ -10,7 +10,7 @@ Terakhir diperbarui: 2026-12-13
 | [FSD.md](FSD.md) | Kebutuhan fungsional per modul (FR-xx), endpoint, model data, halaman, risiko |
 | [rencana/](rencana/README.md) | Satu file per rencana fitur (`YYYY-MM-DD-<slug-fitur>.md`) |
 | [progres/LOG.md](progres/LOG.md) | Log kronologis pekerjaan agen (terbaru di atas) |
-| [progres/PER-FITUR.md](progres/PER-FITUR.md) | Progres per sub-fitur dan per modul (metode M/S/E/U/T), branch belum di-merge, temuan terbuka, keputusan terbuka, URL per fitur (v2 dari `origin/main` = `f5d80a4`, 2026-12-13; v1 dari `94c705d`) |
+| [progres/PER-FITUR.md](progres/PER-FITUR.md) | Progres per sub-fitur dan per modul (metode M/S/E/U/T), branch belum di-merge, temuan terbuka, keputusan terbuka, URL per fitur (v3 dari `origin/main` = `8dab262`, 2026-12-13, total 65%; v2 dari `f5d80a4`; v1 dari `94c705d`) |
 | [keputusan/](keputusan/README.md) | Catatan keputusan penting / ADR singkat (`YYYY-MM-DD-<slug>.md`) |
 
 ## Ringkasan status fitur
@@ -38,7 +38,7 @@ Terakhir diperbarui: 2026-12-13
 | 2 | Member | [sebagian] | BR-04 s.d. BR-08 | BR-04, BR-05 [ada] (di `main`): akun member per pemain, profil `/profile` (`noHp` sendiri + riwayat event), nonaktif pemain ikut menonaktifkan akun. BR-06 [ada] di branch `feat/event-f3` (2026-12-13): daftar/batal diri sendiri, batal juga dari Profil Saya. Belum: poin dan leaderboard (F4). Update 2026-12-13: BR-06 sudah di `main` (PR #7). Update 2026-12-13: BR-07, BR-08 [ada] di branch `feat/points-f4` (lihat baris 3.3) |
 | 3.1 | Event fun football | [sebagian] | BR-09 s.d. BR-16 | CRUD event, peserta (oleh admin), drawing per event ada. F3 [ada] di branch `feat/event-f3` (2026-12-13): pendaftaran member + kuota per posisi, `nilaiPoin` (disimpan), status `draft`/`open`/`closed`/`completed`, batas daftar, dropdown formasi. Belum: pemberian poin (F4), jadwal, statistik, dokumentasi, simpan/tampil hasil drawing dari UI (F5). Update 2026-12-13: F3 sudah di `main` (PR #7); drawing per event [sebagian] menurut kode (PER-FITUR 3.1.4). Update 2026-12-13: F5a (simpan/tampil hasil drawing dari UI, cadangan, validasi `save-teams`) [rencana], disetujui; F5b/F5c (jadwal, statistik, dokumentasi, pencarian) usulan. Update 2026-12-13: drawing per event [ada] di branch `feat/teams-f5a` (belum di `main`): halaman `/events/:id/tim` (pratinjau, cadangan, simpan dengan dialog), `save-teams` tervalidasi, status `draft`/`open` -> `closed` |
 | 3.2 | Event non-football | [sebagian] | BR-15, BR-17 | BR-17 [ada] di branch `feat/event-f3` (2026-12-13): `jenis = non_football`, `jenisKegiatan`, `kuota` opsional, pendaftaran member, tidak bisa diacak. Dokumentasi (BR-15) di F5. Update 2026-12-13: sudah di `main` (PR #7) |
-| 3.3 | Kehadiran dan poin otomatis | [ada] di branch `feat/points-f4`, belum di `main` (update 2026-12-13; sebelumnya [rencana]) | BR-07, BR-08, BR-18 | Rencana F4 ([rencana/2026-12-13-kehadiran-poin.md](rencana/2026-12-13-kehadiran-poin.md)): T1-T7 selesai s.d. `168668f` (1282 tes lulus, lint 0, build sukses). Tandai hadir + konfirmasi (`/api/events/:id/attendance`), ledger `point_transactions`, poin di Profil Saya, leaderboard `/leaderboard`. Belum diuji di browser; migrasi belum dijalankan ke DB mana pun |
+| 3.3 | Kehadiran dan poin otomatis | [ada] di branch `feat/points-f4`, belum di `main` (update 2026-12-13; sebelumnya [rencana]) | BR-07, BR-08, BR-18 | Rencana F4 ([rencana/2026-12-13-kehadiran-poin.md](rencana/2026-12-13-kehadiran-poin.md)): T1-T7 selesai s.d. `168668f` (1282 tes lulus, lint 0, build sukses). Tandai hadir + konfirmasi (`/api/events/:id/attendance`), ledger `point_transactions`, poin di Profil Saya, leaderboard `/leaderboard`. Belum diuji di browser; migrasi belum dijalankan ke DB mana pun. Update 2026-12-13 (v3): [ada] di `main` (PR #11, `8dab262`); uji browser dan status migrasi/deploy prod: belum diketahui |
 | 4 | Pengacakan tim generik | [ada] | BR-19 | Berbasis config (`/` dan `/results`) |
 | 5 | Pre-order merchandise | [rencana] | BR-20 s.d. BR-23 | |
 
@@ -114,6 +114,10 @@ Update 2026-12-13 (v2): F1, F2, F3 semuanya sudah di `main` (F3: PR #7 `2866fb8`
 | --- | --- | --- |
 | F3 [rencana/2026-12-12-pendaftaran-event.md](rencana/2026-12-12-pendaftaran-event.md) | disetujui 2026-12-12 | Di `main` (PR #7); tersisa checklist deploy F3 dan pertanyaan (a)-(d), menunggu pemilik |
 | F4 kehadiran dan poin + leaderboard | belum ada file rencana (sedang direncanakan perencana, 2026-12-13) | Belum dimulai; pertanyaan Q1 aturan poin masih terbuka (PER-FITUR bagian 5) |
+
+Update 2026-12-13 (v3): baris F4 di tabel atas sudah usang. F4 [rencana/2026-12-13-kehadiran-poin.md](rencana/2026-12-13-kehadiran-poin.md)
+di `main` lewat PR #11 (`8dab262`); Q1-Q4 terjawab. Tersisa: uji browser, checklist deploy F4 (Risiko no. 13-15), dan keputusan
+kunci setelah konfirmasi (menunggu pemilik). Status deploy prod: belum diketahui.
 
 Fase berikutnya (belum direncanakan rinci; F3 sudah direncanakan 2026-12-12): F3 pendaftaran event + kuota,
 F4 kehadiran dan poin + leaderboard, F5 pertandingan, statistik, dokumentasi, riwayat, F6 pre-order merchandise.
