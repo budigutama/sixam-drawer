@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.10.1 |
+| Versi | 0.10.2 |
 | Tanggal | 2026-12-13 |
 | Acuan | [BRD.md](BRD.md) |
 | Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`; v0.8: branch `feat/points-f4` s.d. `168668f`, ditambah `services/pointService.js`, `services/attendancePrivacy.js`, migrasi `20261214090000_points_attendance`, `AttendancePanel.jsx`, `LeaderboardPage.jsx`; v0.10: branch `feat/teams-f5a` s.d. `66a34ce` (stacked di atas `feat/points-f4` `a1e99df`), ditambah `EventTeamsPage.jsx`, `tests/saveTeams.test.js`, `tests/teamsF5aGaps.test.js`; tanpa migrasi) |
@@ -204,6 +204,18 @@ Migrasi v0.4: `20261212120000_link_user_player` (aditif: 3 kolom, index unik `us
 | `ChangePasswordForm.jsx` (v0.4, komponen) | - | Form password lama, baru, konfirmasi; dipakai di `/change-password` dan `/profile` |
 
 Perubahan v0.4: `LoginPage.jsx` mengarahkan ke `/change-password` bila `mustChangePassword`; `App.jsx` menambah route `/profile` dan `/change-password`, menu "Profil Saya", dan menyembunyikan menu selama wajib ganti password; `UserManagementPage.jsx` menampilkan pemain terhubung dan badge wajib ganti password, serta tombol "Hubungkan ke pemain" / "Lepas pemain". v0.4.1 (`923daba`): tombol Reset Password disembunyikan di kartu akun sendiri, diganti tautan "Ganti password Anda lewat Profil Saya"; `api.js` menerjemahkan pesan `"Use your profile to change your own password."` dan `"Not found."` ("Data tidak ditemukan.").
+
+Perubahan v0.10.2 (2026-12-13, branch `feat/sidebar-menu`, di-stage, belum di `main`; [rencana](rencana/2026-12-13-sidebar-menu.md)): **navigasi sidebar**. Menu header atas di `App.jsx` diganti sidebar kiri:
+
+1. Menu memakai `NavLink` dengan penanda menu aktif. Isi menu per peran tidak berubah: admin 7 item (Configuration, Players, Events, Results, Leaderboard, Kelola User, Profil Saya), member 5 item (tanpa Configuration dan Kelola User). Menu "Results" tetap tampil untuk member (keputusan terbuka).
+   Update v0.10.3 (2026-12-13, [keputusan](keputusan/2026-12-13-menu-results-member.md)): menu "Results" disembunyikan untuk member (`isAdmin &&`). Menu member kini **4 item** (Players, Events, Leaderboard, Profil Saya); admin tetap 7. Route `/results` tidak diubah (`ProtectedRoute` tanpa `adminOnly`): member yang membuka URL langsung masih melihat halaman kosong; `POST /api/randomize` tetap admin di server. Menjadikan route `adminOnly`: belum diputuskan.
+2. Selama `mustChangePassword`, menu tetap disembunyikan (hanya Logout). Halaman `/login` tampil tanpa sidebar.
+3. Kaki sidebar: username, label peran "Admin"/"Member", tombol Logout (menggantikan label "(Admin)"/"(Member)" di header).
+4. Tombol ☰ di topbar (`aria-label` "Buka menu"/"Tutup menu", `aria-expanded`, `aria-controls="app-sidebar"`) menyembunyikan/menampilkan sidebar. Saat disembunyikan, sidebar hilang penuh.
+5. Desktop: status tersembunyi disimpan di `localStorage` kunci `sidebarHidden`.
+6. HP (lebar ≤ 768px): sidebar tertutup default dan tampil sebagai overlay dengan backdrop; tertutup saat pindah halaman, klik backdrop, Escape, logout, atau beralih mode HP/desktop (state `mobileOpen`, tidak disimpan). Fokus pindah ke menu saat overlay dibuka dan kembali ke ☰ setelah Escape. Belum ada focus trap/`inert`.
+7. Konten di `.app-main` tetap rata tengah dengan lebar maksimum 1280px.
+8. Tidak ada perubahan endpoint, model data, atau status FR. Belum diuji dengan login sungguhan ke backend.
 
 ### 1.6 Catatan
 
@@ -851,3 +863,5 @@ Endpoint, model data, dan halaman: belum ada.
 | 2026-12-13 | 0.9 | Rencana F5 (F5a disetujui, F5b/F5c usulan): FR-25, FR-26, FR-61 diberi update [rencana] F5a; FR-28, FR-29, FR-30, FR-42, FR-43 diberi rujukan usulan F5b/F5c; catatan 3.7 no. 3, 4, 7 diperbarui; bagian 3.9 baru | dokumentator |
 | 2026-12-13 | 0.10 | F5a (branch `feat/teams-f5a` s.d. `66a34ce`, belum di `main`): FR-25, FR-26, FR-61 [ada] di branch; bagian 3.10 baru (kontrak randomize/save-teams, 14 pesan galat, cadangan, hapus peserta menghapus penugasan tim, halaman `/events/:id/tim`); 6.2 per event no. 5-8; catatan 3.7 no. 2-4, 7 teratasi; koreksi 5.1 (`save-teams` tidak lagi `completed`); tes 1435 | dokumentator |
 | 2026-12-13 | 0.10.1 | F5a di `main` (PR #12, `ce78924`): catatan di 3.10; rencana penutupan drawing per event (`rencana/2026-12-13-penutupan-drawing-event.md`, menunggu) dirujuk. Tidak ada FR baru, status FR tidak berubah | dokumentator |
+| 2026-12-13 | 0.10.2 | Navigasi sidebar (branch `feat/sidebar-menu`, belum di `main`): catatan di 1.5 (sidebar kiri, `NavLink` aktif, ☰ + `localStorage` `sidebarHidden`, overlay HP ≤ 768px). Tidak ada FR, endpoint, atau model data baru; status FR tidak berubah | dokumentator |
+| 2026-12-13 | 0.10.3 | Menu "Results" disembunyikan untuk member (catatan di 1.5; menu member 4 item); route `/results` tidak berubah. Tidak ada FR, endpoint, atau model data baru | dokumentator |

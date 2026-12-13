@@ -2,6 +2,45 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-13 — dokumentator — Keputusan menu Results untuk member ditutup
+- Rencana: rencana/2026-12-13-sidebar-menu.md (tugas T5, baru); rencana/2026-12-13-penutupan-drawing-event.md (tugas T3, bagian menu)
+- Yang dikerjakan: keputusan baru `keputusan/2026-12-13-menu-results-member.md` (diterima); indeks keputusan (baris baru, item ditunda ditandai diputuskan, item ditunda baru "route `/results` `adminOnly`?"); rencana sidebar T5 + pertanyaan no. 4 + riwayat; rencana penutupan T3 dipecah (menu [x], `if (i < 7)` [ ]) dan pertanyaan no. 4 terjawab; FSD v0.10.3 (1.5: member 4 item); `docs/README.md`, indeks rencana, PER-FITUR (A, temuan 15, keputusan 18) diberi catatan. Fakta diverifikasi dari `git diff frontend/src/App.jsx`, `App.jsx` baris 251-254 (route `/results` tanpa `adminOnly`), `ResultsPage.jsx` baris 45 dan 61, dan isi `backend/public/assets/`.
+- Perbedaan dokumen vs kode (dilaporkan):
+  1. Rencana sidebar, `docs/README.md`, dan indeks rencana menulis T1-T4 "di-stage, belum di-commit"; kenyataannya sudah di-commit `fec336f`. Dikoreksi lewat catatan update, teks lama tidak dihapus.
+  2. Rencana sidebar "Hasil" no. 4 dan LOG entri web-dev di bawah menulis "member 5 item": benar sebelum T5, kini 4 item.
+  3. Rencana penutupan T3 merujuk "menu baris 116"; kini menu ada di blok `NavLink` sidebar `App.jsx` (sekitar baris 334-339).
+  4. Peta fitur dan "Catatan yang diketahui" di `CLAUDE.md` tidak menyebut menu per peran; tidak perlu diubah. Dokumentator tidak mengubah `CLAUDE.md`.
+- File berubah (kode, oleh sesi utama, belum di-commit): `frontend/src/App.jsx` (`NavLink` `/results` dibungkus `isAdmin &&` + komentar), `backend/public/index.html`, `backend/public/assets/index-D1hsqd23.js` (baru), `backend/public/assets/index-hvo9Gr5b.js` (dihapus); CSS tetap `index-DO1tmKvk.css`. Route `/results` tidak diubah.
+- File berubah (docs): `docs/keputusan/2026-12-13-menu-results-member.md` (baru), `docs/keputusan/README.md`, `docs/rencana/2026-12-13-sidebar-menu.md`, `docs/rencana/2026-12-13-penutupan-drawing-event.md`, `docs/rencana/README.md`, `docs/FSD.md`, `docs/README.md`, `docs/progres/PER-FITUR.md`, `docs/progres/LOG.md`
+- Tes / lint / build: lulus (sesi utama): `npm run lint` lulus, `npm run build` lulus, `npm test` backend 21 file, 1435 tes lulus
+- Status: selesai (menu); T3 rencana penutupan sebagian (`if (i < 7)` masih terbuka)
+- Tindak lanjut: pemilik memutuskan apakah route `/results` dijadikan `adminOnly`; hapus `if (i < 7)` di `ResultsPage.jsx`; commit perubahan T5, PR ke `main`, uji login sungguhan (member melihat 4 menu).
+
+### 2026-12-13 — dokumentator — Dokumentasi navigasi sidebar
+- Rencana: rencana/2026-12-13-sidebar-menu.md (tugas T4, bagian dokumentasi)
+- Yang dikerjakan: file rencana baru (disetujui, T1-T4 dicentang); baris baru di indeks rencana dan `docs/README.md`; FSD v0.10.2 catatan navigasi sidebar di 1.5; keputusan ditunda "menu Results untuk member" di indeks keputusan; catatan UI di PER-FITUR bagian A tanpa mengubah angka. Fakta diverifikasi dari `git diff --cached` dan `App.jsx` (`SIDEBAR_HIDDEN_KEY = "sidebarHidden"`, state `mobileOpen`, `NavLink`, `aria-label` "Buka menu"/"Tutup menu") serta `App.css` (`max-width: 1280px` di `.app-main`, `@media (max-width: 768px)`).
+- Perbedaan dokumen vs kode (dilaporkan):
+  1. PER-FITUR temuan 15 dan rencana penutupan T3 merujuk `App.jsx` baris 116 untuk menu Results; setelah branch ini di-merge, menu ada di blok `NavLink` sidebar (sekitar baris 334 di working copy). Dicatat di PER-FITUR, teks lama tidak diubah.
+  2. FSD 1.5 baris `App.jsx` masih menyebut label "(Admin)"/"(Member)" di header; kini label peran ada di kaki sidebar. Dicatat lewat v0.10.2, teks lama tidak dihapus.
+- File berubah: `docs/rencana/2026-12-13-sidebar-menu.md` (baru), `docs/rencana/README.md`, `docs/FSD.md`, `docs/README.md`, `docs/keputusan/README.md`, `docs/progres/PER-FITUR.md`, `docs/progres/LOG.md`
+- Tes / lint / build: tidak dijalankan dokumentator (hasil web-dev dicatat di entri bawah)
+- Status: selesai
+- Tindak lanjut: lihat entri web-dev/reviewer di bawah.
+
+### 2026-12-13 — web-dev + reviewer — Menu atas diganti sidebar kiri yang bisa disembunyikan
+- Rencana: rencana/2026-12-13-sidebar-menu.md (tugas T1-T4); disetujui pemilik 2026-12-13 dengan default: sidebar hilang penuh saat di-hide, label menu tetap, menu "Results" tetap tampil untuk member (keputusan menu Results masih terbuka).
+- Yang dikerjakan:
+  1. T1: sidebar kiri dengan `NavLink` (menu aktif ditandai); `/login` tanpa sidebar. Logika menu per peran dan `mustChangePassword` tidak berubah.
+  2. T2: tombol ☰ hide/show; preferensi desktop di `localStorage` `sidebarHidden`.
+  3. T3: HP ≤ 768px: tertutup default, overlay saat ☰, tertutup saat navigasi, klik backdrop, atau Escape.
+  4. T4: build frontend disalin ke `backend/public/`; review.
+  5. Perbaikan dari reviewer: (1) overlay HP terbuka lagi setelah logout/login, Back/Forward, resize: diganti boolean `mobileOpen` yang di-reset saat pindah halaman/logout/ganti mode; (2) rata teks konten sempat berubah ke kiri: dikembalikan rata tengah; (3) batas lebar 1280px sempat hilang: dikembalikan di `.app-main`; plus `.login-card` `box-sizing: border-box`, fokus pindah ke menu saat overlay dibuka dan kembali ke ☰ setelah Escape, `aria-label` "Buka menu"/"Tutup menu".
+  6. Reviewer: tidak ada masalah keamanan. Saran tidak dikerjakan: focus trap/`inert` saat overlay terbuka; ikon tab `/vite.svg` tidak ada (sudah ada sebelumnya).
+- File berubah: `frontend/src/App.jsx`, `frontend/src/App.css`, `frontend/src/index.css`, `backend/public/index.html`, `backend/public/assets/index-hvo9Gr5b.js` (baru), `backend/public/assets/index-DO1tmKvk.css` (baru), `backend/public/assets/index-sXXLjGwz.js` dan `index-Gz-dosoG.css` (dihapus). Semua di-stage di branch `feat/sidebar-menu` (dari `origin/main` = `c1c28d2`), belum di-commit.
+- Tes / lint / build: lulus. `npm run lint` 0 error/warning; `npm run build` berhasil; `npm test` backend 21 file, 1435 tes lulus. Cek visual sesi utama (Edge headless + emulasi perangkat, data API dimatikan, sesi palsu, tanpa DB): sidebar desktop terbuka/tersembunyi, menu admin 7 item vs member 5 item, menu aktif ditandai, HP 390px tertutup default dan overlay saat ☰, login HP tanpa overflow (`scrollWidth` = 390).
+- Status: selesai (menunggu commit, PR, dan merge oleh manusia)
+- Tindak lanjut: uji dengan login sungguhan ke backend (DB dev); keputusan menu Results untuk member; pertimbangkan focus trap/`inert` dan ikon tab.
+
 ### 2026-12-13 — dokumentator — Rencana penutupan drawing per event dicatat; PER-FITUR v4
 - Rencana: rencana/2026-12-13-penutupan-drawing-event.md (tugas T6, sebagian: PER-FITUR v4)
 - Yang dikerjakan:
