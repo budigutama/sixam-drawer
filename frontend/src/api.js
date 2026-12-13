@@ -262,6 +262,19 @@ const ERROR_MESSAGES = {
     "Kehadiran event ini sudah dikonfirmasi; tanggal event tidak bisa diubah.",
   "Cannot confirm attendance for an event without participants.":
     "Tidak bisa mengonfirmasi kehadiran: event ini belum punya peserta.",
+  // Drawing & hasil tim per event (F5a)
+  "Invalid teams data.": "Data tim tidak valid.",
+  "Team drawing is only available for football events.":
+    "Drawing tim hanya tersedia untuk event fun football.",
+  "At least one team is required.": "Minimal harus ada satu tim.",
+  "Each team needs a color of 1 to 30 characters.": "Setiap tim harus punya warna (1-30 karakter).",
+  "Each team must have a different color.": "Setiap tim harus memiliki warna yang berbeda.",
+  "Unknown position. Allowed: GK, DEF, MID, FW.":
+    "Posisi tidak dikenal. Yang diizinkan: GK, DEF, MID, FW.",
+  "Each player must have a valid id.": "Setiap pemain harus punya id yang valid.",
+  "At least one player must be assigned to a team.": "Minimal satu pemain harus masuk ke tim.",
+  "Player or event no longer exists. Reload and try again.":
+    "Pemain atau event sudah tidak ada. Muat ulang halaman lalu coba lagi.",
 };
 
 // Pesan dengan bagian dinamis: [regex, fungsi pembuat pesan Indonesia].
@@ -285,6 +298,20 @@ const ERROR_PATTERNS = [
     /^kehadiran may contain at most (\d+) items\.$/,
     (m) => `Maksimal ${m[1]} peserta per penyimpanan kehadiran.`,
   ],
+  // Drawing & hasil tim per event (F5a)
+  [
+    /^Number of teams must match the event \(expected (\d+)\)\.$/,
+    (m) => `Jumlah tim harus sama dengan event (seharusnya ${m[1]}).`,
+  ],
+  [
+    /^Each teamId must be a unique whole number from 1 to (\d+)\.$/,
+    (m) => `Setiap nomor tim harus unik, bilangan bulat 1 sampai ${m[1]}.`,
+  ],
+  [
+    /^Player (\S+) is not a participant of this event\.$/,
+    (m) => `Pemain ${m[1]} bukan peserta event ini.`,
+  ],
+  [/^Player (\S+) appears more than once\.$/, (m) => `Pemain ${m[1]} tercantum lebih dari sekali.`],
   [
     /^tahun must be a year between (\d+) and (\d+)$/,
     (m) => `Tahun harus antara ${m[1]} dan ${m[2]}.`,
@@ -403,6 +430,51 @@ export async function getLeaderboard(periode = "semua", tahun) {
   if (periode === "tahun" && tahun) params.set("tahun", String(tahun));
   const res = await apiJson(`/points/leaderboard?${params}`);
   return res?.data || null;
+}
+
+// --- Drawing & hasil tim per event (F5a) ---
+
+/** GET /config/colors -> [{colorName, hexCode, ...}] warna jersey aktif (publik). */
+export async function getTeamColors() {
+  const res = await apiJson("/config/colors");
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+/**
+ * POST /events/:id/randomize (admin): pratinjau acak, BELUM disimpan.
+ * @returns {Promise<{teams: Array, cadangan: Array}>}
+ */
+export async function randomizeEventTeams(eventId) {
+  const res = await apiJson(`/events/${eventId}/randomize`, { method: "POST" });
+  return { teams: res?.data?.teams || [], cadangan: res?.data?.cadangan || [] };
+}
+
+/**
+ * POST /events/:id/save-teams (admin). teams dari pratinjau; pemain dikirim hanya id-nya.
+ * Event draft/open menjadi closed setelah disimpan.
+ * @returns {Promise<Array>} hasil tersimpan [{teamNumber, teamColor, players}]
+ */
+export async function saveEventTeams(eventId, teams) {
+  const body = {
+    teams: teams.map((t) => ({
+      teamId: t.teamId,
+      teamColor: t.teamColor,
+      players: Object.fromEntries(
+        ["GK", "DEF", "MID", "FW"].map((pos) => [
+          pos,
+          (t.players?.[pos] || []).map((p) => ({ id: p.id })),
+        ])
+      ),
+    })),
+  };
+  const res = await apiJson(`/events/${eventId}/save-teams`, { method: "POST", body });
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+/** GET /events/:id/teams -> hasil tim tersimpan (kosong bila belum ada). */
+export async function getEventTeams(eventId) {
+  const res = await apiJson(`/events/${eventId}/teams`);
+  return Array.isArray(res?.data) ? res.data : [];
 }
 
 // --- Aksi sesi ---

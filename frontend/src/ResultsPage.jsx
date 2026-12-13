@@ -12,6 +12,16 @@ const positionDisplayNames = {
 };
 const positionOrder = ["#GK", "#DEF", "#MID", "#FW"];
 
+/**
+ * Halaman ini khusus pengacakan generik (POST /randomize, format "#CLR"/"#GK"...).
+ * Hasil tim per event ada di /events/:id/tim; state lain diabaikan.
+ */
+const genericTeams = (teams) =>
+  Array.isArray(teams) &&
+  teams.every((t) => t && typeof t.players === "object" && t.players !== null && "#CLR" in t.players)
+    ? teams
+    : undefined;
+
 // --- Main Component ---
 function ResultsPage() {
   const location = useLocation();
@@ -19,7 +29,7 @@ function ResultsPage() {
   const isAdmin = useIsAdmin();
 
   const [status, setStatus] = useState("");
-  const [teams, setTeams] = useState(location.state?.teams);
+  const [teams, setTeams] = useState(() => genericTeams(location.state?.teams));
   const [isRandomizing, setIsRandomizing] = useState(false);
 
   const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

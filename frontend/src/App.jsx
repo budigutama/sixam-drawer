@@ -13,6 +13,7 @@ import ResultsPage from "./ResultsPage";
 import LoginPage from "./LoginPage";
 import PlayerManagementPage from "./PlayerManagementPage";
 import EventManagementPage from "./EventManagementPage";
+import EventTeamsPage from "./EventTeamsPage";
 import UserManagementPage from "./UserManagementPage";
 import ProfilePage from "./ProfilePage";
 import LeaderboardPage from "./LeaderboardPage";
@@ -162,6 +163,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <EventManagementPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/events/:id/tim"
+            element={
+              <ProtectedRoute>
+                <EventTeamsPage />
               </ProtectedRoute>
             }
           />
