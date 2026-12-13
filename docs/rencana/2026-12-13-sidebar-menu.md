@@ -8,7 +8,7 @@
 | Rujukan | Perubahan UI/navigasi saja; tidak menambah BR/FR. Terkait FSD 1.5 (`App.jsx`) |
 | Branch kerja | `feat/sidebar-menu` (dari `origin/main` = `c1c28d2`) |
 | Status persetujuan | **disetujui** pemilik 2026-12-13 |
-| Status pengerjaan | dikerjakan (T1-T4 selesai di working copy, sudah di-stage); menunggu commit, PR, dan merge oleh manusia |
+| Status pengerjaan | dikerjakan (T1-T4 selesai di working copy, sudah di-stage); menunggu commit, PR, dan merge oleh manusia. Update 2026-12-13: T1-T4 sudah di-commit `fec336f`; perubahan T5 (menu Results member) belum di-commit; menunggu PR dan merge oleh manusia |
 | Migrasi | tidak perlu (hanya frontend) |
 
 ## Tujuan
@@ -23,7 +23,7 @@
 | --- | --- | --- |
 | 1 | Saat di-hide | Sidebar hilang penuh (bukan mode ikon) |
 | 2 | Label menu | Tetap sama (Configuration, Players, Events, Results, Leaderboard, Kelola User, Profil Saya) |
-| 3 | Menu "Results" untuk member | Tetap tampil; keputusan akhir masih terbuka (lihat [keputusan/README.md](../keputusan/README.md), bagian ditunda) |
+| 3 | Menu "Results" untuk member | Tetap tampil; keputusan akhir masih terbuka (lihat [keputusan/README.md](../keputusan/README.md), bagian ditunda). **Update 2026-12-13: diputuskan pemilik, disembunyikan untuk member** ([keputusan](../keputusan/2026-12-13-menu-results-member.md)); lihat T5 |
 
 ## Tugas
 
@@ -33,6 +33,7 @@
 | T2 | Tombol ☰ untuk hide/show; preferensi desktop di `localStorage` kunci `sidebarHidden` | web-dev | `frontend/src/App.jsx`, `App.css` | cek visual desktop terbuka/tersembunyi |
 | T3 | Mode HP (lebar ≤ 768px): sidebar tertutup default, overlay saat ☰; tertutup saat navigasi, klik backdrop, atau Escape | web-dev | `frontend/src/App.jsx`, `App.css` | cek visual emulasi 390px |
 | T4 | Build ke `backend/public/`, review, dokumentasi | web-dev, reviewer, dokumentator | `backend/public/index.html`, `backend/public/assets/*`, `docs/` | `npm run lint`, `npm run build`, `npm test` backend |
+| T5 | (tambahan 2026-12-13, keputusan pemilik) Sembunyikan menu "Results" untuk member: `NavLink` `/results` dibungkus `isAdmin &&`; route `/results` tidak diubah; build ulang | sesi utama, dokumentator | `frontend/src/App.jsx`, `backend/public/index.html`, `backend/public/assets/*`, `docs/` | `npm run lint`, `npm run build`, `npm test` backend |
 
 ## Risiko
 
@@ -42,9 +43,10 @@
 
 ## Pertanyaan terbuka
 
-1. Menu "Results" untuk member: sembunyikan, arahkan ke `/events`, atau biarkan? (sama dengan pertanyaan no. 4 [rencana penutupan drawing](2026-12-13-penutupan-drawing-event.md) dan PER-FITUR bagian 5 no. 18)
+1. Menu "Results" untuk member: sembunyikan, arahkan ke `/events`, atau biarkan? (sama dengan pertanyaan no. 4 [rencana penutupan drawing](2026-12-13-penutupan-drawing-event.md) dan PER-FITUR bagian 5 no. 18). **Terjawab 2026-12-13: disembunyikan** ([keputusan](../keputusan/2026-12-13-menu-results-member.md)).
 2. Perlu focus trap / `inert` di overlay HP?
 3. Ikon tab `/vite.svg` tidak ada (sudah begitu sebelum perubahan ini): diganti logo atau dibiarkan?
+4. (baru 2026-12-13) Route `/results` dijadikan `adminOnly`? Saat ini member yang membuka URL langsung masih masuk ke halaman kosong. Belum diputuskan.
 
 ## Checklist progres
 
@@ -52,6 +54,7 @@
 - [x] T2 tombol ☰ + `localStorage` `sidebarHidden` (web-dev, 2026-12-13)
 - [x] T3 overlay HP ≤ 768px, tutup saat navigasi/backdrop/Escape (web-dev, 2026-12-13)
 - [x] T4 build (aset `index-hvo9Gr5b.js`, `index-DO1tmKvk.css`), review, dokumentasi (2026-12-13)
+- [x] T5 menu "Results" disembunyikan untuk member (sesi utama, 2026-12-13; aset `index-D1hsqd23.js` menggantikan `index-hvo9Gr5b.js`, CSS tetap `index-DO1tmKvk.css`; belum di-commit)
 - [ ] Uji dengan login sungguhan ke backend (DB dev)
 - [ ] Commit, PR ke `main`, review dan merge oleh manusia
 
@@ -61,3 +64,11 @@
 2. Reviewer: tidak ada masalah keamanan.
 3. Tes: `npm run lint` 0 error/warning; `npm run build` berhasil; `npm test` backend 21 file, 1435 tes lulus.
 4. Cek visual (Edge headless + emulasi perangkat, data API dimatikan, sesi palsu, tanpa DB): sidebar desktop terbuka/tersembunyi; menu admin 7 item, member 5 item; menu aktif ditandai; HP 390px tertutup default dan overlay saat ☰; halaman login HP tanpa overflow (`scrollWidth` = 390).
+5. T5 (2026-12-13): menu member kini 4 item (Players, Events, Leaderboard, Profil Saya); admin tetap 7. Cek visual pada butir 4 ("member 5 item") berlaku sebelum T5. `npm run lint` lulus, `npm run build` lulus, `npm test` backend 21 file, 1435 tes lulus.
+
+## Riwayat perubahan
+
+| Tanggal | Perubahan | Oleh |
+| --- | --- | --- |
+| 2026-12-13 | Rencana dicatat (disetujui, T1-T4 selesai) | dokumentator |
+| 2026-12-13 | T5 ditambahkan: menu Results disembunyikan untuk member (menu member 4 item); pertanyaan terbuka no. 1 terjawab, no. 4 baru (route `/results` `adminOnly`); catatan commit `fec336f` | dokumentator |

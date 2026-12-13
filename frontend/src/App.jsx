@@ -331,9 +331,12 @@ function App() {
               <NavLink to="/events" className={navClass} onClick={onNavClick}>
                 Events
               </NavLink>
-              <NavLink to="/results" className={navClass} onClick={onNavClick}>
-                Results
-              </NavLink>
+              {/* Results hanya berisi pengacakan generik (admin); hasil event ada di /events/:id/tim. */}
+              {isAdmin && (
+                <NavLink to="/results" className={navClass} onClick={onNavClick}>
+                  Results
+                </NavLink>
+              )}
               <NavLink to="/leaderboard" className={navClass} onClick={onNavClick}>
                 Leaderboard
               </NavLink>

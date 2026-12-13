@@ -64,7 +64,7 @@ Pendukung lain:
 1. Setuju permintaan ini ditutup sebagai "sudah ditangani F5a" + tugas T1-T6 di atas (tanpa fitur baru)?
 2. Kunci acak/simpan setelah konfirmasi kehadiran (T4): ya atau tidak? (Default sekarang: dibiarkan, lihat [keputusan kunci setelah konfirmasi](../keputusan/2026-12-13-kunci-setelah-konfirmasi.md).)
 3. Empat default di [keputusan aturan simpan tim](../keputusan/2026-12-13-aturan-simpan-tim.md) (simpan pada draft, body tanpa pemain, posisi bebas, hapus peserta menghapus penugasan): disetujui?
-4. Menu "Results" untuk member: sembunyikan, arahkan ke `/events`, atau biarkan?
+4. Menu "Results" untuk member: sembunyikan, arahkan ke `/events`, atau biarkan? **Terjawab 2026-12-13: disembunyikan** ([keputusan](../keputusan/2026-12-13-menu-results-member.md)). Lanjutan belum diputuskan: route `/results` dijadikan `adminOnly`?
 5. Perlu riwayat versi drawing (menyimpan hasil lama saat simpan ulang)? Bila ya, ini fitur baru dengan migrasi dan rencana terpisah.
 6. Selaraskan Peta fitur `CLAUDE.md` (mis. modul 2 masih [sebagian] padahal 2.1-2.5 [ada]; 3.1.4 sudah [ada] dengan rincian F5a). Dokumentator tidak mengubah `CLAUDE.md`.
 7. Status deploy F5a ke produksi dan snapshot DB sebelum deploy: belum diketahui; mohon konfirmasi pemilik.
@@ -75,6 +75,8 @@ Pendukung lain:
 - [ ] T1 tes regresi "tidak ada peserta hilang" (konfirmasi tes yang ada / tambah)
 - [ ] T2 uji browser checklist F5a di DB dev
 - [ ] T3 (opsional) menu Results untuk member + hapus `if (i < 7)`
+  - [x] Bagian menu: `NavLink` `/results` disembunyikan untuk member (`isAdmin &&` di `App.jsx`), dikerjakan sesi utama 2026-12-13 di branch `feat/sidebar-menu` (belum di-commit); lint, build, 1435 tes lulus
+  - [ ] Bagian hapus kondisi mati `if (i < 7)` di `ResultsPage.jsx` (baris 61): masih terbuka
 - [ ] T4 (bersyarat) kunci acak/simpan 409 setelah konfirmasi kehadiran
 - [ ] T5 review
 - [ ] T6 dokumentasi (PER-FITUR v4 sudah disusun 2026-12-13; sisa: LOG per tugas dan centang)
@@ -84,3 +86,4 @@ Pendukung lain:
 | Tanggal | Perubahan | Oleh |
 | --- | --- | --- |
 | 2026-12-13 | Rencana dicatat dari hasil perencana; status menunggu persetujuan | dokumentator |
+| 2026-12-13 | T3 bagian menu selesai (keputusan pemilik: menu Results disembunyikan untuk member, dikerjakan di `feat/sidebar-menu`); pertanyaan no. 4 terjawab; bagian `if (i < 7)` tetap terbuka. Rujukan "menu baris 116" di T3 usang (kini blok `NavLink` sidebar) | dokumentator |

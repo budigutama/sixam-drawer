@@ -2,6 +2,20 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-13 — dokumentator — Keputusan menu Results untuk member ditutup
+- Rencana: rencana/2026-12-13-sidebar-menu.md (tugas T5, baru); rencana/2026-12-13-penutupan-drawing-event.md (tugas T3, bagian menu)
+- Yang dikerjakan: keputusan baru `keputusan/2026-12-13-menu-results-member.md` (diterima); indeks keputusan (baris baru, item ditunda ditandai diputuskan, item ditunda baru "route `/results` `adminOnly`?"); rencana sidebar T5 + pertanyaan no. 4 + riwayat; rencana penutupan T3 dipecah (menu [x], `if (i < 7)` [ ]) dan pertanyaan no. 4 terjawab; FSD v0.10.3 (1.5: member 4 item); `docs/README.md`, indeks rencana, PER-FITUR (A, temuan 15, keputusan 18) diberi catatan. Fakta diverifikasi dari `git diff frontend/src/App.jsx`, `App.jsx` baris 251-254 (route `/results` tanpa `adminOnly`), `ResultsPage.jsx` baris 45 dan 61, dan isi `backend/public/assets/`.
+- Perbedaan dokumen vs kode (dilaporkan):
+  1. Rencana sidebar, `docs/README.md`, dan indeks rencana menulis T1-T4 "di-stage, belum di-commit"; kenyataannya sudah di-commit `fec336f`. Dikoreksi lewat catatan update, teks lama tidak dihapus.
+  2. Rencana sidebar "Hasil" no. 4 dan LOG entri web-dev di bawah menulis "member 5 item": benar sebelum T5, kini 4 item.
+  3. Rencana penutupan T3 merujuk "menu baris 116"; kini menu ada di blok `NavLink` sidebar `App.jsx` (sekitar baris 334-339).
+  4. Peta fitur dan "Catatan yang diketahui" di `CLAUDE.md` tidak menyebut menu per peran; tidak perlu diubah. Dokumentator tidak mengubah `CLAUDE.md`.
+- File berubah (kode, oleh sesi utama, belum di-commit): `frontend/src/App.jsx` (`NavLink` `/results` dibungkus `isAdmin &&` + komentar), `backend/public/index.html`, `backend/public/assets/index-D1hsqd23.js` (baru), `backend/public/assets/index-hvo9Gr5b.js` (dihapus); CSS tetap `index-DO1tmKvk.css`. Route `/results` tidak diubah.
+- File berubah (docs): `docs/keputusan/2026-12-13-menu-results-member.md` (baru), `docs/keputusan/README.md`, `docs/rencana/2026-12-13-sidebar-menu.md`, `docs/rencana/2026-12-13-penutupan-drawing-event.md`, `docs/rencana/README.md`, `docs/FSD.md`, `docs/README.md`, `docs/progres/PER-FITUR.md`, `docs/progres/LOG.md`
+- Tes / lint / build: lulus (sesi utama): `npm run lint` lulus, `npm run build` lulus, `npm test` backend 21 file, 1435 tes lulus
+- Status: selesai (menu); T3 rencana penutupan sebagian (`if (i < 7)` masih terbuka)
+- Tindak lanjut: pemilik memutuskan apakah route `/results` dijadikan `adminOnly`; hapus `if (i < 7)` di `ResultsPage.jsx`; commit perubahan T5, PR ke `main`, uji login sungguhan (member melihat 4 menu).
+
 ### 2026-12-13 — dokumentator — Dokumentasi navigasi sidebar
 - Rencana: rencana/2026-12-13-sidebar-menu.md (tugas T4, bagian dokumentasi)
 - Yang dikerjakan: file rencana baru (disetujui, T1-T4 dicentang); baris baru di indeks rencana dan `docs/README.md`; FSD v0.10.2 catatan navigasi sidebar di 1.5; keputusan ditunda "menu Results untuk member" di indeks keputusan; catatan UI di PER-FITUR bagian A tanpa mengubah angka. Fakta diverifikasi dari `git diff --cached` dan `App.jsx` (`SIDEBAR_HIDDEN_KEY = "sidebarHidden"`, state `mobileOpen`, `NavLink`, `aria-label` "Buka menu"/"Tutup menu") serta `App.css` (`max-width: 1280px` di `.app-main`, `@media (max-width: 768px)`).
