@@ -39,6 +39,11 @@ const isFootball = (event) => (event?.jenis || "football") === "football";
 // Kehadiran (F4) hanya bisa dicatat untuk event berstatus closed/completed.
 const STATUS_KEHADIRAN = ["closed", "completed"];
 const kehadiranDikonfirmasi = (event) => Boolean(event?.kehadiranDikonfirmasiPada);
+// Hasil tim tersimpan (F5a). Bila _count.assignments tidak ada, anggap ada untuk event non-draft.
+const punyaTim = (event) => {
+  const n = event?._count?.assignments;
+  return typeof n === "number" ? n > 0 : event?.status !== "draft";
+};
 
 /** Date/ISO -> nilai input datetime-local (waktu lokal browser). */
 const toLocalInput = (value) => {
@@ -251,10 +256,11 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
    * berhasil, agar config tidak terlanjur berubah bila event ditolak (400/409).
    */
   const saveEvent = async () => {
-    await apiJson(editingEvent ? `/events/${editingEvent.id}` : "/events", {
+    const saved = await apiJson(editingEvent ? `/events/${editingEvent.id}` : "/events", {
       method: editingEvent ? "PUT" : "POST",
       body: buildEventPayload(),
     });
+    const savedId = saved?.data?.id ?? editingEvent?.id;
     if (football) {
       const configRes = await apiFetch(`${API_URL}/config`, {
         method: "POST",
@@ -265,6 +271,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
         throw new Error("Event tersimpan, tetapi konfigurasi tim gagal disimpan.");
       }
     }
+    return savedId;
   };
 
   /** Konfirmasi admin bila nilai poin berubah setelah kehadiran dikonfirmasi. */
@@ -285,15 +292,12 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     setMessage("");
     try {
       // 1-2. Simpan event, lalu config (football)
-      await saveEvent();
+      const savedId = await saveEvent();
+      if (!savedId) throw new Error("Event tersimpan, tetapi id event tidak diketahui.");
 
-      // 3. Randomize
-      setMessage("Merandomisasi tim...");
-      const randRes = await apiFetch(`${API_URL}/randomize`, { method: "POST" });
-      const randData = await randRes.json();
-      if (!randRes.ok) throw new Error(randData.error || "Gagal randomisasi");
-
-      navigate("/results", { state: { teams: randData } });
+      // 3. Drawing tim per event (F5a): pengacakan dilakukan admin di halaman tim.
+      navigate(`/events/${savedId}/tim`);
+      return;
     } catch (err) {
       setMessage(`Error: ${err.message}`);
     }
@@ -607,7 +611,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
         </button>
         {football && (
           <button onClick={handleSaveAndRandomize} className="primary-action" disabled={loading}>
-            {loading ? "Memproses..." : "Simpan & Randomize"}
+            {loading ? "Memproses..." : "Simpan & Drawing tim"}
           </button>
         )}
       </div>
@@ -974,16 +978,8 @@ function EventManagementPage() {
     setLoading(false);
   };
 
-  const handleRandomizeTeams = async (eventId) => {
-    setLoading(true);
-    try {
-      const data = await apiJson(`/events/${eventId}/randomize`, { method: "POST" });
-      navigate("/results", { state: { teams: data.data.teams, fromEvent: true } });
-    } catch (err) {
-      setMessage(`Error: ${err.message}`);
-    }
-    setLoading(false);
-  };
+  // Drawing & hasil tim per event (F5a) ada di halaman /events/:id/tim.
+  const openTeamsPage = (eventId) => navigate(`/events/${eventId}/tim`);
 
   if (view === "form") {
     return (
@@ -1080,8 +1076,12 @@ function EventManagementPage() {
               <div className="event-actions">
                 {isAdmin && <button onClick={() => { setEditingEvent(event); setView("form"); }}>Edit</button>}
                 <button onClick={() => handleManageParticipants(event)}>Peserta</button>
+                {football && punyaTim(event) && (
+                  <button onClick={() => openTeamsPage(event.id)}>Lihat tim</button>
+                )}
                 {isAdmin && <>
-                {(event.status === "draft" || event.status === "closed") && !kehadiranDikonfirmasi(event) && (
+                {(event.status === "draft" || event.status === "closed") && !kehadiranDikonfirmasi(event) &&
+                  !((event._count?.assignments || 0) > 0) && (
                   <button onClick={() => handleSetStatus(event, "open")} disabled={loading}>
                     Buka Pendaftaran
                   </button>
@@ -1098,11 +1098,11 @@ function EventManagementPage() {
                 )}
                 {football && (
                   <button
-                    onClick={() => handleRandomizeTeams(event.id)}
+                    onClick={() => openTeamsPage(event.id)}
                     className="primary-action"
                     disabled={(event._count?.participants || 0) === 0}
                   >
-                    Randomize
+                    Drawing tim
                   </button>
                 )}
                 <button onClick={() => handleDeleteEvent(event.id)} style={{ backgroundColor: "#555" }}>

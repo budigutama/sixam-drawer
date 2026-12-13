@@ -249,7 +249,7 @@ function makeDb({ events = [eventDummy()], participants = [], ledger = [], playe
           return groupBy(state.participants, args);
         }),
       },
-      teamAssignment: { count: vi.fn(async () => 0) },
+      teamAssignment: { count: vi.fn(async () => 0), deleteMany: vi.fn(async () => ({ count: 0 })) },
       player: {
         findUnique: vi.fn(async ({ where, select }) => {
           await y();

@@ -149,7 +149,7 @@ app.get("/api/config", adminOnly, async (req, res) => {
 // Endpoint to update the config
 app.post("/api/config", adminOnly, async (req, res) => {
   try {
-    const newConfig = stripSecrets(req.body);
+    const newConfig = stripSecrets(req.body || {});
     await prisma.config.upsert({
       where: { key: "main" },
       update: { value: JSON.stringify(newConfig) },
@@ -205,7 +205,7 @@ app.get("/api/players/:id", memberOnly, async (req, res) => {
 // Create new player
 app.post("/api/players", adminOnly, async (req, res) => {
   try {
-    const player = await playerService.createPlayer(req.body);
+    const player = await playerService.createPlayer(req.body || {});
     res.status(201).json({ data: player });
   } catch (error) {
     sendServiceError(res, error, "Error creating player:");
@@ -215,7 +215,7 @@ app.post("/api/players", adminOnly, async (req, res) => {
 // Update player
 app.put("/api/players/:id", adminOnly, async (req, res) => {
   try {
-    const player = await playerService.updatePlayer(req.params.id, req.body, req.user);
+    const player = await playerService.updatePlayer(req.params.id, req.body || {}, req.user);
     res.json({ data: player });
   } catch (error) {
     sendServiceError(res, error, "Error updating player:");
@@ -235,7 +235,7 @@ app.delete("/api/players/:id", adminOnly, async (req, res) => {
 // Create a member login account for a player (admin)
 app.post("/api/players/:id/account", adminOnly, async (req, res) => {
   try {
-    const user = await userService.createAccountForPlayer(req.params.id, req.body);
+    const user = await userService.createAccountForPlayer(req.params.id, req.body || {});
     res.status(201).json({ data: user });
   } catch (error) {
     sendServiceError(res, error, "Error creating player account:");
@@ -279,7 +279,7 @@ app.get("/api/events/:id", memberOnly, async (req, res) => {
 // Create new event
 app.post("/api/events", adminOnly, async (req, res) => {
   try {
-    const event = await eventService.createEvent(req.body);
+    const event = await eventService.createEvent(req.body || {});
     res.status(201).json({ data: event });
   } catch (error) {
     sendServiceError(res, error, "Error creating event:");
@@ -289,7 +289,7 @@ app.post("/api/events", adminOnly, async (req, res) => {
 // Update event
 app.put("/api/events/:id", adminOnly, async (req, res) => {
   try {
-    const event = await eventService.updateEvent(req.params.id, req.body, req.user);
+    const event = await eventService.updateEvent(req.params.id, req.body || {}, req.user);
     res.json({ data: event });
   } catch (error) {
     sendServiceError(res, error, "Error updating event:");
@@ -428,7 +428,7 @@ app.get("/api/events/:id/attendance", adminOnly, async (req, res) => {
 // Mark attendance (admin): body { kehadiran: [{ participantId, hadir }] }
 app.put("/api/events/:id/attendance", adminOnly, async (req, res) => {
   try {
-    const data = await pointService.tandaiKehadiran(req.user, req.params.id, req.body);
+    const data = await pointService.tandaiKehadiran(req.user, req.params.id, req.body || {});
     res.json({ data });
   } catch (error) {
     sendServiceError(res, error, "Error saving attendance:");
@@ -462,10 +462,10 @@ app.get("/api/points/leaderboard", memberOnly, async (req, res) => {
 // Randomize teams for an event
 app.post("/api/events/:id/randomize", adminOnly, async (req, res) => {
   try {
-    const teams = await randomizerService.randomizeEvent(
+    const { teams, cadangan } = await randomizerService.randomizeEvent(
       parseInt(req.params.id, 10),
     );
-    res.json({ data: { teams } });
+    res.json({ data: { teams, cadangan } });
   } catch (error) {
     sendServiceError(res, error, "Randomization error:");
   }
@@ -474,12 +474,13 @@ app.post("/api/events/:id/randomize", adminOnly, async (req, res) => {
 // Save randomized teams to history
 app.post("/api/events/:id/save-teams", adminOnly, async (req, res) => {
   try {
-    const { teams } = req.body;
-    const assignments = await randomizerService.saveTeamAssignments(
+    const { teams } = req.body || {};
+    const saved = await randomizerService.saveTeamAssignments(
       parseInt(req.params.id, 10),
       teams,
     );
-    res.json({ data: assignments, success: true });
+    // Same shape as GET /api/events/:id/teams.
+    res.json({ data: saved, success: true });
   } catch (error) {
     sendServiceError(res, error, "Error saving teams:");
   }
@@ -510,7 +511,7 @@ app.get("/api/users", adminOnly, async (req, res) => {
 
 app.post("/api/users", adminOnly, async (req, res) => {
   try {
-    const user = await userService.createUser(req.body);
+    const user = await userService.createUser(req.body || {});
     res.status(201).json({ data: user });
   } catch (error) {
     sendServiceError(res, error, "Error creating user:");
@@ -519,7 +520,7 @@ app.post("/api/users", adminOnly, async (req, res) => {
 
 app.patch("/api/users/:id", adminOnly, async (req, res) => {
   try {
-    const user = await userService.updateUser(req.user, req.params.id, req.body);
+    const user = await userService.updateUser(req.user, req.params.id, req.body || {});
     res.json({ data: user });
   } catch (error) {
     sendServiceError(res, error, "Error updating user:");
