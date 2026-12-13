@@ -102,6 +102,10 @@ function makeDb({
     },
     // F4: point ledger; pointCount = rows for the event/player
     pointTransaction: { count: vi.fn(async () => pointCount) },
+    // F5b: no matches / goals / MOTM in these tests
+    pertandingan: { count: vi.fn(async () => 0) },
+    kejadianPertandingan: { findMany: vi.fn(async () => []) },
+    motmEvent: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
   };
   const prisma = {
     ...tx,

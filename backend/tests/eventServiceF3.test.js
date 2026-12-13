@@ -257,6 +257,10 @@ function makeDb({ event = storedFootball(), participants = [] } = {}) {
       update: vi.fn(async ({ data }) => ({ ...event, ...data })),
     },
     eventParticipant: { findMany: vi.fn(async () => participants) },
+    // F5b: no matches / goals / MOTM in these tests
+    pertandingan: { count: vi.fn(async () => 0) },
+    kejadianPertandingan: { findMany: vi.fn(async () => []) },
+    motmEvent: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
     // F4: point ledger (empty)
     pointTransaction: {
       count: vi.fn(async () => 0),
@@ -444,6 +448,8 @@ describe("randomizer: non-football events", () => {
         deleteMany: track("teamAssignment.deleteMany", async () => ({})),
         createMany: track("teamAssignment.createMany", async () => ({})),
       },
+      // F5b (A15): no matches yet
+      pertandingan: { count: track("pertandingan.count", async () => 0) },
       $queryRaw: track("$queryRaw", async () => []),
       $transaction: vi.fn(async (fn) => {
         state.inTx = true;
@@ -536,6 +542,8 @@ describe("randomizer: saveTeamAssignments locks the event", () => {
         deleteMany: track("teamAssignment.deleteMany", async () => ({})),
         createMany: track("teamAssignment.createMany", async () => ({})),
       },
+      // F5b (A15): no matches yet
+      pertandingan: { count: track("pertandingan.count", async () => 0) },
     };
     const db = {
       ...tx,
@@ -575,6 +583,7 @@ describe("randomizer: saveTeamAssignments locks the event", () => {
       "$queryRaw",
       "event.findUnique",
       "eventParticipant.findMany",
+      "pertandingan.count",
       "teamAssignment.deleteMany",
       "teamAssignment.createMany",
       "event.update",

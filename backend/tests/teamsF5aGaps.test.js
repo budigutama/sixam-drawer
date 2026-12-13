@@ -168,6 +168,19 @@ function makeStore({ event = baseEvent(), participants = [], players = [], assig
           return { count: data.length };
         },
       },
+      // F5b: no matches in these tests (A15 guard reads the count)
+      pertandingan: {
+        count: async () => {
+          await tick();
+          return 0;
+        },
+      },
+      motmEvent: {
+        findUnique: async () => {
+          await tick();
+          return null;
+        },
+      },
       pointTransaction: {
         count: async ({ where }) => {
           await tick();
@@ -945,7 +958,7 @@ describe("F5a properties: randomizeEvent", () => {
 // F4 interaction
 // ---------------------------------------------------------------------------
 describe("F5a x F4: save-teams and attendance / points", () => {
-  it("save touches only the event lock, event, participants and team assignments (no point ledger)", async () => {
+  it("save touches only the event lock, event, participants, team assignments and the match count (no point ledger)", async () => {
     const { db, s } = makeStore({
       event: baseEvent({ status: "completed", tglEvent: PAST, kehadiranDikonfirmasiPada: PAST, kehadiranDikonfirmasiOleh: 1 }),
       participants: PARTICIPANTS.map((p) => ({ ...p, hadir: true })),
@@ -955,7 +968,7 @@ describe("F5a x F4: save-teams and attendance / points", () => {
     randomizerService.db = db;
     await randomizerService.saveTeamAssignments(1, teamsBody());
     const models = [...s.modelsTouched].map((m) => m.split(":")[1]);
-    expect(new Set(models)).toEqual(new Set(["$queryRaw", "event", "eventParticipant", "teamAssignment"]));
+    expect(new Set(models)).toEqual(new Set(["$queryRaw", "event", "eventParticipant", "teamAssignment", "pertandingan"]));
     expect(s.points).toEqual([{ eventId: 1, playerId: 1, jumlah: 10 }]);
     // Attendance confirmation and marks untouched.
     expect(s.event.kehadiranDikonfirmasiPada).toBe(PAST);

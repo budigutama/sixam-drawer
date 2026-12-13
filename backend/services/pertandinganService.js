@@ -2,8 +2,10 @@
  * Pertandingan Service (F5b)
  * Match schedule, goals/cards (kejadian), score and per-player stats.
  *
- * T1 holds only PURE helpers (no Prisma, no clock). The transactional
- * functions (lockEvent, A1-A4, A11-A16) come in T2 and call these helpers.
+ * Pure helpers (T1) need no Prisma and no clock. The DB functions (T2) take
+ * `deps = { prisma, now }` for tests; every write runs in
+ * prisma.$transaction(fn, TX_OPTIONS) with the event row locked (lockEvent),
+ * and pertandinganId / kejadianId must belong to the event in the URL (A11).
  *
  * Data rules (plan docs/rencana/2026-12-13-pertandingan-f5b.md):
  * - A team is (event_id, team_number); a match stores team numbers timA/timB.
@@ -19,7 +21,9 @@
  *   recorded (A9). hadir null is not blocked here.
  */
 
-const { validationError, conflictError } = require("./errors");
+const { validationError, notFoundError, conflictError, TX_OPTIONS } = require("./errors");
+const { STATUS, isFootball, isHiddenFor, lockEvent } = require("./registrationService");
+const { sudahDikonfirmasi } = require("./pointService");
 
 const JENIS_KEJADIAN = Object.freeze({
   GOL: "gol",
@@ -65,6 +69,32 @@ const MSG = Object.freeze({
   ASSIST_ABSENT: "The assist player was marked absent for this event.",
   TOO_MANY_MATCHES: `An event may have at most ${MAX_PERTANDINGAN_PER_EVENT} matches.`,
   TOO_MANY_KEJADIAN: `A match may have at most ${MAX_KEJADIAN_PER_PERTANDINGAN} goals and cards.`,
+  // T2 (DB functions and guards)
+  EVENT_NOT_FOUND: "Event not found",
+  MATCH_NOT_FOUND: "Match not found",
+  KEJADIAN_NOT_FOUND: "Goal or card not found",
+  NOT_FOOTBALL: "Matches are only available for football events.",
+  STATUS_NOT_ALLOWED: "Matches can only be scheduled for events with status closed or completed.",
+  NO_TEAMS: "Teams for this event have not been saved yet.",
+  TEAM_NOT_IN_EVENT: "timA and timB must be team numbers of this event.",
+  TEAMS_SAME: "timA and timB must be different teams.",
+  TIM_A_INVALID: "timA must be a positive whole team number.",
+  TIM_B_INVALID: "timB must be a positive whole team number.",
+  WAKTU_INVALID: "waktuMulai must be a valid date or empty.",
+  STATUS_INVALID: `status must be one of: ${VALID_STATUS_PERTANDINGAN.join(", ")}`,
+  NOTHING_TO_UPDATE: "Nothing to update. Send timA, timB, waktuMulai or status.",
+  ALREADY_SCHEDULED: "This event already has matches; delete them before creating a round robin schedule.",
+  MATCH_HAS_KEJADIAN: "This match already has goals or cards; delete them first.",
+  NOT_PLAYED_YET: "Goals, cards, finished matches and MOTM can only be recorded for events with status closed or completed, on or after the event date.",
+  MOTM_BODY_INVALID: "playerId must be a positive whole number, or null to remove the MOTM.",
+  MOTM_NOT_IN_EVENT: "The MOTM must be a player on a team in this event.",
+  MOTM_ABSENT: "The MOTM was marked absent for this event.",
+  FK: "Player or match no longer exists. Reload and try again.",
+  // Guards on older endpoints (A13-A15)
+  SAVE_TEAMS_HAS_MATCHES: "Teams cannot be saved again because this event already has matches.",
+  UPDATE_HAS_MATCHES: "This event has matches; the number of teams, formation, type and status draft/open cannot be changed.",
+  DELETE_HAS_MATCHES: "This event has matches or a MOTM; it cannot be deleted.",
+  PARTICIPANT_HAS_MATCHES: "This event has matches or the player is its MOTM; the participant cannot be removed.",
 });
 
 // ---------------------------------------------------------------------------
@@ -306,6 +336,517 @@ function rekapPemain(kejadian, pemain) {
   return [...rekap.values()];
 }
 
+// ---------------------------------------------------------------------------
+// Profile stats (pure)
+// ---------------------------------------------------------------------------
+
+function statistikKosong(motm = 0) {
+  return { gol: 0, assist: 0, golBunuhDiri: 0, kartuKuning: 0, kartuMerah: 0, motm };
+}
+
+/**
+ * Per-event and total stats of ONE player (GET /api/me/profile).
+ * @param {number} playerId
+ * @param {object[]} kejadian rows { jenis, playerId, assistPlayerId, bunuhDiri, pertandingan: { eventId } }
+ * @param {object[]} motm rows { eventId } where the player is MOTM
+ * @returns {{ perEvent: Map<number, object>, total: object }} per event motm
+ *   is true/false; in total it is the number of MOTM awards
+ */
+function hitungStatistikPemain(playerId, kejadian = [], motm = []) {
+  const perEvent = new Map();
+  const total = statistikKosong();
+  const ambil = (eventId) => {
+    if (!perEvent.has(eventId)) perEvent.set(eventId, statistikKosong(false));
+    return perEvent.get(eventId);
+  };
+  const tambah = (eventId, field) => {
+    ambil(eventId)[field] += 1;
+    total[field] += 1;
+  };
+  for (const k of kejadian || []) {
+    const eventId = k && k.pertandingan && k.pertandingan.eventId;
+    if (!Number.isInteger(eventId)) continue;
+    if (k.jenis === JENIS_KEJADIAN.GOL) {
+      if (k.playerId === playerId) tambah(eventId, k.bunuhDiri ? "golBunuhDiri" : "gol");
+      if (k.assistPlayerId === playerId && !k.bunuhDiri) tambah(eventId, "assist");
+    } else if (k.playerId === playerId && k.jenis === JENIS_KEJADIAN.KARTU_KUNING) {
+      tambah(eventId, "kartuKuning");
+    } else if (k.playerId === playerId && k.jenis === JENIS_KEJADIAN.KARTU_MERAH) {
+      tambah(eventId, "kartuMerah");
+    }
+  }
+  for (const m of motm || []) {
+    if (!m || !Number.isInteger(m.eventId)) continue;
+    const e = ambil(m.eventId);
+    if (!e.motm) {
+      e.motm = true;
+      total.motm += 1;
+    }
+  }
+  return { perEvent, total };
+}
+
+// ---------------------------------------------------------------------------
+// DB helpers
+// ---------------------------------------------------------------------------
+
+const STATUS_JADWAL = Object.freeze([STATUS.CLOSED, STATUS.COMPLETED]);
+const PLAYER_PUBLIK = Object.freeze({ select: { id: true, nama: true } });
+
+function getPrisma(deps) {
+  return (deps && deps.prisma) || require("./database");
+}
+
+function nowOf(deps) {
+  const n = deps && deps.now;
+  if (typeof n === "function") return n();
+  return n instanceof Date ? n : new Date();
+}
+
+function actorId(actor) {
+  return actor && Number.isInteger(actor.id) ? actor.id : null;
+}
+
+/** Id from the URL: digits only, else 404 with `message`. */
+function parseId(value, message) {
+  const n = toPositiveInt(typeof value === "number" ? value : String(value ?? ""));
+  if (Number.isNaN(n)) throw notFoundError(message);
+  return n;
+}
+
+function toTime(value) {
+  if (value === null || value === undefined) return NaN;
+  return value instanceof Date ? value.getTime() : new Date(value).getTime();
+}
+
+/** null for empty, Date for an ISO-like date string / Date, else 400. */
+function parseWaktuMulai(value) {
+  if (isEmpty(value)) return null;
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value;
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value.trim())) {
+    const d = new Date(value.trim());
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  throw validationError(MSG.WAKTU_INVALID);
+}
+
+function isBody(body) {
+  return Boolean(body) && typeof body === "object" && !Array.isArray(body);
+}
+
+async function inTransaction(prisma, fn) {
+  try {
+    return await prisma.$transaction(fn, TX_OPTIONS);
+  } catch (err) {
+    // UNIQUE (event_id, urutan): cannot happen under the row lock, but never a 500.
+    if (err && err.code === "P2002") throw conflictError(MSG.ALREADY_SCHEDULED);
+    // FK (player / match removed meanwhile).
+    if (err && err.code === "P2003") throw conflictError(MSG.FK);
+    throw err;
+  }
+}
+
+/** Saved teams of an event: team numbers, colors and playerId -> team. */
+async function muatTim(client, eventId) {
+  const rows = await client.teamAssignment.findMany({
+    where: { eventId },
+    select: { playerId: true, teamNumber: true, teamColor: true },
+  });
+  const timPemain = new Map();
+  const warna = new Map();
+  for (const r of rows || []) {
+    timPemain.set(r.playerId, r.teamNumber);
+    if (!warna.has(r.teamNumber)) warna.set(r.teamNumber, r.teamColor);
+  }
+  return { timPemain, warna, nomorTim: [...warna.keys()].sort((a, b) => a - b) };
+}
+
+/** playerId -> hadir for the participants of the event. */
+async function muatHadir(client, eventId) {
+  const rows = await client.eventParticipant.findMany({
+    where: { eventId },
+    select: { playerId: true, hadir: true },
+  });
+  return new Map((rows || []).map((r) => [r.playerId, r.hadir === undefined ? null : r.hadir]));
+}
+
+/** A1: football, status closed/completed, teams saved. Returns muatTim(). */
+async function assertBolehJadwal(tx, event) {
+  if (!isFootball(event)) throw validationError(MSG.NOT_FOOTBALL);
+  if (!STATUS_JADWAL.includes(event.status)) throw conflictError(MSG.STATUS_NOT_ALLOWED);
+  const tim = await muatTim(tx, event.id);
+  if (tim.nomorTim.length === 0) throw conflictError(MSG.NO_TEAMS);
+  return tim;
+}
+
+/** A4: status closed/completed and tglEvent <= now (409 otherwise). */
+function cekSudahMain(event, now) {
+  const tgl = toTime(event && event.tglEvent);
+  const n = toTime(now);
+  return Boolean(event) && STATUS_JADWAL.includes(event.status) && !Number.isNaN(tgl) && !Number.isNaN(n) && tgl <= n;
+}
+
+function assertSudahMain(event, now) {
+  if (!cekSudahMain(event, now)) throw conflictError(MSG.NOT_PLAYED_YET);
+}
+
+/** A11: the match must belong to the event in the URL (404 otherwise). */
+async function muatPertandinganMilik(tx, eventId, pertandinganId) {
+  const p = await tx.pertandingan.findUnique({ where: { id: pertandinganId } });
+  if (!p || p.eventId !== eventId) throw notFoundError(MSG.MATCH_NOT_FOUND);
+  return p;
+}
+
+/** A2: both teams are distinct team numbers of the event. */
+function parsePasangan(timA, timB, nomorTim) {
+  const a = toPositiveInt(timA);
+  if (Number.isNaN(a)) throw validationError(MSG.TIM_A_INVALID);
+  const b = toPositiveInt(timB);
+  if (Number.isNaN(b)) throw validationError(MSG.TIM_B_INVALID);
+  if (a === b) throw validationError(MSG.TEAMS_SAME);
+  if (!nomorTim.includes(a) || !nomorTim.includes(b)) throw validationError(MSG.TEAM_NOT_IN_EVENT);
+  return { timA: a, timB: b };
+}
+
+function urutKejadian(a, b) {
+  const ma = a.menit === null || a.menit === undefined ? Infinity : a.menit;
+  const mb = b.menit === null || b.menit === undefined ? Infinity : b.menit;
+  if (ma !== mb) return ma - mb;
+  return a.id - b.id;
+}
+
+function pemainPublik(p) {
+  return p ? { id: p.id, nama: p.nama } : null;
+}
+
+/**
+ * Overview of the event's matches (same shape for admin and member). Player
+ * data is always { id, nama } only: never noHp or skillPot (A16).
+ */
+async function susunRingkasan(client, event, now) {
+  const eventId = event.id;
+  const [pertandingan, assignments, motm] = await Promise.all([
+    client.pertandingan.findMany({
+      where: { eventId },
+      orderBy: { urutan: "asc" },
+      include: {
+        kejadian: {
+          select: {
+            id: true,
+            jenis: true,
+            tim: true,
+            playerId: true,
+            assistPlayerId: true,
+            bunuhDiri: true,
+            menit: true,
+            player: PLAYER_PUBLIK,
+            assistPlayer: PLAYER_PUBLIK,
+          },
+        },
+      },
+    }),
+    client.teamAssignment.findMany({
+      where: { eventId },
+      select: { playerId: true, teamNumber: true, teamColor: true, player: PLAYER_PUBLIK },
+      orderBy: [{ teamNumber: "asc" }, { playerId: "asc" }],
+    }),
+    client.motmEvent.findUnique({ where: { eventId }, select: { playerId: true, player: PLAYER_PUBLIK } }),
+  ]);
+
+  const warna = new Map();
+  const timPemain = new Map();
+  const pemain = [];
+  for (const a of assignments || []) {
+    if (!warna.has(a.teamNumber)) warna.set(a.teamNumber, a.teamColor);
+    timPemain.set(a.playerId, a.teamNumber);
+    pemain.push({ id: a.playerId, nama: a.player ? a.player.nama : null });
+  }
+
+  const semuaKejadian = [];
+  const daftar = (pertandingan || []).map((p) => {
+    const kejadian = [...(p.kejadian || [])].sort(urutKejadian);
+    semuaKejadian.push(...kejadian);
+    const skor = hitungSkor(p, kejadian);
+    return {
+      id: p.id,
+      urutan: p.urutan,
+      timA: p.timA,
+      timB: p.timB,
+      warnaA: warna.get(p.timA) ?? null,
+      warnaB: warna.get(p.timB) ?? null,
+      waktuMulai: p.waktuMulai ?? null,
+      status: p.status,
+      skorA: skor.skorA,
+      skorB: skor.skorB,
+      kejadian: kejadian.map((k) => ({
+        id: k.id,
+        jenis: k.jenis,
+        tim: k.tim,
+        menit: k.menit ?? null,
+        bunuhDiri: Boolean(k.bunuhDiri),
+        pemain: pemainPublik(k.player) || (k.playerId ? { id: k.playerId, nama: null } : null),
+        assist: pemainPublik(k.assistPlayer) || (k.assistPlayerId ? { id: k.assistPlayerId, nama: null } : null),
+      })),
+    };
+  });
+
+  return {
+    eventId,
+    jenis: event.jenis || "football",
+    status: event.status,
+    bolehDicatat: cekSudahMain(event, now),
+    tim: [...warna.entries()].sort((x, y) => x[0] - y[0]).map(([teamNumber, teamColor]) => ({ teamNumber, teamColor })),
+    pertandingan: daftar,
+    rekapPemain: rekapPemain(semuaKejadian, pemain).map((r) => ({ ...r, teamNumber: timPemain.get(r.playerId) ?? null })),
+    motm: motm ? pemainPublik(motm.player) || { id: motm.playerId, nama: null } : null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// DB functions (routes)
+// ---------------------------------------------------------------------------
+
+/** GET /api/events/:id/pertandingan (member + admin). Draft -> 404 for members. */
+async function ambilPertandinganEvent(viewer, eventIdParam, deps = {}) {
+  const eventId = parseId(eventIdParam, MSG.EVENT_NOT_FOUND);
+  const prisma = getPrisma(deps);
+  const event = await prisma.event.findUnique({ where: { id: eventId } });
+  if (!event || isHiddenFor(viewer, event)) throw notFoundError(MSG.EVENT_NOT_FOUND);
+  return susunRingkasan(prisma, event, nowOf(deps));
+}
+
+/** Runs a write with the event locked and returns the fresh overview. */
+async function tulis(deps, eventIdParam, fn) {
+  const eventId = parseId(eventIdParam, MSG.EVENT_NOT_FOUND);
+  const prisma = getPrisma(deps);
+  const now = nowOf(deps);
+  return inTransaction(prisma, async (tx) => {
+    const event = await lockEvent(tx, eventId);
+    await fn(tx, event, now);
+    return susunRingkasan(tx, event, now);
+  });
+}
+
+/** POST /api/events/:id/pertandingan (admin): { timA, timB, waktuMulai? }. */
+async function buatPertandingan(actor, eventIdParam, body, deps = {}) {
+  if (!isBody(body)) throw validationError(MSG.BODY_INVALID);
+  const waktuMulai = parseWaktuMulai(body.waktuMulai);
+  return tulis(deps, eventIdParam, async (tx, event) => {
+    const { nomorTim } = await assertBolehJadwal(tx, event);
+    const { timA, timB } = parsePasangan(body.timA, body.timB, nomorTim);
+    const jumlah = await tx.pertandingan.count({ where: { eventId: event.id } });
+    cekBatasPertandingan(jumlah, 1);
+    const terakhir = await tx.pertandingan.findFirst({
+      where: { eventId: event.id },
+      orderBy: { urutan: "desc" },
+      select: { urutan: true },
+    });
+    await tx.pertandingan.create({
+      data: {
+        eventId: event.id,
+        urutan: (terakhir ? terakhir.urutan : 0) + 1,
+        timA,
+        timB,
+        waktuMulai,
+        status: STATUS_PERTANDINGAN.TERJADWAL,
+        dibuatOleh: actorId(actor),
+      },
+    });
+  });
+}
+
+/** POST /api/events/:id/pertandingan/round-robin (admin): { putaran: 1 | 2 }. */
+async function buatRoundRobin(actor, eventIdParam, body, deps = {}) {
+  if (!isBody(body)) throw validationError(MSG.BODY_INVALID);
+  const putaran = body.putaran === undefined || body.putaran === null || body.putaran === "" ? 1 : body.putaran;
+  const p = typeof putaran === "string" && /^\d+$/.test(putaran.trim()) ? Number(putaran.trim()) : putaran;
+  if (!VALID_PUTARAN.includes(p)) throw validationError(MSG.PUTARAN_INVALID);
+  return tulis(deps, eventIdParam, async (tx, event) => {
+    const { nomorTim } = await assertBolehJadwal(tx, event);
+    const jumlah = await tx.pertandingan.count({ where: { eventId: event.id } });
+    if (jumlah > 0) throw conflictError(MSG.ALREADY_SCHEDULED);
+    const jadwal = buatJadwalRoundRobin(nomorTim, p);
+    cekBatasPertandingan(jumlah, jadwal.length); // D7
+    const dibuatOleh = actorId(actor);
+    await tx.pertandingan.createMany({
+      data: jadwal.map((m, i) => ({
+        eventId: event.id,
+        urutan: i + 1,
+        timA: m.timA,
+        timB: m.timB,
+        waktuMulai: null,
+        status: STATUS_PERTANDINGAN.TERJADWAL,
+        dibuatOleh,
+      })),
+    });
+  });
+}
+
+/**
+ * PUT /api/events/:id/pertandingan/:pertandinganId (admin).
+ * Body: any of { timA, timB, waktuMulai, status }.
+ * - timA / timB: only while the match has no goals/cards (A3), A2 applies.
+ * - status 'selesai': only after the event was played (A4).
+ * - waktuMulai and status 'terjadwal' (undo) can always be changed.
+ */
+async function ubahPertandingan(actor, eventIdParam, pertandinganIdParam, body, deps = {}) {
+  if (!isBody(body)) throw validationError(MSG.BODY_INVALID);
+  const pertandinganId = parseId(pertandinganIdParam, MSG.MATCH_NOT_FOUND);
+  const ubahTim = body.timA !== undefined || body.timB !== undefined;
+  const ubahWaktu = body.waktuMulai !== undefined;
+  const ubahStatus = body.status !== undefined;
+  if (!ubahTim && !ubahWaktu && !ubahStatus) throw validationError(MSG.NOTHING_TO_UPDATE);
+  if (ubahStatus && !VALID_STATUS_PERTANDINGAN.includes(body.status)) throw validationError(MSG.STATUS_INVALID);
+  const waktuMulai = ubahWaktu ? parseWaktuMulai(body.waktuMulai) : undefined;
+
+  return tulis(deps, eventIdParam, async (tx, event, now) => {
+    const p = await muatPertandinganMilik(tx, event.id, pertandinganId);
+    const { nomorTim } = await assertBolehJadwal(tx, event);
+    const data = {};
+    if (ubahTim) {
+      const pasangan = parsePasangan(
+        body.timA !== undefined ? body.timA : p.timA,
+        body.timB !== undefined ? body.timB : p.timB,
+        nomorTim,
+      );
+      if (pasangan.timA !== p.timA || pasangan.timB !== p.timB) {
+        const n = await tx.kejadianPertandingan.count({ where: { pertandinganId } });
+        if (n > 0) throw conflictError(MSG.MATCH_HAS_KEJADIAN);
+        Object.assign(data, pasangan);
+      }
+    }
+    if (ubahWaktu) data.waktuMulai = waktuMulai;
+    if (ubahStatus && body.status !== p.status) {
+      if (body.status === STATUS_PERTANDINGAN.SELESAI) assertSudahMain(event, now);
+      data.status = body.status;
+    }
+    if (Object.keys(data).length > 0) {
+      await tx.pertandingan.update({ where: { id: pertandinganId }, data });
+    }
+  });
+}
+
+/** DELETE /api/events/:id/pertandingan/:pertandinganId (admin): only without goals/cards (A3). */
+async function hapusPertandingan(actor, eventIdParam, pertandinganIdParam, deps = {}) {
+  const pertandinganId = parseId(pertandinganIdParam, MSG.MATCH_NOT_FOUND);
+  return tulis(deps, eventIdParam, async (tx, event) => {
+    await muatPertandinganMilik(tx, event.id, pertandinganId);
+    const n = await tx.kejadianPertandingan.count({ where: { pertandinganId } });
+    if (n > 0) throw conflictError(MSG.MATCH_HAS_KEJADIAN);
+    await tx.pertandingan.delete({ where: { id: pertandinganId } });
+  });
+}
+
+/**
+ * POST /api/events/:id/pertandingan/:pertandinganId/kejadian (admin).
+ * Body { jenis, tim, playerId?, assistPlayerId?, bunuhDiri?, menit? }.
+ * A1, A4, A5, A6, A9 (D5), A12. Allowed on a finished match too (Q8, A10).
+ */
+async function tambahKejadian(actor, eventIdParam, pertandinganIdParam, body, deps = {}) {
+  const pertandinganId = parseId(pertandinganIdParam, MSG.MATCH_NOT_FOUND);
+  if (!isBody(body)) throw validationError(MSG.BODY_INVALID);
+  return tulis(deps, eventIdParam, async (tx, event, now) => {
+    const p = await muatPertandinganMilik(tx, event.id, pertandinganId);
+    const { timPemain } = await assertBolehJadwal(tx, event);
+    assertSudahMain(event, now);
+    const kehadiranDikonfirmasi = sudahDikonfirmasi(event);
+    const hadirMap = kehadiranDikonfirmasi ? await muatHadir(tx, event.id) : undefined;
+    const jumlahKejadian = await tx.kejadianPertandingan.count({ where: { pertandinganId } });
+    const k = validasiKejadian(body, { pertandingan: p, timPemain, hadirMap, kehadiranDikonfirmasi, jumlahKejadian });
+    await tx.kejadianPertandingan.create({
+      data: { pertandinganId, ...k, dibuatOleh: actorId(actor) },
+    });
+  });
+}
+
+/** DELETE /api/events/:id/pertandingan/:pertandinganId/kejadian/:kejadianId (admin). */
+async function hapusKejadian(actor, eventIdParam, pertandinganIdParam, kejadianIdParam, deps = {}) {
+  const pertandinganId = parseId(pertandinganIdParam, MSG.MATCH_NOT_FOUND);
+  const kejadianId = parseId(kejadianIdParam, MSG.KEJADIAN_NOT_FOUND);
+  return tulis(deps, eventIdParam, async (tx, event) => {
+    await muatPertandinganMilik(tx, event.id, pertandinganId);
+    const k = await tx.kejadianPertandingan.findUnique({ where: { id: kejadianId } });
+    if (!k || k.pertandinganId !== pertandinganId) throw notFoundError(MSG.KEJADIAN_NOT_FOUND);
+    await tx.kejadianPertandingan.delete({ where: { id: kejadianId } });
+  });
+}
+
+/**
+ * PUT /api/events/:id/motm (admin): { playerId } sets, { playerId: null }
+ * removes. Setting: A4, A8 (player on a team of the event), A9 (D5).
+ */
+async function setMotm(actor, eventIdParam, body, deps = {}) {
+  if (!isBody(body) || !Object.prototype.hasOwnProperty.call(body, "playerId")) {
+    throw validationError(MSG.MOTM_BODY_INVALID);
+  }
+  const playerId = toOptionalPositiveInt(body.playerId);
+  if (Number.isNaN(playerId)) throw validationError(MSG.MOTM_BODY_INVALID);
+
+  return tulis(deps, eventIdParam, async (tx, event, now) => {
+    if (playerId === null) {
+      await tx.motmEvent.deleteMany({ where: { eventId: event.id } });
+      return;
+    }
+    const { timPemain } = await assertBolehJadwal(tx, event);
+    assertSudahMain(event, now);
+    if (!timPemain.has(playerId)) throw validationError(MSG.MOTM_NOT_IN_EVENT);
+    if (sudahDikonfirmasi(event)) {
+      const hadirMap = await muatHadir(tx, event.id);
+      if (hadirMap.get(playerId) === false) throw validationError(MSG.MOTM_ABSENT);
+    }
+    const ditetapkanOleh = actorId(actor);
+    await tx.motmEvent.upsert({
+      where: { eventId: event.id },
+      create: { eventId: event.id, playerId, ditetapkanOleh },
+      update: { playerId, ditetapkanOleh },
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Guards for older endpoints (A13-A15). The caller holds the event lock.
+// ---------------------------------------------------------------------------
+
+async function jumlahPertandingan(tx, eventId) {
+  return tx.pertandingan.count({ where: { eventId } });
+}
+
+/** 409 with `message` when the event has at least one match. */
+async function assertTanpaPertandingan(tx, eventId, message) {
+  if ((await jumlahPertandingan(tx, eventId)) > 0) throw conflictError(message);
+}
+
+/** A14: delete event -> 409 when it has matches or a MOTM. */
+async function assertBolehHapusEvent(tx, eventId) {
+  await assertTanpaPertandingan(tx, eventId, MSG.DELETE_HAS_MATCHES);
+  const motm = await tx.motmEvent.findUnique({ where: { eventId } });
+  if (motm) throw conflictError(MSG.DELETE_HAS_MATCHES);
+}
+
+/**
+ * A14: admin removes a participant -> 409 when the event has matches (team
+ * rosters are fixed once matches exist; this also covers a player with goals
+ * or cards) or the player is the event's MOTM.
+ */
+async function assertBolehHapusPesertaPertandingan(tx, eventId, playerId) {
+  await assertTanpaPertandingan(tx, eventId, MSG.PARTICIPANT_HAS_MATCHES);
+  const motm = await tx.motmEvent.findUnique({ where: { eventId } });
+  if (motm && motm.playerId === playerId) throw conflictError(MSG.PARTICIPANT_HAS_MATCHES);
+}
+
+/**
+ * Pure. A13: whether an event update touches what matches depend on:
+ * jumlahTim, formasi or jenis changes, or status goes to draft/open.
+ */
+function ubahanEventBerisiko(existing, updateData, jenisBaru) {
+  const lama = existing || {};
+  if (jenisBaru !== undefined && jenisBaru !== (lama.jenis || "football")) return true;
+  if (updateData.jumlahTim !== undefined && updateData.jumlahTim !== lama.jumlahTim) return true;
+  if (updateData.formasi !== undefined && updateData.formasi !== lama.formasi) return true;
+  if (updateData.status !== undefined && [STATUS.DRAFT, STATUS.OPEN].includes(updateData.status)) return true;
+  return false;
+}
+
 module.exports = {
   JENIS_KEJADIAN,
   VALID_JENIS_KEJADIAN,
@@ -322,4 +863,19 @@ module.exports = {
   validasiKejadian,
   cekBatasPertandingan,
   rekapPemain,
+  hitungStatistikPemain,
+  cekSudahMain,
+  ubahanEventBerisiko,
+  // DB (T2)
+  ambilPertandinganEvent,
+  buatPertandingan,
+  buatRoundRobin,
+  ubahPertandingan,
+  hapusPertandingan,
+  tambahKejadian,
+  hapusKejadian,
+  setMotm,
+  assertTanpaPertandingan,
+  assertBolehHapusEvent,
+  assertBolehHapusPesertaPertandingan,
 };

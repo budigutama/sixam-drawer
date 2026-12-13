@@ -28,7 +28,7 @@ const TX_PARTICIPANTS = [1, 2, 3, 4].map((id) => ({
   player: { id, nama: `Pemain ${id}`, skillPot: (id % 3) + 1 },
 }));
 
-function makeDb({ event = EVENT(), participants = TX_PARTICIPANTS } = {}) {
+function makeDb({ event = EVENT(), participants = TX_PARTICIPANTS, pertandingan = 0 } = {}) {
   const state = { inTx: false, calls: [] };
   const track = (name, impl) =>
     vi.fn(async (...args) => {
@@ -43,6 +43,8 @@ function makeDb({ event = EVENT(), participants = TX_PARTICIPANTS } = {}) {
       deleteMany: track("teamAssignment.deleteMany", async () => ({})),
       createMany: track("teamAssignment.createMany", async () => ({})),
     },
+    // F5b: number of matches of the event (A15)
+    pertandingan: { count: track("pertandingan.count", async () => pertandingan) },
   };
   const db = {
     // Top-level client: a different (stale) participant list. Must not be used.

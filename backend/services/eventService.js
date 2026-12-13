@@ -7,6 +7,7 @@ const prisma = require('./database');
 const formationService = require('./formationService');
 const registrationService = require('./registrationService');
 const pointService = require('./pointService');
+const pertandinganService = require('./pertandinganService');
 const { validationError, notFoundError, conflictError, TX_OPTIONS } = require('./errors');
 const { isAdmin } = require('./roles');
 
@@ -431,6 +432,8 @@ class EventService {
    *   (409), tglEvent cannot change (409; the same date is allowed), and a
    *   changed nilaiPoin is reconciled into the point ledger in the same
    *   transaction (difference rows, written by `actor`).
+   * - F5b (A13): once the event has matches, jumlahTim / formasi / jenis
+   *   cannot change and status cannot go back to draft/open (409).
    * @param {object|null} actor req.user (recorded as dibuatOleh)
    */
   async updateEvent(id, data, actor = null) {
@@ -450,6 +453,10 @@ class EventService {
       }
 
       const { data: updateData, effective } = normalizeEventInput(body, existing);
+
+      if (pertandinganService.ubahanEventBerisiko(existing, updateData, effective.jenis)) {
+        await pertandinganService.assertTanpaPertandingan(tx, eventId, pertandinganService.MSG.UPDATE_HAS_MATCHES);
+      }
 
       assertPenguranganKuota(existing, effective, participants);
 
@@ -488,6 +495,8 @@ class EventService {
   /**
    * Delete event. F4: refused (409) once attendance is confirmed or any point
    * transaction refers to the event (the FK is ON DELETE RESTRICT as well).
+   * F5b (A14): also refused (409) when the event has matches or a MOTM
+   * (FKs ON DELETE RESTRICT too; a P2003 is a 409, never a 500).
    */
   async deleteEvent(id) {
     const eventId = parseId(id, 'Event not found');
@@ -496,6 +505,7 @@ class EventService {
       // Admin route: drafts included. lockEvent throws 404 when missing.
       const event = await lockEvent(tx, eventId);
       await pointService.assertTanpaPoin(tx, event);
+      await pertandinganService.assertBolehHapusEvent(tx, eventId);
 
       // Delete event (cascade will delete participants and assignments)
       try {

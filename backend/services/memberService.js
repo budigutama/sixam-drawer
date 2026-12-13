@@ -8,9 +8,17 @@
  * F4: totalPoin (SUM of the player's ledger, all time) and, per event in the
  * history, poin (net points from that event) and hadir (only once the admin
  * has confirmed attendance; null before that).
+ *
+ * F5b: statistik per event in the history ({ gol, assist, golBunuhDiri,
+ * kartuKuning, kartuMerah, motm }) and statistikTotal, counted only from the
+ * player's own rows (kejadian where the player is scorer / card receiver /
+ * assist, and motm_event rows of the player).
  */
 
 const { cekPendaftaranTerbuka } = require("./registrationService");
+const { hitungStatistikPemain } = require("./pertandinganService");
+
+const STATISTIK_KOSONG = Object.freeze({ gol: 0, assist: 0, golBunuhDiri: 0, kartuKuning: 0, kartuMerah: 0, motm: false });
 
 const PROFILE_SELECT = Object.freeze({
   id: true,
@@ -119,11 +127,25 @@ async function getMyProfile(user, deps = {}) {
     totalPoin += sum;
     if (r && Number.isInteger(r.eventId)) poinPerEvent.set(r.eventId, (poinPerEvent.get(r.eventId) || 0) + sum);
   }
+  // F5b: own goals / assists / cards / MOTM only (where clause on playerId).
+  const [kejadianRows, motmRows] = await Promise.all([
+    prisma.kejadianPertandingan.findMany({
+      where: { OR: [{ playerId }, { assistPlayerId: playerId }] },
+      select: { jenis: true, playerId: true, assistPlayerId: true, bunuhDiri: true, pertandingan: { select: { eventId: true } } },
+    }),
+    prisma.motmEvent.findMany({ where: { playerId }, select: { eventId: true } }),
+  ]);
+  const statistik = hitungStatistikPemain(playerId, kejadianRows, motmRows);
   const { participants, assignments, ...profile } = player;
+  const events = buildEventHistory(participants, assignments, new Date(), poinPerEvent).map((e) => ({
+    ...e,
+    statistik: { ...(statistik.perEvent.get(e.eventId) || STATISTIK_KOSONG) },
+  }));
   return {
     ...profile,
     totalPoin,
-    events: buildEventHistory(participants, assignments, new Date(), poinPerEvent),
+    statistikTotal: statistik.total,
+    events,
   };
 }
 

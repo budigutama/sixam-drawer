@@ -279,6 +279,10 @@ function makeDb({ events = [eventDummy()], participants = [], ledger = [], playe
             .map((p) => ({ id: p.id, nama: p.nama, isActive: p.isActive }));
         }),
       },
+      // F5b: no matches / goals / MOTM in these tests
+      pertandingan: { count: vi.fn(async () => 0) },
+      kejadianPertandingan: { findMany: vi.fn(async () => []) },
+      motmEvent: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
       pointTransaction: {
         groupBy: vi.fn(async (args) => {
           await y();

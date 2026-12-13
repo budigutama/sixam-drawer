@@ -232,6 +232,8 @@ const ROUTES = [
   { method: "delete", path: "/api/events/1/registration", access: "member" },
   // F4: leaderboard (member + admin)
   { method: "get", path: "/api/points/leaderboard", access: "member" },
+  // F5b: matches overview (member read)
+  { method: "get", path: "/api/events/1/pertandingan", access: "member" },
 
   // admin only
   { method: "get", path: "/api/config", access: "admin" },
@@ -255,6 +257,15 @@ const ROUTES = [
   { method: "get", path: "/api/events/1/attendance", access: "admin" },
   { method: "put", path: "/api/events/1/attendance", access: "admin", body: { kehadiran: [{ participantId: 1, hadir: true }] } },
   { method: "post", path: "/api/events/1/attendance/confirm", access: "admin" },
+  // F5b: matches, goals/cards, MOTM (admin). The dummy event is 'open', so
+  // admin gets a 4xx from the service (never 401/403) and nothing is written.
+  { method: "post", path: "/api/events/1/pertandingan", access: "admin", body: { timA: 1, timB: 2 } },
+  { method: "post", path: "/api/events/1/pertandingan/round-robin", access: "admin", body: { putaran: 1 } },
+  { method: "put", path: "/api/events/1/pertandingan/1", access: "admin", body: { status: "selesai" } },
+  { method: "delete", path: "/api/events/1/pertandingan/1", access: "admin" },
+  { method: "post", path: "/api/events/1/pertandingan/1/kejadian", access: "admin", body: { jenis: "gol", tim: 1 } },
+  { method: "delete", path: "/api/events/1/pertandingan/1/kejadian/1", access: "admin" },
+  { method: "put", path: "/api/events/1/motm", access: "admin", body: { playerId: 1 } },
   { method: "get", path: "/api/users", access: "admin" },
   { method: "post", path: "/api/users", access: "admin", body: { username: "baru_dummy", password: "password-dummy-1" } },
   { method: "patch", path: "/api/users/2", access: "admin", body: { role: "user" } },
@@ -1779,5 +1790,129 @@ describe("F5a: save-teams / teams route gaps", () => {
     }
     const text = JSON.stringify(res.body);
     for (const p of PLAYERS) expect(text).not.toContain(p.noHp);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// F5b: matches, goals/cards and MOTM routes (ROUTES rows are above)
+// ---------------------------------------------------------------------------
+describe("F5b: pertandingan routes", () => {
+  const as = (t) => (req) => req.set("Authorization", `Bearer ${TOKENS[t]()}`);
+  const F5B_ROUTES = [
+    ["get", "/api/events/1/pertandingan", "member"],
+    ["post", "/api/events/1/pertandingan", "admin"],
+    ["post", "/api/events/1/pertandingan/round-robin", "admin"],
+    ["put", "/api/events/1/pertandingan/1", "admin"],
+    ["delete", "/api/events/1/pertandingan/1", "admin"],
+    ["post", "/api/events/1/pertandingan/1/kejadian", "admin"],
+    ["delete", "/api/events/1/pertandingan/1/kejadian/1", "admin"],
+    ["put", "/api/events/1/motm", "admin"],
+  ];
+  const PLAYED = () => ({
+    ...JSON.parse(JSON.stringify(EVENT)),
+    status: "closed",
+    jenis: "football",
+    tglEvent: "2026-01-01T00:00:00.000Z",
+  });
+
+  it("ROUTES contains every F5b route with the right access", () => {
+    const rows = ROUTES.filter((r) => /\/(pertandingan|motm)(\/|$)/.test(r.path)).map((r) => [r.method, r.path, r.access]);
+    expect(rows.sort()).toEqual([...F5B_ROUTES].sort());
+  });
+
+  it("GET on a draft event as member -> 404; as admin -> 200", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce({ ...PLAYED(), status: "draft" });
+    const m = await as("member")(request(app).get("/api/events/1/pertandingan"));
+    expect(m.status).toBe(404);
+    expect(m.body).toEqual({ error: "Event not found" });
+    fakePrisma.event.findUnique.mockResolvedValueOnce({ ...PLAYED(), status: "draft" });
+    const a = await as("admin")(request(app).get("/api/events/1/pertandingan"));
+    expect(a.status).toBe(200);
+  });
+
+  it("GET as member: players only { id, nama } even if the DB returned more (no noHp / skillPot)", async () => {
+    const full = (i) => ({ ...PLAYERS[i - 1] });
+    fakePrisma.event.findUnique.mockResolvedValueOnce(PLAYED());
+    fakePrisma.pertandingan.findMany.mockResolvedValueOnce([
+      {
+        id: 1, eventId: 1, urutan: 1, timA: 1, timB: 2, status: "terjadwal", waktuMulai: null,
+        kejadian: [
+          { id: 1, jenis: "gol", tim: 1, playerId: 1, assistPlayerId: 2, bunuhDiri: false, menit: 5, player: full(1), assistPlayer: full(2) },
+        ],
+      },
+    ]);
+    fakePrisma.teamAssignment.findMany.mockResolvedValueOnce([
+      { playerId: 1, teamNumber: 1, teamColor: "Merah", player: full(1) },
+      { playerId: 2, teamNumber: 1, teamColor: "Merah", player: full(2) },
+      { playerId: 3, teamNumber: 2, teamColor: "Hitam", player: full(3) },
+    ]);
+    fakePrisma.motmEvent.findUnique.mockResolvedValueOnce({ playerId: 3, player: full(3) });
+    const res = await as("member")(request(app).get("/api/events/1/pertandingan"));
+    expect(res.status).toBe(200);
+    expect(res.body.data.pertandingan[0]).toMatchObject({ skorA: 1, skorB: 0 });
+    expect(res.body.data.pertandingan[0].kejadian[0].pemain).toEqual({ id: 1, nama: "Pemain 1" });
+    expect(res.body.data.motm).toEqual({ id: 3, nama: "Pemain 3" });
+    const text = JSON.stringify(res.body);
+    expect(text).not.toContain("noHp");
+    expect(text).not.toContain("skillPot");
+    for (const p of PLAYERS) expect(text).not.toContain(p.noHp);
+  });
+
+  it.each([
+    ["get", "/api/events/abc/pertandingan"],
+    ["put", "/api/events/1/pertandingan/1x"],
+    ["delete", "/api/events/1/pertandingan/1/kejadian/abc"],
+  ])("%s %s with a non-integer id -> 404 { error }", async (method, path) => {
+    const res = await as("admin")(request(app)[method](path).send({ status: "selesai" }));
+    expect(res.status).toBe(404);
+    expect(Object.keys(res.body)).toEqual(["error"]);
+  });
+
+  it("IDOR: PUT a match that belongs to another event -> 404, nothing written", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce(PLAYED());
+    fakePrisma.pertandingan.findUnique.mockResolvedValueOnce({ id: 7, eventId: 2, urutan: 1, timA: 1, timB: 2, status: "terjadwal" });
+    fakePrisma.pertandingan.update.mockClear();
+    const res = await as("admin")(request(app).put("/api/events/1/pertandingan/7").send({ status: "selesai" }));
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Match not found" });
+    expect(fakePrisma.pertandingan.update).not.toHaveBeenCalled();
+  });
+
+  it("POST a match on an open event -> 409 { error }", async () => {
+    fakePrisma.pertandingan.create.mockClear();
+    const res = await as("admin")(request(app).post("/api/events/1/pertandingan").send({ timA: 1, timB: 2 }));
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "Matches can only be scheduled for events with status closed or completed." });
+    expect(fakePrisma.pertandingan.create).not.toHaveBeenCalled();
+  });
+
+  it("POST save-teams when the event has matches -> 409", async () => {
+    fakePrisma.pertandingan.count.mockResolvedValueOnce(2);
+    fakePrisma.teamAssignment.createMany.mockClear();
+    const res = await as("admin")(request(app).post("/api/events/1/save-teams").send({ teams: VALID_SAVE_TEAMS }));
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "Teams cannot be saved again because this event already has matches." });
+    expect(fakePrisma.teamAssignment.createMany).not.toHaveBeenCalled();
+  });
+
+  it("DELETE event with matches -> 409; DELETE participant with matches -> 409", async () => {
+    fakePrisma.pertandingan.count.mockResolvedValueOnce(1);
+    const del = await as("admin")(request(app).delete("/api/events/1"));
+    expect(del.status).toBe(409);
+    expect(del.body.error).toMatch(/cannot be deleted/);
+
+    fakePrisma.eventParticipant.findUnique.mockResolvedValueOnce({ id: 1, eventId: 1, playerId: 1, hadir: null });
+    fakePrisma.pertandingan.count.mockResolvedValueOnce(1);
+    const rm = await as("admin")(request(app).delete("/api/events/1/participants/1"));
+    expect(rm.status).toBe(409);
+  });
+
+  it("PUT event jumlahTim with matches -> 409", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce(PLAYED());
+    fakePrisma.pertandingan.count.mockResolvedValueOnce(1);
+    fakePrisma.event.update.mockClear();
+    const res = await as("admin")(request(app).put("/api/events/1").send({ jumlahTim: 3 }));
+    expect(res.status).toBe(409);
+    expect(fakePrisma.event.update).not.toHaveBeenCalled();
   });
 });
