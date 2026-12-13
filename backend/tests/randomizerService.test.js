@@ -133,6 +133,7 @@ describe("randomizeEvent (F5a)", () => {
   const EVENT = (participants) => ({
     id: 1,
     jenis: "football",
+    formasi: "1-0-0",
     jumlahTim: 2,
     jumlahGk: 1,
     jumlahDef: 1,

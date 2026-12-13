@@ -62,6 +62,7 @@ const EVENT = {
   id: 1,
   judul: "Event Dummy",
   status: "open",
+  formasi: "2-2-1",
   jumlahTim: 2,
   participants: [{ id: 1, playerId: 1, posisiUntukEvent: "GK", player: PLAYERS[0] }],
   assignments: [],
@@ -1612,6 +1613,7 @@ describe("F5a: event drawing routes", () => {
   const footballEvent = (participants) => ({
     ...JSON.parse(JSON.stringify(EVENT)),
     jenis: "football",
+    formasi: "1-0-0",
     jumlahTim: 2,
     jumlahGk: 1,
     jumlahDef: 1,
@@ -1713,12 +1715,9 @@ describe("F5a: save-teams / teams route gaps", () => {
     }
   });
 
-  // BUG: server.js:477 `const { teams } = req.body;` has no `|| {}` (all other
-  // routes use `req.body || {}`). In Express 5 req.body is undefined when no
-  // JSON body is sent, so destructuring throws a TypeError -> 500 "server error"
-  // (and an unexpected-error log line) instead of 400 "Invalid teams data.".
-  // Repro: POST /api/events/1/save-teams as admin with no body / Content-Type text/plain.
-  it.skip("BUG: save-teams without a JSON body -> 400 (currently 500)", async () => {
+  // Regression: in Express 5 req.body is undefined when no JSON body is sent;
+  // the route must fall back to {} and answer 400, not crash with 500.
+  it("save-teams without a JSON body -> 400 Invalid teams data", async () => {
     const res = await asAdmin(request(app).post("/api/events/1/save-teams"));
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ error: "Invalid teams data." });
@@ -1726,11 +1725,24 @@ describe("F5a: save-teams / teams route gaps", () => {
       .set("Content-Type", "text/plain")
       .send("teams");
     expect(res2.status).toBe(400);
+    expect(res2.body).toEqual({ error: "Invalid teams data." });
   });
 
-  it("current behaviour: save-teams without a body -> 500 (see BUG above)", async () => {
-    const res = await asAdmin(request(app).post("/api/events/1/save-teams"));
-    expect(res.status).toBe(500);
+  it("admin write routes without a JSON body never crash with 500", async () => {
+    const calls = [
+      () => request(app).post("/api/players"),
+      () => request(app).put("/api/players/1"),
+      () => request(app).post("/api/players/1/account"),
+      () => request(app).post("/api/events"),
+      () => request(app).put("/api/events/1"),
+      () => request(app).put("/api/events/1/attendance"),
+      () => request(app).post("/api/users"),
+    ];
+    for (const make of calls) {
+      const res = await asAdmin(make());
+      expect(res.status).toBeLessThan(500);
+      if (res.status >= 400) expect(typeof res.body.error).toBe("string");
+    }
   });
 
   it("save-teams with a non-numeric id -> 404", async () => {

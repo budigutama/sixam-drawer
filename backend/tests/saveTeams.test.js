@@ -11,6 +11,7 @@ const EVENT = (over = {}) => ({
   id: 1,
   judul: "Fun Football Dummy",
   jenis: "football",
+  formasi: "2-2-1",
   jumlahTim: 2,
   jumlahGk: 1,
   jumlahDef: 2,
@@ -279,5 +280,29 @@ describe("saveTeamAssignments: status transition (owner decision Q1)", () => {
     expect(result).toHaveLength(2);
     expect(f.tx.teamAssignment.createMany).toHaveBeenCalled();
     expect(f.tx.event.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("formatTeams: unknown positions are kept in their own bucket", () => {
+  it("does not crash on a legacy posisi and keeps the player", () => {
+    const players = new Map([
+      [1, { nama: "Pemain 1", skillPot: 1 }],
+      [2, { nama: "Pemain 2", skillPot: 2 }],
+      [3, { nama: "Pemain 3", skillPot: 3 }],
+    ]);
+    const out = randomizerService.formatTeams(
+      [
+        { teamNumber: 1, teamColor: "Merah", playerId: 1, posisi: "GK" },
+        { teamNumber: 1, teamColor: "Merah", playerId: 2, posisi: "WING" },
+        { teamNumber: 1, teamColor: "Merah", playerId: 3, posisi: "__proto__" },
+      ],
+      players,
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0].players.GK).toEqual([{ id: 1, nama: "Pemain 1", skillPot: 1 }]);
+    expect(out[0].players.WING).toEqual([{ id: 2, nama: "Pemain 2", skillPot: 2 }]);
+    expect(Object.hasOwn(out[0].players, "__proto__")).toBe(true);
+    expect(out[0].players["__proto__"]).toEqual([{ id: 3, nama: "Pemain 3", skillPot: 3 }]);
+    expect({}.GK).toBeUndefined();
   });
 });

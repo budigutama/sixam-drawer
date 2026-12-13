@@ -5,7 +5,7 @@
 
 const prisma = require('./database');
 const { validationError, notFoundError, TX_OPTIONS } = require('./errors');
-const { lockEvent } = require('./registrationService');
+const { lockEvent, footballLayout } = require('./registrationService');
 
 const NOT_FOOTBALL_MSG = 'Team drawing is only available for football events.';
 
@@ -13,14 +13,21 @@ function isFootballEvent(event) {
   return ((event && event.jenis) || 'football') === 'football';
 }
 
-/** 400 unless the event is a football event with a usable team setup. */
+/**
+ * 400 unless the event is a football event with a usable team setup.
+ * Capacity comes from `formasi` x jumlahTim via the same footballLayout as the
+ * registration quota (not the jumlahGk/Def/Mid/Fw columns, which may be null
+ * on older events). Returns the per-team formation { GK, DEF, MID, FW, total }.
+ */
 function assertDrawable(event) {
   if (!isFootballEvent(event)) {
     throw validationError(NOT_FOOTBALL_MSG);
   }
-  if (!Number.isInteger(event.jumlahTim) || event.jumlahTim < 1) {
+  const layout = footballLayout(event);
+  if (!layout || !(layout.formation.total > 0)) {
     throw validationError('Event has no valid formation or number of teams.');
   }
+  return layout.formation;
 }
 
 function assertEventId(eventId) {
@@ -75,14 +82,15 @@ class RandomizerService {
       throw notFoundError('Event not found');
     }
 
-    assertDrawable(event);
+    const formation = assertDrawable(event);
 
     const jumlahTim = event.jumlahTim;
+    // Same source as the registration quota (formasi), see assertDrawable.
     const perTeam = {
-      GK: event.jumlahGk ?? 1,
-      DEF: event.jumlahDef ?? 0,
-      MID: event.jumlahMid ?? 0,
-      FW: event.jumlahFw ?? 0
+      GK: formation.GK,
+      DEF: formation.DEF,
+      MID: formation.MID,
+      FW: formation.FW
     };
 
     // Group participants by position; anything else is a reserve.
@@ -361,7 +369,12 @@ function formatTeams(assignments, playersById) {
       });
     }
     const p = playersById.get(a.playerId) || {};
-    byTeam.get(a.teamNumber).players[a.posisi].push({
+    // Unknown positions (legacy rows) get their own bucket, like getEventById.
+    const bucket = byTeam.get(a.teamNumber).players;
+    if (!Object.hasOwn(bucket, a.posisi)) {
+      Object.defineProperty(bucket, a.posisi, { value: [], enumerable: true, writable: true, configurable: true });
+    }
+    bucket[a.posisi].push({
       id: a.playerId,
       nama: p.nama,
       skillPot: p.skillPot
@@ -374,5 +387,6 @@ const randomizerService = new RandomizerService();
 randomizerService.assertDrawable = assertDrawable;
 randomizerService.NOT_FOOTBALL_MSG = NOT_FOOTBALL_MSG;
 randomizerService.SAVE_MSG = SAVE_MSG;
+randomizerService.formatTeams = formatTeams;
 
 module.exports = randomizerService;

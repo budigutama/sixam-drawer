@@ -150,7 +150,9 @@ function makeStore({ event = baseEvent(), participants = [], players = [], assig
         },
         deleteMany: async ({ where }) => {
           await tick();
-          s.assignments = s.assignments.filter((a) => a.eventId !== where.eventId);
+          s.assignments = s.assignments.filter(
+            (a) => !(a.eventId === where.eventId && (where.playerId === undefined || a.playerId === where.playerId)),
+          );
           return {};
         },
         createMany: async ({ data }) => {
@@ -296,8 +298,6 @@ describe("F5a race: save-teams and registration share the event row lock", () =>
     randomizerService.db = db;
 
     // Participant id 104 = player 4. Removal commits before the save takes the lock.
-    // (adminRemoveParticipant reads the participant before lockEvent, so in a true
-    // race the save may win; see the BUG test below for that ordering.)
     await registrationService.adminRemoveParticipant("1", "104", { prisma: db });
     const [save] = await Promise.allSettled([randomizerService.saveTeamAssignments(1, teamsBody())]);
     expect(save.status).toBe("rejected");
@@ -316,46 +316,74 @@ describe("F5a race: save-teams and registration share the event row lock", () =>
     });
   });
 
-  // BUG/GAP (needs owner decision): adminRemoveParticipant does not remove the
-  // player's TeamAssignment row. After teams are saved, removing a participant
-  // leaves them in GET /api/events/:id/teams (and in their profile history),
-  // although they are no longer a participant.
-  // services/registrationService.js:494-529 (adminRemoveParticipant) never
-  // touches tx.teamAssignment; TeamAssignment only cascades on Player/Event
-  // delete (prisma/schema.prisma:104-105).
-  // Expected (proposal): delete the player's assignment for this event in the
-  // same transaction, or refuse removal while teams are saved.
-  it.skip("BUG: removing a participant after save leaves their team assignment behind", async () => {
+  // Decision: removing a participant (admin) or cancelling (member) also deletes
+  // that player's TeamAssignment for the event, in the same transaction, after
+  // lockEvent. A former participant never stays in the saved teams.
+  it("removing a participant after save also removes their team assignment", async () => {
     const { db, s } = makeStore({ participants: PARTICIPANTS, players: PLAYERS });
     randomizerService.db = db;
     await randomizerService.saveTeamAssignments(1, teamsBody());
+    const before = s.assignments.length;
     await registrationService.adminRemoveParticipant("1", "104", { prisma: db });
     expect(s.participants.map((p) => p.playerId)).not.toContain(4);
     expect(s.assignments.map((a) => a.playerId)).not.toContain(4);
+    expect(s.assignments).toHaveLength(before - 1);
   });
 
-  // Same gap, race form: removal and save started together. The save takes the
-  // lock first (removal reads the participant before lockEvent), saves player 4,
-  // then the removal deletes the participant -> stale assignment.
-  it.skip("BUG: concurrent removal + save leaves a non-participant in the saved teams", async () => {
-    const { db, s } = makeStore({ participants: PARTICIPANTS, players: PLAYERS });
-    randomizerService.db = db;
-    await Promise.allSettled([
-      registrationService.adminRemoveParticipant("1", "104", { prisma: db }),
-      randomizerService.saveTeamAssignments(1, teamsBody()),
-    ]);
-    const participantIds = s.participants.map((p) => p.playerId);
-    for (const a of s.assignments) expect(participantIds).toContain(a.playerId);
+  // Race form: removal and save started together. Both take the event lock
+  // first, so either the save sees player 4 gone (400) or the removal deletes
+  // the assignment the save just wrote.
+  it("concurrent removal + save never leaves a non-participant in the saved teams", async () => {
+    for (const order of ["remove-first", "save-first"]) {
+      const { db, s } = makeStore({ participants: PARTICIPANTS, players: PLAYERS });
+      randomizerService.db = db;
+      const remove = () => registrationService.adminRemoveParticipant("1", "104", { prisma: db });
+      const save = () => randomizerService.saveTeamAssignments(1, teamsBody());
+      const results = await Promise.allSettled(order === "remove-first" ? [remove(), save()] : [save(), remove()]);
+      const removal = order === "remove-first" ? results[0] : results[1];
+      expect(removal.status).toBe("fulfilled");
+      const participantIds = s.participants.map((p) => p.playerId);
+      expect(participantIds).not.toContain(4);
+      for (const a of s.assignments) expect(participantIds).toContain(a.playerId);
+    }
   });
 
-  // Documents the current behaviour that the two skipped tests above describe.
-  it("current behaviour: after save, removing a participant keeps their assignment (see BUG above)", async () => {
+  it("removal reads the participant only after the event lock", async () => {
     const { db, s } = makeStore({ participants: PARTICIPANTS, players: PLAYERS });
-    randomizerService.db = db;
-    await randomizerService.saveTeamAssignments(1, teamsBody());
     await registrationService.adminRemoveParticipant("1", "104", { prisma: db });
-    expect(s.participants.map((p) => p.playerId)).not.toContain(4);
-    expect(s.assignments.map((a) => a.playerId)).toContain(4);
+    const tx = s.log.filter((l) => l.startsWith("tx1:"));
+    expect(tx[0]).toBe("tx1:lock");
+    expect(s.modelsTouched.has("tx1:teamAssignment")).toBe(true);
+  });
+
+  it("member cancel deletes only this event's assignment of that player (other events untouched)", async () => {
+    const other = { eventId: 2, playerId: 5, teamNumber: 1, teamColor: "Merah", posisi: "FW" };
+    const { db, s } = makeStore({
+      participants: [...PARTICIPANTS, { ...P(5, "FW"), didaftarkanOleh: "self" }],
+      players: PLAYERS,
+      assignments: [other],
+    });
+    await registrationService.cancelSelf({ id: 9, role: "user", playerId: 5 }, "1", { prisma: db, now: NOW });
+    expect(s.participants.map((p) => p.playerId)).not.toContain(5);
+    expect(s.assignments).toEqual([other]);
+  });
+
+  it("member cancel after teams are saved is still refused (409), participant and assignment kept", async () => {
+    const { db, s } = makeStore({
+      participants: [...PARTICIPANTS, { ...P(5, "FW"), didaftarkanOleh: "self" }],
+      players: PLAYERS,
+    });
+    randomizerService.db = db;
+    s.event.status = "open";
+    const body = teamsBody();
+    body[0].players.FW = [{ id: 5 }];
+    await randomizerService.saveTeamAssignments(1, body);
+    s.event.status = "open"; // even if an admin re-opened it, saved teams block cancelling
+    await expect(
+      registrationService.cancelSelf({ id: 9, role: "user", playerId: 5 }, "1", { prisma: db, now: NOW }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(s.participants.map((p) => p.playerId)).toContain(5);
+    expect(s.assignments.map((a) => a.playerId)).toContain(5);
   });
 });
 
@@ -387,6 +415,58 @@ describe("F5a event edge cases", () => {
 
   it.each([[null], [0], [-1], [1.5], ["2"]])("save with jumlahTim %s -> 400 inside the lock, nothing written", async (jumlahTim) => {
     const { db, s } = makeStore({ event: baseEvent({ jumlahTim }), participants: PARTICIPANTS, players: PLAYERS });
+    randomizerService.db = db;
+    await expect(randomizerService.saveTeamAssignments(1, teamsBody())).rejects.toMatchObject({
+      status: 400,
+      message: "Event has no valid formation or number of teams.",
+    });
+    expect(s.assignments).toEqual([]);
+    expect(s.event.status).toBe("open");
+  });
+
+  // Capacity source = formasi (same as the registration quota), not the
+  // jumlahGk/Def/Mid/Fw columns which can be null on older events.
+  it("formasi set but jumlah* columns null -> capacity from formasi, nobody wrongly a reserve", async () => {
+    const parts = [P(1, "GK"), P(2, "DEF"), P(3, "GK"), P(4, "MID"), P(5, "FW"), P(6, "DEF")];
+    const ev = {
+      ...baseEvent({ formasi: "2-2-1", jumlahGk: null, jumlahDef: null, jumlahMid: null, jumlahFw: null }),
+      participants: parts.map((p) => ({ ...p, player: dummyPlayer(p.playerId) })),
+    };
+    randomizerService.db = randDb(ev);
+    const { teams, cadangan } = await randomizerService.randomizeEvent(1);
+    expect(cadangan).toEqual([]);
+    const placed = teams.flatMap((t) => Object.values(t.players).flat().map((pl) => pl.id));
+    expect(placed.sort()).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it("columns disagree with formasi -> formasi wins (same as registration quota)", async () => {
+    // formasi 1-0-0: 1 GK + 1 DEF per team; columns claim 2 DEF.
+    const parts = [P(1, "GK"), P(2, "DEF"), P(3, "DEF"), P(4, "DEF")];
+    const ev = {
+      ...baseEvent({ formasi: "1-0-0", jumlahDef: 2, jumlahMid: 2, jumlahFw: 1 }),
+      participants: parts.map((p) => ({ ...p, player: dummyPlayer(p.playerId) })),
+    };
+    randomizerService.db = randDb(ev);
+    const { teams, cadangan } = await randomizerService.randomizeEvent(1);
+    for (const t of teams) expect(t.players.DEF.length).toBeLessThanOrEqual(1);
+    expect(cadangan.map((c) => c.id)).toHaveLength(1);
+  });
+
+  it.each([[null], [undefined], [""], ["abc"], ["4-4"], ["4-4-2-1"], ["x-4-2"], ["-1-4-2"], [442]])(
+    "randomize with broken formasi %s -> 400 existing message, colors never queried",
+    async (formasi) => {
+      const db = randDb(withParts({ formasi }));
+      randomizerService.db = db;
+      await expect(randomizerService.randomizeEvent(1)).rejects.toMatchObject({
+        status: 400,
+        message: "Event has no valid formation or number of teams.",
+      });
+      expect(db.teamColor.findMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it("save with broken formasi -> 400 inside the lock, nothing written", async () => {
+    const { db, s } = makeStore({ event: baseEvent({ formasi: "rusak" }), participants: PARTICIPANTS, players: PLAYERS });
     randomizerService.db = db;
     await expect(randomizerService.saveTeamAssignments(1, teamsBody())).rejects.toMatchObject({
       status: 400,
@@ -818,7 +898,15 @@ describe("F5a properties: randomizeEvent", () => {
       randomizerService.db = {
         event: {
           findUnique: async () =>
-            baseEvent({ jumlahTim, jumlahGk: per.GK, jumlahDef: per.DEF, jumlahMid: per.MID, jumlahFw: per.FW, participants }),
+            baseEvent({
+              jumlahTim,
+              formasi: `${per.DEF}-${per.MID}-${per.FW}`,
+              jumlahGk: per.GK,
+              jumlahDef: per.DEF,
+              jumlahMid: per.MID,
+              jumlahFw: per.FW,
+              participants,
+            }),
         },
         teamColor: { findMany: async () => [{ colorName: "Merah" }, { colorName: "Hitam" }] },
       };

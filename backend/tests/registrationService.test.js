@@ -85,7 +85,7 @@ function makeDb({
       update: vi.fn(async ({ data }) => ({ ...event, ...data })),
     },
     player: { findUnique: vi.fn(async () => player) },
-    teamAssignment: { count: vi.fn(async () => assignments) },
+    teamAssignment: { count: vi.fn(async () => assignments), deleteMany: vi.fn(async () => ({ count: 0 })) },
     eventParticipant: {
       findMany: vi.fn(async () => participants),
       findUnique: vi.fn(async ({ where }) => {
