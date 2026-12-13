@@ -22,6 +22,7 @@ model Player {
   participants    EventParticipant[]
   assignments     TeamAssignment[]
   user            User?     // login account linked to this player (F2)
+  pointTransactions PointTransaction[] // F4: point ledger
 
   @@index([posisiDefault])
   @@index([isActive])
@@ -55,8 +56,13 @@ model Event {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
+  // F4: set when the admin confirms attendance; points are given from then on.
+  kehadiranDikonfirmasiPada DateTime? @map("kehadiran_dikonfirmasi_pada")
+  kehadiranDikonfirmasiOleh Int?      @map("kehadiran_dikonfirmasi_oleh") // users.id (no FK)
+
   participants    EventParticipant[]
   assignments     TeamAssignment[]
+  pointTransactions PointTransaction[]
 
   @@index([tglEvent])
   @@index([status])
@@ -71,6 +77,11 @@ model EventParticipant {
   posisiUntukEvent    String?   @map("posisi_untuk_event") // Position for THIS event (football only)
   didaftarkanOleh     String    @default("admin") @map("didaftarkan_oleh") // 'admin' | 'self'
   createdAt           DateTime  @default(now()) @map("created_at")
+
+  // F4: null = not marked yet, true = present, false = absent
+  hadir               Boolean?
+  hadirDitandaiPada   DateTime? @map("hadir_ditandai_pada")
+  hadirDitandaiOleh   Int?      @map("hadir_ditandai_oleh") // users.id (no FK)
 
   event               Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
   player              Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
@@ -135,6 +146,30 @@ model User {
   // Bumped on logout / password change / reset; tokens carry it as `tv`.
   tokenVersion        Int       @default(0) @map("token_version")
 
+  pointTransactionsDibuat PointTransaction[] // F4: ledger rows created by this user
+
   @@index([username])
   @@map("users")
+}
+
+// F4: point ledger. A player's total is SUM(poin); nothing is cached.
+// jenis 'kehadiran': written by attendance reconciliation (one row per change;
+// corrections are negative rows). jenis 'manual': reserved for later.
+model PointTransaction {
+  id              Int       @id @default(autoincrement())
+  playerId        Int       @map("player_id")
+  eventId         Int?      @map("event_id")
+  jenis           String    // 'kehadiran' | 'manual'
+  poin            Int
+  alasan          String?
+  dibuatOleh      Int?      @map("dibuat_oleh")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  player          Player    @relation(fields: [playerId], references: [id], onDelete: Restrict)
+  event           Event?    @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  pembuat         User?     @relation(fields: [dibuatOleh], references: [id], onDelete: SetNull)
+
+  @@index([playerId])
+  @@index([eventId, playerId, jenis])
+  @@map("point_transactions")
 }

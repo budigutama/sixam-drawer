@@ -2,10 +2,10 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.6 |
+| Versi | 0.8 |
 | Tanggal | 2026-12-13 |
 | Acuan | [BRD.md](BRD.md) |
-| Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`) |
+| Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`; v0.8: branch `feat/points-f4` s.d. `168668f`, ditambah `services/pointService.js`, `services/attendancePrivacy.js`, migrasi `20261214090000_points_attendance`, `AttendancePanel.jsx`, `LeaderboardPage.jsx`) |
 
 Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[rencana]** belum dibuat.
 
@@ -21,7 +21,7 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
 | --- | --- | --- |
 | Backend | Express 5 + Prisma 5 (PostgreSQL/Neon) | Entry `backend/server.js`, port 3001; juga menyajikan build frontend dari `backend/public/` |
 | Frontend | React 18 + Vite + react-router | Base URL API: `VITE_API_URL` atau `/api` |
-| Tes | Vitest + supertest (`backend/tests/`) | v0.2: 395 tes lulus, termasuk `accessControl.test.js` (tabel semua route), `authService`, `authMiddleware`, `userService`, `playerPrivacy`, `errors`, `partialUpdate`, `randomizerErrors`, `formationService`, `randomizerService`. v0.4 (branch `feat/member-f2`): 633 tes lulus, ditambah `memberService`, `playerDeactivation`, `userServiceF2` dan matriks akses F2. v0.4.1 (`3257b27`): 701 tes lulus, ditambah `seedUsers`. v0.6 (branch `feat/event-f3`): 1018 tes lulus (16 file), ditambah `registrationService`, `eventServiceF3` dan matriks akses F3; penguncian baris hanya teruji dengan mock |
+| Tes | Vitest + supertest (`backend/tests/`) | v0.2: 395 tes lulus, termasuk `accessControl.test.js` (tabel semua route), `authService`, `authMiddleware`, `userService`, `playerPrivacy`, `errors`, `partialUpdate`, `randomizerErrors`, `formationService`, `randomizerService`. v0.4 (branch `feat/member-f2`): 633 tes lulus, ditambah `memberService`, `playerDeactivation`, `userServiceF2` dan matriks akses F2. v0.4.1 (`3257b27`): 701 tes lulus, ditambah `seedUsers`. v0.6 (branch `feat/event-f3`): 1018 tes lulus (16 file), ditambah `registrationService`, `eventServiceF3` dan matriks akses F3; penguncian baris hanya teruji dengan mock. v0.8 (branch `feat/points-f4`, `168668f`): 1282 tes lulus (19 file), ditambah `pointService`, `pointServiceGaps` (transaksi bersamaan disimulasikan), `attendancePrivacy` dan matriks akses F4 |
 | Auth | JWT HS256 7 hari (`jsonwebtoken`), header `Authorization: Bearer <token>` | Secret dari env `JWT_SECRET`, tanpa default; lihat `keputusan/2026-12-12-metode-autentikasi.md`. Sejak v0.4 payload `{ sub, username, role, tv }` (`keputusan/2026-12-12-pencabutan-token.md`) |
 
 Format respons umum: sukses `{ data: ... }` (kecuali disebut lain), gagal `{ error: "<pesan>" }` dengan
@@ -56,6 +56,11 @@ Tambahan v0.6 (F3, branch `feat/event-f3`):
 1. Pengecualian tulis untuk member (diri sendiri): `POST` dan `DELETE /api/events/:id/registration`. `playerId` selalu dari akun (`req.user.playerId`), `playerId` di body diabaikan.
 2. Event berstatus `draft` tidak terlihat oleh non-admin: tidak muncul di `GET /api/events`; `GET /api/events/:id`, `/participants`, `/teams`, `/quota` membalas 404 `"Event not found"` (sama seperti event tidak ada). Pengecualian: `POST/DELETE /registration` pada draft membalas 409 (pertanyaan terbuka (c) di rencana F3).
 3. Kode galat baru: 503 `{ error: "Server is busy, please try again." }` bila transaksi interaktif gagal mulai atau melewati batas waktu (Prisma P2028; `TX_OPTIONS` `maxWait` 5 s, `timeout` 10 s di `services/errors.js`).
+
+Tambahan v0.8 (F4, branch `feat/points-f4`, belum di `main`):
+
+1. Admin: `GET`/`PUT /api/events/:id/attendance`, `POST /api/events/:id/attendance/confirm`. Member: `GET /api/points/leaderboard` (tanpa `noHp`, hanya pemain aktif).
+2. Privasi kehadiran (`services/attendancePrivacy.js`): untuk non-admin, `hadir` peserta = `null` sampai event dikonfirmasi; `hadirDitandaiPada`, `hadirDitandaiOleh`, `kehadiranDikonfirmasiOleh` tidak pernah dikirim (list event, detail, `/participants`, respons `/registration`). `/api/me/profile` memakai aturan yang sama.
 
 ### Risiko dan catatan keamanan (berlaku untuk semua modul)
 
@@ -299,7 +304,7 @@ Perubahan dan endpoint baru v0.4 (F2, branch `feat/member-f2`):
 | FR-28 | Jumlah pertandingan dan jadwal (Tim A vs Tim B). | BR-13 | [rencana] |
 | FR-29 | Input statistik: skor, pencetak gol, assist, kartu kuning, kartu merah, MOTM. | BR-14 | [rencana] |
 | FR-30 | Simpan link dokumentasi event (foto/video). | BR-15 | [rencana] |
-| FR-31 | Nilai poin per event. | BR-09, BR-07 | [rencana]. Update 2026-12-13: [sebagian], `nilaiPoin` disimpan (branch `feat/event-f3`); sama dengan FR-50 |
+| FR-31 | Nilai poin per event. | BR-09, BR-07 | [rencana]. Update 2026-12-13: [sebagian], `nilaiPoin` disimpan (branch `feat/event-f3`); sama dengan FR-50. Update 2026-12-13 (v0.8): [ada] (branch `feat/points-f4`), poin diberikan saat konfirmasi kehadiran |
 
 ### 3.2 Alur pengguna (saat ini)
 
@@ -543,13 +548,101 @@ Update 2026-12-13: diimplementasikan di branch `feat/event-f3`. Endpoint sama de
 
 | ID | Kebutuhan | BR | Status |
 | --- | --- | --- | --- |
-| FR-50 | Setiap event memiliki nilai poin. | BR-07, BR-09, BR-17 | [sebagian] (branch `feat/event-f3`: `Event.nilaiPoin` 0..100000 disimpan dan diisi di form event; pemberian poin di F4). Riwayat: [rencana] v0.5 |
-| FR-51 | Setelah event selesai, admin menandai kehadiran peserta. | BR-18 | [rencana] |
-| FR-52 | Poin diberikan otomatis ke peserta yang hadir; satu kali per member per event. | BR-07, BR-18 | [rencana] |
-| FR-53 | Member melihat total poin dan riwayat poin per event. | BR-07 | [rencana] |
-| FR-54 | Leaderboard poin member. | BR-08 | [rencana] |
+| FR-50 | Setiap event memiliki nilai poin. | BR-07, BR-09, BR-17 | [sebagian] (branch `feat/event-f3`: `Event.nilaiPoin` 0..100000 disimpan dan diisi di form event; pemberian poin di F4). Riwayat: [rencana] v0.5. **Update 2026-12-13 (v0.8): [ada] (branch `feat/points-f4`)**: `nilaiPoin` dipakai saat konfirmasi kehadiran; perubahan setelah konfirmasi direkonsiliasi (5.2) |
+| FR-51 | Setelah event selesai, admin menandai kehadiran peserta. | BR-18 | [rencana]. Update 2026-12-13: [rencana] F4 disetujui (`rencana/2026-12-13-kehadiran-poin.md`); tandai hadir lalu konfirmasi kehadiran. **Update 2026-12-13 (v0.8): [ada] (branch `feat/points-f4`, `1de4ca6`, `efd8c9e`)**: tandai hadir hanya event `closed`/`completed` yang `tglEvent`-nya sudah lewat; konfirmasi mengisi yang belum ditandai menjadi tidak hadir |
+| FR-52 | Poin diberikan otomatis ke peserta yang hadir; satu kali per member per event. | BR-07, BR-18 | [rencana]. Update 2026-12-13: [rencana] F4 disetujui (`rencana/2026-12-13-kehadiran-poin.md`); pemicu = konfirmasi kehadiran (`keputusan/2026-12-13-waktu-pemberian-poin.md`), "satu kali" dijamin lewat rekonsiliasi delta ledger. **Update 2026-12-13 (v0.8): [ada] (branch `feat/points-f4`)**: ledger `point_transactions`, rekonsiliasi delta (5.2); dua konfirmasi bersamaan menulis sekali (diuji simulasi) |
+| FR-53 | Member melihat total poin dan riwayat poin per event. | BR-07 | [rencana]. Update 2026-12-13: [rencana] F4 disetujui (`rencana/2026-12-13-kehadiran-poin.md`); `totalPoin` + poin per event di `/api/me/profile`. **Update 2026-12-13 (v0.8): [ada] (branch `feat/points-f4`)**: `totalPoin`, `poin`, `hadir`, `kehadiranDikonfirmasi` per event di `/api/me/profile` dan Profil Saya |
+| FR-54 | Leaderboard poin member. | BR-08 | [rencana]. Update 2026-12-13: [rencana] F4 disetujui (`rencana/2026-12-13-kehadiran-poin.md`); aturan di `keputusan/2026-12-13-leaderboard.md`. **Update 2026-12-13 (v0.8): [ada] (branch `feat/points-f4`)**: `GET /api/points/leaderboard`, halaman `/leaderboard` |
 
 Endpoint, model data, dan halaman: belum ada.
+Update 2026-12-13 (v0.8): ada di branch `feat/points-f4`, lihat 5.2.
+
+### 5.1 Rencana F4 (disetujui 2026-12-13)
+
+Rincian: [rencana/2026-12-13-kehadiran-poin.md](rencana/2026-12-13-kehadiran-poin.md). Semua butir di bawah [rencana] sampai implementasi selesai.
+
+1. Keputusan pemilik 2026-12-13 (menjawab pertanyaan terbuka Q1-Q4):
+   1. Q1 waktu pemberian poin: setelah admin mengonfirmasi kehadiran, bukan saat daftar ([keputusan](keputusan/2026-12-13-waktu-pemberian-poin.md)).
+   2. Q2 leaderboard: semua member; semua waktu + per tahun; hanya pemain aktif; tanpa `noHp`; urut `totalPoin`, `jumlahHadir`, `nama`; seri = rank sama ([keputusan](keputusan/2026-12-13-leaderboard.md)).
+   3. Q3 event lama: tanpa poin retroaktif otomatis; admin isi `nilaiPoin` lalu konfirmasi per event ([keputusan](keputusan/2026-12-13-poin-event-lama.md)).
+   4. Q4 bonus poin manual: ditunda; ledger mendukung `jenis = 'manual'` ([keputusan](keputusan/2026-12-13-bonus-poin-manual.md)).
+2. Model data (aditif):
+   1. `EventParticipant`: `hadir`, `hadirDitandaiPada`, `hadirDitandaiOleh`.
+   2. `Event`: `kehadiranDikonfirmasiPada`, `kehadiranDikonfirmasiOleh`. Pemicu poin = `kehadiranDikonfirmasiPada`, bukan status `completed` (sudah dipakai `save-teams`).
+   3. Tabel baru `point_transactions` (ledger): FK `RESTRICT` ke `players` dan `events`, `dibuat_oleh` FK `SET NULL` ke `users`, `jumlah` (boleh negatif), `jenis` `'kehadiran'` | `'manual'`.
+   4. Total poin = `SUM` ledger, tidak disimpan.
+3. Aturan poin: rekonsiliasi delta dalam transaksi + `lockEvent`; klik ganda tidak dobel, koreksi menulis baris negatif, perubahan `nilaiPoin` menulis baris selisih.
+4. Endpoint direncanakan:
+
+| Method | Path | Akses | Isi | Status |
+| --- | --- | --- | --- | --- |
+| GET / PUT | `/api/events/:id/attendance` | admin | Lihat / tandai kehadiran peserta | [rencana] |
+| POST | `/api/events/:id/attendance/confirm` | admin | Konfirmasi kehadiran + rekonsiliasi poin (idempoten) | [rencana] |
+| GET | `/api/points/leaderboard?periode=semua\|tahun&tahun=` | member | Leaderboard tanpa `noHp` | [rencana] |
+| GET | `/api/me/profile` | member (diri sendiri) | Ditambah `totalPoin` dan poin per event | [rencana] (perubahan) |
+| PUT | `/api/events/:id` | admin | Rekonsiliasi bila `nilaiPoin` berubah | [rencana] (perubahan) |
+| DELETE | `/api/events/:id`, `/api/events/:eventId/participants/:participantId` | admin | 409 bila sudah ada poin / kehadiran dikonfirmasi | [rencana] (perubahan) |
+
+5. Halaman direncanakan: UI kehadiran admin (T5), poin di Profil Saya dan halaman leaderboard (T6). Nama file/route: belum diketahui.
+
+Update 2026-12-13: semua butir 5.1 sudah diimplementasikan di branch `feat/points-f4` (s.d. `168668f`); rincian di 5.2. Tabel 5.1 disimpan sebagai riwayat.
+
+### 5.2 Implementasi F4 (v0.8, branch `feat/points-f4`, belum di `main`)
+
+Migrasi belum dijalankan ke DB mana pun; belum diuji di browser. Checklist deploy di [rencana F4](rencana/2026-12-13-kehadiran-poin.md).
+
+**Endpoint**
+
+| Method | Path | Akses | Request | Response | Galat | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| GET | `/api/events/:id/attendance` | admin | | `{ data: { eventId, judul, jenis, status, tglEvent, nilaiPoin, bisaDitandai, alasanTidakBisa, kehadiranDikonfirmasi, kehadiranDikonfirmasiPada, kehadiranDikonfirmasiOleh, ringkasan: { total, hadir, tidakHadir, belumDitandai }, peserta: [{ participantId, playerId, nama, playerAktif, posisiUntukEvent, hadir, hadirDitandaiPada, poin }] } }` | 404 event | [ada] |
+| PUT | `/api/events/:id/attendance` | admin | `{ kehadiran: [{ participantId, hadir: true\|false }] }` (1..500 item, tanpa duplikat) | sama dengan GET + `transaksiBaru` (jumlah baris ledger yang ditulis) | 400 body; 404 peserta bukan milik event (tidak ada yang ditulis); 409 status bukan `closed`/`completed` atau sebelum `tglEvent`; 503 | [ada] |
+| POST | `/api/events/:id/attendance/confirm` | admin | | sama dengan GET + `transaksiBaru`; idempoten | 409 status/tanggal, 409 tanpa peserta; 503 | [ada] |
+| GET | `/api/points/leaderboard?periode=semua\|tahun&tahun=YYYY` | member | `periode` default `semua`; `tahun` hanya dengan `periode=tahun`, default tahun ini (WIB), 2000..2100 | `{ data: { periode, tahun, peringkat: [{ rank, playerId, nama, totalPoin, jumlahHadir }] } }` | 400 query | [ada] |
+| GET | `/api/me/profile` | member (diri sendiri) | | ditambah `totalPoin`; tiap item `events` ditambah `kehadiranDikonfirmasi`, `hadir` (`null` sampai konfirmasi), `poin` (bersih dari event itu) | | [ada] (diubah v0.8) |
+| PUT | `/api/events/:id` | admin | | setelah konfirmasi: `nilaiPoin` berubah -> baris selisih ditulis di transaksi yang sama | 409 `status` ke `draft`/`open`; 409 `tglEvent` berbeda | [ada] (diubah v0.8) |
+| DELETE | `/api/events/:id` | admin | | | 409 bila sudah dikonfirmasi atau ada baris ledger (FK `RESTRICT` P2003 juga dipetakan ke 409) | [ada] (diubah v0.8) |
+| DELETE | `/api/events/:eventId/participants/:participantId` | admin | | | 409 bila peserta punya baris ledger di event itu; setelah konfirmasi juga 409 bila `hadir = true` | [ada] (diubah v0.8) |
+| DELETE | `/api/events/:id/registration` | member (diri sendiri) | | | 409 setelah konfirmasi atau bila ada baris ledger | [ada] (diubah v0.8) |
+
+**Aturan kehadiran dan rekonsiliasi (`services/pointService.js`)**
+
+1. Kehadiran hanya bisa ditandai/dikonfirmasi untuk event `closed` atau `completed` dan setelah `tglEvent` lewat.
+2. `hadir`: `null` = belum ditandai, `true` = hadir, `false` = tidak hadir. Konfirmasi mengubah semua `null` menjadi `false` dan mengisi `kehadiranDikonfirmasiPada/Oleh` (sekali; konfirmasi ulang tidak mengubah waktu).
+3. Rekonsiliasi (hanya untuk event terkonfirmasi), dalam transaksi + `lockEvent`: target per peserta = `nilaiPoin` bila `hadir = true`, selain itu 0; delta = target - `SUM(poin)` ledger `jenis = 'kehadiran'` untuk event + pemain; baris ditulis hanya bila delta bukan 0 (`alasan` "Poin kehadiran event" atau "Koreksi poin kehadiran").
+4. Dipanggil oleh: `PUT /attendance` (setelah konfirmasi), `POST /attendance/confirm`, `PUT /api/events/:id` bila `nilaiPoin` berubah.
+5. Total poin = `SUM(poin)` seluruh ledger pemain; tidak disimpan.
+6. Leaderboard: hanya pemain aktif dengan `totalPoin > 0` atau `jumlahHadir > 0`; urut `totalPoin`, `jumlahHadir`, `nama` (locale `id`); rank kompetisi (1, 1, 3) bila `totalPoin` dan `jumlahHadir` sama. `jumlahHadir` = peserta `hadir = true` di event terkonfirmasi. Periode tahun: `[1 Jan 00:00 WIB, 1 Jan tahun berikutnya)` dari `tglEvent`; transaksi tanpa event memakai `created_at`.
+7. Kunci setelah konfirmasi (diusulkan, [keputusan](keputusan/2026-12-13-kunci-setelah-konfirmasi.md)): `tglEvent` dan status (hanya `closed`/`completed`) dikunci; konfirmasi tidak bisa dibatalkan; `nilaiPoin` boleh diubah dengan rekonsiliasi; hapus peserta hanya bila `hadir !== true` dan tanpa baris ledger; drawing ulang tetap bisa (poin tidak terpengaruh).
+
+**Model data (migrasi `20261214090000_points_attendance`, aditif)**
+
+| Tabel / model | Field | Tipe | Keterangan |
+| --- | --- | --- | --- |
+| `events` (`Event`) | `kehadiranDikonfirmasiPada` | DateTime? (`kehadiran_dikonfirmasi_pada`) | Pemicu poin |
+| `events` | `kehadiranDikonfirmasiOleh` | Int? (`kehadiran_dikonfirmasi_oleh`) | `users.id`, tanpa FK |
+| `event_participants` (`EventParticipant`) | `hadir` | Boolean? | `null` = belum ditandai |
+| `event_participants` | `hadirDitandaiPada` | DateTime? (`hadir_ditandai_pada`) | |
+| `event_participants` | `hadirDitandaiOleh` | Int? (`hadir_ditandai_oleh`) | `users.id`, tanpa FK |
+| `point_transactions` (`PointTransaction`, baru) | `id` | Int, PK | |
+| | `playerId` | Int (`player_id`) | FK `players`, `ON DELETE RESTRICT` |
+| | `eventId` | Int? (`event_id`) | FK `events`, `ON DELETE RESTRICT`; `null` untuk `manual` kelak |
+| | `jenis` | String | `kehadiran` / `manual` (`manual` belum dipakai) |
+| | `poin` | Int | Bisa negatif |
+| | `alasan` | String? | |
+| | `dibuatOleh` | Int? (`dibuat_oleh`) | FK `users`, `ON DELETE SET NULL` |
+| | `createdAt` | DateTime (`created_at`) | |
+
+Indeks: `point_transactions(player_id)`, `point_transactions(event_id, player_id, jenis)`. Data lama: semua kolom baru `NULL`, ledger kosong; event lama tidak mendapat poin otomatis.
+
+**Halaman frontend**
+
+| Halaman | Route | Fungsi |
+| --- | --- | --- |
+| `AttendancePanel.jsx` (modal di `EventManagementPage.jsx`) | `/events` (admin) | Centang hadir/tidak hadir per peserta, simpan, tombol "Konfirmasi & beri poin" dengan dialog (disabled saat menyimpan); badge "Kehadiran dikonfirmasi" di kartu event |
+| `EventManagementPage.jsx` (form event) | `/events` | Setelah konfirmasi: input tanggal dikunci; hint + dialog konfirmasi bila `nilaiPoin` diubah |
+| `ProfilePage.jsx` | `/profile` | Total poin; kolom kehadiran dan poin per event |
+| `LeaderboardPage.jsx` | `/leaderboard` (menu, member dan admin) | Semua waktu / per tahun (tahun default WIB) |
 
 ## 6. Modul Pengacakan tim
 
@@ -658,3 +751,5 @@ Endpoint, model data, dan halaman: belum ada.
 | 2026-12-13 | 0.4.2 | Catatan status: F1/F2 sudah di `main` (`94c705d`); panel "Kebutuhan" (tampilan kuota per posisi) dicatat; isi FR dan endpoint tidak berubah | dokumentator |
 | 2026-12-12 | 0.5 | Rencana F3 disetujui: FR-20, FR-22, FR-23 diberi update [rencana] F3; FR-24, FR-40, FR-41 [rencana] dengan rujukan rencana F3; FR-50 sebagian di F3 (nilai poin disimpan); bagian 3.8 baru (model data, status, endpoint direncanakan); catatan modul 4 diperbarui | dokumentator |
 | 2026-12-13 | 0.6 | F3 (branch `feat/event-f3` s.d. `01f49fc`): FR-20, FR-22, FR-23, FR-24, FR-40, FR-41 menjadi [ada]; FR-50 dan FR-31 [sebagian] (nilai poin disimpan); FR-26, FR-27 diberi update; level akses v0.6 (daftar/batal diri sendiri, draft tersembunyi, 503); alur 3.2a; aturan 3.3a, 3.3b; endpoint 3.4a; model `Event` / `EventParticipant` v0.6; halaman v0.6; catatan 3.7 no. 1 dan 5 teratasi, no. 3 dan 4 ditunda ke F5, no. 7-9 baru; 3.8 no. 6; modul 4 dan 6.2 diperbarui | dokumentator |
+| 2026-12-13 | 0.7 | Rencana F4 disetujui: FR-51 s.d. FR-54 tetap [rencana] dengan rujukan rencana F4; bagian 5.1 baru (keputusan Q1-Q4, model data, aturan rekonsiliasi, endpoint direncanakan) | dokumentator |
+| 2026-12-13 | 0.8 | F4 (branch `feat/points-f4` s.d. `168668f`): FR-50 s.d. FR-54 menjadi [ada]; level akses v0.8 (route F4, privasi kehadiran); bagian 5.2 baru (endpoint, aturan rekonsiliasi dan leaderboard, kunci setelah konfirmasi, model data, halaman); tes 1282 | dokumentator |

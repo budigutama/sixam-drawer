@@ -257,6 +257,12 @@ function makeDb({ event = storedFootball(), participants = [] } = {}) {
       update: vi.fn(async ({ data }) => ({ ...event, ...data })),
     },
     eventParticipant: { findMany: vi.fn(async () => participants) },
+    // F4: point ledger (empty)
+    pointTransaction: {
+      count: vi.fn(async () => 0),
+      groupBy: vi.fn(async () => []),
+      createMany: vi.fn(async ({ data }) => ({ count: data.length })),
+    },
   };
   const db = {
     ...tx,

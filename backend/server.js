@@ -7,6 +7,12 @@ const { randomize } = require("./randomizer");
 const { requireAuth, requireRole } = require("./middleware/auth");
 const { ROLES, isAdmin } = require("./services/roles");
 const { forViewer } = require("./services/playerPrivacy");
+const {
+  eventForViewer,
+  participantsForViewer,
+  eventListForViewer,
+  newParticipantForViewer,
+} = require("./services/attendancePrivacy");
 
 // Import services
 const prisma = require("./services/database");
@@ -18,6 +24,7 @@ const authService = require("./services/authService");
 const userService = require("./services/userService");
 const memberService = require("./services/memberService");
 const registrationService = require("./services/registrationService");
+const pointService = require("./services/pointService");
 const { toHttpError } = require("./services/errors");
 
 // Access levels (see CLAUDE.md, F1):
@@ -253,7 +260,7 @@ app.get("/api/players-stats", memberOnly, async (req, res) => {
 app.get("/api/events", memberOnly, async (req, res) => {
   try {
     const result = await eventService.getAllEvents(req.query, req.user);
-    res.json(result);
+    res.json(eventListForViewer(req.user, result));
   } catch (error) {
     sendServiceError(res, error, "Error fetching events:");
   }
@@ -263,7 +270,7 @@ app.get("/api/events", memberOnly, async (req, res) => {
 app.get("/api/events/:id", memberOnly, async (req, res) => {
   try {
     const event = await eventService.getEventById(req.params.id, req.user);
-    res.json({ data: forViewer(req.user, event) });
+    res.json({ data: eventForViewer(req.user, event) });
   } catch (error) {
     sendServiceError(res, error, "Error fetching event:");
   }
@@ -282,7 +289,7 @@ app.post("/api/events", adminOnly, async (req, res) => {
 // Update event
 app.put("/api/events/:id", adminOnly, async (req, res) => {
   try {
-    const event = await eventService.updateEvent(req.params.id, req.body);
+    const event = await eventService.updateEvent(req.params.id, req.body, req.user);
     res.json({ data: event });
   } catch (error) {
     sendServiceError(res, error, "Error updating event:");
@@ -307,7 +314,7 @@ app.delete("/api/events/:id", adminOnly, async (req, res) => {
 app.get("/api/events/:id/participants", memberOnly, async (req, res) => {
   try {
     const event = await eventService.getEventById(req.params.id, req.user);
-    res.json({ data: forViewer(req.user, event.participants) });
+    res.json({ data: participantsForViewer(req.user, event) });
   } catch (error) {
     sendServiceError(res, error, "Error fetching participants:");
   }
@@ -387,7 +394,7 @@ app.post("/api/events/:id/registration", memberOnly, async (req, res) => {
       req.params.id,
       { posisi: (req.body || {}).posisi },
     );
-    res.status(201).json({ data: forViewer(req.user, participant) });
+    res.status(201).json({ data: newParticipantForViewer(req.user, participant) });
   } catch (error) {
     sendServiceError(res, error, "Error registering for event:");
   }
@@ -400,6 +407,51 @@ app.delete("/api/events/:id/registration", memberOnly, async (req, res) => {
     res.json({ success: true });
   } catch (error) {
     sendServiceError(res, error, "Error cancelling registration:");
+  }
+});
+
+// ============================================
+// ATTENDANCE & POINTS (F4)
+// Points are given only after the admin confirms attendance.
+// ============================================
+
+// Attendance overview (admin): participants, hadir, net points, confirmation
+app.get("/api/events/:id/attendance", adminOnly, async (req, res) => {
+  try {
+    const data = await pointService.getKehadiran(req.params.id);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error fetching attendance:");
+  }
+});
+
+// Mark attendance (admin): body { kehadiran: [{ participantId, hadir }] }
+app.put("/api/events/:id/attendance", adminOnly, async (req, res) => {
+  try {
+    const data = await pointService.tandaiKehadiran(req.user, req.params.id, req.body);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error saving attendance:");
+  }
+});
+
+// Confirm attendance (admin): unmarked -> absent, points are reconciled
+app.post("/api/events/:id/attendance/confirm", adminOnly, async (req, res) => {
+  try {
+    const data = await pointService.konfirmasiKehadiran(req.user, req.params.id);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error confirming attendance:");
+  }
+});
+
+// Leaderboard (member + admin): ?periode=semua|tahun&tahun=YYYY
+app.get("/api/points/leaderboard", memberOnly, async (req, res) => {
+  try {
+    const data = await pointService.getLeaderboard(req.query);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error fetching leaderboard:");
   }
 });
 

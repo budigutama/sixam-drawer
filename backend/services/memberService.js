@@ -4,6 +4,10 @@
  * The player id always comes from req.user.playerId (from the DB via
  * requireAuth), never from the request, so a member only sees their own data.
  * The profile includes noHp because it is the member's own number.
+ *
+ * F4: totalPoin (SUM of the player's ledger, all time) and, per event in the
+ * history, poin (net points from that event) and hadir (only once the admin
+ * has confirmed attendance; null before that).
  */
 
 const { cekPendaftaranTerbuka } = require("./registrationService");
@@ -20,6 +24,7 @@ const PROFILE_SELECT = Object.freeze({
     select: {
       eventId: true,
       posisiUntukEvent: true,
+      hadir: true,
       event: {
         select: {
           id: true,
@@ -28,6 +33,7 @@ const PROFILE_SELECT = Object.freeze({
           status: true,
           jenis: true,
           batasDaftar: true,
+          kehadiranDikonfirmasiPada: true,
           _count: { select: { assignments: true } },
         },
       },
@@ -47,10 +53,13 @@ function timeOf(value) {
  * Pure: joins the player's participations with their team assignments.
  * pendaftaranTerbuka (F3): true while the member can still cancel
  * (registration open, before the deadline, teams not drawn).
+ * F4: kehadiranDikonfirmasi, hadir (null until confirmed) and poin (net
+ * points from the event, from `poinPerEvent`: Map eventId -> sum).
  * @returns {Array<{eventId, judul, tglEvent, status, jenis, posisiUntukEvent,
- *   pendaftaranTerbuka, tim: {teamNumber, teamColor, posisi} | null}>} newest event first
+ *   pendaftaranTerbuka, kehadiranDikonfirmasi, hadir, poin,
+ *   tim: {teamNumber, teamColor, posisi} | null}>} newest event first
  */
-function buildEventHistory(participants = [], assignments = [], now = new Date()) {
+function buildEventHistory(participants = [], assignments = [], now = new Date(), poinPerEvent = new Map()) {
   const teamByEvent = new Map();
   for (const a of assignments || []) {
     teamByEvent.set(a.eventId, {
@@ -73,6 +82,9 @@ function buildEventHistory(participants = [], assignments = [], now = new Date()
         now,
         Boolean(p.event._count && p.event._count.assignments > 0) || teamByEvent.has(p.event.id),
       ).terbuka,
+      kehadiranDikonfirmasi: Boolean(p.event.kehadiranDikonfirmasiPada),
+      hadir: p.event.kehadiranDikonfirmasiPada && typeof p.hadir === "boolean" ? p.hadir : null,
+      poin: (poinPerEvent && poinPerEvent.get(p.event.id)) || 0,
       tim: teamByEvent.get(p.event.id) || null,
     }))
     .sort((a, b) => timeOf(b.tglEvent) - timeOf(a.tglEvent));
@@ -95,8 +107,24 @@ async function getMyProfile(user, deps = {}) {
   if (!player) {
     return null;
   }
+  const poinRows = await prisma.pointTransaction.groupBy({
+    by: ["eventId"],
+    where: { playerId },
+    _sum: { poin: true },
+  });
+  const poinPerEvent = new Map();
+  let totalPoin = 0;
+  for (const r of poinRows || []) {
+    const sum = (r && r._sum && r._sum.poin) || 0;
+    totalPoin += sum;
+    if (r && Number.isInteger(r.eventId)) poinPerEvent.set(r.eventId, (poinPerEvent.get(r.eventId) || 0) + sum);
+  }
   const { participants, assignments, ...profile } = player;
-  return { ...profile, events: buildEventHistory(participants, assignments) };
+  return {
+    ...profile,
+    totalPoin,
+    events: buildEventHistory(participants, assignments, new Date(), poinPerEvent),
+  };
 }
 
 module.exports = { getMyProfile, buildEventHistory, PROFILE_SELECT };

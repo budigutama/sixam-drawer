@@ -293,6 +293,15 @@ async function loadParticipants(tx, eventId) {
   });
 }
 
+/**
+ * F4: 409 when attendance of the event is confirmed or the player already has
+ * ledger rows for it. Lazy require: pointService depends on this module.
+ */
+async function assertTanpaPoinPeserta(tx, event, playerId) {
+  const pointService = require("./pointService");
+  await pointService.assertTanpaPoin(tx, event, playerId, pointService.MSG.PARTICIPANT_HAS_POINTS);
+}
+
 function requireLinkedPlayer(user) {
   const playerId = user && user.playerId;
   if (!Number.isInteger(playerId)) {
@@ -372,6 +381,7 @@ async function cancelSelf(user, eventIdParam, deps = {}) {
     if (!status.terbuka) {
       throw conflictError(status.alasan);
     }
+    await assertTanpaPoinPeserta(tx, event, playerId);
     await tx.eventParticipant.delete({ where: { id: participant.id } });
     return { success: true };
   });
@@ -473,25 +483,43 @@ async function adminUpdateParticipant(eventIdParam, participantIdParam, posisi, 
   });
 }
 
-/** Admin: remove a participant; it must belong to :eventId. */
+/**
+ * Admin: remove a participant; it must belong to :eventId.
+ * F4: refused (409) when the participant has ledger rows for this event. On a
+ * confirmed event it is also refused when the participant is marked present
+ * (hadir true); an unmarked/absent participant without ledger rows (e.g. added
+ * by mistake after confirmation) may be removed. Runs with the event row
+ * locked so it cannot interleave with an attendance confirmation.
+ */
 async function adminRemoveParticipant(eventIdParam, participantIdParam, deps = {}) {
   const eventId = parseIntId(eventIdParam, "Participant not found");
   const participantId = parseIntId(participantIdParam, "Participant not found");
   const prisma = getPrisma(deps);
 
-  const participant = await prisma.eventParticipant.findUnique({ where: { id: participantId } });
-  if (!participant || participant.eventId !== eventId) {
-    throw notFoundError("Participant not found");
-  }
-  try {
-    await prisma.eventParticipant.delete({ where: { id: participantId } });
-  } catch (err) {
-    if (err && err.code === "P2025") {
+  return prisma.$transaction(async (tx) => {
+    const participant = await tx.eventParticipant.findUnique({ where: { id: participantId } });
+    if (!participant || participant.eventId !== eventId) {
       throw notFoundError("Participant not found");
     }
-    throw err;
-  }
-  return { success: true };
+    let event;
+    try {
+      event = await lockEvent(tx, eventId);
+    } catch (err) {
+      if (err && err.status === 404) throw notFoundError("Participant not found");
+      throw err;
+    }
+    // Lazy require: pointService depends on this module.
+    await require("./pointService").assertBolehHapusPeserta(tx, event, participant);
+    try {
+      await tx.eventParticipant.delete({ where: { id: participantId } });
+    } catch (err) {
+      if (err && err.code === "P2025") {
+        throw notFoundError("Participant not found");
+      }
+      throw err;
+    }
+    return { success: true };
+  }, TX_OPTIONS);
 }
 
 module.exports = {
