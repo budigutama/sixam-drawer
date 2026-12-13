@@ -1080,7 +1080,8 @@ function EventManagementPage() {
                   <button onClick={() => openTeamsPage(event.id)}>Lihat tim</button>
                 )}
                 {isAdmin && <>
-                {(event.status === "draft" || event.status === "closed") && !kehadiranDikonfirmasi(event) && (
+                {(event.status === "draft" || event.status === "closed") && !kehadiranDikonfirmasi(event) &&
+                  !((event._count?.assignments || 0) > 0) && (
                   <button onClick={() => handleSetStatus(event, "open")} disabled={loading}>
                     Buka Pendaftaran
                   </button>

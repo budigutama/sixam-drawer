@@ -48,8 +48,17 @@ function resolveColor(name, colorMap) {
   return WARNA_NETRAL;
 }
 
+/** Posisi yang dirender: GK/DEF/MID/FW dulu, lalu posisi lain di data (mis. data lama) apa adanya. */
+const posisiTim = (team) => {
+  const lain = Object.keys(team.players || {}).filter((pos) => !POSISI_LIST.includes(pos));
+  return [...POSISI_LIST, ...lain.sort()];
+};
+
 const jumlahPemain = (team) =>
-  POSISI_LIST.reduce((total, pos) => total + (team.players?.[pos]?.length || 0), 0);
+  posisiTim(team).reduce((total, pos) => total + (team.players?.[pos]?.length || 0), 0);
+
+// Server memberi nama "Tim N" bila warna jersey aktif kurang dari jumlah tim.
+const POLA_WARNA_PENGGANTI = /^Tim \d+$/;
 
 /** Satu kartu tim. team: {teamId|teamNumber, teamColor, players:{GK:[...],...}}. */
 function TeamCard({ team, colorMap, showPot }) {
@@ -65,12 +74,12 @@ function TeamCard({ team, colorMap, showPot }) {
         </span>
       </h3>
       <div className="player-list">
-        {POSISI_LIST.map((pos) => {
-          const players = team.players?.[pos] || [];
+        {posisiTim(team).map((pos) => {
+          const players = Array.isArray(team.players?.[pos]) ? team.players[pos] : [];
           if (players.length === 0) return null;
           return (
             <div key={pos} className="role-section">
-              <h4>{POSISI_LABEL[pos]}</h4>
+              <h4>{POSISI_LABEL[pos] || pos}</h4>
               <ul>
                 {players.map((p) => (
                   <li key={p.id}>
@@ -203,7 +212,8 @@ function EventTeamsPage() {
   };
 
   const sudahDikonfirmasi = Boolean(event?.kehadiranDikonfirmasiPada);
-  const perluKonfirmasi = saved.length > 0 || sudahDikonfirmasi;
+  const akanDitutup = STATUS_DITUTUP_SAAT_SIMPAN.includes(event?.status);
+  const perluKonfirmasi = saved.length > 0 || sudahDikonfirmasi || akanDitutup;
 
   const handleSave = () => {
     if (perluKonfirmasi) setShowConfirm(true);
@@ -250,6 +260,22 @@ function EventTeamsPage() {
 
   const football = isFootball(event);
   const previewKosong = preview ? preview.teams.every((t) => jumlahPemain(t) === 0) : true;
+  const warnaKurang = Boolean(
+    preview?.teams.some((t) => POLA_WARNA_PENGGANTI.test(String(t.teamColor || "")))
+  );
+
+  // Peserta event yang tidak ada di hasil tersimpan (admin saja).
+  const idTersimpan = new Set(
+    saved.flatMap((team) =>
+      posisiTim(team).flatMap((pos) =>
+        (Array.isArray(team.players?.[pos]) ? team.players[pos] : []).map((p) => p.id)
+      )
+    )
+  );
+  const pesertaTanpaTim =
+    isAdmin && football && saved.length > 0 && Array.isArray(event?.participants)
+      ? event.participants.filter((ep) => !idTersimpan.has(ep.playerId ?? ep.player?.id))
+      : [];
 
   return (
     <div>
@@ -313,6 +339,11 @@ function EventTeamsPage() {
             {STATUS_DITUTUP_SAAT_SIMPAN.includes(event?.status) &&
               ' Setelah disimpan, status event menjadi "Ditutup".'}
           </p>
+          {warnaKurang && (
+            <p className="badge-warning" style={{ marginLeft: 0, marginTop: 0, borderRadius: "7px", padding: "0.4rem 0.75rem" }}>
+              Warna jersey aktif kurang dari jumlah tim; tambah warna di Configuration.
+            </p>
+          )}
           <div className="teams-grid">
             {preview.teams.map((team) => (
               <TeamCard key={team.teamId} team={team} colorMap={colorMap} showPot />
@@ -362,6 +393,25 @@ function EventTeamsPage() {
                 : "Tim belum diumumkan"}
             </p>
           )}
+          {pesertaTanpaTim.length > 0 && (
+            <>
+              <h4>Peserta tanpa tim ({pesertaTanpaTim.length})</h4>
+              <p className="form-hint" style={{ marginTop: 0 }}>
+                Peserta ini terdaftar di event tetapi tidak ada di hasil tersimpan. Acak ulang dan simpan untuk
+                memasukkan mereka.
+              </p>
+              <ul>
+                {pesertaTanpaTim.map((ep) => (
+                  <li key={ep.id ?? ep.playerId}>
+                    <strong>{ep.player?.nama || `Pemain #${ep.playerId}`}</strong>
+                    {ep.posisiUntukEvent && (
+                      <span style={{ color: WARNA_NETRAL }}> ({ep.posisiUntukEvent})</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </fieldset>
       )}
 
@@ -374,6 +424,18 @@ function EventTeamsPage() {
         >
           <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "480px" }}>
             <h3>Simpan hasil tim?</h3>
+            {akanDitutup && (
+              <p>
+                Status event akan berubah menjadi <strong>Ditutup</strong>: pendaftaran ditutup dan member tidak
+                bisa lagi mendaftar atau membatalkan.
+              </p>
+            )}
+            {event?.status === "draft" && (
+              <p>
+                Event ini masih <strong>Draft</strong>. Setelah disimpan, event beserta timnya akan{" "}
+                <strong>terlihat oleh semua member</strong>.
+              </p>
+            )}
             {saved.length > 0 && (
               <p>Hasil tim yang sudah tersimpan akan <strong>ditimpa</strong> dengan pratinjau ini.</p>
             )}
