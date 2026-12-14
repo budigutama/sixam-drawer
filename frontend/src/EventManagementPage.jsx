@@ -3,8 +3,6 @@ import { useNavigate } from "react-router-dom";
 import AttendancePanel from "./AttendancePanel";
 
 import {
-  API_URL,
-  apiFetch,
   apiJson,
   cancelEventRegistration,
   getEventQuota,
@@ -31,6 +29,9 @@ const DEFAULT_FORMASI = "4-4-2";
 // Batas sama dengan validasi server.
 const MAX_NILAI_POIN = 100000;
 const MAX_KUOTA = 10000;
+const MIN_JUMLAH_TIM = 2;
+const MAX_JUMLAH_TIM = 10;
+const DEFAULT_JUMLAH_TIM = 2;
 
 const jenisLabel = (jenis) =>
   JENIS_OPTIONS.find((o) => o.value === (jenis || "football"))?.label || jenis;
@@ -79,41 +80,6 @@ const kuotaRingkas = (event) => {
   return event.kuota ? `${terisi}/${event.kuota}` : `${terisi} (tanpa batas)`;
 };
 
-const COLOR_OPTIONS = [
-  { value: "", label: "Pilih Warna" },
-  { value: "red", label: "Red" },
-  { value: "blue", label: "Blue" },
-  { value: "green", label: "Green" },
-  { value: "yellow", label: "Yellow" },
-  { value: "orange", label: "Orange" },
-  { value: "purple", label: "Purple" },
-  { value: "pink", label: "Pink" },
-  { value: "white", label: "White" },
-  { value: "black", label: "Black" },
-  { value: "grey", label: "Grey" },
-];
-
-const adjustArrayToSize = (arr, size) => {
-  if (!arr) return Array(size).fill("");
-  if (arr.length < size) return [...arr, ...Array(size - arr.length).fill("")];
-  return arr.slice(0, size);
-};
-
-const adjustPotsToTeamCount = (pots, teamCount) => {
-  if (!pots) return [];
-  return pots.map((pot) => ({
-    ...pot,
-    players: Object.fromEntries(
-      Object.entries(pot.players).map(([role, players]) => [
-        role,
-        adjustArrayToSize(players, teamCount),
-      ])
-    ),
-  }));
-};
-
-const deepCopy = (obj) => JSON.parse(JSON.stringify(obj));
-
 function EventFormPage({ editingEvent, onSaved, onCancel }) {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
@@ -130,6 +96,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     status: editingEvent?.status || "draft",
     batasDaftar: toLocalInput(editingEvent?.batasDaftar),
     formasi: editingEvent?.formasi || DEFAULT_FORMASI,
+    jumlahTim: editingEvent?.jumlahTim ?? DEFAULT_JUMLAH_TIM,
   });
   const football = eventData.jenis === "football";
   // Jenis tidak bisa diubah setelah event punya peserta (server menolak 409).
@@ -145,7 +112,6 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     eventData.nilaiPoin !== "" &&
     Number(eventData.nilaiPoin) !== Number(nilaiPoinAwal);
 
-  const [config, setConfig] = useState(null);
   const [formations, setFormations] = useState([]);
 
   useEffect(() => {
@@ -153,53 +119,6 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
       .then((res) => setFormations(Array.isArray(res?.data) ? res.data : []))
       .catch(() => setFormations([]));
   }, []);
-
-  useEffect(() => {
-    apiFetch(`${API_URL}/config`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data) {
-          // Edit event football: mulai dari jumlah tim milik event itu.
-          if (editingEvent?.jumlahTim && isFootball(editingEvent)) {
-            data.jumlah_tim = editingEvent.jumlahTim;
-          }
-          const teamCount = data.jumlah_tim || 2;
-          data.clr = adjustArrayToSize(data.clr, teamCount);
-          data.gk = adjustArrayToSize(data.gk, teamCount);
-          data.pots = adjustPotsToTeamCount(data.pots, teamCount);
-        }
-        setConfig(data);
-      })
-      .catch(() => setMessage("Error: Gagal memuat konfigurasi."));
-  }, [editingEvent]);
-
-  const handleJumlahTimChange = (e) => {
-    const newConfig = deepCopy(config);
-    const newSize = parseInt(e.target.value, 10) || 0;
-    newConfig.jumlah_tim = newSize;
-    newConfig.clr = adjustArrayToSize(newConfig.clr, newSize);
-    newConfig.gk = adjustArrayToSize(newConfig.gk, newSize);
-    newConfig.pots = adjustPotsToTeamCount(newConfig.pots, newSize);
-    setConfig(newConfig);
-  };
-
-  const handleClrChange = (index, value) => {
-    const newConfig = deepCopy(config);
-    newConfig.clr[index] = value;
-    setConfig(newConfig);
-  };
-
-  const handleGkChange = (index, value) => {
-    const newConfig = deepCopy(config);
-    newConfig.gk[index] = value;
-    setConfig(newConfig);
-  };
-
-  const handlePlayerChange = (potIndex, role, playerIndex, value) => {
-    const newConfig = deepCopy(config);
-    newConfig.pots[potIndex].players[role][playerIndex] = value;
-    setConfig(newConfig);
-  };
 
   /** Validasi sisi klien; mengembalikan pesan error atau "" bila valid. */
   const validateForm = () => {
@@ -219,7 +138,15 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     }
     if (football) {
       if (!eventData.formasi) return "Formasi wajib dipilih.";
-      if (!config) return "Konfigurasi tim belum termuat.";
+      const jumlahTim = Number(eventData.jumlahTim);
+      if (
+        eventData.jumlahTim === "" ||
+        !Number.isInteger(jumlahTim) ||
+        jumlahTim < MIN_JUMLAH_TIM ||
+        jumlahTim > MAX_JUMLAH_TIM
+      ) {
+        return `Jumlah tim wajib diisi, bilangan bulat ${MIN_JUMLAH_TIM} sampai ${MAX_JUMLAH_TIM}.`;
+      }
     } else {
       if (!eventData.jenisKegiatan.trim()) return "Jenis kegiatan wajib diisi untuk event non-football.";
       if (eventData.kuota !== "" && eventData.kuota !== null) {
@@ -244,7 +171,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     // Tanggal terkunci tidak dikirim, agar pembulatan detik tidak dianggap perubahan.
     if (!tglLocked) payload.tglEvent = localInputToIso(eventData.tglEvent);
     if (football) {
-      payload.jumlahTim = config.jumlah_tim;
+      payload.jumlahTim = Number(eventData.jumlahTim);
       payload.formasi = eventData.formasi;
     } else {
       payload.jenisKegiatan = eventData.jenisKegiatan.trim();
@@ -254,26 +181,15 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
   };
 
   /**
-   * Buat/ubah event dulu; config tim (hanya football) disimpan setelah event
-   * berhasil, agar config tidak terlanjur berubah bila event ditolak (400/409).
+   * Buat/ubah event. Form event tidak lagi membaca/menulis config global
+   * (/api/config); config itu hanya untuk pengacakan generik di halaman "/".
    */
   const saveEvent = async () => {
     const saved = await apiJson(editingEvent ? `/events/${editingEvent.id}` : "/events", {
       method: editingEvent ? "PUT" : "POST",
       body: buildEventPayload(),
     });
-    const savedId = saved?.data?.id ?? editingEvent?.id;
-    if (football) {
-      const configRes = await apiFetch(`${API_URL}/config`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(config),
-      });
-      if (!configRes.ok) {
-        throw new Error("Event tersimpan, tetapi konfigurasi tim gagal disimpan.");
-      }
-    }
-    return savedId;
+    return saved?.data?.id ?? editingEvent?.id;
   };
 
   /** Konfirmasi admin bila nilai poin berubah setelah kehadiran dikonfirmasi. */
@@ -293,11 +209,11 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     setLoading(true);
     setMessage("");
     try {
-      // 1-2. Simpan event, lalu config (football)
+      // 1. Simpan event.
       const savedId = await saveEvent();
       if (!savedId) throw new Error("Event tersimpan, tetapi id event tidak diketahui.");
 
-      // 3. Drawing tim per event (F5a): pengacakan dilakukan admin di halaman tim.
+      // 2. Drawing tim per event (F5a): pengacakan dilakukan admin di halaman tim.
       navigate(`/events/${savedId}/tim`);
       return;
     } catch (err) {
@@ -326,8 +242,6 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
   };
 
   const setField = (field) => (e) => setEventData({ ...eventData, [field]: e.target.value });
-
-  if (!config && football && !message) return <div>Memuat konfigurasi...</div>;
 
   return (
     <div>
@@ -420,6 +334,19 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
               </select>
             </div>
           )}
+          {football && (
+            <div className="form-group">
+              <label>Jumlah Tim *</label>
+              <input
+                type="number"
+                min={MIN_JUMLAH_TIM}
+                max={MAX_JUMLAH_TIM}
+                step="1"
+                value={eventData.jumlahTim}
+                onChange={setField("jumlahTim")}
+              />
+            </div>
+          )}
         </div>
         <div className="form-row">
           <div className="form-group">
@@ -487,116 +414,10 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
         </div>
         {football && (
           <small className="form-hint">
-            Kuota fun football dihitung dari formasi x jumlah tim (Team Settings di bawah).
+            Kuota fun football = formasi x jumlah tim. Jumlah tim dan formasi tidak bisa diubah setelah event punya pertandingan, dan kuota tidak boleh turun di bawah jumlah peserta.
           </small>
         )}
       </fieldset>
-
-      {football && config && (
-      <>
-      {/* Team Settings */}
-      <fieldset className="config-section">
-        <legend>
-          <h3>Team Settings</h3>
-        </legend>
-        <div>
-          <label>Number of Teams: </label>
-          <input
-            type="number"
-            value={config.jumlah_tim}
-            min="1"
-            onChange={handleJumlahTimChange}
-          />
-        </div>
-        <div style={{ display: "flex", gap: "2rem", marginTop: "1rem" }}>
-          <div style={{ flex: 1 }}>
-            <h4>#CLR (Warna)</h4>
-            {config.clr.map((color, index) => (
-              <div
-                key={`clr-${index}`}
-                style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.5rem" }}
-              >
-                <select
-                  value={color}
-                  onChange={(e) => handleClrChange(index, e.target.value)}
-                  style={{ flex: 1, padding: "0.5rem", boxSizing: "border-box" }}
-                >
-                  {COLOR_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <span
-                  style={{
-                    width: "24px",
-                    height: "24px",
-                    backgroundColor: color || "#333",
-                    borderRadius: "4px",
-                    border: "1px solid #555",
-                  }}
-                />
-              </div>
-            ))}
-          </div>
-          <div style={{ flex: 1 }}>
-            <h4>#GK (Kiper)</h4>
-            {config.gk.map((goalkeeper, index) => (
-              <input
-                key={`gk-${index}`}
-                type="text"
-                value={goalkeeper}
-                placeholder={`Kiper Tim ${index + 1}`}
-                onChange={(e) => handleGkChange(index, e.target.value)}
-                style={{
-                  display: "block",
-                  width: "100%",
-                  boxSizing: "border-box",
-                  marginBottom: "0.5rem",
-                  padding: "0.5rem",
-                  height: "33px",
-                }}
-              />
-            ))}
-          </div>
-        </div>
-      </fieldset>
-
-      {/* Player Pots */}
-      <fieldset className="config-section">
-        <legend>
-          <h3>Player Pots</h3>
-        </legend>
-        <div className="pots-container">
-          {config.pots.map((pot, potIndex) => (
-            <div key={potIndex} className="pot-card">
-              <h3>{pot.name}</h3>
-              <div>
-                {Object.entries(pot.players)
-                  .filter(([role]) => role !== "#CLR" && role !== "#GK")
-                  .map(([role, players]) => (
-                    <div key={role} className="role-section">
-                      <h4>{role}</h4>
-                      {players.map((player, playerIndex) => (
-                        <input
-                          key={playerIndex}
-                          type="text"
-                          value={player}
-                          placeholder={`${role} ${playerIndex + 1}`}
-                          onChange={(e) =>
-                            handlePlayerChange(potIndex, role, playerIndex, e.target.value)
-                          }
-                        />
-                      ))}
-                    </div>
-                  ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </fieldset>
-      </>
-      )}
 
       {message && (
         <p style={{ color: message.startsWith("Error") ? "#f66" : "#646cff", fontStyle: "italic" }}>

@@ -1,0 +1,310 @@
+# Rencana: Form event tanpa Team Settings/Player Pots, HTM event, dan status bayar + catatan peserta
+
+| Atribut | Nilai |
+| --- | --- |
+| Tanggal | 2026-12-14 |
+| Perencana | perencana (agen) |
+| Rujukan | Permintaan pemilik 2026-12-14 (3 poin); Peta fitur 3.1.1, 3.1.4, 3.2.1; F5a drawing tim |
+| Status persetujuan | **disetujui pemilik 2026-12-14: semua default Q1-Q16 ("lanjutkan")** |
+| Branch | Usulan: bagian A `feat/htm-bayar-peserta`, bagian B `feat/drawing-pot-event`, keduanya dari `main` **setelah** PR `feat/rate-limit-login` di-merge (lihat Q13) |
+| Migrasi | Ya, **ALTER tabel lama** (beda dari K6 rencana sebelumnya, lihat Q12): A = `20261218090000_htm_pembayaran_peserta` (kolom baru di `events` dan `event_participants`); B = `20261219090000_pot_untuk_event` (satu kolom baru di `event_participants`). Keduanya setelah `20261217090000_login_attempts` |
+
+## Permintaan pemilik
+
+> untuk fitur buat event:
+> 1. diawal tidak perlu isi bagian 'team setting' dan 'player pot'. team setting dan player pot dilakukan saat proses Drawing Tim. proses drawing tim sama seperti drawing existing, bedanya player potnya diisi dari peserta yang mendaftar
+> 2. di data event tambahkan field biaya (HTM) harga tiket masuk.
+> 3. tambahkan flagging di peserta sudah bayar/belum dan juga remark
+
+## Tujuan
+
+1. **(A1) HTM**: event (football dan non-football) punya field biaya/harga tiket masuk `htm` yang diisi admin dan terlihat oleh member sebelum mendaftar.
+2. **(A2) Status bayar + catatan**: admin bisa menandai tiap peserta sudah/belum bayar dan menulis catatan (remark). Member hanya melihat status bayar **miliknya sendiri**.
+3. **(B) Form event lebih ringkas**: bagian "Team Settings" dan "Player Pots" dihapus dari form buat/edit event. Pengaturan tim (jumlah tim, warna jersey) dan pot pemain dilakukan di halaman Drawing Tim (`/events/:id/tim`). Daftar pot di halaman itu terisi otomatis dari peserta terdaftar, dan admin bisa mengubah pot khusus untuk event itu tanpa mengubah `skillPot` master.
+
+Di luar lingkup: pembayaran online/payment gateway, nominal yang dibayar per peserta (cicilan, diskon), bukti transfer, laporan keuangan, notifikasi, perubahan pengacakan generik (fitur 4, `ConfigPage.jsx` dan `/api/randomize`), kiper tetap per tim.
+
+## Temuan kode yang mendasari rencana
+
+| No | Temuan | Lokasi | Akibat |
+| --- | --- | --- | --- |
+| 1 | "Team Settings" (jumlah tim, #CLR, #GK) dan "Player Pots" (nama bebas per pot/posisi) di form event membaca dan menulis **config global** `GET/POST /api/config` (kunci `main`): `jumlah_tim`, `clr`, `gk`, `pots`. Saat simpan, event dikirim dengan `jumlahTim = config.jumlah_tim`, lalu **seluruh config global di-POST ulang** | `frontend/src/EventManagementPage.jsx` ~148-277, 495-599 | Bagian ini **tidak dipakai** drawing per event. Efek sampingnya, membuat/mengedit event football ikut menimpa config pengacakan generik (fitur 4, halaman `/` `ConfigPage.jsx`). Menghapusnya juga menghilangkan efek samping itu |
+| 2 | Drawing per event (`randomizeEvent`) sudah mengambil pemain dari **peserta terdaftar** (`posisiUntukEvent`), pot dari `player.skillPot` (master), warna dari tabel `team_colors` aktif (`take: jumlahTim`, lalu diacak). `config.pots`/`clr`/`gk` tidak dipakai | `backend/services/randomizerService.js` 68-130, 188-196 | Maksud pemilik sebagian besar sudah ada di backend. Yang belum ada: admin memilih warna per tim, admin mengatur pot per event, dan tampilan pot/pengaturan tim di halaman drawing |
+| 3 | `save-teams` sudah memvalidasi warna (1-30 karakter, unik, tidak peka huruf besar), `teamId`, posisi, dan pemain = peserta, setelah `lockEvent` | `randomizerService.js` 208-367 | Warna pilihan admin cukup diteruskan ke pratinjau; validasi simpan tidak perlu diubah |
+| 4 | Kuota football = formasi x `jumlahTim` (`footballLayout`), dicek saat daftar dan di `updateEvent` (`assertPenguranganKuota`, 409 bila kapasitas turun di bawah peserta). `jumlahTim` divalidasi 2..10 di server, sedangkan input form lama `min="1"` | `registrationService.js`, `eventService.js` 235-240 | `jumlahTim` **tetap field event** dan wajib sebelum pendaftaran dibuka. Pindah ke bagian "Jenis & Pendaftaran" sebagai input biasa (Q1) |
+| 5 | F5b A13: setelah event punya pertandingan, `jumlahTim`/`formasi` tidak bisa diubah (409) | `pertandinganService.assertBolehUbahEvent` | Ubah jumlah tim dari halaman drawing tunduk pada aturan yang sama |
+| 6 | `getEventById` memakai `include: { participants: { include: { player: true } } }` (semua kolom). `GET /api/events/:id` dan `/participants` untuk member disaring `attendancePrivacy.participantForMember`, yang **membuang field lewat daftar hitam** (`ADMIN_ONLY_PARTICIPANT_FIELDS = hadirDitandaiPada, hadirDitandaiOleh`) | `backend/services/attendancePrivacy.js` 13-33; `eventService.js` 358-377 | **Risiko kebocoran**: kolom baru di `event_participants` otomatis terkirim ke member yang melihat daftar peserta, kecuali ditambahkan ke daftar hitam. Wajib dites |
+| 7 | `GET /api/events` mengembalikan baris event utuh (`findMany` + `_count`); `lockEvent` membaca `tx.event.findUnique` (semua kolom) | `eventService.js` 325-341; `registrationService.js` 273-281 | Kolom baru di `events` ikut ke semua respons event (HTM memang boleh dilihat member). Bila kode baru jalan sebelum migrasi, **semua** query `prisma.event`/`eventParticipant` gagal (P2022), bukan hanya route baru |
+| 8 | Hapus peserta admin dan batal daftar member menghapus baris `event_participants` (beserta penugasan tim) di transaksi + `lockEvent` | `registrationService.adminRemoveParticipant`, `cancelSelf` | Status bayar ikut hilang bersama baris. Perlu aturan untuk peserta yang sudah bayar (Q7, Q8) |
+| 9 | `GET /api/me/profile` memakai `PROFILE_SELECT` eksplisit; `GET /api/events/:id/quota` mengembalikan `terdaftarSaya` | `memberService.js` 23-53; `registrationService.getQuota` 399-428 | Tempat aman untuk status bayar **milik sendiri** (select eksplisit, tidak bocor otomatis) |
+| 10 | Validasi event: `eventServiceValidate` + `buildEventUpdateData` + `normalizeEventInput`; tes di `eventServiceF3.test.js` | `eventService.js` 84-289 | `htm` ditambahkan di sini |
+| 11 | UI peserta admin: modal "Kelola Peserta" menampilkan nama, posisi, `Pot: skillPot`, badge "daftar sendiri", tombol Hapus | `EventManagementPage.jsx` 1145-1257 | Tempat checkbox "Sudah bayar" + catatan + ringkasan |
+| 12 | `skillPot` master dibatasi 1..5 | `playerService.js` 219 | Pot per event memakai rentang sama |
+| 13 | Branch `feat/rate-limit-login` (belum di-merge) membawa migrasi `20261217090000_login_attempts` dan mengubah `LoginPage.jsx`/`api.js` | git | Urutan migrasi dan konflik `api.js` (Q13) |
+| 14 | Neon `dev` saat ini P1001 | - | Uji migrasi di DB dev mungkin tertunda; jangan uji ke DB lain |
+
+Temuan 1, 2, dan 6 sudah dicek ulang oleh sesi utama terhadap kode.
+
+## Dampak ke data dan fitur yang sudah ada
+
+1. **Event lama**: `htm` = `NULL` (tampil "-", artinya belum diisi). Semua peserta lama `sudah_bayar = false`, `catatan = NULL`. Q4 menentukan apakah perlu tanda khusus untuk event lama yang sudah selesai.
+2. **Config global** (`configs` kunci `main`, `backend/config.json`): tidak diubah dan tidak dihapus. Masih dipakai pengacakan generik di halaman `/` (`ConfigPage.jsx`, `POST /api/randomize`). Setelah perubahan ini, form event **berhenti** menulis config global, jadi isi config generik tidak lagi tertimpa saat admin menyimpan event.
+3. **Drawing event lama**: tanpa pot per event (`pot_untuk_event = NULL`), pengacakan memakai `skillPot` master, sama seperti sekarang. Hasil tim tersimpan tidak berubah.
+4. **Hasil tim tersimpan**: tidak dimigrasi. `team_assignments` tidak menyimpan pot.
+
+## Model data
+
+### Bagian A: migrasi `20261218090000_htm_pembayaran_peserta`
+
+| Tabel | Kolom (SQL) | Prisma | Tipe | Batasan |
+| --- | --- | --- | --- | --- |
+| `events` | `htm` | `htm` | INT NULL | CHECK `htm IS NULL OR htm BETWEEN 0 AND 10000000` (rupiah, tanpa desimal). `NULL` = belum diisi, `0` = gratis (Q3) |
+| `event_participants` | `sudah_bayar` | `sudahBayar` | BOOLEAN NOT NULL DEFAULT false | |
+| `event_participants` | `catatan` | `catatan` | VARCHAR(200) NULL | CHECK `catatan IS NULL OR char_length(btrim(catatan)) BETWEEN 1 AND 200` |
+| `event_participants` | `bayar_ditandai_pada` | `bayarDitandaiPada` | TIMESTAMP(3) NULL | diisi saat `sudahBayar` berubah |
+| `event_participants` | `bayar_ditandai_oleh` | `bayarDitandaiOleh` | INT NULL | `users.id`, tanpa FK (pola `hadirDitandaiOleh`) |
+
+### Bagian B: migrasi `20261219090000_pot_untuk_event`
+
+| Tabel | Kolom (SQL) | Prisma | Tipe | Batasan |
+| --- | --- | --- | --- | --- |
+| `event_participants` | `pot_untuk_event` | `potUntukEvent` | INT NULL | CHECK `pot_untuk_event IS NULL OR pot_untuk_event BETWEEN 1 AND 5`. `NULL` = pakai `players.skill_pot` |
+
+Pot efektif = `potUntukEvent ?? player.skillPot`.
+
+### Aturan migrasi
+
+1. SQL hanya `ALTER TABLE ... ADD COLUMN` (nullable atau ber-DEFAULT) + `ADD CONSTRAINT ... CHECK`. Tidak ada DROP/RENAME, tidak ada UPDATE data.
+2. Dibuat dengan `npx prisma migrate dev --create-only` (atau `prisma migrate diff` offline bila DB dev tidak terjangkau), CHECK ditambah manual, folder **dipatok** ke nama di atas sebelum diterapkan/di-commit. Migrasi lama tidak diedit.
+3. Diterapkan ke DB dev dengan `npx prisma migrate dev` (setelah `prisma migrate status` menunjukkan `login_attempts` sudah ada). Jangan `migrate deploy`, `db push`, atau `migrate reset`.
+4. Semua kolom baru nullable atau ber-DEFAULT, jadi kode lama (rollback) tetap bisa insert/select.
+
+## Aturan bisnis
+
+### A. HTM (A1-A6)
+
+| No | Aturan |
+| --- | --- |
+| A1 | `htm` opsional di create/update event, untuk kedua jenis. Terima bilangan bulat 0..10.000.000 atau string digit; `null`/`""` = `NULL`. Desimal, negatif, atau teks lain -> 400 `htm must be a whole number from 0 to 10000000 (or empty).` |
+| A2 | Semua user login boleh melihat `htm` (event bukan draft untuk member). Tidak masuk daftar hitam privasi |
+| A3 | `htm` boleh diubah kapan pun, termasuk setelah konfirmasi kehadiran dan `completed` (Q5). Mengubah `htm` tidak mengubah `sudahBayar` peserta |
+| A4 | Tampil sebagai rupiah (`Intl.NumberFormat("id-ID")`, "Rp 50.000"); `0` -> "Gratis"; `NULL` -> "-" |
+| A5 | Ditampilkan di: form event, kartu event, panel daftar member (sebelum tombol daftar), Profil Saya (riwayat event, Q10) |
+| A6 | Tidak ada field HTM di pengacakan generik |
+
+### A. Status bayar dan catatan (A7-A16)
+
+| No | Aturan |
+| --- | --- |
+| A7 | Hanya admin yang mengubah `sudahBayar`/`catatan` (`adminOnly`); member -> 403 |
+| A8 | Berlaku untuk peserta event football dan non-football. Boleh diisi walaupun `htm` NULL/0 (tidak divalidasi silang) |
+| A9 | `sudahBayar`: boolean ketat (bukan "true"/1). `catatan`: string, di-trim, kosong = `null`, maks. 200 karakter, tanpa karakter kontrol (newline boleh, Q9); hanya teks |
+| A10 | Saat `sudahBayar` berubah: `bayarDitandaiPada = now()`, `bayarDitandaiOleh = admin.id`. Mengubah catatan saja tidak mengubah keduanya |
+| A11 | Tulis di `$transaction(..., TX_OPTIONS)` dengan `lockEvent` dulu; `participantId` harus milik event di URL, kalau tidak 404; id tidak valid atau > 2147483647 -> 404 |
+| A12 | **Tidak** terkunci oleh konfirmasi kehadiran maupun status `completed` (pembayaran sering dilunasi setelah event; Q6) |
+| A13 | Privasi: `sudahBayar`, `catatan`, `bayarDitandaiPada`, `bayarDitandaiOleh` masuk `ADMIN_ONLY_PARTICIPANT_FIELDS`, jadi tidak terkirim ke member di `GET /api/events/:id`, `GET /api/events/:id/participants`, dan respons daftar. Member melihat `sudahBayar` **miliknya sendiri** lewat `GET /api/me/profile` (field di riwayat event) dan `GET /api/events/:id/quota` (`terdaftarSaya.sudahBayar`). `catatan` hanya untuk admin (Q9) |
+| A14 | Batal daftar member saat `sudahBayar = true` -> 409 `Your payment is already recorded; contact the admin to cancel.` (Q7) |
+| A15 | Hapus peserta oleh admin saat `sudahBayar = true` tetap boleh (admin yang mengurus pengembalian dana), tetapi UI menampilkan konfirmasi khusus "Peserta ini sudah bayar..." (Q8). Status bayar ikut terhapus bersama baris |
+| A16 | Endpoint baru tidak mengubah validasi `save-teams`, poin, atau kuota |
+
+### B. Form event dan Drawing Tim (B1-B10)
+
+| No | Aturan |
+| --- | --- |
+| B1 | Form event (football): hapus bagian "Team Settings" dan "Player Pots", hapus pemuatan dan penyimpanan `GET/POST /api/config` dari form. Tambah input "Jumlah Tim *" (2..10, sama dengan server) di samping Formasi. Default event baru: 2 (Q2) |
+| B2 | Tombol "Simpan & Drawing tim" tetap: simpan event lalu buka `/events/:id/tim` |
+| B3 | Halaman Drawing Tim (admin, football) mendapat bagian **"Pengaturan Tim"**: jumlah tim (disimpan lewat `PUT /api/events/:id` `{ jumlahTim }`, tunduk pada validasi 2..10, `assertPenguranganKuota`, dan A13 F5b) dan **warna jersey per tim** (dropdown dari `GET /api/config/colors` aktif; default = urutan `displayOrder`) |
+| B4 | Warna tidak disimpan di event. Dikirim ke `POST /api/events/:id/randomize` sebagai `{ warna?: string[] }`. Bila ada: panjang = `jumlahTim`, tiap item string 1..30 setelah trim, unik (tidak peka huruf besar), dan harus nama warna aktif di `team_colors` -> selain itu 400. Bila tidak dikirim: perilaku lama (warna aktif diacak). Warna diberikan berurutan ke tim 1..n (pemain tetap diacak) |
+| B5 | Bagian **"Pot Pemain"** di halaman drawing: tabel peserta terdaftar per posisi (`posisiUntukEvent`), kolom pot efektif yang bisa diubah (1..5, atau "ikut master"). Prefill dari `potUntukEvent ?? skillPot`. Peserta tanpa posisi valid ditampilkan terpisah (akan jadi cadangan) |
+| B6 | Pot per event disimpan di `event_participants.pot_untuk_event` lewat `PUT /api/events/:id/pot` (bulk). **Tidak** mengubah `players.skill_pot` (Q11) |
+| B7 | `randomizeEvent` memakai pot efektif untuk `distributeByPot`. `publicPlayer` menambah `pot` (efektif) dan tetap mengirim `skillPot` |
+| B8 | Ubah pot boleh kapan saja oleh admin (hanya berpengaruh pada drawing berikutnya); tidak terkunci konfirmasi kehadiran. Saat event sudah punya pertandingan, drawing tetap diblokir oleh A15 F5b, jadi UI menonaktifkan edit pot dengan pesan yang sama |
+| B9 | `potUntukEvent` masuk `ADMIN_ONLY_PARTICIPANT_FIELDS` (member tidak melihat penyesuaian pot). Respons tim tersimpan (`GET /api/events/:id/teams`, `save-teams`) menambah `pot` efektif **hanya untuk admin**; `skillPot` tetap seperti sekarang |
+| B10 | Halaman `/` (pengacakan generik, `ConfigPage.jsx`) dan `POST /api/randomize` tidak diubah |
+
+## Endpoint
+
+Pesan galat bahasa Inggris di `MSG` service, diterjemahkan di `frontend/src/api.js`. Semua route baru masuk `ROUTES` di `backend/tests/accessControl.test.js`.
+
+| No | Bagian | Method | Path | Akses | Request | Respons | Galat |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | A | POST/PUT | `/api/events`, `/api/events/:id` (ada) | `adminOnly` | tambah `htm?` | event (dengan `htm`) | 400 `htm` |
+| 2 | A | GET | `/api/events`, `/api/events/:id`, `/participants` (ada) | `memberOnly` | - | `htm` terlihat semua; field bayar/catatan/pot hanya admin | - |
+| 3 | A | PUT | `/api/events/:id/participants/:participantId/pembayaran` (baru) | `adminOnly` | `{ sudahBayar?, catatan? }` (minimal satu) | 200 `{ data: participant }` | 400 body/nilai; 404 event/peserta/IDOR |
+| 4 | A | GET | `/api/events/:id/quota` (ada) | `memberOnly` | - | `terdaftarSaya.sudahBayar` (milik sendiri) | - |
+| 5 | A | GET | `/api/me/profile` (ada) | `memberOnly` | - | riwayat event + `htm` + `sudahBayar` sendiri | - |
+| 6 | A | DELETE | `/api/events/:id/registration` (ada) | `memberOnly` | - | - | 409 baru bila sudah bayar (Q7) |
+| 7 | B | PUT | `/api/events/:id/pot` (baru) | `adminOnly` | `{ pot: [{ participantId, pot: 1..5 \| null }] }`, maks. = jumlah peserta, `participantId` unik | 200 `{ data: [{ participantId, playerId, potUntukEvent, potEfektif }] }` | 400; 404 peserta bukan milik event; 400 non-football |
+| 8 | B | POST | `/api/events/:id/randomize` (ada) | `adminOnly` | tambah `{ warna? }` | `{ teams, cadangan }` + `pot` per pemain | 400 warna |
+
+Catatan: path no. 3 memakai `:id` agar konsisten dengan route baru lain; route lama `/api/events/:eventId/participants/:participantId` tidak diubah. Alternatif: endpoint massal seperti kehadiran (Q14).
+
+## Frontend
+
+1. `api.js`: `ubahPembayaranPeserta(eventId, participantId, body)`, `simpanPotEvent(eventId, pot)`, `randomizeEventTeams(eventId, { warna })` (parameter baru opsional), terjemahan pesan baru, `formatRupiah` (atau helper di file util).
+2. `EventManagementPage.jsx`:
+   - Form: hapus Team Settings/Player Pots dan semua kode config (`config`, `adjustPotsToTeamCount`, `handleClrChange`, `handleGkChange`, `handlePlayerChange`, POST `/config`); tambah input Jumlah Tim (football) dan HTM (semua jenis, placeholder "Kosongkan bila belum ditentukan, 0 = gratis").
+   - Kartu event dan panel daftar member: tampilkan HTM.
+   - Modal Kelola Peserta (admin): checkbox "Sudah bayar" per peserta (simpan langsung, cegah klik ganda), input catatan (simpan saat blur/tombol), ringkasan "Sudah bayar x / y" dan, bila `htm > 0`, "Terkumpul (perkiraan) Rp ..."; konfirmasi khusus saat menghapus peserta yang sudah bayar. Member di modal yang sama tidak melihat kolom bayar.
+3. `EventTeamsPage.jsx` (admin, football): bagian "Pengaturan Tim" (jumlah tim + warna per tim) dan "Pot Pemain" (tabel peserta, pot efektif, simpan pot) di atas tombol Acak. Tombol "Acak" menyimpan pot yang berubah lebih dulu lalu memanggil randomize dengan `warna`. Pratinjau/hasil menampilkan `pot` efektif.
+4. `ProfilePage.jsx`: kolom/badge "Sudah bayar"/"Belum bayar" dan HTM di riwayat event (Q10).
+5. Lint, build, salin `frontend/dist/*` ke `backend/public/` (hapus asset lama dengan `git rm`).
+
+## Tes
+
+| Lapisan | File | Isi minimal |
+| --- | --- | --- |
+| Unit event | `backend/tests/eventServiceF3.test.js` (tambah) atau `eventHtm.test.js` | `htm` valid/invalid (negatif, desimal, > batas, string non-digit, `""`/`null` -> NULL), kedua jenis event, update setelah konfirmasi tetap boleh |
+| Privasi | `backend/tests/attendancePrivacy.test.js` (tambah) | `sudahBayar`, `catatan`, `bayarDitandai*`, `potUntukEvent` tidak ada di respons member (`eventForViewer`, `participantsForViewer`, `eventListForViewer`, `newParticipantForViewer`); admin tetap dapat |
+| Service bayar | `backend/tests/pembayaranPeserta.test.js` (baru) | Validasi body, urutan `lockEvent`, IDOR, id aneh, `bayarDitandai*` hanya saat `sudahBayar` berubah, tidak terkunci konfirmasi, P2025 -> 404 |
+| Registrasi | `backend/tests/registrationService.test.js` (tambah) | Batal daftar ditolak 409 saat sudah bayar; `terdaftarSaya.sudahBayar` |
+| Profil | `backend/tests/memberService.test.js` (tambah) | `htm` dan `sudahBayar` sendiri di riwayat; `catatan` tidak ada |
+| Drawing | `backend/tests/randomizerService.test.js`, `saveTeams.test.js` (tambah) | Pot efektif dipakai `distributeByPot`; `warna` valid/invalid (panjang, duplikat, bukan warna aktif, non-string); tanpa `warna` perilaku lama; `pot` di respons admin saja |
+| Pot | `backend/tests/potEvent.test.js` (baru) | Bulk valid, 1..5/null, duplikat `participantId`, peserta event lain -> 404, non-football -> 400, `skillPot` master tidak berubah |
+| Akses | `backend/tests/accessControl.test.js` | Baris `ROUTES` untuk 2 route baru; member 403; `fakePrisma` dilengkapi |
+| Celah | `backend/tests/htmBayarGaps.test.js` (penguji) | Body jahat (`__proto__`, array), mass assignment (`sudahBayar` lewat `POST /registration` atau `PUT /participants/...` lama diabaikan), balapan bayar vs batal daftar, kebocoran ke member di semua endpoint lama |
+| DB dev | skrip di luar repo, data dummy "Uji HTM" | Migrasi, CHECK, default, waktu transaksi; data dibersihkan |
+| Frontend | - | lint, build, salin ke `backend/public/`; uji browser admin + member |
+
+## Tugas
+
+### Bagian A (prioritas 1, kecil): HTM + status bayar + catatan
+
+| # | Tugas | Agen | File | Cara tes |
+| --- | --- | --- | --- | --- |
+| T1 | Skema + migrasi `20261218090000_htm_pembayaran_peserta`; validasi `htm` di `eventService`; daftar hitam privasi diperluas | api-dev | `backend/prisma/schema.prisma`, folder migrasi, `backend/services/eventService.js`, `backend/services/attendancePrivacy.js`, `backend/tests/eventServiceF3.test.js`, `backend/tests/attendancePrivacy.test.js` | `npm test`; `migrate dev` di DB dev (bila terjangkau) |
+| T2 | Endpoint pembayaran + 409 batal daftar saat sudah bayar + `terdaftarSaya.sudahBayar` + profil (`htm`, `sudahBayar`) + `ROUTES` | api-dev | `backend/services/pembayaranService.js` (baru), `backend/services/registrationService.js`, `backend/services/memberService.js`, `backend/server.js`, `backend/tests/pembayaranPeserta.test.js`, `registrationService.test.js`, `memberService.test.js`, `accessControl.test.js` | `npm test` |
+| T3 | Frontend A: input HTM di form, HTM di kartu/panel daftar/profil, kolom bayar + catatan + ringkasan di modal peserta, `api.js` | web-dev | `frontend/src/api.js`, `EventManagementPage.jsx`, `ProfilePage.jsx`, `App.css`, `backend/public/` | lint, build, uji browser admin + member |
+| T4 | Tes celah A (privasi semua endpoint lama, mass assignment, balapan bayar vs batal) | penguji | `backend/tests/htmBayarGaps.test.js` | `npm test` |
+| T5 | Review A (migrasi, privasi, deploy) | reviewer | baca saja | laporan |
+
+### Bagian B (prioritas 2, lebih besar): form ringkas + pengaturan tim dan pot di Drawing Tim
+
+| # | Tugas | Agen | File | Cara tes |
+| --- | --- | --- | --- | --- |
+| T6 | Form event: hapus Team Settings/Player Pots dan pemakaian `/config`, tambah input Jumlah Tim (2..10). **Tanpa perubahan backend**, bisa dikerjakan paling awal dan terpisah | web-dev | `frontend/src/EventManagementPage.jsx`, `backend/public/` | lint, build; uji: buat/edit event football tidak memanggil `/api/config` (tab Network), config di halaman `/` tidak berubah, kuota mengikuti jumlah tim |
+| T7 | Skema + migrasi `20261219090000_pot_untuk_event`; `PUT /api/events/:id/pot`; `randomizeEvent` pakai pot efektif dan `warna`; `pot` efektif di respons tim admin; privasi `potUntukEvent`; `ROUTES` | api-dev | `schema.prisma`, folder migrasi, `backend/services/randomizerService.js`, `backend/services/potEventService.js` (baru) atau di `registrationService.js`, `eventService.js` (format tim), `attendancePrivacy.js`, `server.js`, tes `randomizerService.test.js`, `saveTeams.test.js`, `potEvent.test.js`, `accessControl.test.js` | `npm test`; migrasi DB dev |
+| T8 | Halaman Drawing Tim: Pengaturan Tim (jumlah tim, warna per tim) + Pot Pemain (prefill dari peserta, ubah pot, simpan) + acak dengan `warna` | web-dev | `frontend/src/EventTeamsPage.jsx`, `frontend/src/api.js`, `App.css`, `backend/public/` | lint, build, uji browser |
+| T9 | Tes celah B + review B | penguji, reviewer | `backend/tests/drawingPotGaps.test.js`; laporan | `npm test` |
+
+### Penutup
+
+| # | Tugas | Agen | File |
+| --- | --- | --- | --- |
+| T10 | Dokumentasi per tugas: rencana, BRD/FSD (field `htm`, status bayar, pot per event), keputusan Q1-Q16, log progres; usulan pembaruan CLAUDE.md (peta fitur, level akses) **diajukan ke pemilik, tidak diubah agen** | dokumentator | `docs/` |
+
+Urutan: T6 (bisa langsung, tanpa migrasi) -> T1 -> migrasi DB dev -> T2 -> T3 dan T4 paralel -> T5 -> perbaikan -> PR A. Lalu T7 -> migrasi DB dev -> T8 -> T9 -> perbaikan -> PR B. Dokumentator dipanggil setelah tiap tugas. T6 boleh ikut PR A atau PR sendiri (Q13).
+
+## File yang berubah (ringkas)
+
+- Backend: `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261218090000_htm_pembayaran_peserta/`, `backend/prisma/migrations/20261219090000_pot_untuk_event/`, `backend/services/eventService.js`, `attendancePrivacy.js`, `registrationService.js`, `memberService.js`, `randomizerService.js`, `pembayaranService.js` (baru), `potEventService.js` (baru), `backend/server.js`, tes di `backend/tests/`.
+- Frontend: `frontend/src/api.js`, `EventManagementPage.jsx`, `EventTeamsPage.jsx`, `ProfilePage.jsx`, `App.css`, build di `backend/public/`.
+- Tidak disentuh: `ConfigPage.jsx`, `backend/randomizer.js`, `backend/config.json`, route `/api/config` dan `/api/randomize`, `vercel.json`, `render.yaml`, `main.go`, migrasi lama.
+
+## Kriteria selesai
+
+1. Form buat/edit event football tidak lagi menampilkan Team Settings/Player Pots dan tidak memanggil `/api/config`; Jumlah Tim dan Formasi tetap wajib; kuota tetap benar.
+2. Admin bisa mengisi HTM; member melihat HTM di daftar event, panel daftar, dan profil.
+3. Admin bisa menandai sudah/belum bayar dan menulis catatan per peserta; ringkasan tampil; member hanya melihat status bayar miliknya, tidak pernah melihat catatan atau status orang lain (dibuktikan tes di semua endpoint lama).
+4. Halaman Drawing Tim: admin mengatur jumlah tim, warna per tim, dan pot per peserta (terisi dari peserta terdaftar), lalu acak/simpan; `skillPot` master tidak berubah.
+5. `npm test` lulus; `npm run lint` dan `npm run build` frontend lulus; build disalin ke `backend/public/`; uji browser admin dan member.
+
+## Syarat merge (per PR)
+
+1. Snapshot Neon prod sebelum merge.
+2. Migrasi diuji di DB dev (atau dicatat terblokir P1001 dan disetujui pemilik).
+3. DB Preview/dev dimigrasi **sebelum** Preview diuji (kolom baru di tabel lama: Preview dengan DB belum dimigrasi akan gagal di semua endpoint event).
+4. Log build Production memuat `vercel-build: migrate deploy (sumber: ...)` dan menerapkan migrasi baru; build gagal bila migrasi gagal, jadi deploy lama tetap aktif.
+5. Status Render dicek (script `build` menjalankan `migrate deploy` ke DB Render).
+6. Rollback: revert kode saja; kolom baru dibiarkan (nullable/DEFAULT, aman untuk kode lama). Jangan drop kolom.
+7. PR `feat/rate-limit-login` sudah di `main` lebih dulu (urutan migrasi).
+8. Agen tidak merge PR dan tidak push ke `main`.
+
+## Risiko
+
+1. **Skema (paling penting)**: berbeda dari fitur sebelumnya (K6: tabel baru saja), rencana ini menambah kolom ke `events` dan `event_participants`. Bila kode baru berjalan di DB yang belum dimigrasi, **semua** endpoint event, peserta, kuota, profil, poin, dan drawing gagal 500 (P2022), bukan hanya fitur baru. Mitigasi: migrasi dijalankan di `vercel-build` sebelum deploy aktif, Preview DB dimigrasi dulu, dan semua kolom aditif. Alternatif tanpa risiko ini ada di Q12.
+2. **Privasi**: penyaring member memakai daftar hitam (`attendancePrivacy`). Kolom baru di `event_participants` otomatis bocor ke member yang melihat daftar peserta bila lupa ditambahkan. Mitigasi: T1 memperluas daftar hitam, T4 menguji semua endpoint lama. Usulan jangka panjang: ubah ke daftar putih (di luar lingkup, catat untuk reviewer).
+3. **Data**: status bayar ikut terhapus saat peserta dihapus/batal (tidak ada riwayat). Q7/Q8 mengatur pengamannya. Data keuangan tidak diaudit (hanya penanda waktu dan admin terakhir).
+4. **Urutan migrasi**: `20261217090000_login_attempts` belum di `main`. Bila fitur ini di-merge lebih dulu, prod menerapkan migrasi `20261218...` sebelum `20261217...`; `migrate deploy` tetap menerapkan yang tertunda, tetapi riwayat jadi tidak berurutan dan `migrate dev` di DB dev bisa mendeteksi drift. Mitigasi: merge rate-limit dulu (Q13).
+5. **Konflik kode**: `frontend/src/api.js` juga diubah di branch rate-limit; merge sesudahnya.
+6. **Fitur generik**: config global tidak lagi diubah dari form event. Admin yang terbiasa mengatur pot generik lewat form event harus memakai halaman `/`. Perlu disampaikan ke pengguna.
+7. **Keamanan**: route baru wajib `adminOnly` dan masuk `ROUTES`; `participantId` diverifikasi milik event (IDOR); `catatan` dirender sebagai teks (tanpa `dangerouslySetInnerHTML`); mass assignment `sudahBayar` lewat endpoint lama harus tidak mungkin (`registerSelf`/`adminAddParticipant` memakai `data` eksplisit, tetap dites).
+8. **Deploy**: tidak ada perubahan `vercel.json`/`render.yaml`. DB dev saat ini P1001, jadi uji DB bisa tertunda; jangan memakai DB lain sebagai pengganti.
+9. **Kinerja**: transaksi kecil (lock + update satu baris, atau bulk pot <= jumlah peserta), risiko timeout rendah. Bulk pot sebaiknya beberapa `update` dalam satu transaksi, dan daftar respons dibaca setelah commit (pelajaran S2).
+
+## Pertanyaan untuk pemilik (default usulan)
+
+| No | Pertanyaan | Default usulan |
+| --- | --- | --- |
+| Q1 | `jumlahTim` dibutuhkan untuk menghitung kuota sebelum pendaftaran dibuka. Tetap diisi di form event (sebagai input biasa di samping Formasi) dan bisa diubah lagi di halaman Drawing Tim? | Ya, keduanya. Di form wajib; di halaman drawing bisa diubah dengan aturan yang sama (tidak boleh di bawah jumlah peserta, tidak bisa setelah ada pertandingan) |
+| Q2 | Default jumlah tim untuk event baru? | 2 (sebelumnya ikut config global, saat ini 3) |
+| Q3 | HTM: satuan dan arti kosong? | Rupiah bulat, 0..10.000.000; kosong = belum ditentukan ("-"), 0 = "Gratis" |
+| Q4 | Event lama: biarkan HTM kosong dan semua peserta "belum bayar"? | Ya, tanpa pengisian otomatis. Admin mengisi manual bila perlu |
+| Q5 | HTM boleh diubah setelah event selesai/kehadiran dikonfirmasi? | Ya, tidak terkunci |
+| Q6 | Status bayar boleh diubah setelah event selesai/kehadiran dikonfirmasi? | Ya, tidak terkunci (pelunasan sering belakangan) |
+| Q7 | Member yang sudah ditandai bayar boleh membatalkan pendaftaran sendiri? | Tidak: 409, member diminta menghubungi admin |
+| Q8 | Admin menghapus peserta yang sudah bayar? | Boleh, dengan konfirmasi khusus di UI; status bayar ikut terhapus |
+| Q9 | Catatan (remark): khusus pembayaran atau catatan umum peserta? Siapa yang boleh melihat? Panjang? | Catatan umum peserta, hanya admin, maks. 200 karakter, boleh beberapa baris |
+| Q10 | Member melihat status bayar miliknya (Profil Saya dan panel daftar)? Member lain? | Milik sendiri: ya. Milik orang lain: tidak |
+| Q11 | Pot di halaman drawing: disimpan per event (tetap ada setelah halaman dimuat ulang) atau hanya sementara di layar? Boleh berbeda dari `skillPot` master? | Disimpan per event di `pot_untuk_event`; boleh berbeda; master tidak berubah. (Alternatif lebih kecil: sementara saja, tanpa migrasi bagian B, tetapi hilang saat halaman dimuat ulang) |
+| Q12 | Cara menyimpan data baru: kolom di tabel `events`/`event_participants` (sederhana, tetapi kode yang jalan sebelum migrasi merusak semua endpoint event) atau tabel terpisah (`pembayaran_peserta`, pot di tabel lain; lebih aman saat deploy, kode lebih banyak)? | Kolom di tabel lama, karena migrasi prod berjalan otomatis sebelum deploy aktif dan semua kolom aditif. Syarat merge no. 3 wajib dipatuhi |
+| Q13 | Urutan kerja dan branch: tunggu PR rate limit di-merge dulu? T6 (form ringkas, tanpa backend) dijadikan PR sendiri lebih dulu? | Ya, rate limit di-merge dulu. T6 PR kecil sendiri; lalu PR A (HTM + bayar); lalu PR B (pot + warna di drawing) |
+| Q14 | Penandaan bayar per peserta langsung (centang langsung tersimpan) atau massal dengan tombol simpan seperti kehadiran? | Per peserta langsung |
+| Q15 | Warna jersey di halaman drawing: dipilih admin per tim, atau tetap diacak dari warna aktif? Kiper tetap per tim (#GK di pengacakan generik) perlu ada di drawing event? | Warna dipilih admin (default urutan warna aktif). Kiper tidak ditetapkan manual; kiper ikut diacak dari peserta posisi GK |
+| Q16 | Perlu nominal yang dibayar per peserta (bukan hanya sudah/belum), misalnya untuk bayar sebagian? | Tidak di fase ini |
+
+## Progres tugas (per 2026-12-14)
+
+Branch kerja saat ini: `feat/form-event-ringkas`, dibuat di atas `feat/rate-limit-login` (commit `ed014ec`, belum di-merge) karena perubahan dokumen bergantung padanya. Setelah PR rate limit di-merge, PR ini hanya berisi perubahannya sendiri (Q13: T6 PR kecil sendiri).
+
+| # | Tugas | Status |
+| --- | --- | --- |
+| T1 | Skema + migrasi A, validasi `htm`, privasi | [ ] belum mulai (menunggu PR rate limit di-merge, Q13) |
+| T2 | Endpoint pembayaran, 409 batal daftar, profil, `ROUTES` | [ ] belum mulai (menunggu PR rate limit di-merge, Q13) |
+| T3 | Frontend A | [ ] belum mulai (menunggu PR rate limit di-merge, Q13) |
+| T4 | Tes celah A | [ ] belum mulai (menunggu PR rate limit di-merge, Q13) |
+| T5 | Review A | [ ] belum mulai (menunggu PR rate limit di-merge, Q13) |
+| T6 | Form event ringkas (tanpa backend) | [x] selesai 2026-12-14 (commit `6c43e40`), kecuali uji browser (belum) dan PR (belum) |
+| T7 | Skema + migrasi B, `PUT /api/events/:id/pot`, `warna` di randomize | [ ] belum mulai (menunggu PR rate limit di-merge, Q13) |
+| T8 | Halaman Drawing Tim: Pengaturan Tim + Pot Pemain | [ ] belum mulai |
+| T9 | Tes celah B + review B | [ ] belum mulai |
+| T10 | Dokumentasi | [ ] belum mulai (catatan per tugas di LOG tetap dibuat; BRD/FSD final dan usulan pembaruan CLAUDE.md belum) |
+
+Checklist T6:
+
+- [x] Hapus bagian Team Settings dan Player Pots dari form event
+- [x] Hapus pemuatan/penyimpanan `GET/POST /api/config` dari form (tetap `GET /api/config/formations`)
+- [x] Input "Jumlah Tim *" (football, 2..10; default 2 untuk event baru; nilai tersimpan saat edit) + validasi klien
+- [x] `npm run lint` dan `npm run build` frontend lulus (sesi utama)
+- [x] Build disalin ke `backend/public/` (aset `index-bU3vLqmq.js`, aset lama `index-Bm-lH1KZ.js` dihapus)
+- [x] Review T6 (tanpa temuan wajib)
+- [ ] Uji browser: buat/edit event football tanpa panggilan `/api/config` (tab Network), config di halaman `/` tidak berubah, kuota mengikuti jumlah tim
+- [x] Commit (`6c43e40`, 2026-12-14, oleh sesi utama)
+- [ ] PR (sampaikan Risiko 6 di deskripsi PR)
+
+## Hasil T6 dan review (2026-12-14)
+
+1. **Perubahan (web-dev)**: hanya `frontend/src/EventManagementPage.jsx` (+33/-212).
+   1. Dihapus: bagian Team Settings dan Player Pots, state `config`, `GET/POST /api/config` dari form, helper `COLOR_OPTIONS`, `adjustArrayToSize`, `adjustPotsToTeamCount`, `deepCopy`, handler terkait, layar "Memuat konfigurasi...".
+   2. Ditambah: input "Jumlah Tim *" (football, 2..10, default 2 untuk event baru, nilai tersimpan dipakai saat edit), validasi klien "Jumlah tim wajib diisi, bilangan bulat 2 sampai 10.", `jumlahTim` di payload, teks bantuan kuota baru.
+   3. Tetap: `GET /api/config/formations`. Tidak diubah: `ConfigPage.jsx`, route `/api/config`, config global (tetap untuk pengacakan generik di halaman `/`). Tidak ada perubahan backend; pesan 409 kapasitas/formasi sudah punya terjemahan di `api.js`.
+   4. Efek: form event tidak lagi menimpa config global, sehingga PER-FITUR bagian 5 no. 10 (F3 (d), event ganda bila `POST /api/config` gagal) tidak berlaku lagi setelah T6 di-merge.
+2. **Tes**: lint dan build frontend lulus (sesi utama); `npm test` backend tidak relevan (tanpa perubahan backend). Uji browser: belum.
+3. **Review T6**: tidak ada temuan wajib.
+
+| No | Jenis | Temuan | Tindak lanjut |
+| --- | --- | --- | --- |
+| R1 | perlu dicek | Event football lama dengan `jumlahTim` NULL yang sudah punya pertandingan akan mendapat 409 saat diedit karena form mengirim default 2. Bukan regresi (kode lama mengirim config global, saat ini 3); server memang mewajibkan `jumlahTim` untuk football (`backend/services/eventService.js` sekitar baris 169-171) | Tidak diubah. Cek di DB dev apakah ada baris seperti itu bila Neon `dev` terjangkau (saat ini P1001): belum diketahui |
+| R2 | perlu dicek | Event lama dengan `jumlahTim` di luar 2..10 harus dibetulkan admin sebelum bisa disimpan (konsisten dengan validasi server) | Dicatat; bisa dicek bersamaan dengan R1 |
+| R3 | nit | Input Jumlah Tim/Formasi masih aktif walau event sudah punya pertandingan (server tetap menolak 409) | Bisa ditangani di T8 |
+| R4 | nit | Teks bantuan kuota satu baris panjang | Opsional |
+
+4. **Risiko 6** (pot generik tidak lagi diatur dari form event; admin memakai halaman `/`) perlu disampaikan di deskripsi PR.
+
+## Riwayat perubahan
+
+| Tanggal | Perubahan | Oleh |
+| --- | --- | --- |
+| 2026-12-14 | Rencana dibuat (usulan, menunggu Q1-Q16) | perencana; disimpan sesi utama |
+| 2026-12-14 | Disetujui pemilik dengan semua default Q1-Q16; mulai T6 di branch `feat/form-event-ringkas` (dibuat di atas `feat/rate-limit-login` karena dokumen bergantung padanya) | sesi utama |
+| 2026-12-14 | Bagian "Progres tugas" dan "Hasil T6 dan review" ditambahkan: T6 selesai kecuali uji browser dan commit (koreksi: commit `6c43e40` dibuat sesi utama di hari yang sama); T1-T5, T7-T10 belum mulai (A/B menunggu PR rate limit di-merge, Q13); temuan review R1-R4 | dokumentator |
