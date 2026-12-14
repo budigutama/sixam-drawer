@@ -309,6 +309,11 @@ function ProfilePage() {
                           )}
                           {/* Event draft tidak terlihat oleh member (404). */}
                           {ev.status !== "draft" && (
+                            <Link to={`/events/${ev.eventId}`} state={{ kembaliKe: "/profile" }}>
+                              Detail
+                            </Link>
+                          )}
+                          {ev.status !== "draft" && (
                             <Link to={`/events/${ev.eventId}/dokumentasi`}>Dokumentasi</Link>
                           )}
                           {ev.pendaftaranTerbuka && ev.sudahBayar && (

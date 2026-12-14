@@ -515,6 +515,7 @@ function EventTeamsPage() {
   const header = (
     <p style={{ marginTop: 0 }} className="match-nav">
       <Link to="/events">&larr; Kembali ke daftar event</Link>
+      <Link to={`/events/${id}`}>Ringkasan event</Link>
       {isFootball(event) && saved.length > 0 && (
         <Link to={`/events/${id}/pertandingan`}>Jadwal &amp; skor pertandingan</Link>
       )}

@@ -2,6 +2,66 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-14 — api-dev + penguji + web-dev + reviewer + sesi utama — Riwayat event (3.1.8) T1-T6 selesai di branch
+- Rencana: rencana/2026-12-14-riwayat-event.md (tugas T1-T6; T7 dokumentasi berjalan)
+- Koreksi pencatatan sebelumnya:
+  1. Rencana ini **sudah disetujui pemilik 2026-12-14** ("yes approve", semua default Q1-Q12). Entri LOG di bawah ("menunggu persetujuan pemilik Q1-Q12") ditulis sebelum persetujuan; status di `rencana/README.md`, `README.md`, `PER-FITUR.md`, `FSD.md`, `BRD.md` dikoreksi.
+  2. Perubahan `CLAUDE.md` modul 2 "Manajemen member" [sebagian] -> [ada] (working copy, oleh sesi utama) **sudah disetujui lewat Q12**. Catatan "apakah pemilik sudah menyetujuinya: belum diketahui" di entri bawah sudah tidak berlaku. Persetujuan Q12 juga mencakup 3.1.8 dan modul 3 -> [ada] setelah fitur selesai; belum diubah, diusulkan saat PR.
+- Yang dikerjakan:
+  1. **T1 (api-dev)**: `GET /api/events` menerima `q` (maks. 100, `judul`/`jenisKegiatan`), `pemain` (maks. 60, hanya `player.nama`), `dari`/`sampai` (`YYYY-MM-DD` WIB, `sampai` inklusif), `waktu` (`lalu`/`akan`), `urut` (`terbaru`/`terlama`, pemutus seri `id`). `buildEventListQuery` di `services/eventService.js`: semua syarat di `where.AND`, non-admin selalu `NOT draft`, `count` memakai `where` yang sama. `escapeLike` meng-escape `\`, `%`, `_` manual (scan binary Prisma 5.22: tidak ada `ESCAPE` pada `ILIKE` PostgreSQL). NUL ditolak. Tes baru `eventSearch.test.js` (80 tes); `eventServiceF3.test.js` dan `accessControl.test.js` disesuaikan ke bentuk `AND`; baris `ROUTES` `/api/events?q=x`.
+  2. **T2 (penguji)**: `eventSearchGaps.test.js` (147 tes): parameter ganda/kurung, 15 probe kebocoran draft, wildcard literal end-to-end dengan evaluator Prisma palsu, `noHp`, tanggal, paging, uji acak 500 kombinasi. Bug ditemukan: tahun 0000/9999 lolos validasi tetapi menghasilkan ISO bukan 4 digit yang tidak bisa dikirim ke Prisma. Diperbaiki sesi utama: tahun dibatasi 1900-2999 (`TANGGAL_INVALID`), tes diperbarui.
+  3. **T3 (web-dev)**: panel pencarian + paging 20/halaman di `EventManagementPage.jsx`, `cariEvent` di `api.js`, filter di URL (`useSearchParams`, parameter `hal`), `AbortController` untuk race condition, terjemahan 6 pesan galat.
+  4. **T4 + T5 (web-dev)**: halaman `/events/:id` (`EventDetailPage.jsx`, `RingkasanPertandingan.jsx`), `getEventDetail` di `api.js`, tautan Detail di kartu event dan Profil Saya, "Ringkasan event" di halaman Tim/Pertandingan/Dokumentasi. Kolom bayar dan pot hanya admin; kehadiran hanya setelah konfirmasi; draft -> "Event tidak ditemukan"; `kembaliKe` hanya `/profile` atau `/events?...`.
+  5. **T6 (reviewer)**: tanpa temuan wajib. Diperbaiki web-dev: dropdown tidak kembali diam-diam saat isian lain tidak valid (pesan menunjuk isian, `aria-invalid`), tanggal di daftar dan detail memakai WIB, `role` status/alert untuk pesan memuat/galat, `hal` di luar jangkauan dialihkan.
+- File berubah (kode, belum di-commit): `backend/services/eventService.js`, `backend/tests/eventSearch.test.js` (baru), `backend/tests/eventSearchGaps.test.js` (baru), `backend/tests/eventServiceF3.test.js`, `backend/tests/accessControl.test.js`, `frontend/src/EventManagementPage.jsx`, `frontend/src/EventDetailPage.jsx` (baru), `frontend/src/RingkasanPertandingan.jsx` (baru), `frontend/src/api.js`, `frontend/src/App.jsx`, `frontend/src/App.css`, `frontend/src/ProfilePage.jsx`, `frontend/src/EventTeamsPage.jsx`, `frontend/src/EventMatchesPage.jsx`, `frontend/src/EventDocsPage.jsx`, `backend/public/` (`index-nhNzDZIJ.js`, `index-BdK1IFc0.css` menggantikan `index-CN0swy0U.js`, `index-BoWPtpqv.css`). `CLAUDE.md` (modul 2 [ada], sesi utama). Tidak ada migrasi, tidak ada route baru.
+- File berubah (docs): `docs/progres/LOG.md`, `docs/rencana/2026-12-14-riwayat-event.md`, `docs/rencana/README.md`, `docs/README.md`, `docs/progres/PER-FITUR.md`, `docs/FSD.md` (v0.11.18), `docs/BRD.md` (v0.7.9)
+- Tes / lint / build: lulus. Backend 40 file, 3540 tes lulus; satu tes lama `loginRateLimit` sempat flaky (5091 ms > batas 5000 ms) di satu run, lulus di run lain. Frontend lint dan build lulus. Angka dari sesi utama; tidak dijalankan dokumentator.
+- Status: sebagian (T1-T6 selesai di branch; belum commit, belum PR, belum merge). 3.1.8 tetap "dalam pengerjaan" / [sebagian] sampai merge.
+- Tindak lanjut:
+  1. Verifikasi `escapeLike` (`%`, `_`, `\`) di DB dev: **syarat merge**; Neon `dev` masih P1001. Pertimbangkan mengunci versi Prisma (kini `^5.22.0`).
+  2. Uji browser admin dan member (desktop dan layar sempit).
+  3. Kandidat tugas terpisah: `GET /api/events/:id` mengirim `skillPot`, `tglBergabung`, `isActive` pemain lain ke member (masalah lama, tidak ditampilkan halaman).
+  4. `formatDateTime` di halaman lain masih zona browser; `waktu`/`urut` tidak di-trim (konsisten dengan `status`/`jenis`).
+  5. Saat PR: sesi utama mengubah `CLAUDE.md` 3.1.8 dan modul 3 -> [ada] (disetujui lewat Q12), lalu commit + PR; manusia yang merge.
+  6. Pantau tes `loginRateLimit` yang flaky (batas waktu 5000 ms).
+
+### 2026-12-14 — perencana + sesi utama + dokumentator — Rencana riwayat event (3.1.8): pencarian, paginasi, halaman detail
+- Koreksi 2026-12-14 (ditambahkan kemudian): rencana sudah disetujui pemilik 2026-12-14 (semua default Q1-Q12), dan perubahan `CLAUDE.md` modul 2 -> [ada] sudah disetujui lewat Q12. Lihat entri di atas.
+- Rencana: rencana/2026-12-14-riwayat-event.md (baru; status **usulan, menunggu persetujuan pemilik Q1-Q12**; isi rencana tidak diubah dokumentator)
+- Yang dikerjakan:
+  1. Perencana menyusun rencana sisa 3.1.8 (dan FR-43 untuk non-football); sesi utama menyimpannya. Branch `feat/riwayat-event` sudah dibuat dari `main` `53ddeec`.
+  2. Temuan utama (dicek ulang sesi utama):
+     1. Halaman Event hanya pernah memuat **20 event terbaru**: `fetchEvents` di `EventManagementPage.jsx` tidak mengirim `limit`/`offset` dan mengabaikan `pagination`, jadi event lama tidak bisa dibuka dari UI.
+     2. Belum ada pencarian teks maupun rentang tanggal (`getAllEvents` hanya `status`, `jenis`, `limit`, `offset`); urutan `tglEvent desc` tanpa pemutus seri.
+     3. Belum ada halaman detail event (route frontend `/events/:id` tidak ada; yang ada `/tim`, `/pertandingan`, `/dokumentasi`).
+  3. Isi usulan: **tanpa migrasi dan tanpa route baru**. `GET /api/events` diperluas dengan `q`, `pemain` (hanya `nama`, tidak pernah `noHp`), `dari`, `sampai` (tanggal WIB), `waktu` (`lalu`/`akan`), `urut` (`terbaru`/`terlama`, urutan kedua `id`); semua syarat lewat `where.AND` agar draft tidak bocor ke member; bentuk respons tetap. Daftar event mendapat panel pencarian, filter di query string URL, dan paginasi. Halaman baru `/events/:id` (admin + member) memakai `GET /api/events/:id`, `/pertandingan`, `/dokumentasi` yang sudah ada.
+  4. Tugas T1-T7 (api-dev, penguji, web-dev, reviewer, dokumentator); semua belum mulai.
+  5. Q12 meminta keputusan pemilik soal Peta fitur `CLAUDE.md` (modul 2 ke [ada]; setelah fitur selesai 3.1.8 dan modul 3 ke [ada]); hanya usulan, `CLAUDE.md` tidak diubah.
+- File berubah (docs): `docs/progres/LOG.md`, `docs/rencana/README.md`, `docs/README.md`, `docs/progres/PER-FITUR.md`, `docs/BRD.md` (v0.7.8), `docs/FSD.md` (v0.11.17). File rencana dibuat sesi utama (untracked, belum di-commit).
+- Tes / lint / build: tidak relevan (belum ada kode).
+- Perbedaan dokumen vs kode / CLAUDE.md: saat dicek dokumentator (`git diff CLAUDE.md`), working copy `feat/riwayat-event` mengubah Peta fitur modul 2 "Manajemen member" [sebagian] -> [ada] (belum di-commit; bukan oleh dokumentator). Ini sama dengan usulan Q12 bagian pertama dan PER-FITUR bagian 5 no. 1; apakah pemilik sudah menyetujuinya: belum diketahui (rencana masih "menunggu Q1-Q12"). Dokumen lain tidak diubah karena hal ini. (Koreksi 2026-12-14: sudah disetujui pemilik lewat Q12.)
+- Status: selesai (pencatatan rencana). Rencana: menunggu persetujuan. (Koreksi 2026-12-14: disetujui pemilik, semua default Q1-Q12.)
+- Tindak lanjut:
+  1. Pemilik menjawab Q1-Q12.
+  2. Setelah disetujui: T1 (api-dev) dan T4 (web-dev) boleh paralel; dokumentator dipanggil per tugas.
+  3. BR-16, FR-26, FR-27, FR-43 tetap [sebagian]/[rencana] sampai PR di-merge; tidak ada yang ditandai [ada].
+
+### 2026-12-14 — pemilik + dokumentator — PR #27 (bagian B, pot per event di Drawing Tim) di-merge ke `main`
+- Rencana: rencana/2026-12-14-form-event-htm-bayar.md (bagian B: T7-T10)
+- Yang dikerjakan:
+  1. Sesi utama meng-commit bagian B di `feat/drawing-pot-event`: `f834982` "feat(drawing): pengaturan tim dan pot per event di Drawing Tim (bagian B)", 29 file (+3749/-180), **termasuk `CLAUDE.md` (T10)**. Pemilik me-merge lewat PR #27 (merge `53ddeec`, parent `67753a6` + `f834982`). Dicek dokumentator dengan `git log` dan `git show --stat` (baca saja).
+  2. Status: BR-26/FR-34 (pengaturan tim dan pot per event di Drawing Tim) **[ada] di kode `main`, verifikasi prod tertunda** (metode sama dengan bagian A / PR #26).
+  3. Peta fitur `CLAUDE.md` versi T10 kini ada di `main` (modul 1 [ada], 1.6 [ada], 3.1.4 diperluas, 3.1.5-3.1.7 dan 3.2.3 [ada], 3.4 [ada]); selisih "teks hanya di branch" di entri T10 sebelumnya tertutup.
+  4. Rencana form event/HTM/bayar: **selesai kecuali verifikasi**.
+- File berubah (docs): `docs/progres/LOG.md`, `docs/rencana/2026-12-14-form-event-htm-bayar.md`, `docs/rencana/README.md`, `docs/progres/PER-FITUR.md` (v9 parsial, bagian 1.3d), `docs/README.md`, `docs/BRD.md` (v0.7.7), `docs/FSD.md` (v0.11.16)
+- Tes / lint / build: tidak dijalankan dokumentator. Angka terakhir dari sesi utama sebelum commit: `npm test` 38 file, 3297 lulus; lint/build lulus.
+- Status: selesai (merge). Verifikasi: tertunda.
+- Tindak lanjut (belum terbukti):
+  1. Uji migrasi `20261219090000_pot_untuk_event` (dan `20261218090000_htm_pembayaran_peserta`) di Neon `dev`: terblokir P1001. Temuan review B no. 1 menyebutnya "wajib sebelum merge"; PR sudah di-merge tanpa bukti itu. Persetujuan pemilik atas P1001: belum diketahui.
+  2. Log build Production menerapkan `20261219090000_pot_untuk_event`; snapshot prod sebelum merge; DB Preview dimigrasi sebelum Preview diuji; status Render: belum diketahui.
+  3. Uji browser admin + member (Pengaturan Tim, Pot Pemain, kunci saat ada pertandingan; juga T3/T6 bagian A): belum.
+  4. Apakah deskripsi PR #27 memuat syarat merge dan Risiko 1: belum diketahui.
+
 ### 2026-12-14 — pemilik + sesi utama + dokumentator — T10 selesai: pembaruan CLAUDE.md disetujui
 - Rencana: rencana/2026-12-14-form-event-htm-bayar.md (tugas T10)
 - Yang dikerjakan:

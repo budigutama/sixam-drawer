@@ -6,7 +6,7 @@
 | Perencana | perencana (agen) |
 | Rujukan | Permintaan pemilik 2026-12-14 (3 poin); Peta fitur 3.1.1, 3.1.4, 3.2.1; F5a drawing tim |
 | Status persetujuan | **disetujui pemilik 2026-12-14: semua default Q1-Q16 ("lanjutkan")** |
-| Branch | Usulan: bagian A `feat/htm-bayar-peserta`, bagian B `feat/drawing-pot-event`, keduanya dari `main` **setelah** PR `feat/rate-limit-login` di-merge (lihat Q13). Update 2026-12-14: T6 di `main` (PR #25 `64d4cfd`); `feat/htm-bayar-peserta` dibuat dari `64d4cfd`. Update 2026-12-14: bagian A di `main` (PR #26, commit `1e3c172`, merge `67753a6`); `feat/drawing-pot-event` dibuat dari `67753a6` |
+| Branch | Usulan: bagian A `feat/htm-bayar-peserta`, bagian B `feat/drawing-pot-event`, keduanya dari `main` **setelah** PR `feat/rate-limit-login` di-merge (lihat Q13). Update 2026-12-14: T6 di `main` (PR #25 `64d4cfd`); `feat/htm-bayar-peserta` dibuat dari `64d4cfd`. Update 2026-12-14: bagian A di `main` (PR #26, commit `1e3c172`, merge `67753a6`); `feat/drawing-pot-event` dibuat dari `67753a6`. Update 2026-12-14: bagian B di `main` (PR #27, commit `f834982`, merge `53ddeec`) |
 | Migrasi | Ya, **ALTER tabel lama** (beda dari K6 rencana sebelumnya, lihat Q12): A = `20261218090000_htm_pembayaran_peserta` (kolom baru di `events` dan `event_participants`); B = `20261219090000_pot_untuk_event` (satu kolom baru di `event_participants`). Keduanya setelah `20261217090000_login_attempts` |
 
 ## Permintaan pemilik
@@ -261,6 +261,8 @@ Update 2026-12-14 (sore): PR #24 (`feat/rate-limit-login`) di-merge pemilik ke `
 
 Update 2026-12-14 (malam): bagian A di-commit `1e3c172` dan di-merge pemilik ke `main` lewat PR #26 (merge `67753a6`). Status: **[ada] di kode `main`, verifikasi prod tertunda** (lihat "Syarat merge PR A yang belum terverifikasi" di bawah). Pemilik: "lanjutkan" -> bagian B dimulai di branch `feat/drawing-pot-event` dari `main` `67753a6`. Neon `dev` masih P1001.
 
+Update 2026-12-14 (malam, setelah T10): bagian B di-commit `f834982` (29 file, termasuk `CLAUDE.md` T10; dicek dokumentator dengan `git show --stat`) dan di-merge pemilik ke `main` lewat PR #27 (merge `53ddeec`). Status BR-26/FR-34: **[ada] di kode `main`, verifikasi prod tertunda** (lihat "Syarat merge PR B yang belum terverifikasi"). **Rencana ini selesai kecuali verifikasi**: uji migrasi di Neon `dev` (P1001), log build Production, snapshot prod, DB Preview, Render, uji browser (T3, T6, T8).
+
 | # | Tugas | Status |
 | --- | --- | --- |
 | T1 | Skema + migrasi A, validasi `htm`, privasi | [x] selesai 2026-12-14 di `feat/htm-bayar-peserta` (belum di-commit; migrasi belum diterapkan/diuji di DB dev, P1001). Semula: belum mulai (menunggu PR rate limit di-merge, Q13) |
@@ -372,7 +374,7 @@ Checklist T7 (api-dev, 2026-12-14, branch `feat/drawing-pot-event` dari `67753a6
 - [x] `eventService.js`: `pot` efektif di tim tersimpan hanya untuk admin (B9)
 - [x] Tes: `potEvent.test.js` baru (79), `randomizerService.test.js` +28, `saveTeams.test.js` +3, `attendancePrivacy.test.js` +3, `accessControl.test.js` (`ROUTES` + 19 tes HTTP); 4 tes lama diperbarui (respons bertambah `pot`); `npm test` 37 file, 3152 lulus (dicek ulang sesi utama)
 - [ ] Migrasi diterapkan dengan `migrate dev` dan diuji di Neon `dev` (tertunda: P1001; setelah migrasi A)
-- [ ] Commit
+- [x] Commit (`f834982`, 2026-12-14; di `main` lewat PR #27 `53ddeec`)
 
 Rincian T7 (keputusan desain kecil api-dev, bukan perubahan aturan):
 
@@ -402,7 +404,7 @@ Checklist T8 (web-dev, 2026-12-14, belum di-commit):
 - [x] Perbaikan review: pratinjau basi, kunci saat status pertandingan gagal dimuat, muat ulang saat 404/400 simpan pot, "Batalkan perubahan" terkunci
 - [x] Lint dan build lulus; build disalin ke `backend/public/` (`index-CN0swy0U.js`, `index-BoWPtpqv.css`)
 - [ ] Uji browser admin + member
-- [ ] Commit
+- [x] Commit (`f834982`, 2026-12-14; di `main` lewat PR #27 `53ddeec`)
 
 Checklist T9 (penguji + reviewer, 2026-12-14, belum di-commit):
 
@@ -411,13 +413,22 @@ Checklist T9 (penguji + reviewer, 2026-12-14, belum di-commit):
 - [x] Perbaikan temuan 2-7 (web-dev, api-dev, sesi utama); temuan 8 dicatat saja
 - [ ] Temuan 1: migrasi `20261219090000_pot_untuk_event` diuji di Postgres (Neon `dev` P1001) sebelum merge
 - [x] `npm test` 38 file, 3297 lulus (sesi utama)
-- [ ] Commit
+- [x] Commit (`f834982`, 2026-12-14; di `main` lewat PR #27 `53ddeec`)
 
 Checklist PR B:
 
-- [ ] Commit di `feat/drawing-pot-event` (sesi utama)
-- [ ] PR B (deskripsi memuat syarat merge dan Risiko 1)
-- [ ] Syarat merge no. 1-5 untuk PR A dan B (snapshot prod, migrasi diuji di DB dev, DB Preview dimigrasi dulu, log build Production, Render)
+- [x] Commit di `feat/drawing-pot-event` (sesi utama): `f834982`, 29 file termasuk `CLAUDE.md` (T10)
+- [x] PR B: PR #27, di-merge pemilik ke `main` (`53ddeec`, 2026-12-14). Apakah deskripsi memuat syarat merge dan Risiko 1: belum diketahui
+- [ ] Syarat merge no. 1-5 untuk PR A dan B (snapshot prod, migrasi diuji di DB dev, DB Preview dimigrasi dulu, log build Production, Render): tertunda, lihat di bawah
+
+Syarat merge PR B yang belum terverifikasi (tertunda, metode sama dengan PR A):
+
+- [ ] No. 1: snapshot Neon prod sebelum merge (belum diketahui)
+- [ ] No. 2: migrasi `20261219090000_pot_untuk_event` diuji di Neon `dev` (P1001; temuan review B no. 1 "wajib sebelum merge" belum terpenuhi saat merge; persetujuan pemilik atas P1001: belum diketahui)
+- [ ] No. 3: DB Preview dimigrasi sebelum Preview diuji (belum diketahui)
+- [ ] No. 4: log build Production memuat `vercel-build: migrate deploy (sumber: ...)` dan menerapkan `20261219090000_pot_untuk_event` (belum diketahui)
+- [ ] No. 5: status Render (belum diketahui)
+- [ ] Uji browser admin + member (bagian B: Pengaturan Tim, Pot Pemain, kunci saat ada pertandingan)
 
 ## Hasil T8, T9 dan perbaikan bagian B (2026-12-14)
 
@@ -439,6 +450,7 @@ Checklist PR B:
 4. **Tes**: `npm test` 38 file, 3297 lulus; lint dan build frontend lulus (sesi utama). Satu tes `loginRateLimit` gagal sekali di run penuh reviewer (kemungkinan timeout), lulus saat diulang dan tidak muncul di 3 run berikutnya.
 5. **Ringkasan bagian B per 2026-12-14**: T7-T9 selesai kecuali uji migrasi di Neon `dev` (P1001) dan uji browser admin + member. Semua perubahan **belum di-commit**, belum ada PR. T10 tersisa: usulan pembaruan `CLAUDE.md` (Peta fitur 1.6, 3.1.4, nomor untuk HTM/bayar/pot per event; level akses: route pembayaran, `PUT /api/events/:id/pot`, `warna` di randomize, `potUntukEvent` admin-only) diajukan ke pemilik.
 6. **T10 selesai (2026-12-14)**: pemilik menyetujui usulan pembaruan `CLAUDE.md` ("lanjutkan"); sesi utama mengubah `CLAUDE.md` di branch `feat/drawing-pot-event` (belum di-commit, ikut PR B; dicek dokumentator dengan `git diff CLAUDE.md`). Agen tidak mengubah `CLAUDE.md`.
+7. **PR B di-merge (2026-12-14)**: commit `f834982` (termasuk `CLAUDE.md` T10) di-merge pemilik lewat PR #27 (`53ddeec`). BR-26/FR-34 [ada] di kode `main`, verifikasi prod tertunda (syarat merge PR B no. 1-5 dan uji browser). Rencana selesai kecuali verifikasi.
 
 Checklist T10 (dokumentator):
 
@@ -449,7 +461,7 @@ Checklist T10 (dokumentator):
   2. Level akses: `PUT /api/events/:id/participants/:participantId/pembayaran`, `PUT /api/events/:id/pot`, `warna` opsional di randomize (admin); status bayar milik sendiri untuk member (`terdaftarSaya.sudahBayar` di `/quota`, `htm`/`sudahBayar` di `/api/me/profile`), 409 batal daftar setelah bayar.
   3. Catatan baru: privasi peserta (`ADMIN_ONLY_PARTICIPANT_FIELDS`, tes penjaga `participantPrivacyGuard.test.js`) dan rate limit login (per username+IP, per IP, per username; 429 + `Retry-After`).
 - [x] PER-FITUR dihitung ulang (v8: 29 sub-fitur, modul 3 = 96, total = 84)
-- [ ] Commit `CLAUDE.md` bersama PR B (oleh sesi utama; agen tidak merge)
+- [x] Commit `CLAUDE.md` bersama PR B (oleh sesi utama; agen tidak merge): ikut `f834982`, di `main` lewat PR #27 `53ddeec`
 
 ## Hasil T3, T4, T5 dan perbaikan bagian A (2026-12-14)
 
@@ -506,3 +518,4 @@ Checklist T10 (dokumentator):
 | 2026-12-14 | Bagian A di-commit `1e3c172` dan di-merge pemilik (PR #26 `67753a6`): checkbox commit T1-T4 dicentang, checklist PR A dan syarat merge tertunda ditambahkan. Bagian B dimulai di `feat/drawing-pot-event` dari `67753a6`: T7 selesai (belum di-commit; 3152 tes lulus; migrasi belum diuji di DB dev, P1001), checklist, rincian, dan catatan T7 ditambahkan; T8 dan tes celah T9 berjalan | dokumentator |
 | 2026-12-14 | T8 dan T9 selesai beserta perbaikan bagian B (belum di-commit; 3297 tes lulus; lint/build lulus; uji migrasi di Neon `dev` dan uji browser belum): status T8/T9 [x], T10 sebagian; checklist T8, T9, PR B, koreksi rincian T7 (catatan no. 3), dan bagian "Hasil T8, T9 dan perbaikan bagian B" ditambahkan | dokumentator |
 | 2026-12-14 | T10 selesai: usulan pembaruan `CLAUDE.md` disetujui pemilik ("lanjutkan") dan diterapkan sesi utama di `feat/drawing-pot-event` (belum di-commit, ikut PR B); status T10 [x], ringkasan no. 6 dan checklist T10 ditambahkan | dokumentator |
+| 2026-12-14 | PR B di-merge pemilik (PR #27, commit `f834982`, merge `53ddeec`, termasuk `CLAUDE.md` T10): checkbox commit T7/T8/T9/T10 dan checklist PR B dicentang; "Syarat merge PR B yang belum terverifikasi" dan ringkasan no. 7 ditambahkan; rencana selesai kecuali verifikasi | dokumentator |

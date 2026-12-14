@@ -1,0 +1,512 @@
+import { useState, useEffect, useCallback, useRef } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import {
+  getEventDetail,
+  getEventDokumentasi,
+  getEventPertandingan,
+  getTeamColors,
+  useIsAdmin,
+} from "./api";
+import BayarBadge from "./BayarBadge";
+import { DokumentasiList } from "./EventDocsPage";
+import RingkasanPertandingan from "./RingkasanPertandingan";
+import { formatRupiah } from "./format";
+
+const STATUS_LABEL = {
+  draft: "Draft",
+  open: "Dibuka",
+  closed: "Ditutup",
+  completed: "Selesai",
+};
+const JENIS_LABEL = {
+  football: "Fun football",
+  non_football: "Non-football",
+};
+const POSISI_LIST = ["GK", "DEF", "MID", "FW"];
+const POSISI_LABEL = {
+  GK: "Kiper (GK)",
+  DEF: "Bek (DEF)",
+  MID: "Gelandang (MID)",
+  FW: "Penyerang (FW)",
+};
+const WARNA_NETRAL = "#8a9bb5";
+
+/** Tanggal + jam dalam WIB (sama dengan pencarian server dan RingkasanPertandingan). */
+const formatDateTime = (value) => {
+  if (!value) return "-";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "-";
+  return `${d.toLocaleString("id-ID", {
+    timeZone: "Asia/Jakarta",
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })} WIB`;
+};
+
+const isFootball = (event) => (event?.jenis || "football") === "football";
+// ApiError membawa status HTTP; galat jaringan (fetch gagal) tidak.
+const pesanGalat = (err) =>
+  typeof err?.status === "number" && err.status > 0
+    ? err.message || "Terjadi kesalahan."
+    : "Tidak dapat terhubung ke server. Periksa koneksi internet Anda.";
+
+/** Nama warna jersey -> warna CSS: hexCode dari /config/colors, nama CSS valid, atau netral. */
+function resolveColor(name, colorMap) {
+  if (!name) return WARNA_NETRAL;
+  const hex = colorMap[String(name).toLowerCase()];
+  if (hex) return hex;
+  if (typeof CSS !== "undefined" && CSS.supports?.("color", name)) return name;
+  return WARNA_NETRAL;
+}
+
+/**
+ * Tujuan tautan "Kembali": hanya path internal yang dikenal (dari location.state.kembaliKe),
+ * selain itu daftar event. Halaman daftar boleh mengirim "/events?..." agar filter bertahan.
+ */
+function tujuanKembali(state) {
+  const ke = typeof state?.kembaliKe === "string" ? state.kembaliKe : "";
+  if (ke === "/profile") return { to: "/profile", label: "Kembali ke Profil Saya" };
+  if (/^\/events(\?[^#]*)?$/.test(ke)) return { to: ke, label: "Kembali ke daftar event" };
+  return { to: "/events", label: "Kembali ke daftar event" };
+}
+
+/** Kapasitas peserta fun football: (GK + DEF + MID + FW) per tim x jumlah tim; null bila belum lengkap. */
+function kapasitasFootball(event) {
+  const perTim = (event.jumlahGk || 0) + (event.jumlahDef || 0) + (event.jumlahMid || 0) + (event.jumlahFw || 0);
+  return event.jumlahTim && perTim ? perTim * event.jumlahTim : null;
+}
+
+const urutPosisi = (posisi) => {
+  const i = POSISI_LIST.indexOf(posisi);
+  return i === -1 ? POSISI_LIST.length : i;
+};
+const namaPeserta = (p) => p?.player?.nama || `Pemain #${p?.playerId ?? "?"}`;
+
+function KehadiranCell({ hadir }) {
+  if (hadir === true) return <span className="text-open">Hadir</span>;
+  if (hadir === false) return <span style={{ color: "#ff6b6b" }}>Tidak hadir</span>;
+  return <span className="registration-muted">-</span>;
+}
+
+/** Info utama event. */
+function InfoEvent({ event, jumlahPeserta }) {
+  const football = isFootball(event);
+  const kapasitas = football ? kapasitasFootball(event) : event.kuota || null;
+  const rows = [
+    ["Tanggal", formatDateTime(event.tglEvent)],
+    ["Jenis", JENIS_LABEL[event.jenis || "football"] || event.jenis],
+    !football && ["Jenis kegiatan", event.jenisKegiatan || "-"],
+    ["Status", STATUS_LABEL[event.status] || event.status || "-"],
+    ["HTM", formatRupiah(event.htm)],
+    ["Nilai poin", String(event.nilaiPoin ?? 0)],
+    football && ["Jumlah tim", event.jumlahTim ? String(event.jumlahTim) : "-"],
+    football && ["Formasi", event.formasi || "-"],
+    [
+      "Peserta",
+      kapasitas ? `${jumlahPeserta} / ${kapasitas}` : `${jumlahPeserta}${football ? "" : " (tanpa batas)"}`,
+    ],
+    [
+      "Batas daftar",
+      event.batasDaftar ? formatDateTime(event.batasDaftar) : "Sampai waktu event",
+    ],
+    event.kehadiranDikonfirmasiPada && ["Kehadiran dikonfirmasi", formatDateTime(event.kehadiranDikonfirmasiPada)],
+  ].filter(Boolean);
+
+  return (
+    <fieldset className="config-section">
+      <legend>
+        <h3>Info event</h3>
+      </legend>
+      <dl className="detail-info">
+        {rows.map(([label, value]) => (
+          <div key={label} className="detail-info-row">
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {event.notes && (
+        <div className="detail-catatan">
+          <strong>Catatan</strong>
+          <p>{event.notes}</p>
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+/** Daftar peserta. Admin juga melihat status bayar (baca saja). */
+function PesertaEvent({ event, isAdmin }) {
+  const football = isFootball(event);
+  const dikonfirmasi = Boolean(event.kehadiranDikonfirmasiPada);
+  const peserta = [...(Array.isArray(event.participants) ? event.participants : [])].sort(
+    (a, b) =>
+      (football ? urutPosisi(a.posisiUntukEvent) - urutPosisi(b.posisiUntukEvent) : 0) ||
+      namaPeserta(a).localeCompare(namaPeserta(b))
+  );
+  const sudahBayar = peserta.filter((p) => p.sudahBayar === true).length;
+  const hadir = peserta.filter((p) => p.hadir === true).length;
+  const perPosisi = football
+    ? POSISI_LIST.map((pos) => [pos, peserta.filter((p) => p.posisiUntukEvent === pos).length])
+    : [];
+
+  return (
+    <fieldset className="config-section">
+      <legend>
+        <h3>Peserta ({peserta.length})</h3>
+      </legend>
+      {peserta.length === 0 ? (
+        <p className="registration-muted">Belum ada peserta.</p>
+      ) : (
+        <>
+          <div className="badge-row">
+            {perPosisi.map(([pos, n]) => (
+              <span key={pos} className="badge">
+                {pos}: {n}
+              </span>
+            ))}
+            {dikonfirmasi && (
+              <span className="badge badge-status-open">
+                Hadir {hadir} / {peserta.length}
+              </span>
+            )}
+            {isAdmin && (
+              <span className="badge">
+                Sudah bayar {sudahBayar} / {peserta.length}
+              </span>
+            )}
+          </div>
+          <div className="table-wrapper">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Nama</th>
+                  {football && <th>Posisi</th>}
+                  {dikonfirmasi && <th>Kehadiran</th>}
+                  {isAdmin && <th>Sudah bayar</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {peserta.map((p) => (
+                  <tr key={p.id ?? p.playerId}>
+                    <td>{namaPeserta(p)}</td>
+                    {football && <td>{p.posisiUntukEvent || "-"}</td>}
+                    {dikonfirmasi && (
+                      <td>
+                        <KehadiranCell hadir={p.hadir} />
+                      </td>
+                    )}
+                    {isAdmin && (
+                      <td>
+                        <BayarBadge sudahBayar={p.sudahBayar === true} htm={event.htm} />
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!dikonfirmasi && (
+            <p className="form-hint">Kehadiran ditampilkan setelah admin mengonfirmasi kehadiran.</p>
+          )}
+        </>
+      )}
+    </fieldset>
+  );
+}
+
+/** Satu kartu tim (baca saja). Pot hanya ditampilkan untuk admin. */
+function TimCard({ team, colorMap, showPot }) {
+  const warna = resolveColor(team.teamColor, colorMap);
+  const players = team.players || {};
+  const posisi = [...POSISI_LIST, ...Object.keys(players).filter((pos) => !POSISI_LIST.includes(pos)).sort()];
+  const jumlah = posisi.reduce((n, pos) => n + (Array.isArray(players[pos]) ? players[pos].length : 0), 0);
+  return (
+    <div className="team-card" style={{ borderTop: `5px solid ${warna}` }}>
+      <h3>
+        Tim {team.teamNumber}
+        <span className="badge" style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
+          <span className="profile-color-dot" style={{ backgroundColor: warna }} />
+          {team.teamColor || "-"}
+        </span>
+      </h3>
+      <div className="player-list">
+        {posisi.map((pos) => {
+          const list = Array.isArray(players[pos]) ? players[pos] : [];
+          if (list.length === 0) return null;
+          return (
+            <div key={pos} className="role-section">
+              <h4>{POSISI_LABEL[pos] || pos}</h4>
+              <ul>
+                {list.map((p) => (
+                  <li key={p.id}>
+                    {p.nama || `Pemain #${p.id}`}
+                    {showPot && p.pot != null && (
+                      <span style={{ color: WARNA_NETRAL, fontSize: "0.85em" }}> (Pot {p.pot})</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+        {jumlah === 0 && <p className="registration-muted">Belum ada pemain.</p>}
+      </div>
+    </div>
+  );
+}
+
+function TimEvent({ teams, colorMap, isAdmin, eventId }) {
+  return (
+    <fieldset className="config-section">
+      <legend>
+        <h3>Tim</h3>
+      </legend>
+      {teams.length > 0 ? (
+        <div className="teams-grid">
+          {teams.map((team) => (
+            <TimCard key={team.teamNumber} team={team} colorMap={colorMap} showPot={isAdmin} />
+          ))}
+        </div>
+      ) : (
+        <p className="registration-muted">
+          {isAdmin ? (
+            <>
+              Tim belum disimpan. Lakukan <Link to={`/events/${eventId}/tim`}>drawing tim</Link> lalu simpan hasilnya.
+            </>
+          ) : (
+            "Tim belum diumumkan."
+          )}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+/**
+ * Detail / ringkasan satu event (riwayat event), route /events/:id. Hanya membaca.
+ * - Info, Peserta, Dokumentasi untuk semua jenis event.
+ * - Football: juga Tim, Jadwal & skor, MOTM, Statistik pemain.
+ * - Admin: tautan ke halaman kelola (Drawing tim, Pertandingan, Dokumentasi).
+ * Data sudah disaring server per peran; halaman ini tidak menampilkan field yang tidak dikirim.
+ */
+function EventDetailPage() {
+  const { id } = useParams();
+  const location = useLocation();
+  const isAdmin = useIsAdmin();
+  const idValid = /^\d+$/.test(String(id ?? ""));
+
+  const [event, setEvent] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  // Dokumentasi: { items } | { error }
+  const [docs, setDocs] = useState(null);
+  // Pertandingan: null = tidak dimuat; { loading } | { data } | { error }
+  const [matches, setMatches] = useState(null);
+  const [colorMap, setColorMap] = useState({});
+  // Nomor permintaan terakhir: hasil permintaan lama (id berubah / muat ulang) diabaikan.
+  const requestRef = useRef(0);
+
+  const load = useCallback(async () => {
+    if (!idValid) return;
+    const req = ++requestRef.current;
+    const masihBerlaku = () => requestRef.current === req;
+    setLoading(true);
+    setLoadError("");
+    setNotFound(false);
+    setMatches(null);
+
+    const [eventRes, docsRes] = await Promise.allSettled([getEventDetail(id), getEventDokumentasi(id)]);
+    if (!masihBerlaku()) return;
+
+    if (eventRes.status === "rejected" || !eventRes.value) {
+      const err = eventRes.status === "rejected" ? eventRes.reason : null;
+      setEvent(null);
+      setDocs(null);
+      if (err?.status === 404) setNotFound(true);
+      else setLoadError(err ? pesanGalat(err) : "Data event kosong.");
+      setLoading(false);
+      return;
+    }
+
+    const ev = eventRes.value;
+    setEvent(ev);
+    setDocs(
+      docsRes.status === "fulfilled" ? { items: docsRes.value } : { error: pesanGalat(docsRes.reason) }
+    );
+    setLoading(false);
+
+    // Jadwal/skor/statistik hanya untuk football yang timnya sudah disimpan.
+    const punyaTim = Array.isArray(ev.teams) && ev.teams.length > 0;
+    if (!isFootball(ev) || !punyaTim) return;
+    setMatches({ loading: true });
+    const [matchRes] = await Promise.allSettled([getEventPertandingan(id)]);
+    if (!masihBerlaku()) return;
+    if (matchRes.status === "fulfilled" && matchRes.value) setMatches({ data: matchRes.value });
+    else setMatches({ error: matchRes.status === "rejected" ? pesanGalat(matchRes.reason) : "Data kosong." });
+  }, [id, idValid]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getTeamColors()
+      .then((colors) => {
+        if (cancelled) return;
+        setColorMap(
+          Object.fromEntries(
+            colors
+              .filter((c) => c?.colorName && c?.hexCode)
+              .map((c) => [String(c.colorName).toLowerCase(), c.hexCode])
+          )
+        );
+      })
+      .catch(() => {
+        // Swatch memakai warna netral bila daftar warna gagal dimuat.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const kembali = tujuanKembali(location.state);
+  const header = (
+    <p style={{ marginTop: 0 }} className="match-nav">
+      <Link to={kembali.to}>&larr; {kembali.label}</Link>
+    </p>
+  );
+
+  // Id bukan angka tidak dikirim ke server (mis. "/events/abc").
+  if (!idValid || notFound) {
+    return (
+      <div>
+        {header}
+        <div className="centered-message">
+          <h2>Event tidak ditemukan.</h2>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading && !event) {
+    return (
+      <div>
+        {header}
+        <p role="status">Memuat...</p>
+      </div>
+    );
+  }
+
+  if (loadError || !event) {
+    return (
+      <div>
+        {header}
+        <p className="login-error" role="alert">Gagal memuat event: {loadError || "data kosong"}</p>
+        <button type="button" onClick={load}>
+          Coba lagi
+        </button>
+      </div>
+    );
+  }
+
+  const football = isFootball(event);
+  const teams = [...(Array.isArray(event.teams) ? event.teams : [])].sort((a, b) => a.teamNumber - b.teamNumber);
+  const jumlahPeserta = Array.isArray(event.participants) ? event.participants.length : 0;
+
+  return (
+    <div className="event-detail-page">
+      {header}
+      <div className="page-header">
+        <h2>{event.judul}</h2>
+        <div className="header-actions">
+          <button type="button" onClick={load} disabled={loading}>
+            {loading ? "Memuat..." : "Muat ulang"}
+          </button>
+        </div>
+      </div>
+
+      <div className="badge-row">
+        <span className={`badge badge-jenis-${football ? "football" : "non-football"}`}>
+          {JENIS_LABEL[event.jenis || "football"] || event.jenis}
+        </span>
+        <span className={`badge badge-status-${event.status}`}>{STATUS_LABEL[event.status] || event.status}</span>
+      </div>
+
+      {isAdmin && (
+        <div className="detail-admin-actions">
+          <div className="event-actions">
+            {football && <Link to={`/events/${id}/tim`}>Drawing tim</Link>}
+            {football && teams.length > 0 && <Link to={`/events/${id}/pertandingan`}>Kelola pertandingan</Link>}
+            <Link to={`/events/${id}/dokumentasi`}>Kelola dokumentasi</Link>
+          </div>
+          <p className="form-hint">
+            Halaman ini hanya untuk melihat. Edit event, peserta, dan kehadiran ada di halaman{" "}
+            <Link to="/events">Event</Link>.
+          </p>
+        </div>
+      )}
+
+      <div className="detail-grid">
+        <InfoEvent event={event} jumlahPeserta={jumlahPeserta} />
+        <PesertaEvent event={event} isAdmin={isAdmin} />
+      </div>
+
+      {football && <TimEvent teams={teams} colorMap={colorMap} isAdmin={isAdmin} eventId={id} />}
+
+      {football && teams.length === 0 && (
+        <fieldset className="config-section">
+          <legend>
+            <h3>Jadwal &amp; skor</h3>
+          </legend>
+          <p className="registration-muted">Jadwal pertandingan dibuat setelah tim diumumkan.</p>
+        </fieldset>
+      )}
+
+      {football && matches?.loading && <p className="registration-muted" role="status">Memuat jadwal dan statistik...</p>}
+      {football && matches?.error && (
+        <fieldset className="config-section">
+          <legend>
+            <h3>Jadwal &amp; skor</h3>
+          </legend>
+          <p className="login-error" role="alert">Gagal memuat jadwal dan statistik: {matches.error}</p>
+          <button type="button" onClick={load} disabled={loading}>
+            Coba lagi
+          </button>
+        </fieldset>
+      )}
+      {football && matches?.data && <RingkasanPertandingan data={matches.data} colorMap={colorMap} />}
+
+      <fieldset className="config-section">
+        <legend>
+          <h3>Dokumentasi</h3>
+        </legend>
+        {docs?.error ? (
+          <>
+            <p className="login-error" role="alert">Gagal memuat dokumentasi: {docs.error}</p>
+            <button type="button" onClick={load} disabled={loading}>
+              Coba lagi
+            </button>
+          </>
+        ) : (
+          <>
+            <DokumentasiList items={docs?.items || []} />
+            {docs?.items?.length > 0 && (
+              <p className="form-hint">
+                Link dibuka di tab baru. Periksa nama situs (ditampilkan di bawah judul) sebelum membuka.
+              </p>
+            )}
+          </>
+        )}
+      </fieldset>
+    </div>
+  );
+}
+
+export default EventDetailPage;
