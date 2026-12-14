@@ -433,7 +433,8 @@ class EventService {
    *   changed nilaiPoin is reconciled into the point ledger in the same
    *   transaction (difference rows, written by `actor`).
    * - F5b (A13): once the event has matches, jumlahTim / formasi / jenis
-   *   cannot change and status cannot go back to draft/open (409).
+   *   cannot change and status cannot go back to draft/open (409). The same
+   *   applies when the event has a MOTM without matches (S3, UPDATE_HAS_MOTM).
    * @param {object|null} actor req.user (recorded as dibuatOleh)
    */
   async updateEvent(id, data, actor = null) {
@@ -454,9 +455,7 @@ class EventService {
 
       const { data: updateData, effective } = normalizeEventInput(body, existing);
 
-      if (pertandinganService.ubahanEventBerisiko(existing, updateData, effective.jenis)) {
-        await pertandinganService.assertTanpaPertandingan(tx, eventId, pertandinganService.MSG.UPDATE_HAS_MATCHES);
-      }
+      await pertandinganService.assertBolehUbahEvent(tx, eventId, existing, updateData, effective.jenis);
 
       assertPenguranganKuota(existing, effective, participants);
 

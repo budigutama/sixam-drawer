@@ -40,6 +40,17 @@ Konfirmasi terkait (K1, K2) dicatat di file keputusan masing-masing:
 1. K1: [2026-12-13-aturan-simpan-tim.md](2026-12-13-aturan-simpan-tim.md) diterima.
 2. K2: [2026-12-13-kunci-setelah-konfirmasi.md](2026-12-13-kunci-setelah-konfirmasi.md) diterima; no. 7 dibatasi A15 (`POST /api/events/:id/save-teams` 409 bila event punya pertandingan).
 
+### Tambahan 2026-12-13: interpretasi I1 dan I3 (diterima)
+
+Pemilik memutuskan dua interpretasi yang muncul saat T2 dan T3 ([rencana](../rencana/2026-12-13-pertandingan-f5b.md), bagian "Hasil T2" dan "Hasil T3"):
+
+| No | Pertanyaan | Keputusan |
+| --- | --- | --- |
+| I1 | Bolehkah `waktuMulai` dan `status` pertandingan diubah setelah pertandingan punya kejadian (gol/kartu)? | Boleh. Aturan A3 hanya mengunci penggantian `timA` / `timB` bila pertandingan sudah punya kejadian; hapus pertandingan tetap 409 bila ada kejadian |
+| I3 | Bagaimana `waktuMulai` tanpa offset zona waktu ditafsirkan? | Dibaca sebagai WIB (+07:00), tidak bergantung zona waktu server. Input dengan offset (misalnya `Z` atau `+08:00`) tetap dihormati. Frontend tetap disarankan mengirim ISO 8601 lengkap dengan offset |
+
+Contoh I3 (data dummy): `"2026-12-20T06:00:00"` disimpan sebagai `2026-12-19T23:00:00.000Z`; `"2026-12-20T06:00:00Z"` disimpan apa adanya.
+
 ## Konsekuensi
 
 1. Tidak ada perubahan ledger `point_transactions` di F5b; poin dari statistik/MOTM butuh rencana baru bila diinginkan.
@@ -47,9 +58,12 @@ Konfirmasi terkait (K1, K2) dicatat di file keputusan masing-masing:
 3. Statistik tetap bisa dikoreksi admin setelah konfirmasi kehadiran dan setelah `completed`.
 4. Event yang punya pertandingan tidak bisa dihapus, diacak ulang lalu disimpan, atau diubah `jumlahTim` / formasi / `jenis` / status ke `draft` / `open` (A13-A15); admin harus menghapus pertandingan lebih dulu.
 5. Klasemen dan aturan dua kartu kuning tidak dibuat; bisa diusulkan di rencana lain.
+6. (I1) Admin dapat mengoreksi jadwal dan menandai pertandingan `selesai` / `terjadwal` kapan saja; mengganti tim yang bertanding harus didahului menghapus semua kejadiannya.
+7. (I3) Hasil penyimpanan `waktuMulai` sama di server mana pun (lokal, Vercel, Render). Penerapan oleh api-dev bersama perbaikan temuan T3; perlu tes untuk input tanpa offset, dengan `Z`, dan dengan offset lain.
 
 ## Riwayat perubahan
 
 | Tanggal | Perubahan | Oleh |
 | --- | --- | --- |
 | 2026-12-13 | Keputusan dicatat (diterima): semua default Q1-Q13 rencana F5b disetujui | pemilik (dicatat dokumentator) |
+| 2026-12-13 | Tambahan I1 (A3 hanya mengunci ganti `timA`/`timB`) dan I3 (`waktuMulai` tanpa offset = WIB +07:00) diterima; konsekuensi no. 6-7 | pemilik (dicatat dokumentator) |

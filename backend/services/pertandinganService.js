@@ -90,9 +90,11 @@ const MSG = Object.freeze({
   MOTM_NOT_IN_EVENT: "The MOTM must be a player on a team in this event.",
   MOTM_ABSENT: "The MOTM was marked absent for this event.",
   FK: "Player or match no longer exists. Reload and try again.",
+  CONFLICT: "The data was changed at the same time. Reload and try again.",
   // Guards on older endpoints (A13-A15)
   SAVE_TEAMS_HAS_MATCHES: "Teams cannot be saved again because this event already has matches.",
   UPDATE_HAS_MATCHES: "This event has matches; the number of teams, formation, type and status draft/open cannot be changed.",
+  UPDATE_HAS_MOTM: "This event has a MOTM; the number of teams, formation, type and status draft/open cannot be changed.",
   DELETE_HAS_MATCHES: "This event has matches or a MOTM; it cannot be deleted.",
   PARTICIPANT_HAS_MATCHES: "This event has matches or the player is its MOTM; the participant cannot be removed.",
 });
@@ -111,10 +113,19 @@ function toPositiveInt(value) {
   return NaN;
 }
 
-/** Like toPositiveInt but null/undefined/"" mean "no value" (null). */
-function toOptionalPositiveInt(value) {
+/** Largest value of a Postgres INT4 (Prisma Int) column. */
+const MAX_ID = 2147483647;
+
+/** Like toPositiveInt but also NaN above MAX_ID: for row ids (Int columns). */
+function toPositiveId(value) {
+  const n = toPositiveInt(value);
+  return n <= MAX_ID ? n : NaN;
+}
+
+/** Like toPositiveId but null/undefined/"" mean "no value" (null). */
+function toOptionalPositiveId(value) {
   if (value === null || value === undefined || value === "") return null;
-  return toPositiveInt(value);
+  return toPositiveId(value);
 }
 
 function isEmpty(value) {
@@ -227,9 +238,9 @@ function validasiKejadian(input, konteks) {
   if (Number.isNaN(tim)) throw validationError(MSG.TIM_INVALID);
   if (tim !== pertandingan.timA && tim !== pertandingan.timB) throw validationError(MSG.TIM_NOT_IN_MATCH);
 
-  const playerId = toOptionalPositiveInt(input.playerId);
+  const playerId = toOptionalPositiveId(input.playerId);
   if (Number.isNaN(playerId)) throw validationError(MSG.PLAYER_ID_INVALID);
-  const assistPlayerId = toOptionalPositiveInt(input.assistPlayerId);
+  const assistPlayerId = toOptionalPositiveId(input.assistPlayerId);
   if (Number.isNaN(assistPlayerId)) throw validationError(MSG.ASSIST_ID_INVALID);
 
   if (!isEmpty(input.bunuhDiri) && typeof input.bunuhDiri !== "boolean") {
@@ -407,9 +418,9 @@ function actorId(actor) {
   return actor && Number.isInteger(actor.id) ? actor.id : null;
 }
 
-/** Id from the URL: digits only, else 404 with `message`. */
+/** Id from the URL: digits only and <= MAX_ID, else 404 with `message`. */
 function parseId(value, message) {
-  const n = toPositiveInt(typeof value === "number" ? value : String(value ?? ""));
+  const n = toPositiveId(typeof value === "number" ? value : String(value ?? ""));
   if (Number.isNaN(n)) throw notFoundError(message);
   return n;
 }
@@ -419,13 +430,71 @@ function toTime(value) {
   return value instanceof Date ? value.getTime() : new Date(value).getTime();
 }
 
-/** null for empty, Date for an ISO-like date string / Date, else 400. */
+/**
+ * Accepted waktuMulai strings (whole string):
+ *   YYYY-MM-DD
+ *   YYYY-MM-DD[T| ]HH:mm[:ss[.fff]][Z|+HH:mm|-HH:mm|+HHmm]
+ * Without Z/offset the time is WIB (UTC+7, I3), whatever the server's TZ.
+ * A date-only value is 00:00 WIB.
+ */
+const POLA_WAKTU =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:?\d{2})?)?$/i;
+const OFFSET_WIB_MENIT = 7 * 60;
+// R1: written year must be within this range (inclusive), else WAKTU_INVALID.
+const TAHUN_MIN = 2000;
+const TAHUN_MAX = 2100;
+
+function jumlahHari(tahun, bulan) {
+  if (bulan === 2) return (tahun % 4 === 0 && tahun % 100 !== 0) || tahun % 400 === 0 ? 29 : 28;
+  return [4, 6, 9, 11].includes(bulan) ? 30 : 31;
+}
+
+/** Offset in minutes east of UTC from "Z", "+07:00", "-0530"; NaN if invalid. */
+function offsetMenit(teks) {
+  if (teks === undefined) return OFFSET_WIB_MENIT;
+  if (teks.toUpperCase() === "Z") return 0;
+  const tanda = teks[0] === "-" ? -1 : 1;
+  const angka = teks.slice(1).replace(":", "");
+  const jam = Number(angka.slice(0, 2));
+  const menit = Number(angka.slice(2));
+  if (jam > 23 || menit > 59) return NaN;
+  return tanda * (jam * 60 + menit);
+}
+
+/**
+ * Parses a waktuMulai string without the server's time zone. Every written
+ * part must exist: month 1-12, a day that is in that month (no 2026-02-30
+ * rolling over to March), hour 0-23, minute and second 0-59, and the written
+ * year is TAHUN_MIN-TAHUN_MAX (2000-2100). Returns a Date
+ * or null when the string is not valid.
+ */
+function parseTeksWaktu(teks) {
+  const m = POLA_WAKTU.exec(teks);
+  if (!m) return null;
+  const [tahun, bulan, hari] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (tahun < TAHUN_MIN || tahun > TAHUN_MAX) return null;
+  if (bulan < 1 || bulan > 12 || hari < 1 || hari > jumlahHari(tahun, bulan)) return null;
+  const jam = m[4] === undefined ? 0 : Number(m[4]);
+  const menit = m[5] === undefined ? 0 : Number(m[5]);
+  const detik = m[6] === undefined ? 0 : Number(m[6]);
+  const milidetik = m[7] === undefined ? 0 : Number(m[7].slice(0, 3).padEnd(3, "0"));
+  if (jam > 23 || menit > 59 || detik > 59) return null;
+  const offset = offsetMenit(m[8]);
+  if (Number.isNaN(offset)) return null;
+  const d = new Date(0);
+  d.setUTCFullYear(tahun, bulan - 1, hari);
+  d.setUTCHours(jam, menit, detik, milidetik);
+  const hasil = new Date(d.getTime() - offset * 60000);
+  return Number.isNaN(hasil.getTime()) ? null : hasil;
+}
+
+/** null for empty, Date for a valid date string (see POLA_WAKTU) / Date, else 400. */
 function parseWaktuMulai(value) {
   if (isEmpty(value)) return null;
   if (value instanceof Date && !Number.isNaN(value.getTime())) return value;
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value.trim())) {
-    const d = new Date(value.trim());
-    if (!Number.isNaN(d.getTime())) return d;
+  if (typeof value === "string") {
+    const d = parseTeksWaktu(value.trim());
+    if (d) return d;
   }
   throw validationError(MSG.WAKTU_INVALID);
 }
@@ -434,12 +503,17 @@ function isBody(body) {
   return Boolean(body) && typeof body === "object" && !Array.isArray(body);
 }
 
-async function inTransaction(prisma, fn) {
+/**
+ * @param {string} [pesanUnik] 409 message for a unique violation (P2002).
+ *   Only the round robin uses MSG.ALREADY_SCHEDULED; elsewhere a P2002 means
+ *   a concurrent change (MSG.CONFLICT).
+ */
+async function inTransaction(prisma, fn, pesanUnik = MSG.CONFLICT) {
   try {
     return await prisma.$transaction(fn, TX_OPTIONS);
   } catch (err) {
-    // UNIQUE (event_id, urutan): cannot happen under the row lock, but never a 500.
-    if (err && err.code === "P2002") throw conflictError(MSG.ALREADY_SCHEDULED);
+    // Unique constraints cannot be hit under the row lock, but never a 500.
+    if (err && err.code === "P2002") throw conflictError(pesanUnik);
     // FK (player / match removed meanwhile).
     if (err && err.code === "P2003") throw conflictError(MSG.FK);
     throw err;
@@ -615,16 +689,30 @@ async function ambilPertandinganEvent(viewer, eventIdParam, deps = {}) {
   return susunRingkasan(prisma, event, nowOf(deps));
 }
 
-/** Runs a write with the event locked and returns the fresh overview. */
-async function tulis(deps, eventIdParam, fn) {
+/**
+ * Runs a write with the event locked and returns the fresh overview.
+ * The transaction only locks, validates (all reads for validation happen in
+ * `fn`, after the lock) and writes. The overview is built AFTER commit with
+ * the plain client, so the event row is not held during those reads (S2:
+ * high-latency links to Neon could otherwise exceed TX_OPTIONS.timeout).
+ * It uses the event row read under the lock and the same `now`; F5b writes
+ * never change the event row itself.
+ * `pesanUnik`: see inTransaction.
+ */
+async function tulis(deps, eventIdParam, fn, pesanUnik) {
   const eventId = parseId(eventIdParam, MSG.EVENT_NOT_FOUND);
   const prisma = getPrisma(deps);
   const now = nowOf(deps);
-  return inTransaction(prisma, async (tx) => {
-    const event = await lockEvent(tx, eventId);
-    await fn(tx, event, now);
-    return susunRingkasan(tx, event, now);
-  });
+  const event = await inTransaction(
+    prisma,
+    async (tx) => {
+      const ev = await lockEvent(tx, eventId);
+      await fn(tx, ev, now);
+      return ev;
+    },
+    pesanUnik,
+  );
+  return susunRingkasan(prisma, event, now);
 }
 
 /** POST /api/events/:id/pertandingan (admin): { timA, timB, waktuMulai? }. */
@@ -634,17 +722,19 @@ async function buatPertandingan(actor, eventIdParam, body, deps = {}) {
   return tulis(deps, eventIdParam, async (tx, event) => {
     const { nomorTim } = await assertBolehJadwal(tx, event);
     const { timA, timB } = parsePasangan(body.timA, body.timB, nomorTim);
-    const jumlah = await tx.pertandingan.count({ where: { eventId: event.id } });
-    cekBatasPertandingan(jumlah, 1);
-    const terakhir = await tx.pertandingan.findFirst({
+    // One query for both the A12 limit and the next urutan.
+    const agg = await tx.pertandingan.aggregate({
       where: { eventId: event.id },
-      orderBy: { urutan: "desc" },
-      select: { urutan: true },
+      _count: { _all: true },
+      _max: { urutan: true },
     });
+    const jumlah = (agg && agg._count && agg._count._all) || 0;
+    cekBatasPertandingan(jumlah, 1);
+    const urutanTerakhir = (agg && agg._max && agg._max.urutan) || 0;
     await tx.pertandingan.create({
       data: {
         eventId: event.id,
-        urutan: (terakhir ? terakhir.urutan : 0) + 1,
+        urutan: urutanTerakhir + 1,
         timA,
         timB,
         waktuMulai,
@@ -679,7 +769,7 @@ async function buatRoundRobin(actor, eventIdParam, body, deps = {}) {
         dibuatOleh,
       })),
     });
-  });
+  }, MSG.ALREADY_SCHEDULED);
 }
 
 /**
@@ -773,13 +863,14 @@ async function hapusKejadian(actor, eventIdParam, pertandinganIdParam, kejadianI
 
 /**
  * PUT /api/events/:id/motm (admin): { playerId } sets, { playerId: null }
- * removes. Setting: A4, A8 (player on a team of the event), A9 (D5).
+ * removes (only null; "" is 400). Setting: A4, A8 (player on a team of the
+ * event), A9 (D5).
  */
 async function setMotm(actor, eventIdParam, body, deps = {}) {
   if (!isBody(body) || !Object.prototype.hasOwnProperty.call(body, "playerId")) {
     throw validationError(MSG.MOTM_BODY_INVALID);
   }
-  const playerId = toOptionalPositiveInt(body.playerId);
+  const playerId = body.playerId === null ? null : toPositiveId(body.playerId);
   if (Number.isNaN(playerId)) throw validationError(MSG.MOTM_BODY_INVALID);
 
   return tulis(deps, eventIdParam, async (tx, event, now) => {
@@ -835,6 +926,19 @@ async function assertBolehHapusPesertaPertandingan(tx, eventId, playerId) {
 }
 
 /**
+ * A13 / S3: PUT event guard. When the update is risky (ubahanEventBerisiko)
+ * it is refused (409) if the event has matches (UPDATE_HAS_MATCHES) or a
+ * MOTM row (UPDATE_HAS_MOTM). Both reads run on `tx` after the caller took
+ * the event lock. tglEvent changes are not checked here (owner decision).
+ */
+async function assertBolehUbahEvent(tx, eventId, existing, updateData, jenisBaru) {
+  if (!ubahanEventBerisiko(existing, updateData, jenisBaru)) return;
+  await assertTanpaPertandingan(tx, eventId, MSG.UPDATE_HAS_MATCHES);
+  const motm = await tx.motmEvent.findUnique({ where: { eventId } });
+  if (motm) throw conflictError(MSG.UPDATE_HAS_MOTM);
+}
+
+/**
  * Pure. A13: whether an event update touches what matches depend on:
  * jumlahTim, formasi or jenis changes, or status goes to draft/open.
  */
@@ -857,6 +961,7 @@ module.exports = {
   MAX_MENIT,
   MAX_PERTANDINGAN_PER_EVENT,
   MAX_KEJADIAN_PER_PERTANDINGAN,
+  MAX_ID,
   MSG,
   buatJadwalRoundRobin,
   hitungSkor,
@@ -865,6 +970,7 @@ module.exports = {
   rekapPemain,
   hitungStatistikPemain,
   cekSudahMain,
+  parseWaktuMulai,
   ubahanEventBerisiko,
   // DB (T2)
   ambilPertandinganEvent,
@@ -876,6 +982,7 @@ module.exports = {
   hapusKejadian,
   setMotm,
   assertTanpaPertandingan,
+  assertBolehUbahEvent,
   assertBolehHapusEvent,
   assertBolehHapusPesertaPertandingan,
 };

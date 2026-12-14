@@ -65,6 +65,30 @@ function TeamCell({ tim }) {
   );
 }
 
+// Statistik pertandingan (F5b) dari /me/profile: statistik per event dan statistikTotal.
+const STATISTIK_FIELDS = [
+  { key: "gol", label: "Gol" },
+  { key: "assist", label: "Assist" },
+  { key: "golBunuhDiri", label: "Gol bunuh diri" },
+  { key: "kartuKuning", label: "Kartu kuning" },
+  { key: "kartuMerah", label: "Kartu merah" },
+];
+
+/** Ringkasan statistik satu event, mis. "2 gol, 1 assist, MOTM"; "-" bila kosong. */
+function StatistikCell({ statistik }) {
+  if (!statistik) return "-";
+  const bagian = STATISTIK_FIELDS.filter((f) => (statistik[f.key] || 0) > 0).map(
+    (f) => `${statistik[f.key]} ${f.label.toLowerCase()}`
+  );
+  if (!bagian.length && !statistik.motm) return "-";
+  return (
+    <span>
+      {bagian.join(", ")}
+      {statistik.motm && <span className="badge-warning">MOTM</span>}
+    </span>
+  );
+}
+
 function ProfilePage() {
   const user = useCurrentUser();
   const [profile, setProfile] = useState(null);
@@ -177,6 +201,27 @@ function ProfilePage() {
       {profile && (
         <fieldset className="config-section">
           <legend>
+            <h3>Statistik Pertandingan</h3>
+          </legend>
+          <div className="stat-grid">
+            {STATISTIK_FIELDS.map((f) => (
+              <div key={f.key} className="stat-item">
+                <span className="stat-item-value">{profile.statistikTotal?.[f.key] ?? 0}</span>
+                <span className="stat-item-label">{f.label}</span>
+              </div>
+            ))}
+            <div className="stat-item">
+              <span className="stat-item-value">{profile.statistikTotal?.motm ?? 0}</span>
+              <span className="stat-item-label">MOTM</span>
+            </div>
+          </div>
+          <p className="form-hint">Total dari semua event fun football. Rincian per event ada di Riwayat Event.</p>
+        </fieldset>
+      )}
+
+      {profile && (
+        <fieldset className="config-section">
+          <legend>
             <h3>Riwayat Event</h3>
           </legend>
           {eventMessage && (
@@ -197,6 +242,7 @@ function ProfilePage() {
                     <th>Tim</th>
                     <th>Kehadiran</th>
                     <th>Poin</th>
+                    <th>Statistik</th>
                     <th>Aksi</th>
                   </tr>
                 </thead>
@@ -227,6 +273,21 @@ function ProfilePage() {
                         <KehadiranCell ev={ev} />
                       </td>
                       <td>{ev.kehadiranDikonfirmasi ? ev.poin ?? 0 : "-"}</td>
+                      <td>
+                        {ev.jenis === "non_football" ? (
+                          "-"
+                        ) : (
+                          <>
+                            <StatistikCell statistik={ev.statistik} />
+                            {ev.tim && ["closed", "completed"].includes(ev.status) && (
+                              <>
+                                {" "}
+                                <Link to={`/events/${ev.eventId}/pertandingan`}>Pertandingan</Link>
+                              </>
+                            )}
+                          </>
+                        )}
+                      </td>
                       <td>
                         {ev.pendaftaranTerbuka ? (
                           <button

@@ -38,6 +38,8 @@ const statusLabel = (status) => STATUS_OPTIONS.find((o) => o.value === status)?.
 const isFootball = (event) => (event?.jenis || "football") === "football";
 // Kehadiran (F4) hanya bisa dicatat untuk event berstatus closed/completed.
 const STATUS_KEHADIRAN = ["closed", "completed"];
+// Jadwal pertandingan (F5b) hanya untuk event berstatus closed/completed yang timnya sudah disimpan.
+const STATUS_JADWAL = ["closed", "completed"];
 const kehadiranDikonfirmasi = (event) => Boolean(event?.kehadiranDikonfirmasiPada);
 // Hasil tim tersimpan (F5a). Bila _count.assignments tidak ada, anggap ada untuk event non-draft.
 const punyaTim = (event) => {
@@ -980,6 +982,8 @@ function EventManagementPage() {
 
   // Drawing & hasil tim per event (F5a) ada di halaman /events/:id/tim.
   const openTeamsPage = (eventId) => navigate(`/events/${eventId}/tim`);
+  // Jadwal, skor, statistik & MOTM (F5b) ada di halaman /events/:id/pertandingan.
+  const openMatchesPage = (eventId) => navigate(`/events/${eventId}/pertandingan`);
 
   if (view === "form") {
     return (
@@ -1078,6 +1082,9 @@ function EventManagementPage() {
                 <button onClick={() => handleManageParticipants(event)}>Peserta</button>
                 {football && punyaTim(event) && (
                   <button onClick={() => openTeamsPage(event.id)}>Lihat tim</button>
+                )}
+                {football && punyaTim(event) && STATUS_JADWAL.includes(event.status) && (
+                  <button onClick={() => openMatchesPage(event.id)}>Pertandingan</button>
                 )}
                 {isAdmin && <>
                 {(event.status === "draft" || event.status === "closed") && !kehadiranDikonfirmasi(event) &&

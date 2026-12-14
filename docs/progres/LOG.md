@@ -2,6 +2,94 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-14 — sesi utama + web-dev + dokumentator — F5b: uji service di DB dev 19/19 lulus, T4/T5 frontend selesai
+- Rencana: rencana/2026-12-13-pertandingan-f5b.md (T2 sub-tugas "Uji di DB dev", T4, T5; T6 berjalan)
+- Yang dikerjakan:
+  1. Uji service F5b ke branch Neon `dev` (sesi utama, skrip di luar repo, data dummy "Uji F5b"): **19/19 lulus**, sisa data dummy 0. Skenario: round robin 2 putaran + 409 kedua kali; skor dengan gol bunuh diri 2-0; pemain hanya `{ id, nama }`; ganti tim setelah kejadian 409; I1 (jam dan status bisa diubah); I3 (`"2026-12-01 07:30"` = `00:30Z`); `2026-02-30` 400; hapus pertandingan berisi kejadian 409; MOTM create/update via `upsert`; MOTM `""` 400; id > INT4 404; rekap terisi; CHECK `tim_a <> tim_b`, `menit`, assist hanya `gol` menolak; UNIQUE (`event_id`, `urutan`) P2002; FK `Restrict` hapus event P2003; hapus kejadian lalu pertandingan berhasil. Daftar persis 19 baris ada di rencana (bagian "Hasil uji service F5b di DB dev"); CHECK yang diuji langsung baru 3 dari 13.
+  2. Temuan U1 (risiko): percobaan pertama gagal P2028 (timeout). Latensi laptop -> Neon us-east-1 sekitar 245 ms per query; satu transaksi tulis F5b menjalankan puluhan query (>10 s, `TX_OPTIONS` `timeout` 10 s), lalu koneksi terputus dan data dummy sempat tertinggal (sudah dibersihkan). Uji ulang memakai timeout lebih panjang **hanya di skrip uji**. Dampak: backend lokal (`npm run dev`) ke Neon bisa membalas 503 untuk tulis F5b. Prod: fungsi Vercel di `iad1` (header `X-Vercel-Id`), dekat DB, diperkirakan aman (belum diukur).
+  3. web-dev T4/T5: `EventMatchesPage.jsx` baru di `/events/:id/pertandingan` (semua yang login; tulis hanya admin; round robin 1/2 putaran, jadwal manual, ubah tim/jam dengan tim terkunci bila ada kejadian, tandai selesai/terjadwal, hapus, tambah/hapus gol/kartu sesuai D1, MOTM set/ganti/hapus kirim `null`, rekap pemain, waktu dikirim `+07:00` dan ditampilkan WIB); tautan dari `EventTeamsPage` (simpan/acak dikunci bila ada pertandingan) dan `EventManagementPage` (tombol Pertandingan untuk football dengan tim tersimpan, `closed`/`completed`); `ProfilePage` statistik total + per event; `api.js` 8 fungsi baru + `translateError` semua `MSG` F5b termasuk `CONFLICT`; `App.css` bagian F5b; build disalin ke `backend/public/` (`index-C-fmSCJZ.js`, `index-DX4cmMFX.css`).
+- File berubah (kode, belum di-commit; sumber `git status`): `frontend/src/EventMatchesPage.jsx` (baru), `frontend/src/App.jsx`, `frontend/src/App.css`, `frontend/src/EventTeamsPage.jsx`, `frontend/src/EventManagementPage.jsx`, `frontend/src/ProfilePage.jsx`, `frontend/src/api.js`, `backend/public/index.html`, `backend/public/assets/` (asset baru; `index-D2oSOXRZ.js` dan `index-DO1tmKvk.css` terhapus dan sudah di-stage). Juga masih belum di-commit dari langkah sebelumnya: `backend/services/pertandinganService.js`, `backend/tests/pertandinganGaps.test.js`.
+- File berubah (docs): `docs/rencana/2026-12-13-pertandingan-f5b.md`, `docs/rencana/README.md`, `docs/FSD.md` (v0.10.10), `docs/README.md`, `docs/progres/LOG.md`
+- Tes / lint / build: lulus. `npm run lint` dan `npm run build` frontend lulus; `npm test` backend 2056 lulus (dijalankan sesi utama). Uji service DB dev 19/19 lulus. Uji browser: belum.
+- Perbedaan dokumen vs kode / CLAUDE.md: (1) CLAUDE.md "Catatan yang diketahui" belum menyebut endpoint dan halaman F5b; tidak diubah dokumentator, dilaporkan. (2) Asset prod `index-D2oSOXRZ.js` (live di prod per catatan README) dihapus dari working copy; wajar untuk build baru, dicatat agar commit menyertakan asset baru.
+- Status: selesai (uji DB dev, T4, T5); T6 reviewer sedang berjalan
+- Tindak lanjut:
+  1. Reviewer T6: nilai U1 (jumlah query per transaksi tulis F5b vs `TX_OPTIONS`); keputusan perbaikan menunggu hasil review.
+  2. Celah frontend W1: list event tidak memuat jumlah pertandingan, tombol "Drawing tim" di list tidak dikunci (ditahan `EventTeamsPage` + 409 server).
+  3. Celah frontend W2: pemain absen (A9) tidak difilter di dropdown (ditolak server).
+  4. Uji browser T4/T5; T7 dokumentasi akhir; batas id INT4 di `eventService`/`registrationService`; syarat merge deploy no. 1-5 dan 7; commit dan PR oleh sesi utama/manusia.
+
+### 2026-12-13 — api-dev + pemilik + dokumentator — F5b: perbaikan temuan T3 no. 1-4, I3 diterapkan, migrasi di DB dev
+- Rencana: rencana/2026-12-13-pertandingan-f5b.md (tugas T3 sub-tugas perbaikan, T1 sub-tugas migrasi DB dev)
+- Yang dikerjakan:
+  1. Temuan 1: `parseWaktuMulai` parse manual; tanggal/jam yang tidak ada -> 400 `WAKTU_INVALID`. Format diterima `YYYY-MM-DD` atau `YYYY-MM-DD[T| ]HH:mm[:ss[.fff]]` + opsional `Z` / `+HH:mm` / `+HHmm`; bentuk seperti `2026-06-08T10` dan `20260608` kini ditolak.
+  2. I3: tanpa offset dibaca WIB (+07:00), tidak bergantung TZ server; dites dengan TZ `UTC`, `Asia/Jakarta`, `America/New_York`.
+  3. Temuan 2: `MAX_ID` = 2147483647; id path di atas batas -> 404, id body -> 400. Hanya di `pertandinganService`.
+  4. Temuan 3: P2002 hanya round robin memakai `MSG.ALREADY_SCHEDULED`; lainnya `MSG.CONFLICT` baru ("The data was changed at the same time. Reload and try again.").
+  5. Temuan 4: MOTM `playerId: ""` -> 400 `MOTM_BODY_INVALID`; hanya `null` menghapus.
+  6. I1: perilaku sudah sesuai, kini ada tesnya. Satu ekspektasi tes lama diubah: `playerId` `1e21` kini `PLAYER_ID_INVALID` (tetap 400).
+  7. DB dev: pemilik mengonfirmasi endpoint (berganti dari yang dicatat sebelumnya) adalah branch Neon `dev`. Migrasi `20261215090000_pertandingan_statistik` diterapkan dengan `npx prisma migrate dev`: berhasil, "Database schema is up to date", tanpa migrasi tambahan, 13 CHECK terpasang (8 di `kejadian_pertandingan`, 5 di `pertandingan`), tabel baru kosong. Host masih lewat pooler, migrasi tetap berhasil.
+- File berubah (kode, belum di-commit; sumber `git status`): `backend/services/pertandinganService.js`, `backend/tests/pertandinganGaps.test.js` (baru dari T3, kini ditambah tes perbaikan)
+- File berubah (docs): `docs/rencana/2026-12-13-pertandingan-f5b.md`, `docs/FSD.md` (v0.10.9), `docs/progres/LOG.md`
+- Tes / lint / build: lulus. `npm test` backend 25 file, 2056 tes lulus (dijalankan sesi utama). Lint/build frontend tidak relevan (tanpa perubahan frontend).
+- Perbedaan dokumen vs kode / CLAUDE.md: (1) CLAUDE.md "Catatan yang diketahui" belum menyebut endpoint F5b dan aturan `waktuMulai` WIB; tidak diubah dokumentator, dilaporkan. (2) Batas id INT4 belum ada di `eventService` / `registrationService` (risiko 500 tetap ada di endpoint lama).
+- Status: selesai (perbaikan T3 + migrasi DB dev); uji service F5b ke DB dev belum
+- Tindak lanjut:
+  1. web-dev: T4/T5 sedang berjalan (`EventMatchesPage`, tautan, kunci simpan tim, statistik Profil, `translateError` termasuk `MSG.CONFLICT` dan `MOTM_BODY_INVALID`); kirim `waktuMulai` ISO lengkap dengan offset.
+  2. Uji service F5b ke DB dev: 13 CHECK, P2003 -> 409, sintaks Prisma, UNIQUE (`event_id`, `urutan`) bersamaan.
+  3. Tugas terpisah: batas id INT4 di `eventService` / `registrationService`.
+  4. Commit perubahan api-dev oleh sesi utama/manusia; syarat merge deploy no. 1-5 dan 7 tetap terbuka.
+
+### 2026-12-13 — pemilik + dokumentator — F5b: keputusan I1 dan I3 diterima
+- Rencana: rencana/2026-12-13-pertandingan-f5b.md (tugas T2/T3, pertanyaan I1 dan I3)
+- Yang dikerjakan:
+  1. I1 diterima: `waktuMulai` dan `status` pertandingan tetap boleh diubah setelah ada gol/kartu; A3 hanya mengunci ganti `timA` / `timB`. Kode `faeeffa` sudah sesuai.
+  2. I3 diterima: `waktuMulai` tanpa offset dibaca sebagai WIB (+07:00), tidak bergantung zona waktu server; input dengan offset dihormati; frontend disarankan mengirim ISO lengkap. Diterapkan api-dev bersama perbaikan temuan T3 no. 1-4.
+- File berubah: `docs/keputusan/2026-12-13-statistik-pertandingan.md`, `docs/keputusan/README.md`, `docs/rencana/2026-12-13-pertandingan-f5b.md`, `docs/FSD.md` (v0.10.8), `docs/progres/LOG.md`
+- Tes / lint / build: tidak relevan (hanya dokumen)
+- Status: selesai (keputusan dicatat); penerapan I3 di kode: belum diketahui
+- Tindak lanjut:
+  1. api-dev: terapkan I3 + tes (tanpa offset, `Z`, offset lain) bersama perbaikan temuan T3, lalu lapor ke dokumentator.
+  2. web-dev (T4): kirim `waktuMulai` sebagai ISO 8601 lengkap dengan offset.
+
+### 2026-12-13 — penguji — F5b T3: tes celah pertandingan (4 temuan, perbaikan oleh api-dev berjalan)
+- Rencana: rencana/2026-12-13-pertandingan-f5b.md (tugas T3)
+- Yang dikerjakan:
+  1. File tes baru `backend/tests/pertandinganGaps.test.js` (277 tes, mock Prisma + HTTP): akses per peran lewat HTTP, privasi pemain hanya `{ id, nama }`, IDOR dan id aneh, body jahat / tipe salah / field tambahan, urutan `lockEvent` sebelum baca dan transaksi, guard kode lama A13-A15 di bawah lock, skenario balapan, pemetaan galat Prisma (P2002/P2003 -> 409, lainnya -> 500 generik), statistik profil hanya milik akun sendiri.
+  2. `ROUTES` di `accessControl.test.js` tidak diubah di T3 (route F5b sudah ditambahkan di T2; `git status` tidak menunjukkan perubahan file itu).
+- Temuan:
+
+  | No | Jenis | Temuan | Tindakan |
+  | --- | --- | --- | --- |
+  | 1 | Bug (rendah) | `waktuMulai` dengan tanggal yang tidak ada (contoh `2026-02-30`) diterima dan bergeser ke 2026-03-02 | api-dev memperbaiki (sedang berjalan); 1 tes sengaja gagal sampai diperbaiki |
+  | 2 | Risiko | id > 2147483647 bisa menghasilkan 500 (overflow INT4); pola yang sama sudah ada sebelumnya di `eventService` dan `registrationService` | api-dev menambah batas id hanya di `pertandinganService`; `eventService`/`registrationService` jadi tindak lanjut terpisah |
+  | 3 | Minor | Semua P2002 memakai pesan `ALREADY_SCHEDULED`, walau penyebab UNIQUE bisa lain | api-dev memperbaiki (sedang berjalan) |
+  | 4 | Minor | `PUT /api/events/:id/motm` dengan `playerId: ""` menghapus MOTM, padahal rencana hanya `null`; `waktuMulai` tanpa zona waktu ditafsirkan menurut zona waktu server | api-dev memperbaiki perilaku `""` (sedang berjalan); zona waktu `waktuMulai` dicatat sebagai pertanyaan terbuka |
+- File berubah: `backend/tests/pertandinganGaps.test.js` (baru, belum di-commit)
+- Tes / lint / build: `npm test` 2003 lulus, 1 gagal (sengaja, temuan no. 1); `npm run lint` frontend lulus; build frontend: belum diketahui
+- Status DB dev: koneksi ke endpoint Neon branch dev (host masih `-pooler`) berhasil; 5 migrasi lama sudah ada, `20261215090000_pertandingan_statistik` belum diterapkan. Menunggu konfirmasi pemilik bahwa endpoint itu branch `dev` dan `-pooler` dihapus dari host. Pemilik memilih opsi A (branch Neon `dev`); SQL Server lokal ditolak (tidak kompatibel dengan skema PostgreSQL); opsi B (PostgreSQL lokal) dibatalkan.
+- Status: sebagian (T3 selesai ditulis; menunggu perbaikan temuan 1-4 agar semua tes lulus)
+- Tindak lanjut:
+  1. api-dev: perbaiki temuan 1-4, lalu `npm test` harus lulus penuh; catat di LOG.
+  2. Tugas terpisah: batas id INT4 di `eventService` dan `registrationService`.
+  3. Pemilik: jawab I1 (`waktuMulai`/`status` pertandingan boleh diubah setelah ada gol/kartu? rekomendasi: boleh) dan I3 baru (zona waktu `waktuMulai` tanpa offset).
+  4. Pemilik: konfirmasi endpoint dev dan host non-pooler, lalu `npx prisma migrate dev` dan uji di DB dev (daftar "Perlu diuji di DB dev" di rencana).
+
+### 2026-12-13 — api-dev + dokumentator — F5b T2 selesai: endpoint jadwal, kejadian, MOTM, statistik profil, guard 409
+- Rencana: rencana/2026-12-13-pertandingan-f5b.md (tugas T2)
+- Yang dikerjakan:
+  1. Route baru di `backend/server.js` (dicek dokumentator): `GET /api/events/:id/pertandingan` (`memberOnly`; `draft` -> 404 untuk member), `POST /api/events/:id/pertandingan`, `POST .../round-robin` (`putaran?: 1|2`; 409 bila sudah ada pertandingan / melebihi 50), `PUT` dan `DELETE .../:pertandinganId` (hapus 409 bila ada kejadian), `POST .../:pertandinganId/kejadian`, `DELETE .../kejadian/:kejadianId`, `PUT /api/events/:id/motm` (`adminOnly`). Semua tulis membalas `{ data: ringkasan }`; galat `{ error }`; id bukan bilangan bulat positif atau milik event lain -> 404; transaksi + `lockEvent`; P2002/P2003 -> 409. Bentuk ringkasan di rencana bagian "Hasil T2" dan FSD 3.11.
+  2. `GET /api/me/profile`: statistik per event `{ gol, assist, golBunuhDiri, kartuKuning, kartuMerah, motm: boolean }` + `statistikTotal` (`motm` = jumlah), hanya data diri sendiri (`memberService.js`).
+  3. Guard kode lama: `save-teams` 409 bila ada pertandingan (dicek setelah lock); `PUT` event 409 bila ada pertandingan dan `jumlahTim`/formasi/`jenis` berubah atau status ke `draft`/`open`; `DELETE` event 409 bila ada pertandingan/MOTM (P2003 tetap 409 pesan `EVENT_HAS_POINTS`); hapus peserta admin 409 bila event punya pertandingan atau pemain itu MOTM (sesuai A14).
+  4. Tes: `tests/pertandinganDb.test.js` (baru), `ROUTES` di `accessControl.test.js` ditambah, mock tes lama diperbarui.
+  5. Dokumentator: rencana F5b (Hasil T2, risiko no. 5, syarat merge no. 7, checklist), FSD v0.10.7 (bagian 3.11, update FR-28/FR-29), indeks rencana.
+- File berubah (kode, commit lokal `faeeffa`, belum di-push; sumber `git show --stat`): `backend/server.js`, `backend/services/eventService.js`, `backend/services/memberService.js`, `backend/services/pertandinganService.js`, `backend/services/randomizerService.js`, `backend/services/registrationService.js`, `backend/tests/accessControl.test.js`, `backend/tests/eventServiceF3.test.js`, `backend/tests/memberService.test.js`, `backend/tests/pertandinganDb.test.js` (baru), `backend/tests/pointService.test.js`, `backend/tests/pointServiceGaps.test.js`, `backend/tests/registrationService.test.js`, `backend/tests/saveTeams.test.js`, `backend/tests/teamsF5aGaps.test.js`. T1 sudah di-commit `a8f01bb`.
+- File berubah (docs): `docs/rencana/2026-12-13-pertandingan-f5b.md`, `docs/rencana/README.md`, `docs/FSD.md` (v0.10.7), `docs/progres/LOG.md`
+- Tes / lint / build: lulus. `npm test` backend 24 file, 1727 tes lulus (diverifikasi sesi utama; Prisma di-mock). Lint/build frontend tidak relevan (tanpa perubahan frontend).
+- Perbedaan dokumen vs kode / desain: (1) **Risiko deploy meluas**: endpoint lama (`/api/me/profile`, `DELETE` event, `PUT` event bila field berisiko berubah, `save-teams`, hapus peserta) kini membaca tabel F5b, jadi 500 bila kode aktif sebelum migrasi diterapkan. Ini bertentangan dengan maksud desain awal (temuan no. 7: MOTM di tabel terpisah agar hanya endpoint F5b terdampak) dan dengan syarat rollback no. 6 ("tabel baru tidak dibaca kode lama" kini hanya benar untuk kode sebelum F5b). (2) Interpretasi I1: A3 ("ubah/hapus pertandingan hanya bila belum punya kejadian") diterapkan hanya untuk ganti `timA`/`timB`; `waktuMulai` dan `status` tetap boleh diubah walau ada kejadian; menunggu konfirmasi pemilik. (3) Pesan galat baru di `pertandinganService.MSG` berbahasa Inggris, belum ada di `translateError` (T5). (4) CLAUDE.md "Catatan yang diketahui" belum menyebut endpoint F5b di level akses; tidak diubah dokumentator, dilaporkan.
+- Status: selesai (T2); uji DB dev belum
+- Tindak lanjut: (1) pemilik mengonfirmasi I1; (2) setelah migrasi diterapkan di DB dev: uji 13 CHECK menolak, FK `Restrict` -> P2003 -> 409, sintaks Prisma (nested `include`/`select`, `upsert`, `orderBy` array, filter relasi), UNIQUE (`event_id`, `urutan`) saat round robin/buat bersamaan; (3) T3 penguji (sedang berjalan di `backend/tests/`); (4) T5 menambahkan `MSG` ke `translateError`; (5) syarat merge: snapshot Neon prod, bukti log Production `vercel-build: migrate deploy` wajib, migrasi diterapkan sebelum kode F5b melayani trafik (syarat no. 7); (6) push branch dan PR oleh manusia.
+
 ### 2026-12-13 — api-dev + dokumentator — F5b T1 selesai: skema, migrasi `pertandingan_statistik`, fungsi murni
 - Rencana: rencana/2026-12-13-pertandingan-f5b.md (tugas T1)
 - Yang dikerjakan:

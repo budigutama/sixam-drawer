@@ -2,10 +2,10 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.10.6 |
-| Tanggal | 2026-12-13 |
+| Versi | 0.10.10 |
+| Tanggal | 2026-12-14 |
 | Acuan | [BRD.md](BRD.md) |
-| Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`; v0.8: branch `feat/points-f4` s.d. `168668f`, ditambah `services/pointService.js`, `services/attendancePrivacy.js`, migrasi `20261214090000_points_attendance`, `AttendancePanel.jsx`, `LeaderboardPage.jsx`; v0.10: branch `feat/teams-f5a` s.d. `66a34ce` (stacked di atas `feat/points-f4` `a1e99df`), ditambah `EventTeamsPage.jsx`, `tests/saveTeams.test.js`, `tests/teamsF5aGaps.test.js`; tanpa migrasi) |
+| Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`; v0.8: branch `feat/points-f4` s.d. `168668f`, ditambah `services/pointService.js`, `services/attendancePrivacy.js`, migrasi `20261214090000_points_attendance`, `AttendancePanel.jsx`, `LeaderboardPage.jsx`; v0.10: branch `feat/teams-f5a` s.d. `66a34ce` (stacked di atas `feat/points-f4` `a1e99df`), ditambah `EventTeamsPage.jsx`, `tests/saveTeams.test.js`, `tests/teamsF5aGaps.test.js`; tanpa migrasi; v0.10.7: branch `feat/pertandingan-f5b` s.d. `faeeffa` (lokal), ditambah `services/pertandinganService.js`, migrasi `20261215090000_pertandingan_statistik`, `tests/pertandinganDb.test.js`; v0.10.10: working copy belum di-commit, ditambah `tests/pertandinganGaps.test.js`, `EventMatchesPage.jsx`) |
 
 Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[rencana]** belum dibuat.
 
@@ -315,8 +315,8 @@ Perubahan dan endpoint baru v0.4 (F2, branch `feat/member-f2`):
 | FR-25 | Drawing tim per event dari peserta (lihat Modul 6, FR-61). | BR-12 | [ada]. Update 2026-12-13: [rencana] F5a (disetujui), halaman `/events/:id/tim` dengan pratinjau tim + cadangan, acak ulang dari peserta event (rencana F5 `rencana/2026-12-13-drawing-jadwal-statistik.md`). **Update 2026-12-13 (v0.10): [ada] di branch `feat/teams-f5a` (`aa64523`, `4ed9c76`, `66a34ce`), belum di `main`**; rincian 3.10 |
 | FR-26 | Simpan hasil drawing ke `TeamAssignment` dan ubah status event menjadi `completed`. | BR-12, BR-16 | [sebagian] (endpoint ada, belum dipanggil frontend). Update 2026-12-13: dalam transaksi dengan lock baris event (`a163ffd`); event non-football 400; pemanggilan dari UI ditunda ke F5. Update 2026-12-13: [rencana] F5a (disetujui): dipanggil dari `/events/:id/tim`, validasi body ketat, status `draft`/`open` -> `closed` (bukan lagi `completed`; keputusan `keputusan/2026-12-13-status-setelah-simpan-tim.md`). **Update 2026-12-13 (v0.10): [ada] di branch `feat/teams-f5a`**: dipanggil dari `/events/:id/tim` dengan dialog konfirmasi, validasi setelah `lockEvent` (3.10 no. 3); aturan simpan diusulkan di `keputusan/2026-12-13-aturan-simpan-tim.md` |
 | FR-27 | Daftar event dengan filter `status` dan paginasi (`limit` default 20, `offset`), urut `tglEvent` desc; detail event berisi peserta dan tim. | BR-16 | [sebagian] (belum ada pencarian, jadwal, skor, statistik). Update 2026-12-13 (F3): filter `jenis` ditambah, `limit` dibatasi 1..100, draft disembunyikan dari non-admin. Update 2026-12-13 (v0.10.5): jadwal/skor/statistik per event direncanakan lewat `GET /api/events/:id/pertandingan` dan halaman `/events/:id/pertandingan` (F5b, menunggu); pencarian tetap F5c |
-| FR-28 | Jumlah pertandingan dan jadwal (Tim A vs Tim B). | BR-13 | [rencana]. Update 2026-12-13: diusulkan di F5b (tabel `pertandingan`), belum disetujui (rencana F5 `rencana/2026-12-13-drawing-jadwal-statistik.md`). Update 2026-12-13 (v0.10.5): rincian di `rencana/2026-12-13-pertandingan-f5b.md` (menunggu): tabel `pertandingan` (`urutan`, `tim_a`, `tim_b`, `waktu_mulai?`, status `terjadwal`/`selesai`), jadwal manual + `POST /api/events/:id/pertandingan/round-robin`, aturan A1-A3, guard 409 A13-A15. Update 2026-12-13 (v0.10.6): disetujui pemilik (semua default Q1-Q13); tetap [rencana] |
-| FR-29 | Input statistik: skor, pencetak gol, assist, kartu kuning, kartu merah, MOTM. | BR-14 | [rencana]. Update 2026-12-13: diusulkan di F5b (`statistik_pertandingan`, `events.motm_player_id`), belum disetujui; apakah statistik memberi poin ditunda ke perencanaan F5b. Update 2026-12-13 (v0.10.5): usulan diganti `kejadian_pertandingan` (satu baris per gol/kartu, gol bunuh diri, skor dihitung dari gol) dan `motm_event` (tanpa kolom baru di `events`); statistik pribadi di `GET /api/me/profile`; default Q1 tidak memberi poin; rincian `rencana/2026-12-13-pertandingan-f5b.md` (menunggu). Update 2026-12-13 (v0.10.6): F5b disetujui pemilik; Q1 diputuskan tidak memberi poin (`keputusan/2026-12-13-statistik-pertandingan.md`); tetap [rencana] |
+| FR-28 | Jumlah pertandingan dan jadwal (Tim A vs Tim B). | BR-13 | [rencana]. Update 2026-12-13: diusulkan di F5b (tabel `pertandingan`), belum disetujui (rencana F5 `rencana/2026-12-13-drawing-jadwal-statistik.md`). Update 2026-12-13 (v0.10.5): rincian di `rencana/2026-12-13-pertandingan-f5b.md` (menunggu): tabel `pertandingan` (`urutan`, `tim_a`, `tim_b`, `waktu_mulai?`, status `terjadwal`/`selesai`), jadwal manual + `POST /api/events/:id/pertandingan/round-robin`, aturan A1-A3, guard 409 A13-A15. Update 2026-12-13 (v0.10.6): disetujui pemilik (semua default Q1-Q13); tetap [rencana]. Update 2026-12-13 (v0.10.7): endpoint jadwal (manual, round robin, ubah, hapus) dibuat di branch `feat/pertandingan-f5b` commit lokal `faeeffa`, belum di `main`; kontrak di 3.11; tetap [rencana] sampai merge |
+| FR-29 | Input statistik: skor, pencetak gol, assist, kartu kuning, kartu merah, MOTM. | BR-14 | [rencana]. Update 2026-12-13: diusulkan di F5b (`statistik_pertandingan`, `events.motm_player_id`), belum disetujui; apakah statistik memberi poin ditunda ke perencanaan F5b. Update 2026-12-13 (v0.10.5): usulan diganti `kejadian_pertandingan` (satu baris per gol/kartu, gol bunuh diri, skor dihitung dari gol) dan `motm_event` (tanpa kolom baru di `events`); statistik pribadi di `GET /api/me/profile`; default Q1 tidak memberi poin; rincian `rencana/2026-12-13-pertandingan-f5b.md` (menunggu). Update 2026-12-13 (v0.10.6): F5b disetujui pemilik; Q1 diputuskan tidak memberi poin (`keputusan/2026-12-13-statistik-pertandingan.md`); tetap [rencana]. Update 2026-12-13 (v0.10.7): endpoint kejadian, MOTM, dan statistik di `GET /api/me/profile` dibuat di `faeeffa` (lokal, belum di `main`); kontrak di 3.11; tetap [rencana] sampai merge |
 | FR-30 | Simpan link dokumentasi event (foto/video). | BR-15 | [rencana]. Update 2026-12-13: diusulkan di F5c (`dokumentasi_event`; hanya `https`, maks. 2048, tanpa upload), belum disetujui |
 | FR-31 | Nilai poin per event. | BR-09, BR-07 | [rencana]. Update 2026-12-13: [sebagian], `nilaiPoin` disimpan (branch `feat/event-f3`); sama dengan FR-50. Update 2026-12-13 (v0.8): [ada] (branch `feat/points-f4`), poin diberikan saat konfirmasi kehadiran |
 
@@ -631,6 +631,55 @@ Commit: `aa64523` (api-dev), `4ed9c76` (web-dev), `fb19223` (penguji), `1eb8ee5`
    2. Pemain nonaktif yang masih peserta ikut diacak (reviewer R4, dibiarkan). Performa `GET /teams` (R6) dibiarkan.
    3. Belum diuji di browser.
 
+### 3.11 Implementasi F5b T2 (v0.10.7, branch `feat/pertandingan-f5b` s.d. `faeeffa`, lokal, belum di `main`)
+
+Rincian lengkap dan aturan A1-A16 di `rencana/2026-12-13-pertandingan-f5b.md` (bagian "Hasil T2"). Frontend (T4, T5) belum dibuat.
+
+1. Model data (`schema.prisma`, migrasi `20261215090000_pertandingan_statistik`): `Pertandingan` (tabel `pertandingan`), `KejadianPertandingan` (`kejadian_pertandingan`), `MotmEvent` (`motm_event`); FK `onDelete: Restrict`; 13 CHECK manual. Migrasi belum diterapkan di DB dev (status per 2026-12-13: belum diketahui).
+   Update 2026-12-13 (v0.10.9): migrasi **diterapkan ke DB dev** (branch Neon `dev`, `npx prisma migrate dev`): "Database schema is up to date", tanpa migrasi tambahan, 13 CHECK terpasang (8 di `kejadian_pertandingan`, 5 di `pertandingan`), tabel baru kosong.
+2. Endpoint:
+
+| Method | Path | Akses | Request | Respons |
+| --- | --- | --- | --- | --- |
+| GET | `/api/events/:id/pertandingan` | member, admin; `draft` -> 404 untuk member | - | 200 ringkasan |
+| POST | `/api/events/:id/pertandingan` | admin | `{ timA, timB, waktuMulai? }` | 201 `{ data: ringkasan }` |
+| POST | `/api/events/:id/pertandingan/round-robin` | admin | `{ putaran?: 1 \| 2 }` | 201; 409 bila sudah ada pertandingan / melebihi 50 |
+| PUT | `/api/events/:id/pertandingan/:pertandinganId` | admin | `{ timA?, timB?, waktuMulai?, status? }` | 200 `{ data: ringkasan }` |
+| DELETE | `/api/events/:id/pertandingan/:pertandinganId` | admin | - | 200; 409 bila ada kejadian |
+| POST | `/api/events/:id/pertandingan/:pertandinganId/kejadian` | admin | `{ jenis, tim, playerId?, assistPlayerId?, bunuhDiri?, menit? }` | 201 `{ data: ringkasan }` |
+| DELETE | `/api/events/:id/pertandingan/:pertandinganId/kejadian/:kejadianId` | admin | - | 200 `{ data: ringkasan }` |
+| PUT | `/api/events/:id/motm` | admin | `{ playerId }` / `{ playerId: null }` | 200 `{ data: ringkasan }` |
+| GET | `/api/me/profile` | akun sendiri | - | Ditambah statistik per event `{ gol, assist, golBunuhDiri, kartuKuning, kartuMerah, motm: boolean }` + `statistikTotal` (`motm` = jumlah) |
+
+3. Ringkasan: `{ eventId, jenis, status, bolehDicatat, tim[{ teamNumber, teamColor }], pertandingan[{ id, urutan, timA, timB, warnaA, warnaB, waktuMulai, status, skorA, skorB, kejadian[{ id, jenis, tim, menit, bunuhDiri, pemain{ id, nama }|null, assist{ id, nama }|null }] }], rekapPemain[{ playerId, nama, teamNumber, gol, assist, golBunuhDiri, kartuKuning, kartuMerah }], motm{ id, nama }|null }`. Data pemain hanya `{ id, nama }` (tanpa `noHp`).
+4. Validasi: id path bukan bilangan bulat positif atau milik event lain -> 404; transaksi + `lockEvent`; P2002/P2003 -> 409; galat `{ error }` dengan pesan Inggris di `pertandinganService.MSG` (belum diterjemahkan di `translateError`, T5).
+   Update 2026-12-13 (v0.10.9, perbaikan temuan T3 no. 1-4):
+   1. `waktuMulai` diparse manual. Format diterima: `YYYY-MM-DD` atau `YYYY-MM-DD[T| ]HH:mm[:ss[.fff]]`, opsional diikuti `Z`, `+HH:mm`, atau `+HHmm`. Tanggal/jam yang tidak ada (contoh `2026-02-30`) dan bentuk lain (contoh `2026-06-08T10`, `20260608`) -> 400 `WAKTU_INVALID`.
+   2. Batas id `MAX_ID` = 2147483647 (INT4): id path di atas batas -> 404, id di body -> 400. Hanya di `pertandinganService`.
+   3. P2002: hanya round robin memakai pesan `ALREADY_SCHEDULED`; lainnya pesan baru `CONFLICT` ("The data was changed at the same time. Reload and try again.") -> 409.
+   4. `PUT /api/events/:id/motm`: hanya `playerId: null` menghapus MOTM; `""` -> 400 `MOTM_BODY_INVALID`. `playerId` angka tidak wajar (contoh `1e21`) -> 400 `PLAYER_ID_INVALID`.
+5. Guard kode lama (409): `save-teams` bila ada pertandingan; `PUT /api/events/:id` bila ada pertandingan dan `jumlahTim` / formasi / `jenis` berubah atau status ke `draft` / `open`; `DELETE /api/events/:id` bila ada pertandingan atau MOTM (P2003 tetap pesan `EVENT_HAS_POINTS`); hapus peserta admin bila event punya pertandingan atau pemain itu MOTM.
+6. Interpretasi menunggu konfirmasi pemilik: A3 hanya untuk ganti `timA` / `timB`; `waktuMulai` dan `status` boleh diubah walau sudah ada kejadian.
+   Update 2026-12-13 (v0.10.8): **diputuskan pemilik (I1, diterima)**: A3 hanya mengunci ganti `timA` / `timB` bila pertandingan punya kejadian; `waktuMulai` dan `status` tetap boleh diubah; hapus pertandingan tetap 409 bila ada kejadian ([keputusan](keputusan/2026-12-13-statistik-pertandingan.md)).
+   Aturan waktu (I3, diterima 2026-12-13): `waktuMulai` tanpa offset zona waktu dibaca sebagai WIB (+07:00), tidak bergantung zona waktu server; input dengan offset (`Z`, `+08:00`, dst.) dihormati; frontend disarankan mengirim ISO 8601 lengkap. Contoh dummy: `"2026-12-20T06:00:00"` -> `2026-12-19T23:00:00.000Z`. Status kode: belum diterapkan di `faeeffa` (saat ini mengikuti zona server, temuan T3 no. 4); diterapkan api-dev bersama perbaikan temuan T3.
+   Update 2026-12-13 (v0.10.9): I3 **diterapkan** di `pertandinganService.js` (belum di-commit), dites dengan TZ `UTC`, `Asia/Jakarta`, dan `America/New_York`. I1 kini juga punya tes.
+7. Risiko deploy: endpoint lama di no. 5 dan `GET /api/me/profile` membaca tabel F5b, jadi membalas 500 bila kode aktif sebelum migrasi diterapkan.
+8. Tes: 24 file, 1727 tes lulus (mock Prisma). Belum diuji di DB dev: CHECK, P2003, sintaks Prisma (nested include/select, upsert, orderBy array, filter relasi), UNIQUE (`event_id`, `urutan`) bersamaan.
+   Update 2026-12-13 (v0.10.9): `npm test` 25 file, 2056 tes lulus (termasuk `tests/pertandinganGaps.test.js`). Migrasi sudah di DB dev; uji service F5b ke DB dev: belum diketahui (dijadwalkan setelah T4/T5).
+   Update 2026-12-13 (v0.10.10): uji service F5b ke DB dev (branch Neon `dev`, skrip sesi utama di luar repo, data dummy dibersihkan) **19/19 lulus**: round robin + 409 kedua kali, skor dengan gol bunuh diri, pemain `{ id, nama }`, guard ganti tim, I1, I3, `2026-02-30` 400, MOTM `upsert`, id > INT4 404, CHECK, UNIQUE -> P2002, FK `Restrict` -> P2003. Rincian di rencana ("Hasil uji service F5b di DB dev").
+9. (v0.10.10) Risiko kinerja transaksi: satu transaksi tulis F5b menjalankan puluhan query; dari laptop ke Neon (sekitar 245 ms per query) melewati `TX_OPTIONS` `timeout` 10 s -> P2028, dibalas 503. Prod (Vercel `iad1`, dekat DB) diperkirakan aman, belum diukur. Menunggu penilaian reviewer T6.
+10. (v0.10.10) Frontend T4/T5 (belum di-commit, belum diuji di browser):
+
+| Halaman / file | Isi | Akses |
+| --- | --- | --- |
+| `EventMatchesPage.jsx`, route `/events/:id/pertandingan` | Jadwal (round robin 1/2 putaran, manual, ubah tim/jam; tim terkunci bila ada kejadian; tandai selesai/terjadwal; hapus), gol/kartu (aturan D1), MOTM (set/ganti/hapus = `null`), rekap pemain. Waktu dikirim `+07:00`, ditampilkan WIB | Semua yang login; tulis hanya admin |
+| `EventTeamsPage.jsx` | Tautan ke pertandingan; simpan/acak dikunci bila ada pertandingan | admin |
+| `EventManagementPage.jsx` | Tombol "Pertandingan" untuk football dengan tim tersimpan, status `closed` / `completed` | admin |
+| `ProfilePage.jsx` | Statistik total + kolom statistik per event | member (akun sendiri) |
+| `api.js` | 8 fungsi baru; `translateError` untuk semua `pertandinganService.MSG` termasuk `CONFLICT` | - |
+
+   Celah diketahui: (1) list event tidak memuat jumlah pertandingan, jadi tombol "Drawing tim" di list tidak dikunci (ditahan `EventTeamsPage` + 409 server); (2) pemain absen (A9) tidak difilter di dropdown (ditolak server). Status FR tetap [rencana] sampai merge.
+
 ## 4. Modul Event non-football
 
 | ID | Kebutuhan | BR | Status |
@@ -870,3 +919,7 @@ Endpoint, model data, dan halaman: belum ada.
 | 2026-12-13 | 0.10.4 | Route `/results` `adminOnly` (keputusan pemilik): catatan di 1.2a no. 7, 1.5, dan 6.5; hak akses halaman `/results` = admin. Tidak ada FR, endpoint, atau model data baru. Koreksi: kolom Versi di header tertulis 0.10.2 padahal riwayat sudah 0.10.3; kini 0.10.4 | dokumentator |
 | 2026-12-13 | 0.10.5 | Rencana rinci F5b (`rencana/2026-12-13-pertandingan-f5b.md`, menunggu): update di FR-27, FR-28, FR-29; usulan model diganti (`pertandingan`, `kejadian_pertandingan`, `motm_event`; tanpa kolom baru di `events`). Status FR tidak berubah ([rencana]/[sebagian]) | dokumentator |
 | 2026-12-13 | 0.10.6 | Rencana F5b disetujui pemilik (semua default Q1-Q13, K1-K2): update di FR-28, FR-29; keputusan `keputusan/2026-12-13-statistik-pertandingan.md`. Status FR tidak berubah ([rencana]) | dokumentator |
+| 2026-12-13 | 0.10.7 | F5b T2 di `feat/pertandingan-f5b` (`faeeffa`, lokal): bagian 3.11 baru (kontrak endpoint, guard kode lama, risiko deploy); update di FR-28, FR-29. Status FR tidak berubah ([rencana] sampai merge) | dokumentator |
+| 2026-12-13 | 0.10.8 | Keputusan pemilik I1 (A3 hanya mengunci ganti `timA`/`timB`) dan I3 (`waktuMulai` tanpa offset = WIB +07:00) dicatat di 3.11 no. 6. Status FR tidak berubah | dokumentator |
+| 2026-12-13 | 0.10.9 | 3.11: perbaikan temuan T3 no. 1-4 (parse `waktuMulai`, `MAX_ID`, pesan `CONFLICT`, MOTM `""` -> 400), I3 diterapkan, migrasi F5b diterapkan di DB dev, tes 2056 lulus. Status FR tidak berubah | dokumentator |
+| 2026-12-13 | 0.10.10 | 3.11: hasil uji service F5b di DB dev (19/19 lulus), risiko timeout transaksi (no. 9), frontend T4/T5 (no. 10). Status FR tidak berubah ([rencana] sampai merge) | dokumentator |

@@ -99,6 +99,7 @@ function makeDb({
     inTx: false,
     locked: [],
     writesOutsideTx: 0,
+    aggregateInTx: [],
   };
   const write = () => {
     if (!state.inTx) state.writesOutsideTx += 1;
@@ -149,6 +150,11 @@ function makeDb({
       findFirst: vi.fn(async ({ where }) => {
         const rows = state.pertandingan.filter((p) => p.eventId === where.eventId).sort((a, b) => b.urutan - a.urutan);
         return rows[0] ? { urutan: rows[0].urutan } : null;
+      }),
+      aggregate: vi.fn(async ({ where }) => {
+        state.aggregateInTx.push(state.inTx);
+        const rows = state.pertandingan.filter((p) => p.eventId === where.eventId);
+        return { _count: { _all: rows.length }, _max: { urutan: rows.length ? Math.max(...rows.map((p) => p.urutan)) : null } };
       }),
       findUnique: vi.fn(async ({ where }) => {
         const p = state.pertandingan.find((x) => x.id === where.id);
@@ -317,6 +323,25 @@ describe("buatPertandingan", () => {
       },
     });
     expect(data.pertandingan.map((p) => p.urutan)).toEqual([1, 2]);
+    // S2: count + last urutan in one aggregate inside the transaction.
+    expect(db.state.aggregateInTx).toEqual([true]);
+  });
+
+  it("S2: the overview is built after commit with the plain client", async () => {
+    const db = makeDb({ pertandingan: [M1] });
+    const findManyInTx = [];
+    db.prisma.pertandingan.findMany.mockImplementation(async () => {
+      findManyInTx.push(db.state.inTx);
+      return [];
+    });
+    await buatPertandingan(ADMIN, 1, { timA: 1, timB: 2 }, db.deps);
+    expect(findManyInTx).toEqual([false]);
+  });
+
+  it("S2: an empty event starts at urutan 1 (aggregate _max null)", async () => {
+    const db = makeDb();
+    await buatPertandingan(ADMIN, 1, { timA: 1, timB: 2 }, db.deps);
+    expect(db.prisma.pertandingan.create.mock.calls[0][0].data.urutan).toBe(1);
   });
 
   it("a pair may play more than once (Q3)", async () => {
@@ -737,6 +762,28 @@ describe("A13: PUT /api/events/:id with matches", () => {
       expect(f.tx.event.update).not.toHaveBeenCalled();
     },
   );
+
+  it.each([[{ status: "open" }], [{ status: "draft" }], [{ jumlahTim: 3 }], [{ formasi: "3-2-1" }]])(
+    "S3: MOTM without matches, %j -> 409 UPDATE_HAS_MOTM, not saved",
+    async (body) => {
+      const f = guardDb({ pertandinganCount: 0, motm: { eventId: 1, playerId: 11 } });
+      await expectError(withDb(f, body), 409, MSG.UPDATE_HAS_MOTM);
+      expect(f.tx.motmEvent.findUnique).toHaveBeenCalledWith({ where: { eventId: 1 } });
+      expect(f.tx.event.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it("S3: MOTM without matches still allows judul / status completed / tglEvent", async () => {
+    const f = guardDb({ pertandinganCount: 0, motm: { eventId: 1, playerId: 11 } });
+    await withDb(f, { judul: "Judul Baru", status: "completed", tglEvent: "2026-06-09" });
+    expect(f.tx.event.update).toHaveBeenCalled();
+  });
+
+  it("S3: no matches and no MOTM -> status open allowed", async () => {
+    const f = guardDb({ pertandinganCount: 0, motm: null });
+    await withDb(f, { status: "open" });
+    expect(f.tx.event.update).toHaveBeenCalled();
+  });
 
   it("judul / status completed are still allowed with matches", async () => {
     const f = guardDb({ pertandinganCount: 2 });
