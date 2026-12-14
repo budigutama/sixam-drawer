@@ -2,12 +2,24 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.11.9 |
+| Versi | 0.11.12 |
 | Tanggal | 2026-12-14 |
 | Acuan | [BRD.md](BRD.md) |
 | Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`; v0.8: branch `feat/points-f4` s.d. `168668f`, ditambah `services/pointService.js`, `services/attendancePrivacy.js`, migrasi `20261214090000_points_attendance`, `AttendancePanel.jsx`, `LeaderboardPage.jsx`; v0.10: branch `feat/teams-f5a` s.d. `66a34ce` (stacked di atas `feat/points-f4` `a1e99df`), ditambah `EventTeamsPage.jsx`, `tests/saveTeams.test.js`, `tests/teamsF5aGaps.test.js`; tanpa migrasi; v0.10.7: branch `feat/pertandingan-f5b` s.d. `faeeffa` (lokal), ditambah `services/pertandinganService.js`, migrasi `20261215090000_pertandingan_statistik`, `tests/pertandinganDb.test.js`; v0.10.10: working copy belum di-commit, ditambah `tests/pertandinganGaps.test.js`, `EventMatchesPage.jsx`; v0.10.11: s.d. `4e70968` (lokal); v0.11: branch `feat/dokumentasi-event` dari `f8d28b1`, hanya rencana, belum ada kode dokumentasi; v0.11.2: working copy `feat/dokumentasi-event` belum di-commit, ditambah `services/dokumentasiService.js`, migrasi `20261216090000_dokumentasi_event`, `tests/dokumentasiService.test.js`, `tests/dokumentasiDb.test.js`; v0.11.3: ditambah `tests/dokumentasiGaps.test.js`, `EventDocsPage.jsx`, perubahan `api.js`, `App.jsx`, `EventManagementPage.jsx`, `EventMatchesPage.jsx`, `ProfilePage.jsx`, `App.css`, belum di-commit; v0.11.4: s.d. commit `4e1f0b5` (sudah di-push), ditambah `tests/errorHandler.test.js`, plus perbaikan T5 belum di-commit di `dokumentasiService.js`, `dokumentasiService.test.js`, `EventDocsPage.jsx`) |
 
 Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[rencana]** belum dibuat.
+
+> Catatan status 2026-12-14 (v0.11.12): bagian A T3 (frontend), T4 (tes celah), T5 (review) dan perbaikannya selesai di branch
+> `feat/htm-bayar-peserta`, belum di-commit (3020 tes lulus; lint/build lulus). Uji migrasi di Neon `dev` (P1001) dan uji browser belum.
+> FR-32/FR-33 tetap [rencana] sampai PR A di-merge.
+
+> Catatan status 2026-12-14 (v0.11.11): bagian A T2 (endpoint pembayaran, 409 batal daftar, `terdaftarSaya.sudahBayar`, profil) selesai di branch
+> `feat/htm-bayar-peserta`, belum di-commit (2878 tes lulus); T3 dan T4 berjalan. FR-32/FR-33 tetap [rencana] sampai frontend dan merge.
+
+> Catatan status 2026-12-14 (v0.11.10): rate limit login (PR #24, merge `38f9343`) dan T6 form event ringkas (PR #25, merge `64d4cfd`)
+> sudah di `main`. FR-08 [ada] di kode `main`; FR-34 tetap [sebagian] (kini di `main`). **Verifikasi prod tertunda** untuk FR-08: uji Postgres
+> di Neon `dev` (P1001), log build Production menerapkan `20261217090000_login_attempts`, snapshot prod, uji kotak hitam `X-Forwarded-For`
+> dan 429 di prod, Render, uji browser. Bagian A (FR-32, FR-33) dikerjakan di branch `feat/htm-bayar-peserta`: T1 selesai (belum di-commit), T2 berjalan.
 
 > Catatan status 2026-12-14 (v0.11.5): F5b (PR #21, merge `61721d9`) dan link dokumentasi event (PR #22, merge `c2260bc`,
 > termasuk handler galat global) sudah di `main`. Keterangan "branch ..., belum di `main`" pada bagian 0 (Handler galat global), 3.11,
@@ -93,7 +105,7 @@ Catatan (review T5 R5): `ServiceError` yang dilempar di luar try/catch route aka
 | R-02 | CORS `origin: true` (semua origin diizinkan, dengan credentials). | Memperbesar dampak R-01. | Batasi origin saat FR-03 dikerjakan. **Tetap terbuka** per 2026-12-12: menunggu keputusan domain dari pemilik. |
 | R-03 | Data pemain dan config tersimpan di DB tanpa kontrol akses; `backend/config.json` di repo berisi daftar nama pemain. | Kebocoran data pribadi. | Ganti dengan data dummy / pindahkan ke DB; perlu keputusan pemilik. Sebagian teratasi 2026-12-12: kontrol akses ada, `noHp` disembunyikan dari non-admin; isi `config.json` belum diputuskan. |
 | R-04 | Token tidak dicabut saat reset password; token lama berlaku sampai kedaluwarsa (7 hari). | Akun yang dicuri tetap bisa dipakai sampai token habis, kecuali user dinonaktifkan. | Ditunda: butuh `tokenVersion` + migrasi skema. Update 2026-12-12: direncanakan di F2 (`keputusan/2026-12-12-pencabutan-token.md`); selesai setelah F2 di-merge. **Update 2026-12-12 (v0.4): diimplementasikan di branch `feat/member-f2` (`9c4ee0f`): logout, ganti password, dan reset password menaikkan `tokenVersion`; teratasi di produksi setelah F2 di-merge dan dideploy.** |
-| R-05 | Belum ada rate limit pada `POST /api/login`. | Tebak password (brute force). | Ditunda: butuh `express-rate-limit`, menunggu keputusan pemilik. Update 2026-12-12: risiko naik karena F2 menambah akun member. Update 2026-12-14 (v0.11.5): direncanakan lewat usulan FR-08 ([rencana](rencana/2026-12-14-rate-limit-login.md), disetujui pemilik; [keputusan](keputusan/2026-12-14-rate-limit-login.md)); tabel DB `login_attempts`, bukan `express-rate-limit`. Tetap terbuka sampai di-merge dan terbukti 429 di Production |
+| R-05 | Belum ada rate limit pada `POST /api/login`. | Tebak password (brute force). | Ditunda: butuh `express-rate-limit`, menunggu keputusan pemilik. Update 2026-12-12: risiko naik karena F2 menambah akun member. Update 2026-12-14 (v0.11.5): direncanakan lewat usulan FR-08 ([rencana](rencana/2026-12-14-rate-limit-login.md), disetujui pemilik; [keputusan](keputusan/2026-12-14-rate-limit-login.md)); tabel DB `login_attempts`, bukan `express-rate-limit`. Tetap terbuka sampai di-merge dan terbukti 429 di Production. Update 2026-12-14 (v0.11.10): di-merge ke `main` (PR #24 `38f9343`); tetap terbuka sampai migrasi di DB prod dan 429 di Production terbukti |
 | R-06 | Akun yang mungkin masih memakai password lama yang pernah tercatat di repo; field `users` lama mungkin masih ada di baris config `main` di DB. | Akses tidak sah. | Checklist deploy di `rencana/2026-12-12-autentikasi-server.md` (reset/nonaktifkan akun, simpan Configuration sekali). Update 2026-12-12 (`3257b27`): user seed baru wajib ganti password saat login pertama; user yang sudah ada di DB tidak diubah, jadi checklist reset tetap berlaku. |
 
 ## 1. Modul User & login
@@ -109,7 +121,7 @@ Catatan (review T5 R5): `ServiceError` yang dilempar di luar try/catch route aka
 | FR-05 | Logout menghapus sesi. Sejak v0.2 menghapus token dan user di `sessionStorage`; frontend logout otomatis bila API membalas 401. Token JWT tidak dicabut di server (stateless, lihat R-04). Sejak v0.4: `POST /api/logout` menaikkan `tokenVersion` sehingga semua token user itu (semua perangkat) ditolak. | BR-01 | [sebagian]; [ada] di branch `feat/member-f2` |
 | FR-06 | User yang `mustChangePassword = true` (akun dibuat admin, password di-reset admin) wajib mengganti password sebelum memakai aplikasi; ditegakkan di server (403 `MUST_CHANGE_PASSWORD`) dan di frontend (redirect ke `/change-password`). | BR-03, BR-05 | [ada] (branch `feat/member-f2`) |
 | FR-07 | User mengganti password sendiri (password lama wajib benar, password baru berbeda); sesi lain dicabut, respons berisi token baru. | BR-01 | [ada] (branch `feat/member-f2`) |
-| FR-08 | (Usulan, v0.11.5) Rate limit percobaan login: setiap percobaan `POST /api/login` dihitung per username+IP, per IP, dan per username sebelum user dicari; bila batas terlampaui server membalas 429 generik + `Retry-After` tanpa bcrypt; login sukses menghapus hitungan username+IP; reset password admin membuka kunci; fail-open bila penyimpanan gagal. Rincian di 1.7 | BR-01 | [rencana] ([rencana/2026-12-14-rate-limit-login.md](rencana/2026-12-14-rate-limit-login.md), disetujui 2026-12-14; menutup R-05). Update 2026-12-14 (v0.11.6): T1 dan T2 selesai di working copy `feat/rate-limit-login` (belum di-commit, 2630 tes lulus); T3 dan T4 berjalan; uji DB dev tertunda (P1001). Status tetap [rencana] (dalam pengerjaan) sampai di-merge. Update 2026-12-14 (v0.11.7): T3 (49 tes celah), T4 (LoginPage 429), T5 (review) selesai; temuan wajib (kunci `u` terkunci lagi setelah kunci habis) diperbaiki; 2680 tes lulus; uji Postgres Neon `dev` dan uji browser tertunda; belum di-commit; tetap [rencana] (dalam pengerjaan) |
+| FR-08 | (Usulan, v0.11.5) Rate limit percobaan login: setiap percobaan `POST /api/login` dihitung per username+IP, per IP, dan per username sebelum user dicari; bila batas terlampaui server membalas 429 generik + `Retry-After` tanpa bcrypt; login sukses menghapus hitungan username+IP; reset password admin membuka kunci; fail-open bila penyimpanan gagal. Rincian di 1.7 | BR-01 | [rencana] ([rencana/2026-12-14-rate-limit-login.md](rencana/2026-12-14-rate-limit-login.md), disetujui 2026-12-14; menutup R-05). Update 2026-12-14 (v0.11.6): T1 dan T2 selesai di working copy `feat/rate-limit-login` (belum di-commit, 2630 tes lulus); T3 dan T4 berjalan; uji DB dev tertunda (P1001). Status tetap [rencana] (dalam pengerjaan) sampai di-merge. Update 2026-12-14 (v0.11.7): T3 (49 tes celah), T4 (LoginPage 429), T5 (review) selesai; temuan wajib (kunci `u` terkunci lagi setelah kunci habis) diperbaiki; 2680 tes lulus; uji Postgres Neon `dev` dan uji browser tertunda; belum di-commit; tetap [rencana] (dalam pengerjaan). **Update 2026-12-14 (v0.11.10): [ada] di `main`** (commit `ed014ec`, PR #24 merge `38f9343`); verifikasi prod tertunda (Neon `dev` P1001, log build Production `20261217090000_login_attempts`, snapshot, uji kotak hitam XFF, 429 di prod, Render, uji browser); temuan review no. 3-5 menunggu pemilik |
 
 ### 1.2 Alur pengguna (v0.1, sebelum F1; disimpan sebagai riwayat)
 
@@ -251,7 +263,9 @@ Perubahan v0.10.2 (2026-12-13, branch `feat/sidebar-menu`, di-stage, belum di `m
 2. Tidak ada perubahan skema di F1 (`User` tetap seperti tabel 1.4).
 3. Update 2026-12-12 (v0.4): relasi `User`-`Player` dan model data 1.4 sudah diimplementasikan di branch `feat/member-f2` (`9c4ee0f`). Semua user wajib login ulang sekali setelah F2 dideploy (token lama tanpa `tv` ditolak).
 
-### 1.7 Rencana rate limit login (v0.11.5, [rencana])
+### 1.7 Rencana rate limit login (v0.11.5, [rencana]; update v0.11.10: di `main` lewat PR #24 `38f9343`, verifikasi prod tertunda)
+
+> Update 2026-12-14 (v0.11.10): di-commit `ed014ec` dan di-merge pemilik ke `main` (`38f9343`). Kontrak no. 1-8 dan catatan v0.11.6/v0.11.7 di bawah berlaku untuk kode `main`. Syarat merge yang belum terbukti dicatat di checklist [rencana](rencana/2026-12-14-rate-limit-login.md); 1.6 belum dianggap terverifikasi di prod.
 
 Rujukan: FR-08, BR-01, R-05; [rencana/2026-12-14-rate-limit-login.md](rencana/2026-12-14-rate-limit-login.md) (aturan A1-A15); [keputusan](keputusan/2026-12-14-rate-limit-login.md) (Q1-Q14). Branch `feat/rate-limit-login` dari `main` `c2260bc`; T1 mulai 2026-12-14. Isi di bawah adalah usulan dan bisa berubah saat implementasi.
 
@@ -813,17 +827,20 @@ Rujukan: FR-30, FR-42, BR-15; [rencana](rencana/2026-12-14-link-dokumentasi-even
    4. Tes: `npm test` 29 file, 2538 lulus; lint dan build lulus, build disalin (`index-Cbv1H4ue.js`, `index-DLEz2EPk.css`). Masih terbuka: uji browser admin + member, migrasi dan uji DB dev (P1001), PR setelah F5b di `main`, syarat merge. Status FR-30, FR-42 tetap [rencana] sampai merge.
 
 
-### 3.13 Rencana form event ringkas, HTM, status bayar + catatan peserta (v0.11.8, usulan, [rencana]; update v0.11.9: disetujui, FR-34 [sebagian])
+### 3.13 Rencana form event ringkas, HTM, status bayar + catatan peserta (v0.11.8, usulan, [rencana]; update v0.11.9: disetujui, FR-34 [sebagian]; update v0.11.10: T6 di `main`, T1 bagian A di branch; update v0.11.11: T2 bagian A di branch; update v0.11.12: T3-T5 bagian A di branch)
 
 Rencana: [rencana/2026-12-14-form-event-htm-bayar.md](rencana/2026-12-14-form-event-htm-bayar.md), **usulan, menunggu persetujuan pemilik (Q1-Q16)**.
 Update 2026-12-14 (v0.11.9): **disetujui** pemilik dengan semua default Q1-Q16. T6 selesai di branch `feat/form-event-ringkas` (commit `6c43e40`, belum PR, belum uji browser); kode lain belum ada.
+Update 2026-12-14 (v0.11.10): T6 di `main` lewat PR #25 (`64d4cfd`). Bagian A di branch `feat/htm-bayar-peserta` (dari `64d4cfd`): T1 selesai, belum di-commit (lihat "Hasil T1 bagian A" di bawah); T2 berjalan.
+Update 2026-12-14 (v0.11.11): T2 selesai, belum di-commit (lihat "Hasil T2 bagian A" di bawah); T3 (frontend) dan T4 (tes celah) berjalan.
+Update 2026-12-14 (v0.11.12): T3, T4, T5 dan perbaikannya selesai, belum di-commit (lihat "Hasil T3, T4, T5 bagian A" di bawah); uji DB dev dan uji browser belum.
 Belum ada kode (v0.11.8). Kontrak lengkap (aturan A1-A16, B1-B10, endpoint, tes) ada di file rencana; di sini hanya ringkasan.
 
 | ID | Kebutuhan (usulan) | BR | Status |
 | --- | --- | --- | --- |
-| FR-32 | Field `htm` (INT NULL, rupiah 0..10.000.000; `NULL` = belum ditentukan, `0` = gratis) di create/update event kedua jenis; terlihat semua user login; tidak terkunci setelah konfirmasi kehadiran | BR-24 | [rencana] (usulan) |
-| FR-33 | Admin menandai `sudahBayar` dan `catatan` (maks. 200) per peserta lewat `PUT /api/events/:id/participants/:participantId/pembayaran` (`adminOnly`, `lockEvent`, cek IDOR); member hanya melihat `sudahBayar` miliknya (`/api/me/profile`, `terdaftarSaya` di `/quota`); batal daftar member saat sudah bayar 409 | BR-25 | [rencana] (usulan) |
-| FR-34 | Form event tanpa Team Settings/Player Pots dan tanpa `GET/POST /api/config`; input Jumlah Tim (2..10) di form. Halaman `/events/:id/tim` mendapat Pengaturan Tim (jumlah tim, warna per tim dikirim sebagai `warna` ke randomize) dan Pot Pemain (prefill dari peserta terdaftar, simpan ke `event_participants.pot_untuk_event` lewat `PUT /api/events/:id/pot`; `skillPot` master tidak berubah) | BR-26, BR-12 | **[sebagian]** (v0.11.9, branch `feat/form-event-ringkas`, belum di-merge): form sudah ringkas (T6); Pengaturan Tim + Pot Pemain di Drawing Tim belum (T7, T8). Riwayat: [rencana] (usulan) |
+| FR-32 | Field `htm` (INT NULL, rupiah 0..10.000.000; `NULL` = belum ditentukan, `0` = gratis) di create/update event kedua jenis; terlihat semua user login; tidak terkunci setelah konfirmasi kehadiran | BR-24 | [rencana]. Update v0.11.10: kolom + validasi server selesai di branch `feat/htm-bayar-peserta` (T1, belum di-commit); frontend (T3) belum. Update v0.11.11: `htm` kini juga di riwayat `/api/me/profile` (T2); frontend (T3) berjalan. Update v0.11.12: frontend selesai di branch (input "HTM (Rp)" + pratinjau, HTM di kartu, panel daftar, modal peserta, Profil Saya; belum di-commit, belum uji browser) |
+| FR-33 | Admin menandai `sudahBayar` dan `catatan` (maks. 200) per peserta lewat `PUT /api/events/:id/participants/:participantId/pembayaran` (`adminOnly`, `lockEvent`, cek IDOR); member hanya melihat `sudahBayar` miliknya (`/api/me/profile`, `terdaftarSaya` di `/quota`); batal daftar member saat sudah bayar 409 | BR-25 | [rencana]. Update v0.11.10: kolom + privasi selesai di branch (T1, belum di-commit); endpoint dan 409 (T2) berjalan; frontend (T3) belum. Update v0.11.11: endpoint, 409 batal daftar, `terdaftarSaya.sudahBayar`, dan profil selesai di branch (T2, belum di-commit, 2878 tes lulus); frontend (T3) dan tes celah (T4) berjalan. Update v0.11.12: T3 (kontrol bayar + catatan di modal admin, badge milik sendiri), T4 (tanpa kebocoran/mass assignment) dan T5 (tanpa temuan wajib) selesai; validasi `catatan` diperketat; belum di-commit, uji DB dev dan browser belum |
+| FR-34 | Form event tanpa Team Settings/Player Pots dan tanpa `GET/POST /api/config`; input Jumlah Tim (2..10) di form. Halaman `/events/:id/tim` mendapat Pengaturan Tim (jumlah tim, warna per tim dikirim sebagai `warna` ke randomize) dan Pot Pemain (prefill dari peserta terdaftar, simpan ke `event_participants.pot_untuk_event` lewat `PUT /api/events/:id/pot`; `skillPot` master tidak berubah) | BR-26, BR-12 | **[sebagian]** (v0.11.10: di `main` lewat PR #25 `64d4cfd`; uji browser belum. v0.11.9, branch `feat/form-event-ringkas`, belum di-merge): form sudah ringkas (T6); Pengaturan Tim + Pot Pemain di Drawing Tim belum (T7, T8). Riwayat: [rencana] (usulan) |
 
 Usulan model data (migrasi ALTER aditif, Q12): `events.htm`; `event_participants.sudah_bayar` (DEFAULT false), `catatan`, `bayar_ditandai_pada`, `bayar_ditandai_oleh` (migrasi `20261218090000_htm_pembayaran_peserta`); `event_participants.pot_untuk_event` 1..5 NULL (migrasi `20261219090000_pot_untuk_event`). Pot efektif = `potUntukEvent ?? player.skillPot`.
 
@@ -838,6 +855,44 @@ Hasil T6 (v0.11.9, 2026-12-14; rincian di bagian "Hasil T6 dan review" file renc
 2. Validasi klien: `jumlahTim` wajib, bilangan bulat 2..10 (sama dengan server), pesan "Jumlah tim wajib diisi, bilangan bulat 2 sampai 10."; default 2 untuk event baru (Q2), nilai tersimpan dipakai saat edit. `jumlahTim` dikirim di payload `POST/PUT /api/events`.
 3. Tidak ada perubahan endpoint, model data, atau backend. Config global dan halaman `/` (Modul 6) tidak berubah dan tidak lagi tertimpa oleh simpan event; temuan no. 1 dan PER-FITUR bagian 5 no. 10 (F3 (d)) tertutup setelah merge.
 4. Catatan review: event lama `jumlahTim` NULL yang sudah punya pertandingan mendapat 409 saat diedit (form mengirim 2; server mewajibkan `jumlahTim` untuk football); event lama dengan `jumlahTim` di luar 2..10 harus dibetulkan dulu. Keberadaan baris seperti itu di DB: belum diketahui. Input Jumlah Tim/Formasi belum dinonaktifkan saat ada pertandingan (server tetap 409; usulan T8).
+5. Update v0.11.10: di `main` lewat PR #25 (`64d4cfd`); uji browser belum.
+
+Hasil T1 bagian A (v0.11.10, 2026-12-14, api-dev; branch `feat/htm-bayar-peserta`, **belum di-commit**, belum di `main`):
+1. Model data (`schema.prisma`): `Event.htm Int?` (`events.htm` INTEGER NULL); `EventParticipant.sudahBayar Boolean @default(false)` (`sudah_bayar`), `catatan String? @db.VarChar(200)`, `bayarDitandaiPada DateTime?` (`bayar_ditandai_pada` TIMESTAMP(3)), `bayarDitandaiOleh Int?` (`bayar_ditandai_oleh`, `users.id` tanpa FK).
+2. Migrasi `20261218090000_htm_pembayaran_peserta` dibuat offline dengan `prisma migrate diff` (Neon `dev` P1001): hanya `ADD COLUMN` + CHECK `events_htm_check` (`htm IS NULL OR htm BETWEEN 0 AND 10000000`) dan `event_participants_catatan_check` (`catatan IS NULL OR char_length(btrim(catatan)) BETWEEN 1 AND 200`). Belum diterapkan/diuji di DB dev.
+3. Validasi `htm` di `POST/PUT /api/events` (`eventService.isValidHtm`): bilangan bulat atau string digit, 0..10.000.000; `null`, `""`, dan string spasi saja -> `NULL`; ditolak 400 `htm must be a whole number from 0 to 10000000 (or empty).`: negatif, tanda plus, desimal, `"50.000"`, `"1e3"`, boolean, NaN, array, objek. `htm` tidak ikut kunci F4 (konfirmasi kehadiran) maupun F5b (ada pertandingan).
+4. Privasi: `ADMIN_ONLY_PARTICIPANT_FIELDS` (`attendancePrivacy.js`) = `hadirDitandaiPada`, `hadirDitandaiOleh`, `sudahBayar`, `catatan`, `bayarDitandaiPada`, `bayarDitandaiOleh`; `htm` tetap terlihat semua user login.
+5. Tes: `tests/eventHtm.test.js` baru (91 tes), `tests/attendancePrivacy.test.js` +7; `npm test` 33 file, 2778 lulus (dicek ulang sesi utama).
+6. Endpoint baru (`PUT /api/events/:id/participants/:participantId/pembayaran`), 409 batal daftar saat sudah bayar, `terdaftarSaya.sudahBayar`, dan profil: T2, sedang berjalan. Update v0.11.11: selesai, lihat di bawah.
+
+Hasil T2 bagian A (v0.11.11, 2026-12-14, api-dev; branch `feat/htm-bayar-peserta`, **belum di-commit**, belum di `main`; rincian di checklist T2 file rencana):
+
+| No | Method | Path | Akses | Request | Respons | Galat |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | PUT | `/api/events/:id/participants/:participantId/pembayaran` (baru, `services/pembayaranService.js` `ubahPembayaran`) | `adminOnly` | `{ sudahBayar?: boolean, catatan?: string \| null }`, minimal satu; field lain diabaikan | 200 `{ success, data: participant }` (dibaca setelah commit) | 400 body bukan objek; 400 `Nothing to update. Send sudahBayar and/or catatan.`; 400 nilai tidak valid; 404 id tidak valid/< 1/> 2147483647 (tanpa transaksi), event tidak ada, peserta bukan milik event (IDOR), P2025 |
+| 2 | DELETE | `/api/events/:id/registration` (ada) | `memberOnly` | - | - | 409 baru `Your payment is already recorded; contact the admin to cancel.` (`MSG.ALREADY_PAID`) bila `sudahBayar`; dicek setelah `lockEvent` dan cek pendaftaran terbuka, sebelum cek poin (event yang sudah tutup tetap 409 lama) |
+| 3 | GET | `/api/events/:id/quota` (ada) | `memberOnly` | - | `terdaftarSaya.sudahBayar` (milik sendiri) | - |
+| 4 | GET | `/api/me/profile` (ada) | `memberOnly` | - | riwayat event + `htm` + `sudahBayar` milik sendiri (`PROFILE_SELECT` eksplisit); tanpa `catatan`/`bayarDitandai*` | - |
+
+Aturan validasi endpoint no. 1: `sudahBayar` hanya boolean; `catatan` `null` menghapus, `\r\n` -> `\n`, trim, kosong -> `null`, maks. 200 code point, tolak C0 kecuali `\n`, DEL, C1, U+2028/2029, bidi U+202A-202E dan U+2066-2069. Urutan: validasi body -> transaksi (`lockEvent` -> baca peserta -> update). `bayarDitandaiPada`/`bayarDitandaiOleh` hanya ditulis saat `sudahBayar` berubah; tanpa perubahan, update tidak dipanggil (200 dengan baris sekarang). Tidak dikunci status event atau konfirmasi kehadiran (A12).
+
+Tes: `tests/pembayaranPeserta.test.js` baru (67), `accessControl.test.js` (baris `ROUTES` + 9 kasus, termasuk mass assignment lewat endpoint lama via HTTP), `registrationService.test.js` +5, `memberService.test.js` +2; `npm test` 34 file, 2878 lulus (dicek ulang sesi utama). Migrasi belum diterapkan/diuji di DB dev (P1001). Halaman frontend (T3: `EventManagementPage.jsx`, `ProfilePage.jsx`, `api.js`) sedang dikerjakan.
+
+Hasil T3, T4, T5 bagian A (v0.11.12, 2026-12-14; branch `feat/htm-bayar-peserta`, **belum di-commit**, belum di `main`; rincian di file rencana):
+
+1. Halaman frontend (T3):
+
+| Halaman / file | Perilaku |
+| --- | --- |
+| `EventManagementPage.jsx` form event | Input "HTM (Rp)" untuk kedua jenis event + pratinjau rupiah; kosong = `NULL`, 0 = "Gratis" (`format.js`: `MAX_HTM`, `formatRupiah`, `parseHtmInput`) |
+| Kartu event, panel daftar member, modal peserta | HTM tampil; panel daftar menampilkan badge bayar milik sendiri (`BayarBadge.jsx`: "Sudah bayar" selalu, "Belum bayar" hanya bila `htm > 0`, selain itu "-"); tombol Batalkan diganti teks "hubungi admin" bila sudah bayar |
+| Modal peserta (admin) | Komponen `PembayaranPeserta` per peserta: checkbox "Sudah bayar" langsung simpan (cegah klik ganda, rollback bila gagal), textarea catatan disimpan saat blur/tombol bila berubah (tanpa `maxLength`; batas di server), `key` dari id + `sudahBayar` + `catatan`; ringkasan "Sudah bayar x / y" dan "Terkumpul (perkiraan)" bila `htm > 0`; konfirmasi khusus saat menghapus peserta yang sudah bayar. Member tidak melihat kontrol bayar. Catatan dirender sebagai teks |
+| `ProfilePage.jsx` | Riwayat event: kolom HTM dan Pembayaran (milik sendiri) |
+| `api.js` | `ubahPembayaranPeserta(eventId, participantId, body)`; terjemahan pesan baru; pesan `htm` di `VALIDATION_PHRASES` |
+
+2. Aturan validasi `catatan` (diperketat setelah T4, `pembayaranService.js`, disamakan di frontend), menambah aturan v0.11.11: catatan yang hanya berisi karakter tak terlihat (spasi, Cf seperti U+200B, U+034F, filler Hangul) dianggap kosong -> `null`; bidi mark U+061C, U+200E, U+200F -> 400; surrogate tunggal -> 400 (regex `\p{Cs}` flag `u`). Id dengan nol di depan (`"01"`) diterima sebagai id kanonik (event tetap dicek).
+3. Privasi: tes penjaga `tests/participantPrivacyGuard.test.js` membaca kolom `EventParticipant` dari `Prisma.dmmf` dan gagal bila ada kolom baru yang belum diklasifikasikan terlihat-member atau admin-only.
+4. Tes: `tests/htmBayarGaps.test.js` (T4: privasi 16 GET x 2 jenis member, `/quota`, profil, `POST /registration`; mass assignment; body jahat; IDOR + 21 bentuk id; balapan dengan kunci baris) dan `tests/participantPrivacyGuard.test.js`; `npm test` 36 file, 3020 lulus; lint dan build frontend lulus; build di `backend/public/` (`index-C_oR5eNQ.js`, `index-Do1Hecy-.css`). Belum: migrasi/endpoint di Neon `dev` (P1001), uji browser admin + member.
 
 ## 4. Modul Event non-football
 
@@ -1035,7 +1090,7 @@ Endpoint, model data, dan halaman: belum ada.
 
 | BR | FR |
 | --- | --- |
-| BR-01 | FR-01, FR-02, FR-05, FR-07, FR-08 (usulan) |
+| BR-01 | FR-01, FR-02, FR-05, FR-07, FR-08 |
 | BR-02 | FR-03, FR-16 |
 | BR-03 | FR-04, FR-06, FR-17 |
 | BR-04 | FR-10 s.d. FR-13, FR-16, FR-18 |
@@ -1055,9 +1110,9 @@ Endpoint, model data, dan halaman: belum ada.
 | BR-18 | FR-51, FR-52 |
 | BR-19 | FR-60, FR-62 |
 | BR-20 s.d. BR-23 | FR-70 s.d. FR-73 |
-| BR-24 (usulan) | FR-32 (usulan) |
-| BR-25 (usulan) | FR-33 (usulan) |
-| BR-26 (usulan) | FR-34 (usulan) |
+| BR-24 | FR-32 |
+| BR-25 | FR-33 |
+| BR-26 | FR-34 |
 
 ## 9. Riwayat perubahan
 
@@ -1096,3 +1151,6 @@ Endpoint, model data, dan halaman: belum ada.
 | 2026-12-14 | 0.11.7 | Rate limit login T3, T4, T5 + perbaikan temuan wajib (kunci kedaluwarsa memulai jendela baru): catatan di FR-08 dan 1.7 (perubahan A3, perilaku frontend 429, temuan no. 3-5 menunggu pemilik). FR-08 tetap [rencana] (dalam pengerjaan; uji Neon `dev` tertunda, belum di-commit) | dokumentator |
 | 2026-12-14 | 0.11.8 | Rencana form event ringkas, HTM, status bayar + catatan (`rencana/2026-12-14-form-event-htm-bayar.md`, usulan, menunggu Q1-Q16): bagian 3.13 baru dengan usulan FR-32, FR-33, FR-34 [rencana], ringkasan model data dan temuan kode; matriks BR-24 s.d. BR-26 (usulan). FR lama tidak berubah | dokumentator |
 | 2026-12-14 | 0.11.9 | Rencana form event/HTM/bayar disetujui (semua default Q1-Q16). T6 selesai di `feat/form-event-ringkas` (commit `6c43e40`, belum PR): FR-34 menjadi [sebagian] (form ringkas; Pengaturan Tim + Pot Pemain di Drawing Tim belum); 3.13 diberi hasil T6 dan catatan review. FR-32, FR-33 tetap [rencana] | dokumentator |
+| 2026-12-14 | 0.11.10 | PR #24 (rate limit, `38f9343`) dan PR #25 (T6, `64d4cfd`) di-merge pemilik: FR-08 [ada] di `main` dengan verifikasi prod tertunda (R-05 tetap terbuka sampai 429 di prod terbukti); FR-34 [sebagian] di `main`; catatan status v0.11.10; 3.13 diberi hasil T1 bagian A (model data, migrasi offline, validasi `htm`, daftar hitam privasi; branch `feat/htm-bayar-peserta`, belum di-commit); FR-32/FR-33 tetap [rencana]; matriks: label "usulan" dihapus dari FR-08 dan BR-24 s.d. BR-26 (sudah disetujui) | dokumentator |
+| 2026-12-14 | 0.11.11 | Bagian A T2 selesai di `feat/htm-bayar-peserta` (belum di-commit, 2878 tes lulus): 3.13 diberi "Hasil T2 bagian A" (endpoint `PUT .../pembayaran`, 409 batal daftar saat sudah bayar, `terdaftarSaya.sudahBayar`, `htm`/`sudahBayar` di profil, aturan validasi); catatan di FR-32/FR-33 dan catatan status v0.11.11. FR-32/FR-33 tetap [rencana] (T3, T4 berjalan) | dokumentator |
+| 2026-12-14 | 0.11.12 | Bagian A T3 (frontend), T4 (tes celah), T5 (review) dan perbaikan selesai di `feat/htm-bayar-peserta` (belum di-commit, 3020 tes lulus): 3.13 diberi "Hasil T3, T4, T5 bagian A" (halaman, validasi `catatan` diperketat, tes penjaga privasi); catatan di FR-32/FR-33 dan catatan status v0.11.12. FR-32/FR-33 tetap [rencana] sampai merge (uji DB dev dan browser belum) | dokumentator |

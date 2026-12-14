@@ -1447,3 +1447,86 @@ a.doc-link-title:focus-visible {
         flex: 1 1 100%;
     }
 }
+
+/* --- HTM & status bayar peserta --- */
+.badge-bayar-sudah {
+    border-color: #4ade80;
+    color: #4ade80;
+    background-color: rgba(74, 222, 128, 0.1);
+}
+
+.badge-bayar-belum {
+    border-color: #8a9bb5;
+    color: #8a9bb5;
+}
+
+.pembayaran-ringkasan {
+    display: flex;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+    margin-top: 0.5rem;
+}
+
+.peserta-row {
+    background-color: #1a2438;
+    border: 1px solid #243044;
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    margin-bottom: 0.5rem;
+}
+
+.peserta-row-main {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.pembayaran-peserta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-top: 0.45rem;
+    padding-top: 0.45rem;
+    border-top: 1px dashed #243044;
+}
+
+.pembayaran-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+    cursor: pointer;
+    padding-top: 0.3rem;
+}
+
+.pembayaran-check input:disabled {
+    cursor: wait;
+}
+
+.pembayaran-catatan {
+    display: flex;
+    flex: 1 1 260px;
+    gap: 0.5rem;
+    align-items: flex-start;
+}
+
+.pembayaran-catatan textarea {
+    flex: 1;
+    min-height: 2rem;
+    resize: vertical;
+    font-size: 0.9em;
+    padding: 0.3rem 0.5rem;
+}
+
+.pembayaran-catatan button {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.85em;
+    white-space: nowrap;
+}
+
+.pembayaran-error {
+    flex-basis: 100%;
+    margin: 0;
+}

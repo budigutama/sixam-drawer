@@ -57,6 +57,9 @@ model Event {
 
   status          String    @default("draft") // 'draft', 'open', 'closed', 'completed'
   notes           String?
+  // Entry fee (HTM) in whole rupiah, 0..10000000. null = not set, 0 = free.
+  // CHECK constraint is added by hand in the migration.
+  htm             Int?      @map("htm")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
@@ -91,6 +94,13 @@ model EventParticipant {
   hadir               Boolean?
   hadirDitandaiPada   DateTime? @map("hadir_ditandai_pada")
   hadirDitandaiOleh   Int?      @map("hadir_ditandai_oleh") // users.id (no FK)
+
+  // Payment status and admin note (admin only, see attendancePrivacy).
+  // CHECK on catatan (trimmed length 1..200) is added by hand in the migration.
+  sudahBayar          Boolean   @default(false) @map("sudah_bayar")
+  catatan             String?   @db.VarChar(200)
+  bayarDitandaiPada   DateTime? @map("bayar_ditandai_pada")
+  bayarDitandaiOleh   Int?      @map("bayar_ditandai_oleh") // users.id (no FK)
 
   event               Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
   player              Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)

@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import AttendancePanel from "./AttendancePanel";
+import BayarBadge from "./BayarBadge";
 
 import {
   apiJson,
@@ -8,9 +9,11 @@ import {
   getEventQuota,
   registerForEvent,
   translateError,
+  ubahPembayaranPeserta,
   useCurrentUser,
   useIsAdmin,
 } from "./api";
+import { MAX_HTM, formatRupiah, parseHtmInput } from "./format";
 
 const JENIS_OPTIONS = [
   { value: "football", label: "Fun football" },
@@ -32,6 +35,15 @@ const MAX_KUOTA = 10000;
 const MIN_JUMLAH_TIM = 2;
 const MAX_JUMLAH_TIM = 10;
 const DEFAULT_JUMLAH_TIM = 2;
+// Catatan peserta: sama dengan server (pembayaranService), maks. 200 karakter, teks biasa.
+const MAKS_CATATAN = 200;
+// Karakter kontrol yang ditolak server (newline boleh).
+// eslint-disable-next-line no-control-regex
+const KARAKTER_TERLARANG = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
+// Sama dengan server: catatan yang hanya berisi karakter tak terlihat = kosong,
+// dan surrogate tunggal ditolak.
+const TAK_TERLIHAT = /[\s\p{Cf}\u034f\u115f\u1160\u3164\uffa0]/gu;
+const SURROGATE_TUNGGAL = /\p{Cs}/u;
 
 const jenisLabel = (jenis) =>
   JENIS_OPTIONS.find((o) => o.value === (jenis || "football"))?.label || jenis;
@@ -97,6 +109,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     batasDaftar: toLocalInput(editingEvent?.batasDaftar),
     formasi: editingEvent?.formasi || DEFAULT_FORMASI,
     jumlahTim: editingEvent?.jumlahTim ?? DEFAULT_JUMLAH_TIM,
+    htm: editingEvent?.htm ?? "",
   });
   const football = eventData.jenis === "football";
   // Jenis tidak bisa diubah setelah event punya peserta (server menolak 409).
@@ -128,6 +141,8 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     if (eventData.nilaiPoin === "" || !Number.isInteger(poin) || poin < 0 || poin > MAX_NILAI_POIN) {
       return `Nilai poin harus bilangan bulat 0 sampai ${MAX_NILAI_POIN}.`;
     }
+    const htm = parseHtmInput(eventData.htm);
+    if (htm.error) return htm.error;
     if (eventData.batasDaftar) {
       const batas = new Date(eventData.batasDaftar).getTime();
       const tgl = new Date(eventData.tglEvent).getTime();
@@ -167,6 +182,8 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
       nilaiPoin: Number(eventData.nilaiPoin),
       status: eventData.status,
       batasDaftar: localInputToIso(eventData.batasDaftar),
+      // Kosong = null (belum ditentukan), 0 = gratis.
+      htm: parseHtmInput(eventData.htm).value ?? null,
     };
     // Tanggal terkunci tidak dikirim, agar pembulatan detik tidak dianggap perubahan.
     if (!tglLocked) payload.tglEvent = localInputToIso(eventData.tglEvent);
@@ -242,6 +259,12 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
   };
 
   const setField = (field) => (e) => setEventData({ ...eventData, [field]: e.target.value });
+  const htmParsed = parseHtmInput(eventData.htm);
+  const htmPreview = htmParsed.error
+    ? "tidak valid"
+    : htmParsed.value === null
+      ? "belum ditentukan"
+      : formatRupiah(htmParsed.value);
 
   return (
     <div>
@@ -366,6 +389,21 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
               </small>
             )}
           </div>
+          <div className="form-group">
+            <label>HTM (Rp)</label>
+            <input
+              type="number"
+              min="0"
+              max={MAX_HTM}
+              step="1"
+              value={eventData.htm}
+              placeholder="Kosongkan bila belum ditentukan, 0 = gratis"
+              onChange={setField("htm")}
+            />
+            <small className="form-hint">
+              Harga tiket masuk: {htmPreview}
+            </small>
+          </div>
           {!football && (
             <div className="form-group">
               <label>Kuota Peserta</label>
@@ -469,6 +507,122 @@ function QuotaSummary({ quota }) {
         ? `${kuota.terisi} peserta (tanpa batas)`
         : `${kuota.terisi}/${kuota.total} (sisa ${kuota.sisa})`}
     </span>
+  );
+}
+
+/** Catatan: "\r\n" -> "\n" dan di-trim, sama seperti server. */
+const normalisasiCatatan = (text) => {
+  const t = String(text ?? "").replace(/\r\n/g, "\n").trim();
+  return t.replace(TAK_TERLIHAT, "") === "" ? "" : t;
+};
+
+/** Validasi catatan sisi klien; "" bila valid. */
+const validasiCatatan = (text) => {
+  if (KARAKTER_TERLARANG.test(text) || SURROGATE_TUNGGAL.test(text)) {
+    return "Catatan hanya boleh berisi teks biasa (tanpa tab atau karakter kontrol).";
+  }
+  if (Array.from(text).length > MAKS_CATATAN) return `Catatan maksimal ${MAKS_CATATAN} karakter.`;
+  return "";
+};
+
+/**
+ * Status bayar + catatan satu peserta (admin). Checkbox langsung disimpan;
+ * catatan disimpan saat blur atau tombol Simpan, hanya bila berubah.
+ */
+function PembayaranPeserta({ eventId, participant, onUpdated }) {
+  const [sudahBayar, setSudahBayar] = useState(participant.sudahBayar === true);
+  const [catatan, setCatatan] = useState(participant.catatan || "");
+  const [savingBayar, setSavingBayar] = useState(false);
+  const [savingCatatan, setSavingCatatan] = useState(false);
+  const [error, setError] = useState("");
+  // Ref: cegah klik ganda sebelum state "menyimpan" sempat dirender.
+  const bayarBusy = useRef(false);
+  const catatanBusy = useRef(false);
+
+  const catatanTersimpan = participant.catatan || "";
+  const catatanBerubah = normalisasiCatatan(catatan) !== catatanTersimpan;
+
+  const handleBayar = async (e) => {
+    if (bayarBusy.current) return;
+    const next = e.target.checked;
+    const prev = sudahBayar;
+    bayarBusy.current = true;
+    setSavingBayar(true);
+    setSudahBayar(next);
+    setError("");
+    try {
+      const row = await ubahPembayaranPeserta(eventId, participant.id, { sudahBayar: next });
+      if (row) {
+        setSudahBayar(row.sudahBayar === true);
+        onUpdated(row);
+      }
+    } catch (err) {
+      setSudahBayar(prev);
+      setError(`Gagal menyimpan status bayar: ${err.message}`);
+    } finally {
+      bayarBusy.current = false;
+      setSavingBayar(false);
+    }
+  };
+
+  const handleSimpanCatatan = async () => {
+    if (catatanBusy.current || !catatanBerubah) return;
+    const value = normalisasiCatatan(catatan);
+    const invalid = validasiCatatan(value);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
+    catatanBusy.current = true;
+    setSavingCatatan(true);
+    setError("");
+    try {
+      const row = await ubahPembayaranPeserta(eventId, participant.id, {
+        catatan: value === "" ? null : value,
+      });
+      if (row) {
+        setCatatan(row.catatan || "");
+        onUpdated(row);
+      }
+    } catch (err) {
+      setError(`Gagal menyimpan catatan: ${err.message}`);
+    } finally {
+      catatanBusy.current = false;
+      setSavingCatatan(false);
+    }
+  };
+
+  return (
+    <div className="pembayaran-peserta">
+      <label className="pembayaran-check">
+        <input
+          type="checkbox"
+          checked={sudahBayar}
+          onChange={handleBayar}
+          disabled={savingBayar}
+        />
+        {savingBayar ? "Menyimpan..." : "Sudah bayar"}
+      </label>
+      <div className="pembayaran-catatan">
+        <textarea
+          rows="1"
+          value={catatan}
+          placeholder="Catatan (opsional)"
+          aria-label={`Catatan untuk ${participant.player?.nama || "peserta"}`}
+          onChange={(e) => setCatatan(e.target.value)}
+          onBlur={handleSimpanCatatan}
+          disabled={savingCatatan}
+        />
+        <button
+          type="button"
+          onClick={handleSimpanCatatan}
+          disabled={savingCatatan || !catatanBerubah}
+        >
+          {savingCatatan ? "Menyimpan..." : "Simpan catatan"}
+        </button>
+      </div>
+      {error && <p className="login-error pembayaran-error">{error}</p>}
+    </div>
   );
 }
 
@@ -587,6 +741,9 @@ function MemberRegistration({ event, user, onChanged }) {
           <strong>Batas daftar:</strong> {formatDateTime(quota.batasDaftar)}
         </p>
       )}
+      <p>
+        <strong>HTM:</strong> {formatRupiah(event.htm)}
+      </p>
       <div>
         <strong>Sisa kuota:</strong> <QuotaSummary quota={quota} />
       </div>
@@ -596,10 +753,16 @@ function MemberRegistration({ event, user, onChanged }) {
           <span className="badge-success">
             Anda terdaftar{terdaftarSaya.posisi ? ` (${terdaftarSaya.posisi})` : ""}
           </span>
-          {terbuka && (
+          <BayarBadge sudahBayar={terdaftarSaya.sudahBayar === true} htm={event.htm} />
+          {terbuka && !terdaftarSaya.sudahBayar && (
             <button type="button" onClick={handleBatal} disabled={loading}>
               Batalkan
             </button>
+          )}
+          {terbuka && terdaftarSaya.sudahBayar && (
+            <span className="registration-muted">
+              Pembayaran sudah tercatat; hubungi admin untuk membatalkan.
+            </span>
           )}
         </div>
       ) : (
@@ -786,8 +949,12 @@ function EventManagementPage() {
     setLoading(false);
   };
 
-  const handleRemoveParticipant = async (participantId) => {
-    if (!confirm("Hapus participant ini?")) return;
+  const handleRemoveParticipant = async (participant) => {
+    const participantId = participant.id;
+    const pesan = participant.sudahBayar
+      ? "Peserta ini sudah bayar. Hapus tetap? Urus pengembalian dana secara manual."
+      : "Hapus participant ini?";
+    if (!confirm(pesan)) return;
     setLoading(true);
     setModalMessage("");
     try {
@@ -799,6 +966,13 @@ function EventManagementPage() {
       setModalMessage(`Error: ${err.message}`);
     }
     setLoading(false);
+  };
+
+  /** Gabungkan baris peserta terbaru dari endpoint pembayaran (player lama dipertahankan bila tidak ada). */
+  const handleParticipantUpdated = (row) => {
+    setParticipants((list) =>
+      list.map((p) => (p.id === row.id ? { ...p, ...row, player: row.player || p.player } : p))
+    );
   };
 
   // Drawing & hasil tim per event (F5a) ada di halaman /events/:id/tim.
@@ -819,6 +993,10 @@ function EventManagementPage() {
   }
 
   const selectedFootball = isFootball(selectedEvent);
+  // Ringkasan pembayaran (admin): dihitung dari status yang sudah tersimpan.
+  const jumlahSudahBayar = participants.filter((p) => p.sudahBayar === true).length;
+  const htmTerpilih = Number(selectedEvent?.htm);
+  const adaHtm = Number.isInteger(htmTerpilih) && htmTerpilih > 0;
   const sisaPosisi = (pos) => selectedQuota?.kuota?.perPosisi?.[pos]?.sisa;
 
   return (
@@ -892,6 +1070,7 @@ function EventManagementPage() {
                 <p><strong>Kegiatan:</strong> {event.jenisKegiatan || "-"}</p>
               )}
               <p><strong>Nilai poin:</strong> {event.nilaiPoin ?? 0}</p>
+              <p><strong>HTM:</strong> {formatRupiah(event.htm)}</p>
               <p><strong>Peserta:</strong> {kuotaRingkas(event)}</p>
               {event.batasDaftar && (
                 <p><strong>Batas daftar:</strong> {formatDateTime(event.batasDaftar)}</p>
@@ -1026,24 +1205,29 @@ function EventManagementPage() {
             <div className="participant-summary">
               <strong>{selectedFootball ? "Kuota per posisi:" : "Kuota peserta:"}</strong>{" "}
               {selectedQuota ? <QuotaSummary quota={selectedQuota} /> : "-"}
+              <div className="pembayaran-ringkasan">
+                <span>
+                  <strong>HTM:</strong> {formatRupiah(selectedEvent.htm)}
+                </span>
+                {isAdmin && (
+                  <span>
+                    <strong>Sudah bayar:</strong> {jumlahSudahBayar} / {participants.length}
+                  </span>
+                )}
+                {isAdmin && adaHtm && (
+                  <span>
+                    <strong>Terkumpul (perkiraan):</strong> {formatRupiah(jumlahSudahBayar * htmTerpilih)}
+                  </span>
+                )}
+              </div>
             </div>
 
             <div>
               <h4>Peserta ({participants.length})</h4>
-              <div style={{ maxHeight: "300px", overflowY: "auto" }}>
+              <div style={{ maxHeight: "420px", overflowY: "auto" }}>
                 {participants.map((p) => (
-                  <div
-                    key={p.id}
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      backgroundColor: "#333",
-                      padding: "0.5rem 1rem",
-                      borderRadius: "4px",
-                      marginBottom: "0.5rem",
-                    }}
-                  >
+                  <div key={p.id} className="peserta-row">
+                  <div className="peserta-row-main">
                     <div>
                       <strong>{p.player.nama}</strong>
                       <span style={{ marginLeft: "1rem", color: "#aaa" }}>
@@ -1055,11 +1239,22 @@ function EventManagementPage() {
                       )}
                     </div>
                     {isAdmin && <button
-                      onClick={() => handleRemoveParticipant(p.id)}
+                      onClick={() => handleRemoveParticipant(p)}
                       style={{ backgroundColor: "#555", padding: "0.3rem 0.6rem" }}
                     >
                       Hapus
                     </button>}
+                  </div>
+                  {isAdmin && (
+                    <PembayaranPeserta
+                      // Remount saat data server berubah (muat ulang/tab lain), agar
+                      // checkbox dan catatan tidak menampilkan nilai lama.
+                      key={`${p.id}-${p.sudahBayar === true}-${p.catatan ?? ""}`}
+                      eventId={selectedEvent.id}
+                      participant={p}
+                      onUpdated={handleParticipantUpdated}
+                    />
+                  )}
                   </div>
                 ))}
               </div>

@@ -45,6 +45,8 @@ const MSG = Object.freeze({
   PLAYER_INACTIVE: "Inactive players cannot be registered.",
   POSITION_NON_FOOTBALL: "Positions are only used for football events.",
   ALREADY_PARTICIPANT: "Player is already a participant in this event",
+  // A14 (Q7): a member cannot cancel once the admin recorded the payment.
+  ALREADY_PAID: "Your payment is already recorded; contact the admin to cancel.",
 });
 
 function isFootball(event) {
@@ -386,6 +388,11 @@ async function cancelSelf(user, eventIdParam, deps = {}) {
     if (!status.terbuka) {
       throw conflictError(status.alasan);
     }
+    // A14: read after lockEvent, so a concurrent "mark as paid" (same lock)
+    // either commits first and is seen here, or runs after the row is gone.
+    if (participant.sudahBayar === true) {
+      throw conflictError(MSG.ALREADY_PAID);
+    }
     await assertTanpaPoinPeserta(tx, event, playerId);
     await tx.eventParticipant.delete({ where: { id: participant.id } });
     // Normally a no-op (cancelling is refused once teams are saved); kept so a
@@ -395,7 +402,11 @@ async function cancelSelf(user, eventIdParam, deps = {}) {
   });
 }
 
-/** GET /api/events/:id/quota. Draft events: 404 for non-admins. */
+/**
+ * GET /api/events/:id/quota. Draft events: 404 for non-admins.
+ * terdaftarSaya.sudahBayar is the caller's own payment status (A13); catatan
+ * and the other participants' payment status are never returned.
+ */
 async function getQuota(user, eventIdParam, deps = {}) {
   const eventId = parseIntId(eventIdParam, "Event not found");
   const prisma = getPrisma(deps);
@@ -404,7 +415,9 @@ async function getQuota(user, eventIdParam, deps = {}) {
   const event = await prisma.event.findUnique({
     where: { id: eventId },
     include: {
-      participants: { select: { id: true, playerId: true, posisiUntukEvent: true, didaftarkanOleh: true } },
+      participants: {
+        select: { id: true, playerId: true, posisiUntukEvent: true, didaftarkanOleh: true, sudahBayar: true },
+      },
       _count: { select: { assignments: true } },
     },
   });
@@ -423,7 +436,9 @@ async function getQuota(user, eventIdParam, deps = {}) {
     batasDaftar: event.batasDaftar !== undefined && event.batasDaftar !== null ? event.batasDaftar : event.tglEvent,
     kuota: hitungKuota(event, participants),
     statusPendaftaran: cekPendaftaranTerbuka(event, now, hasAssignments),
-    terdaftarSaya: mine ? { posisi: mine.posisiUntukEvent, didaftarkanOleh: mine.didaftarkanOleh } : null,
+    terdaftarSaya: mine
+      ? { posisi: mine.posisiUntukEvent, didaftarkanOleh: mine.didaftarkanOleh, sudahBayar: mine.sudahBayar === true }
+      : null,
   };
 }
 

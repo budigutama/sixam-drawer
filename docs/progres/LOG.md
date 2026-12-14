@@ -2,6 +2,106 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-14 — web-dev + penguji + reviewer + sesi utama + dokumentator — Bagian A HTM/bayar: T3, T4, T5 dan perbaikan
+- Rencana: rencana/2026-12-14-form-event-htm-bayar.md (tugas T3, T4, T5; bagian "Hasil T3, T4, T5 dan perbaikan bagian A")
+- Yang dikerjakan (branch `feat/htm-bayar-peserta`, belum di-commit):
+  1. T3 (web-dev):
+     1. `frontend/src/api.js`: `ubahPembayaranPeserta`, terjemahan pesan baru, pesan `htm` di `VALIDATION_PHRASES`.
+     2. `frontend/src/format.js` baru (`MAX_HTM`, `formatRupiah`, `parseHtmInput`); `frontend/src/BayarBadge.jsx` baru.
+     3. `EventManagementPage.jsx`: input "HTM (Rp)" untuk semua jenis event + pratinjau; HTM di kartu event, panel daftar member, dan modal peserta; badge bayar milik sendiri di panel daftar; tombol Batalkan diganti teks "hubungi admin" bila sudah bayar.
+     4. Modal peserta admin: komponen `PembayaranPeserta` (checkbox langsung simpan, cegah klik ganda, rollback bila gagal; textarea catatan disimpan saat blur/tombol bila berubah); ringkasan "Sudah bayar x / y" dan "Terkumpul (perkiraan)" bila `htm > 0`; konfirmasi khusus saat menghapus peserta yang sudah bayar. Member tidak melihat kontrol bayar. Catatan dirender sebagai teks (tanpa `dangerouslySetInnerHTML`).
+     5. `ProfilePage.jsx`: kolom HTM dan Pembayaran di riwayat event. `App.css` disesuaikan.
+  2. T5 (reviewer): tidak ada bug pasti/wajib; semua jalur kebocoran ke member dicek aman. Temuan: (1) T4 belum ada saat review; (2) daftar hitam privasi rapuh; (3) badge "Belum bayar" muncul untuk event gratis/lama; (4) state `PembayaranPeserta` tidak sinkron saat data dimuat ulang; (5) nit: respons dibaca setelah commit bisa 404 bila baris terhapus tepat setelahnya; (6) nit: `maxLength` textarea menghitung UTF-16; (7) nit: indentasi skema; (8) perlu dicek: risiko P2022 bila kode jalan sebelum migrasi (syarat merge no. 2-5).
+  3. Perbaikan temuan T5 (sesi utama):
+     1. (2) Tes penjaga baru `backend/tests/participantPrivacyGuard.test.js`: membaca kolom `EventParticipant` dari `Prisma.dmmf` dan gagal bila ada kolom yang belum diklasifikasikan terlihat-member atau admin-only (terbukti gagal saat `catatan` dihapus dari daftar hitam).
+     2. (3) `BayarBadge` menerima `htm`: "Sudah bayar" selalu tampil; "Belum bayar" hanya bila `htm > 0`; selain itu "-".
+     3. (4) `PembayaranPeserta` diberi `key` dari id + `sudahBayar` + `catatan`, sehingga remount saat data server berubah.
+     4. (6) `maxLength` textarea dihapus (batas tetap di server).
+     5. (7) Tata letak `schema.prisma` dikembalikan; diff kini hanya 10 baris tambahan (`prisma format` tidak dipakai karena mengubah seluruh file). Ini menutup catatan indentasi di entri T1.
+     6. (5) dicatat saja, tidak diubah.
+  4. T4 (penguji): `backend/tests/htmBayarGaps.test.js`, tes HTTP dengan fake Prisma yang mengabaikan `select` (kondisi terburuk):
+     1. Privasi: 16 GET x 2 jenis member, `/quota`, profil, respons `POST /registration`.
+     2. Mass assignment lewat `POST/PUT /api/events`, attendance, confirm, dan route peserta lama.
+     3. Body jahat ke endpoint pembayaran: `__proto__`, primitif, array, content-type, 413, nilai `sudahBayar` aneh, catatan panjang/kontrol/bidi/emoji/combining.
+     4. IDOR dan 21 bentuk id aneh; hapus/batal saat sudah bayar; balapan dengan kunci baris dimodelkan, termasuk tes kontrol tanpa kunci yang membuktikan kunci mencegah hilangnya data bayar.
+     5. Hasil: tidak ada kebocoran, mass assignment, atau bug keamanan. Id dengan nol di depan (`"01"`) diterima sebagai id kanonik; dibiarkan (event tetap dicek, tidak ada celah IDOR).
+  5. Perbaikan 3 temuan ringan T4 pada validasi `catatan` (sesi utama, `pembayaranService.js`, disamakan di frontend):
+     1. Catatan yang hanya berisi karakter tak terlihat (spasi, Cf seperti U+200B, U+034F, filler Hangul) dianggap kosong -> `null`.
+     2. Bidi mark U+061C, U+200E, U+200F ditolak 400.
+     3. Surrogate tunggal ditolak 400 (regex `\p{Cs}` dengan flag `u`, bukan `isWellFormed`, agar aman untuk Node lama).
+     4. Ketiga `it.todo` diganti tes nyata.
+  6. Sesi utama: lint dan build frontend lulus; build disalin ke `backend/public/` (aset baru `index-C_oR5eNQ.js`, `index-Do1Hecy-.css`; `index-bU3vLqmq.js` dan `index-BECrgMDF.css` keluar; staged, dicek dokumentator dengan `git status`).
+- File berubah (kode, belum di-commit; sumber `git status`): T1/T2 seperti entri sebelumnya, ditambah `frontend/src/api.js`, `frontend/src/EventManagementPage.jsx`, `frontend/src/ProfilePage.jsx`, `frontend/src/App.css`, `frontend/src/format.js` (baru), `frontend/src/BayarBadge.jsx` (baru), `backend/tests/htmBayarGaps.test.js` (baru), `backend/tests/participantPrivacyGuard.test.js` (baru), `backend/services/pembayaranService.js` (perbaikan catatan), `backend/prisma/schema.prisma` (tata letak), `backend/public/index.html`, `backend/public/assets/`
+- File berubah (docs): `docs/progres/LOG.md`, `docs/rencana/2026-12-14-form-event-htm-bayar.md`, `docs/rencana/README.md`, `docs/FSD.md` (v0.11.12), `docs/BRD.md` (v0.7.3), `docs/README.md`, `docs/progres/PER-FITUR.md`
+- Tes / lint / build: lulus menurut sesi utama: `npm test` backend 36 file, 3020 lulus; lint dan build frontend lulus. Tidak dijalankan ulang dokumentator. Migrasi `20261218090000_htm_pembayaran_peserta` di Neon `dev`: belum (P1001). Uji browser admin + member: belum.
+- Perbedaan dokumen vs kode / CLAUDE.md:
+  1. `CLAUDE.md` "Catatan yang diketahui" (level akses) belum menyebut route `PUT /api/events/:id/participants/:participantId/pembayaran`, 409 batal daftar saat sudah bayar, `terdaftarSaya.sudahBayar`, dan `htm`/`sudahBayar` di `/api/me/profile`; Peta fitur belum punya nomor untuk HTM dan status bayar. **Usulan sudah diajukan sesi utama ke pemilik**; tidak diubah dokumentator.
+  2. Rencana A9 ("tanpa karakter kontrol") kini diterapkan lebih ketat: juga menolak bidi mark U+061C/U+200E/U+200F dan surrogate tunggal, dan menganggap catatan berisi karakter tak terlihat saja sebagai kosong. Rincian, bukan perubahan aturan.
+  3. Rencana A13 menyebut daftar hitam; kini dilengkapi tes penjaga berbasis `Prisma.dmmf` (bukan perubahan ke daftar putih, Risiko 2 tetap tercatat sebagai usulan jangka panjang).
+- Status: sebagian (T1-T5 selesai kecuali uji DB dev dan uji browser; belum di-commit; T7-T10 belum)
+- Tindak lanjut:
+  1. Uji browser admin + member (HTM di form/kartu/panel/profil, checkbox bayar dan catatan, konfirmasi hapus peserta yang sudah bayar, member tidak melihat kontrol bayar).
+  2. Saat Neon `dev` terjangkau: `migrate dev` untuk `20261218090000_htm_pembayaran_peserta` (tolak tawaran reset), uji CHECK, default, dan endpoint pembayaran dengan data dummy, lalu bersihkan.
+  3. Commit dan PR A (oleh sesi utama; agen tidak merge). Syarat merge: snapshot prod, migrasi diuji di DB dev (atau P1001 disetujui pemilik), DB Preview dimigrasi sebelum Preview diuji, log build Production menerapkan migrasi, status Render.
+  4. Pemilik: putuskan usulan pembaruan `CLAUDE.md` (level akses + Peta fitur).
+  5. FR-32/FR-33 dan BR-24/BR-25 tetap [rencana] sampai PR A di-merge.
+
+### 2026-12-14 — api-dev + sesi utama + dokumentator — Bagian A HTM/bayar: T2 endpoint pembayaran selesai
+- Rencana: rencana/2026-12-14-form-event-htm-bayar.md (tugas T2; T3 dan T4 berjalan)
+- Yang dikerjakan (api-dev, branch `feat/htm-bayar-peserta`, belum di-commit):
+  1. `services/pembayaranService.js` baru: `ubahPembayaran`, validator body, `MSG`. Route `PUT /api/events/:id/participants/:participantId/pembayaran` (`adminOnly`) di `server.js`, respons `{ success, data: participant }`.
+  2. Aturan endpoint (keputusan desain kecil api-dev):
+     1. Validasi body sebelum transaksi. Body bukan objek -> 400; tanpa `sudahBayar` dan `catatan` -> 400 `Nothing to update. Send sudahBayar and/or catatan.`; field lain diabaikan (pola `dokumentasiService`).
+     2. `sudahBayar` hanya boolean. `catatan`: `null` menghapus; `\r\n` -> `\n`; trim; kosong -> `null`; maks. 200 code point; tolak C0 kecuali `\n`, DEL, C1, U+2028/U+2029, bidi U+202A-202E dan U+2066-2069.
+     3. Id URL tidak valid, < 1, atau > 2147483647 -> 404 tanpa transaksi. Dalam transaksi: `lockEvent` -> baca peserta (bukan milik event -> 404, IDOR) -> update. P2025 -> 404.
+     4. `bayarDitandaiPada`/`bayarDitandaiOleh` hanya ditulis saat `sudahBayar` berubah. Tanpa perubahan -> update tidak dipanggil, 200 dengan baris sekarang. Respons dibaca setelah commit (pelajaran S2).
+     5. Tidak ada cek status event atau konfirmasi kehadiran (A12).
+  3. `registrationService.js`: `MSG.ALREADY_PAID`; `cancelSelf` -> 409 `Your payment is already recorded; contact the admin to cancel.` bila sudah bayar. Dicek dalam transaksi setelah `lockEvent` dan setelah cek pendaftaran terbuka, sebelum cek poin; jadi event yang pendaftarannya sudah tutup tetap memberi 409 lama. `getQuota`: `terdaftarSaya.sudahBayar`.
+  4. `memberService.js`: `PROFILE_SELECT` + `participants.sudahBayar` dan `event.htm`; riwayat event di `/api/me/profile` mengeluarkan `htm` dan `sudahBayar` (milik sendiri), tanpa `catatan`/`bayarDitandai*`.
+  5. Mass assignment `sudahBayar`/`catatan` lewat endpoint lama tidak mungkin dan kini dites lewat HTTP.
+  6. Sesi utama menjalankan ulang `npm test`. T3 (web-dev, frontend A) dan T4 (penguji, `htmBayarGaps.test.js`) sedang berjalan paralel.
+- File berubah (kode, belum di-commit; sumber `git status`/`git diff --stat`): `backend/services/pembayaranService.js` (baru), `backend/server.js`, `backend/services/registrationService.js`, `backend/services/memberService.js`, `backend/tests/pembayaranPeserta.test.js` (baru, 67 tes), `backend/tests/accessControl.test.js` (baris `ROUTES` + 9 kasus), `backend/tests/registrationService.test.js` (+5), `backend/tests/memberService.test.js` (+2). Tambahan dari T1 masih belum di-commit (lihat entri sebelumnya). `frontend/src/api.js` juga sudah berubah di working copy (T3 berjalan; belum dicatat isinya).
+- File berubah (docs): `docs/progres/LOG.md`, `docs/rencana/2026-12-14-form-event-htm-bayar.md`, `docs/rencana/README.md`, `docs/FSD.md`, `docs/README.md`
+- Tes / lint / build: `npm test` 34 file, 2878 lulus (+100 tes dari 2778; dicek ulang sesi utama, tidak dijalankan dokumentator). Lint/build frontend: belum (T3 berjalan). Migrasi `20261218090000_htm_pembayaran_peserta` di DB dev: belum diterapkan/diuji (P1001).
+- Perbedaan dokumen vs kode / CLAUDE.md:
+  1. `CLAUDE.md` "Catatan yang diketahui" (level akses) belum menyebut route admin baru `PUT /api/events/:id/participants/:participantId/pembayaran`, 409 batal daftar saat sudah bayar, `terdaftarSaya.sudahBayar`, serta `htm`/`sudahBayar` di `/api/me/profile`. **Usulan untuk pemilik** setelah merge (T10). Tidak diubah dokumentator.
+  2. Rencana A9 menyebut "tanpa karakter kontrol (newline boleh)"; implementasi lebih ketat (juga menolak DEL, C1, U+2028/2029, bidi) dan menghitung 200 dalam code point. Bukan perubahan aturan, dicatat sebagai rincian.
+  3. Body tanpa kedua field dan body bukan objek -> 400 (rencana: "minimal satu"); field tak dikenal diabaikan, tidak ditolak.
+- Status: sebagian (T1 dan T2 selesai, belum di-commit; T3 dan T4 berjalan; T5, T7-T10 belum)
+- Tindak lanjut:
+  1. Selesaikan T3 (lint, build, salin ke `backend/public/`, uji browser admin + member) dan T4; lalu T5 review, perbaikan, commit, PR A.
+  2. Saat Neon `dev` terjangkau: `migrate dev` untuk `20261218090000_htm_pembayaran_peserta` (tolak tawaran reset), uji CHECK, default, dan endpoint pembayaran dengan data dummy, lalu bersihkan.
+  3. Syarat merge PR A no. 3 (DB Preview/dev dimigrasi sebelum Preview diuji) tetap wajib.
+  4. FR-32/FR-33 tetap [rencana] sampai frontend selesai dan PR A di-merge.
+
+### 2026-12-14 — pemilik + api-dev + sesi utama + dokumentator — PR #24 dan #25 di-merge; bagian A HTM/bayar: T1 selesai
+- Rencana: rencana/2026-12-14-rate-limit-login.md (checklist commit/PR/syarat merge); rencana/2026-12-14-form-event-htm-bayar.md (T6 PR; tugas T1; T2 berjalan)
+- Yang dikerjakan:
+  1. Pemilik me-merge PR #24 `feat/rate-limit-login` (merge `38f9343`, commit fitur `ed014ec`) lalu PR #25 `feat/form-event-ringkas` (merge `64d4cfd`, commit `6c43e40` + docs `3e43f14`) ke `main` (dicek dokumentator dengan `git show --stat`). Rate limit login (1.6, FR-08) dan T6 form event ringkas (BR-26/FR-34 [sebagian]) kini ada di `main`.
+  2. Pemilik: "sudah merge rate limit, lanjutkan bagian A". Branch `feat/htm-bayar-peserta` dibuat dari `main` `64d4cfd`. Neon `dev` masih P1001 (dicek dengan `prisma migrate status`).
+  3. T1 bagian A (api-dev), belum di-commit:
+     1. `schema.prisma`: `Event.htm Int?`; `EventParticipant.sudahBayar Boolean @default(false)`, `catatan String? @db.VarChar(200)`, `bayarDitandaiPada DateTime?`, `bayarDitandaiOleh Int?` (tanpa FK).
+     2. Migrasi `20261218090000_htm_pembayaran_peserta` dibuat offline dengan `prisma migrate diff`: hanya `ADD COLUMN` + CHECK `events_htm_check` (0..10.000.000) dan `event_participants_catatan_check` (`btrim` 1..200). Belum diterapkan/diuji di DB dev.
+     3. `eventService.js`: validasi `htm` (`isValidHtm`: bulat atau string digit 0..10.000.000; `null`/`""`/spasi -> `NULL`; tolak minus, plus, desimal, "50.000", "1e3", boolean, NaN, array, objek; pesan `htm must be a whole number from 0 to 10000000 (or empty).`); tidak ikut kunci F4/F5b.
+     4. `attendancePrivacy.js`: daftar hitam bertambah `sudahBayar`, `catatan`, `bayarDitandaiPada`, `bayarDitandaiOleh`; `htm` tetap terlihat.
+  4. T2 (endpoint pembayaran, 409 batal daftar saat sudah bayar, `terdaftarSaya.sudahBayar`, profil, `ROUTES`) sedang berjalan.
+  5. Dokumentator: checklist rate limit (commit, PR, syarat merge tertunda) dan rencana HTM (progres, checklist T1, catatan A1); FSD v0.11.10; BRD v0.7.2; PER-FITUR v6 parsial (1.6 0 -> 100, modul 1 83 -> 100, total 80 -> 83; bagian 5 no. 10 tertutup, no. 24 baru); README; indeks rencana.
+- File berubah (kode, belum di-commit; sumber `git status`): `backend/prisma/schema.prisma`, `backend/services/attendancePrivacy.js`, `backend/services/eventService.js`, `backend/tests/attendancePrivacy.test.js`, `backend/prisma/migrations/20261218090000_htm_pembayaran_peserta/` (baru), `backend/tests/eventHtm.test.js` (baru)
+- File berubah (docs): `docs/progres/LOG.md`, `docs/progres/PER-FITUR.md`, `docs/rencana/2026-12-14-rate-limit-login.md`, `docs/rencana/2026-12-14-form-event-htm-bayar.md`, `docs/rencana/README.md`, `docs/README.md`, `docs/FSD.md`, `docs/BRD.md`
+- Tes / lint / build: `npm test` 33 file, 2778 lulus (`eventHtm.test.js` 91 tes baru, `attendancePrivacy.test.js` +7; dicek ulang sesi utama, tidak dijalankan dokumentator). Lint/build frontend tidak relevan (tanpa perubahan frontend). Migrasi di DB dev: belum (P1001).
+- Perbedaan dokumen vs kode / CLAUDE.md:
+  1. Peta fitur `CLAUDE.md` 1.6 masih [rencana], padahal kode rate limit sudah di `main`. **Usulan untuk pemilik**: ubah ke [ada] (dengan catatan `login_attempts`, 429 + `Retry-After`) setelah verifikasi prod. Tidak diubah dokumentator.
+  2. `schema.prisma` di T1 mengubah indentasi baris `event Event @relation(...)` di model `EventParticipant` (kosmetik, bukan perubahan skema); terlihat di `git diff`.
+  3. Rencana T1 menyebut tes di `eventServiceF3.test.js`; api-dev memakai file baru `eventHtm.test.js` (alternatif yang diizinkan tabel Tes rencana).
+  4. Peta fitur 3.1.4 di `CLAUDE.md` masih menyebut admin menentukan pot dan warna jersey; belum ada di kode (T7/T8). Tetap seperti catatan entri sebelumnya.
+- Status: sebagian (rate limit dan T6 di `main`, verifikasi tertunda; T1 selesai belum di-commit; T2 berjalan; T3-T5, T7-T10 belum)
+- Tindak lanjut:
+  1. Syarat merge rate limit yang belum terverifikasi (tertunda): uji Postgres di Neon `dev` (P1001), log build Production menerapkan `20261217090000_login_attempts`, snapshot prod, uji kotak hitam `X-Forwarded-For` dan satu 429 di prod dengan akun dummy, status Render, uji browser, keputusan temuan no. 3-5. 1.6 **tidak** ditandai terverifikasi di prod.
+  2. Uji browser T6 (tab Network tanpa `/api/config`, config halaman `/` tidak berubah, kuota mengikuti jumlah tim); cek R1/R2 di DB dev saat terjangkau.
+  3. Saat Neon `dev` terjangkau: `migrate status`, `migrate dev` untuk `20261218090000_htm_pembayaran_peserta` (tolak tawaran reset), uji CHECK dan default dengan data dummy, lalu bersihkan.
+  4. Selesaikan T2, lalu T3 dan T4 paralel, T5 review, PR A. Syarat merge PR A no. 3 (DB Preview/dev dimigrasi sebelum Preview diuji) wajib karena kolom baru di tabel lama.
+  5. Pemilik: putuskan pembaruan Peta fitur `CLAUDE.md` 1.6 (usulan di atas).
+
 ### 2026-12-14 — pemilik + web-dev + reviewer + sesi utama + dokumentator — Rencana form event/HTM/bayar disetujui; T6 form event ringkas selesai
 - Rencana: rencana/2026-12-14-form-event-htm-bayar.md (persetujuan; tugas T6; bagian "Progres tugas" dan "Hasil T6 dan review")
 - Yang dikerjakan:

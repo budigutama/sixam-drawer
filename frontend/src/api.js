@@ -389,6 +389,13 @@ const ERROR_MESSAGES = {
   "An event can have at most 20 documentation links.": "Satu event maksimal 20 link dokumentasi.",
   "This link is already saved for this event.": "Link ini sudah tersimpan di event ini.",
   "Request body must be an object.": "Data yang dikirim tidak valid.",
+  // HTM & status bayar peserta (pembayaranService.MSG, registrationService.MSG)
+  "Nothing to update. Send sudahBayar and/or catatan.": "Tidak ada perubahan status bayar atau catatan yang dikirim.",
+  "sudahBayar must be true or false.": "Status bayar tidak valid.",
+  "catatan must be text of at most 200 characters (no control characters except new lines).":
+    "Catatan maksimal 200 karakter, berupa teks biasa (boleh beberapa baris).",
+  "Your payment is already recorded; contact the admin to cancel.":
+    "Pembayaran Anda sudah tercatat; hubungi admin untuk membatalkan pendaftaran.",
   // Rate limit login
   "Too many login attempts. Please try again later.": TOO_MANY_REQUESTS_MESSAGE,
 };
@@ -458,6 +465,10 @@ const VALIDATION_PHRASES = [
   ],
   ["batasDaftar must be a valid date", "Batas daftar tidak valid"],
   ["batasDaftar must be on or before tglEvent", "Batas daftar harus sebelum atau sama dengan tanggal event"],
+  [
+    "htm must be a whole number from 0 to 10000000 (or empty).",
+    "HTM harus bilangan bulat 0 sampai 10.000.000 (kosongkan bila belum ditentukan).",
+  ],
 ];
 
 // Frasa validasi dengan batas angka (nilaiPoin 0..100000, kuota 1..10000);
@@ -512,6 +523,21 @@ export function registerForEvent(eventId, posisi) {
 /** Batalkan pendaftaran diri sendiri. */
 export function cancelEventRegistration(eventId) {
   return apiJson(`/events/${eventId}/registration`, { method: "DELETE" });
+}
+
+// --- Status bayar & catatan peserta (admin) ---
+
+/**
+ * PUT /events/:id/participants/:participantId/pembayaran (admin).
+ * body: { sudahBayar?: boolean, catatan?: string|null } (minimal satu).
+ * @returns {Promise<object|null>} baris peserta terbaru (dengan player)
+ */
+export async function ubahPembayaranPeserta(eventId, participantId, body) {
+  const res = await apiJson(`/events/${eventId}/participants/${participantId}/pembayaran`, {
+    method: "PUT",
+    body,
+  });
+  return res?.data || null;
 }
 
 // --- Kehadiran & poin (F4) ---

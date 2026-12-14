@@ -13,6 +13,10 @@
  * kartuKuning, kartuMerah, motm }) and statistikTotal, counted only from the
  * player's own rows (kejadian where the player is scorer / card receiver /
  * assist, and motm_event rows of the player).
+ *
+ * HTM + status bayar (A13, Q10): per event in the history, htm (event price,
+ * null = not set) and sudahBayar (the member's OWN payment status). catatan
+ * and bayarDitandai* are admin-only and are not selected here.
  */
 
 const { cekPendaftaranTerbuka } = require("./registrationService");
@@ -33,6 +37,7 @@ const PROFILE_SELECT = Object.freeze({
       eventId: true,
       posisiUntukEvent: true,
       hadir: true,
+      sudahBayar: true,
       event: {
         select: {
           id: true,
@@ -42,6 +47,7 @@ const PROFILE_SELECT = Object.freeze({
           jenis: true,
           batasDaftar: true,
           kehadiranDikonfirmasiPada: true,
+          htm: true,
           _count: { select: { assignments: true } },
         },
       },
@@ -63,8 +69,9 @@ function timeOf(value) {
  * (registration open, before the deadline, teams not drawn).
  * F4: kehadiranDikonfirmasi, hadir (null until confirmed) and poin (net
  * points from the event, from `poinPerEvent`: Map eventId -> sum).
+ * htm (event price, null when not set) and sudahBayar (own payment status).
  * @returns {Array<{eventId, judul, tglEvent, status, jenis, posisiUntukEvent,
- *   pendaftaranTerbuka, kehadiranDikonfirmasi, hadir, poin,
+ *   pendaftaranTerbuka, kehadiranDikonfirmasi, hadir, poin, htm, sudahBayar,
  *   tim: {teamNumber, teamColor, posisi} | null}>} newest event first
  */
 function buildEventHistory(participants = [], assignments = [], now = new Date(), poinPerEvent = new Map()) {
@@ -93,6 +100,8 @@ function buildEventHistory(participants = [], assignments = [], now = new Date()
       kehadiranDikonfirmasi: Boolean(p.event.kehadiranDikonfirmasiPada),
       hadir: p.event.kehadiranDikonfirmasiPada && typeof p.hadir === "boolean" ? p.hadir : null,
       poin: (poinPerEvent && poinPerEvent.get(p.event.id)) || 0,
+      htm: Number.isInteger(p.event.htm) ? p.event.htm : null,
+      sudahBayar: p.sudahBayar === true,
       tim: teamByEvent.get(p.event.id) || null,
     }))
     .sort((a, b) => timeOf(b.tglEvent) - timeOf(a.tglEvent));

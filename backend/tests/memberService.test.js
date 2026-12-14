@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import memberService from "../services/memberService";
 
-const { getMyProfile, buildEventHistory } = memberService;
+const { getMyProfile, buildEventHistory, PROFILE_SELECT } = memberService;
 
 const d = (s) => new Date(s);
 
@@ -21,6 +21,7 @@ describe("buildEventHistory", () => {
     expect(h[0]).toEqual({
       eventId: 3, judul: "Event C", tglEvent: d("2026-03-01"), status: "draft", jenis: "football",
       posisiUntukEvent: "MID", pendaftaranTerbuka: false, kehadiranDikonfirmasi: false, hadir: null, poin: 0, tim: null,
+      htm: null, sudahBayar: false,
     });
     expect(h[1].tim).toEqual({ teamNumber: 1, teamColor: "Hitam", posisi: "MID" });
     expect(h[2].tim).toEqual({ teamNumber: 2, teamColor: "Merah", posisi: "GK" });
@@ -67,6 +68,7 @@ describe("getMyProfile", () => {
         eventId: 1, judul: "Event A", tglEvent: d("2026-01-01"), status: "completed", jenis: "football",
         posisiUntukEvent: "MID", pendaftaranTerbuka: false, kehadiranDikonfirmasi: false, hadir: null, poin: 0,
         tim: { teamNumber: 1, teamColor: "Merah", posisi: "MID" },
+        htm: null, sudahBayar: false,
         // F5b
         statistik: { gol: 0, assist: 0, golBunuhDiri: 0, kartuKuning: 0, kartuMerah: 0, motm: false },
       },
@@ -154,5 +156,59 @@ describe("F4: points and attendance in the profile", () => {
     const [h] = buildEventHistory([playerRow.participants[0]], []);
     expect(h.poin).toBe(0);
     expect(h.hadir).toBe(true);
+  });
+});
+
+describe("HTM + status bayar in the profile (A13, Q10)", () => {
+  it("PROFILE_SELECT selects htm and own sudahBayar, never catatan / bayarDitandai*", () => {
+    const sel = PROFILE_SELECT.participants.select;
+    expect(sel.sudahBayar).toBe(true);
+    expect(sel.event.select.htm).toBe(true);
+    for (const k of ["catatan", "bayarDitandaiPada", "bayarDitandaiOleh"]) {
+      expect(sel).not.toHaveProperty(k);
+    }
+    expect(JSON.stringify(PROFILE_SELECT)).not.toContain("catatan");
+    expect(JSON.stringify(PROFILE_SELECT)).not.toContain("bayarDitandai");
+  });
+
+  it("events carry htm and sudahBayar; catatan is dropped even if present", async () => {
+    const prisma = {
+      player: {
+        findUnique: vi.fn(async () => ({
+          id: 4, nama: "Pemain Dummy", noHp: "080000000004", tglBergabung: d("2025-05-01"),
+          posisiDefault: "MID", skillPot: 2, isActive: true,
+          participants: [
+            {
+              eventId: 1, posisiUntukEvent: "MID", sudahBayar: true,
+              // Not selected in real use; must not leak even if a row carries it.
+              catatan: "Catatan admin dummy", bayarDitandaiOleh: 1,
+              event: { id: 1, judul: "Event A", tglEvent: d("2026-01-01"), status: "completed", htm: 50000 },
+            },
+            {
+              eventId: 2, posisiUntukEvent: null,
+              event: { id: 2, judul: "Touring Dummy", tglEvent: d("2026-02-01"), status: "closed", jenis: "non_football", htm: 0 },
+            },
+            {
+              eventId: 3, posisiUntukEvent: "GK", sudahBayar: false,
+              event: { id: 3, judul: "Event C", tglEvent: d("2026-03-01"), status: "open", htm: null },
+            },
+          ],
+          assignments: [],
+        })),
+      },
+      kejadianPertandingan: { findMany: vi.fn(async () => []) },
+      motmEvent: { findMany: vi.fn(async () => []) },
+      pointTransaction: { groupBy: vi.fn(async () => []) },
+    };
+    const profile = await getMyProfile({ id: 9, playerId: 4 }, { prisma });
+    expect(prisma.player.findUnique.mock.calls[0][0].select).toBe(PROFILE_SELECT);
+    const byId = Object.fromEntries(profile.events.map((e) => [e.eventId, e]));
+    expect(byId[1]).toMatchObject({ htm: 50000, sudahBayar: true });
+    expect(byId[2]).toMatchObject({ htm: 0, sudahBayar: false });
+    expect(byId[3]).toMatchObject({ htm: null, sudahBayar: false });
+    const text = JSON.stringify(profile);
+    expect(text).not.toContain("catatan");
+    expect(text).not.toContain("Catatan admin dummy");
+    expect(text).not.toContain("bayarDitandai");
   });
 });

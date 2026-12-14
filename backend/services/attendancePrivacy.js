@@ -4,14 +4,25 @@
  * marking (same rule as memberService for the own profile):
  * - participant.hadir is null until event.kehadiranDikonfirmasiPada is set;
  * - participant.hadirDitandaiPada / hadirDitandaiOleh are never sent;
- * - event.kehadiranDikonfirmasiOleh (admin users.id) is never sent.
+ * - event.kehadiranDikonfirmasiOleh (admin users.id) is never sent;
+ * - payment fields (sudahBayar, catatan, bayarDitandaiPada,
+ *   bayarDitandaiOleh) are never sent here (A13). A member sees their own
+ *   sudahBayar only through explicit selects (profile, quota). event.htm is
+ *   public to logged-in viewers and is not hidden.
  * Admins get the data unchanged. noHp is stripped by playerPrivacy.forViewer.
  */
 
 const { isAdmin } = require("./roles");
 const { forViewer } = require("./playerPrivacy");
 
-const ADMIN_ONLY_PARTICIPANT_FIELDS = Object.freeze(["hadirDitandaiPada", "hadirDitandaiOleh"]);
+const ADMIN_ONLY_PARTICIPANT_FIELDS = Object.freeze([
+  "hadirDitandaiPada",
+  "hadirDitandaiOleh",
+  "sudahBayar",
+  "catatan",
+  "bayarDitandaiPada",
+  "bayarDitandaiOleh",
+]);
 const ADMIN_ONLY_EVENT_FIELDS = Object.freeze(["kehadiranDikonfirmasiOleh"]);
 
 function omit(obj, keys) {
