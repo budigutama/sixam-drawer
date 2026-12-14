@@ -113,8 +113,16 @@ Migrasi database saat deploy:
     `GET /api/events/:id/quota`. `playerId` selalu dari akun, bukan dari body. Event `draft` tidak terlihat oleh member.
   - Saat `mustChangePassword` true, hanya `GET /api/me`, `POST /api/me/password`, `POST /api/logout` yang diizinkan (403 `MUST_CHANGE_PASSWORD`).
   - Member juga boleh `GET /api/points/leaderboard` (tanpa `noHp`, hanya pemain aktif).
+  - Member juga boleh melihat pertandingan dan dokumentasi event yang bukan `draft` (data pemain hanya `{id, nama}`):
+    `GET /api/events/:id/pertandingan`, `GET /api/events/:id/dokumentasi`.
   - Admin: semua perubahan data, pengacakan, `/api/config`, `/api/users`, `POST /api/players/:id/account`,
     dan `GET/PUT /api/events/:id/attendance`, `POST /api/events/:id/attendance/confirm`.
+  - Admin, pertandingan (F5b, `services/pertandinganService.js`): `POST /api/events/:id/pertandingan`,
+    `POST /api/events/:id/pertandingan/round-robin`, `PUT/DELETE /api/events/:id/pertandingan/:pertandinganId`,
+    `POST /api/events/:id/pertandingan/:pertandinganId/kejadian`,
+    `DELETE /api/events/:id/pertandingan/:pertandinganId/kejadian/:kejadianId`, `PUT /api/events/:id/motm`.
+  - Admin, dokumentasi (`services/dokumentasiService.js`): `POST /api/events/:id/dokumentasi`,
+    `PUT/DELETE /api/events/:id/dokumentasi/:dokumentasiId`.
 - Pendaftaran event: hanya bila status `open`, sebelum `batasDaftar ?? tglEvent`, dan sebelum tim diacak/disimpan.
   Kuota dicek di dalam transaksi dengan `SELECT ... FOR UPDATE` pada baris event; admin juga tidak boleh melebihi kuota.
   Status event: `draft` -> `open` -> `closed` -> `completed`. Event `non_football` tidak bisa diacak.
