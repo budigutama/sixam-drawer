@@ -2,6 +2,95 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-14 — penguji + web-dev + reviewer + sesi utama + dokumentator — Rate limit login: T3, T4, T5 dan perbaikan review
+- Rencana: rencana/2026-12-14-rate-limit-login.md (tugas T3, T4, T5; bagian "Hasil T3, T4, T5 dan perbaikan review")
+- Yang dikerjakan:
+  1. T3 (penguji): `backend/tests/loginRateLimitGaps.test.js`, 49 tes: urutan cek (terkunci -> tanpa lookup user/bcrypt), bypass username (spasi unicode, kapitalisasi, non-string, > 5000 karakter, `__proto__`), pemalsuan header IP per lingkungan (lokal/Vercel/Render), IPv6 /64, `::ffff:`, fail-open (driver aneh, log tanpa data mentah), pesan 429 generik, normalisasi `Retry-After`, reset admin membuka `ui` + `u` (bukan `ip`), pembersihan 2%, `JWT_SECRET` kosong/rotasi. Menemukan bug yang sama dengan temuan review no. 1.
+  2. T4 (web-dev): `api.js` (konstanta `TOO_MANY_REQUESTS_MESSAGE` = "Terlalu banyak percobaan login. Silakan coba lagi nanti.", `getRetryAfterSeconds`, `ApiError.retryAfter`, fallback 429); `LoginPage.jsx` (429 dicek sebelum cabang password salah, pesan "...coba lagi dalam sekitar N menit." dengan N = max(1, ceil(detik/60)), tombol "Masuk" nonaktif + "Memproses..." selama request, `useRef` cegah klik ganda, respons non-JSON aman); `App.css` (gaya tombol nonaktif). Sesi utama: lint dan build lulus, build disalin ke `backend/public/` (aset lama `git rm`; baru `index-Bm-lH1KZ.js`, `index-BECrgMDF.css`).
+  3. T5 (reviewer): tidak ada injeksi SQL, kebocoran data, enumerasi user, atau pelanggaran CLAUDE.md. Temuan: (1) WAJIB: kunci `u` langsung terkunci lagi setelah 30 menit karena jendela 60 menit belum habis (31 -> 32 > 30); (2) syarat merge: SQL belum pernah jalan di Postgres asli; (3) Render memakai entri pertama XFF yang bisa dipalsukan (Q10), dan bila env `VERCEL` tidak terbaca IP jatuh ke socket proxy (satu ember `ip` bersama); (4) DoS kunci akun lewat `u` (31 percobaan), admin tunggal terkunci harus menunggu karena tidak bisa reset password sendiri; (5) klik berulang saat terkunci tetap menaikkan `ip`/`u` (bisa mengunci user lain di NAT yang sama); (6) fail-open saat P2024 (risiko A10 diterima). Nit: rotasi IPv6 /48; `TIMESTAMP(3)` tanpa zona (asumsi session UTC); `baruTerkunci` bisa log dobel; `catatSukses` memperbarui baris terkunci; reset tidak membuka kunci `ip` (sesuai desain); username beda kapitalisasi berbagi ember `u`.
+  4. Perbaikan temuan no. 1 (sesi utama): di `sqlCatatPercobaan` syarat reset jendela menjadi `jendela habis OR terkunci_sampai <= now()`; emulator tes disamakan; tes regresi di `loginRateLimit.test.js` (terbukti gagal tanpa perbaikan) dan asersi bentuk SQL di `loginRateLimitService.test.js`. Efek samping: laju tebakan per username kira-kira 30 per (waktu mencapai 31 + 30 menit).
+  5. Dokumentator: bagian hasil + tabel temuan + catatan A3 di rencana, checklist T3/T4/T5 dicentang; FSD v0.11.7 (FR-08, 1.7); PER-FITUR 1.6; README; indeks rencana. Status 1.6 tetap [rencana] (dalam pengerjaan), angka progres tetap 0.
+- File berubah (kode, belum di-commit; sumber `git status`): T1/T2 seperti entri sebelumnya, ditambah `backend/tests/loginRateLimitGaps.test.js` (baru), `backend/services/loginRateLimitService.js` dan dua file tes rate limit (perbaikan no. 1), `frontend/src/api.js`, `frontend/src/LoginPage.jsx`, `frontend/src/App.css`, `backend/public/index.html`, `backend/public/assets/` (staged: `index-Bm-lH1KZ.js`, `index-BECrgMDF.css` baru; `index-Cbv1H4ue.js`, `index-DLEz2EPk.css` dihapus)
+- File berubah (docs): `docs/rencana/2026-12-14-rate-limit-login.md`, `docs/rencana/README.md`, `docs/FSD.md` (v0.11.7), `docs/README.md`, `docs/progres/PER-FITUR.md`, `docs/progres/LOG.md`
+- Tes / lint / build: lulus menurut sesi utama: `npm test` backend 32 file, 2680 tes; lint dan build frontend lulus. Tidak dijalankan ulang dokumentator. Uji Postgres asli (Neon `dev`): belum, P1001. Uji browser: belum.
+- Perbedaan dokumen vs kode / CLAUDE.md:
+  1. Aturan A3 di rencana berubah karena perbaikan no. 1 (kunci kedaluwarsa memulai jendela baru); dicatat sebagai catatan A3, tabel A1-A15 asli tidak diubah.
+  2. T4 mengubah `frontend/src/App.css` yang tidak ada di daftar file tugas T4.
+  3. Jumlah 49 tes T3 dari ringkasan; dokumentator menghitung 39 kemunculan `it(` di file (sisanya kemungkinan `it.each`), tidak dihitung ulang.
+  4. `git status` menampilkan aset JS sebagai rename `index-Cbv1H4ue.js -> index-Bm-lH1KZ.js` (deteksi rename git atas `git rm` + tambah), bukan perubahan isi.
+  5. Peta fitur 1.6 di CLAUDE.md tetap [rencana]: sesuai, belum di-merge.
+- Status: sebagian (T3, T4, T5 dan perbaikan wajib selesai; uji Neon `dev` dan uji browser tertunda; belum di-commit)
+- Tindak lanjut:
+  1. Pemilik: putuskan temuan no. 3 (XFF Render, env `VERCEL`), no. 4 (jalur pemulihan admin tunggal terkunci), no. 5 (klik berulang saat terkunci).
+  2. Saat Neon `dev` terjangkau: `migrate status`, `migrate dev` (tolak tawaran reset), uji SQL `catatPercobaan` di Postgres asli termasuk skenario kunci kedaluwarsa, paralel, `retryAfter`, pembersihan; data dummy dibersihkan.
+  3. Uji browser: 6x password salah -> pesan 429 dengan perkiraan menit; tombol nonaktif selama request.
+  4. Pertimbangkan merapikan `console.error("Login error:", error)` lama di route login (catatan penguji) sebagai tugas kecil terpisah.
+  5. Commit di `feat/rate-limit-login`, PR, lalu syarat merge no. 1-9; CLAUDE.md 1.6 setelah merge oleh sesi utama/pemilik (Q14).
+
+### 2026-12-14 — api-dev + dokumentator — Rate limit login: T1 dan T2 selesai
+- Rencana: rencana/2026-12-14-rate-limit-login.md (tugas T1, T2; bagian "Hasil T1 dan T2")
+- Yang dikerjakan:
+  1. T1: model Prisma `LoginAttempt` (`login_attempts`: `kunci` VarChar(64) PK, `jenis` VarChar(8), `usernameHash` VarChar(64)?, `jumlahGagal`, `jendelaMulai`, `terkunciSampai`?, `diperbaruiPada`; index `usernameHash` dan `diperbaruiPada`; tanpa relasi). Migrasi `20261217090000_login_attempts` dengan 4 CHECK (panjang `kunci` 64; `jenis` IN ('ui','ip','u'); `jumlah_gagal >= 0`; `username_hash` NULL atau panjang 64); isi SQL dicek dokumentator.
+  2. T1: fungsi murni `ATURAN` (`ui` 5/15 mnt -> kunci 15 mnt; `ip` 20/15 mnt -> 15 mnt; `u` 30/60 mnt -> 30 mnt), `normalisasiUsername`, `normalisasiIp` (IPv4; `::ffff:` -> IPv4; IPv6 -> /64), `clientIp` per lingkungan (Vercel `x-vercel-forwarded-for` -> `x-real-ip` -> `x-forwarded-for`; Render `x-forwarded-for`; lokal socket; null tanpa fallback ke socket proxy), `buatKunci` (HMAC-SHA256, kunci turunan `JWT_SECRET`), `kunciUntukPercobaan`, `putusan`.
+  3. T2: fungsi DB `catatPercobaan` (satu query CTE + `INSERT ... ON CONFLICT DO UPDATE`; baris terkunci tidak diubah; `RETURNING` terkunci/`retryAfter`/baru terkunci), `catatSukses`, `hapusUntukUsername`, `bersihkan` (peluang 2%, baris > 24 jam). Hanya `Prisma.sql`/`$queryRaw`/`$executeRaw`; 0 `RawUnsafe`/`Prisma.raw` (dicek dokumentator dengan grep).
+  4. T2: `POST /api/login` menghitung sebelum lookup user dan bcrypt; terkunci -> 429 + `Retry-After` + `{ success: false, error, retryAfter }` walau password benar; sukses -> `catatSukses`; pembersihan setelah percobaan non-429; fail-open bila DB galat (log hanya kode galat). `kunciUntukLogin` mengembalikan `[]` bila `JWT_SECRET` kosong. CORS `exposedHeaders: ["Retry-After"]`. `resetPassword` admin membuka kunci username (try/catch).
+  5. Dokumentator: checklist T1/T2 dicentang, T3/T4 ditandai berjalan, bagian "Hasil T1 dan T2" di rencana; FSD v0.11.6 (catatan FR-08 dan 1.7); PER-FITUR 1.6; README; indeks rencana. Status fitur 1.6 tetap [rencana] (dalam pengerjaan), angka progres tetap 0.
+- File berubah (kode, belum di-commit; sumber `git status`): `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261217090000_login_attempts/` (baru), `backend/services/loginRateLimitService.js` (baru), `backend/server.js`, `backend/services/userService.js`, `backend/tests/loginRateLimitService.test.js` (baru), `backend/tests/loginRateLimit.test.js` (baru), `backend/tests/userServiceF2.test.js`, `backend/tests/accessControl.test.js`, `backend/tests/errorHandler.test.js`
+- File berubah (docs): `docs/rencana/2026-12-14-rate-limit-login.md`, `docs/rencana/README.md`, `docs/FSD.md` (v0.11.6), `docs/README.md`, `docs/progres/PER-FITUR.md`, `docs/progres/LOG.md`
+- Tes / lint / build: lulus menurut api-dev: `npm test` backend 31 file, 2630 tes (`loginRateLimitService.test.js` 42 tes fungsi murni + 23 tes unit DB; `loginRateLimit.test.js` 24 tes HTTP; +3 tes `userServiceF2.test.js`). Tidak dijalankan ulang dokumentator. Lint/build frontend: tidak relevan untuk T1/T2. Uji Postgres nyata: belum (Neon `dev` P1001).
+- Perbedaan dokumen vs kode / CLAUDE.md:
+  1. Di luar rencana: `kunciUntukLogin` mengembalikan `[]` bila `JWT_SECRET` kosong, artinya limiter diam-diam nonaktif. Di prod `JWT_SECRET` wajib ada untuk login, jadi dampaknya kecil; perlu dikonfirmasi reviewer (T5).
+  2. Rencana A2 menyebut satu `INSERT ... VALUES ... ON CONFLICT`; implementasi memakai CTE + `INSERT ... ON CONFLICT` dalam satu query (setara, dicatat saja).
+  3. Peta fitur 1.6 di CLAUDE.md tetap [rencana]: sesuai, belum di-merge.
+- Status: sebagian (T1, T2 selesai; migrasi belum diuji di DB; belum di-commit)
+- Tindak lanjut:
+  1. Penguji T3 (`tests/loginRateLimitGaps.test.js`) dan web-dev T4 (LoginPage 429, tombol nonaktif, `api.js`, build) sedang berjalan.
+  2. Saat Neon `dev` terjangkau: `migrate status`, lalu `migrate dev` (tolak tawaran reset), uji `ON CONFLICT` paralel, `retryAfter`, pembersihan dengan data dummy.
+  3. Commit di `feat/rate-limit-login` setelah T3/T4; lalu T5 review, T6 dokumentasi, PR dan syarat merge no. 1-9.
+
+### 2026-12-14 — perencana + pemilik + api-dev + dokumentator — Rencana rate limit login disetujui, T1 mulai
+- Rencana: rencana/2026-12-14-rate-limit-login.md (persetujuan; tugas T1 mulai)
+- Yang dikerjakan:
+  1. Pemilik menyetujui rencana rate limit percobaan login (Peta fitur 1.6) dengan semua default Q1-Q14. Sesi utama menyesuaikan Q12 (uji migrasi di Neon `dev`) dan Q13 (tidak relevan, F5b dan dokumentasi sudah di `main`).
+  2. Branch `feat/rate-limit-login` dibuat dari `origin/main` `c2260bc`. Ringkasan: tabel baru `login_attempts` (migrasi aditif `20261217090000_login_attempts`), kunci HMAC `ui`/`ip`/`u` (ambang 5/15 mnt, 20/15 mnt, 30/60 mnt), 429 generik + `Retry-After`, fail-open, reset password admin membuka kunci, tanpa route baru.
+  3. api-dev T1 mulai (skema, migrasi, fungsi murni + tes). Per `git status` saat dokumentator bekerja: `backend/prisma/schema.prisma` diubah (model `LoginAttempt`) dan folder migrasi `20261217090000_login_attempts/` baru, keduanya belum di-commit; hasil tes T1: belum diketahui.
+  4. Dokumentator: keputusan baru, baris indeks, FSD usulan FR-08 + bagian 1.7 + update R-05, README, PER-FITUR (1.6 dan bagian 5 no. 4). Isi file rencana tidak diubah.
+- File berubah (docs): `docs/keputusan/2026-12-14-rate-limit-login.md` (baru), `docs/keputusan/README.md`, `docs/rencana/README.md`, `docs/FSD.md` (v0.11.5), `docs/BRD.md` (v0.6.3, BR-01), `docs/README.md`, `docs/progres/PER-FITUR.md`, `docs/progres/LOG.md`. `docs/rencana/2026-12-14-rate-limit-login.md` masih untracked, isinya tidak diubah.
+- Tes / lint / build: belum dijalankan untuk T1 (belum diketahui).
+- Perbedaan dokumen vs kode / CLAUDE.md:
+  1. Q14 menyebut "dokumentator" mengubah CLAUDE.md setelah merge, padahal aturan agen dokumentator melarang mengubah CLAUDE.md sendiri. Dicatat di keputusan: perubahan CLAUDE.md dilakukan sesi utama/manusia dengan izin pemilik; dokumentator hanya menyiapkan usulan teks.
+  2. FSD R-05 lama menyebut mitigasi `express-rate-limit`; keputusan memilih tabel DB tanpa dependency baru (dicatat sebagai update di R-05).
+- Status: sebagian (rencana disetujui; T1 berjalan)
+- Tindak lanjut:
+  1. api-dev menyelesaikan T1, termasuk `migrate status` lalu `migrate dev` ke Neon `dev` bila terjangkau (tolak tawaran reset).
+  2. T2-T6 sesuai rencana; syarat merge no. 1-9 (termasuk uji 429 di Production dengan akun dummy).
+  3. Jaringan laptop ke GitHub/Vercel sering putus (timeout port 443); push, PR, dan cek prod bisa tertunda.
+
+### 2026-12-14 — pemilik + sesi utama + dokumentator — F5b (PR #21) dan link dokumentasi (PR #22) di-merge ke `main`
+- Rencana: rencana/2026-12-13-pertandingan-f5b.md (push/PR/merge; T7 sebagian), rencana/2026-12-14-link-dokumentasi-event.md (PR; T6 sebagian)
+- Yang dikerjakan:
+  1. Pemilik me-merge PR #21 `feat/pertandingan-f5b` ke `main` (`61721d9`, 2026-12-14 10:16 +0700) lalu PR #22 `feat/dokumentasi-event` (`c2260bc`, 11:00 +0700). PR #22 memuat `4e1f0b5` dan perbaikan T5 `b7dbc6e` (2538 tes lulus, lint dan build lulus menurut pesan commit). Sumber: `git log --graph`.
+  2. Sesi utama: prod Vercel menyajikan build terbaru (`index-Cbv1H4ue.js`); `/api/events/:id/pertandingan` dan `/api/events/:id/dokumentasi` membalas 401 tanpa token, artinya kode ter-deploy. 401 terjadi sebelum query DB, jadi keberadaan tabel baru di DB prod belum terbukti.
+  3. Belum terbukti: log build Production menerapkan `20261215090000_pertandingan_statistik` dan `20261216090000_dokumentasi_event`; snapshot prod sebelum merge; uji browser (F5b dan dokumentasi); uji DB dev (Neon `dev` P1001: uji S2 F5b, migrasi + uji dokumentasi); status Render; keputusan F5b yang masih terbuka (`tglEvent` setelah statistik/MOTM; statistik pemain absen, P1).
+  4. Commit CLAUDE.md `1ca0848` (endpoint F5b + dokumentasi di "Level akses") di-push ke `feat/dokumentasi-event` setelah PR #22 di-merge, jadi tidak ikut `main`. Dipindah ke branch `docs/claude-md-akses-f5b` (`6a32926`, dari `main`); menurut ringkasan sesi utama push gagal karena jaringan dan akan dicoba lagi.
+  5. Dokumentator: rencana F5b dan dokumentasi diberi bagian "Status merge dan deploy" + checklist; status FR-28, FR-29, FR-30, FR-42 dan BR-13, BR-14, BR-15 menjadi [ada] dengan catatan verifikasi prod tertunda; PER-FITUR v5 (3.1.5, 3.1.6, 3.1.7, 3.2.3 0 -> 100; modul 3 63 -> 96; total 65 -> 80); README dan indeks rencana.
+- File berubah (kode): tidak ada oleh dokumentator. Merge di `main`: lihat `git show --stat 61721d9`, `c2260bc`.
+- File berubah (docs): `docs/rencana/2026-12-13-pertandingan-f5b.md`, `docs/rencana/2026-12-14-link-dokumentasi-event.md`, `docs/rencana/README.md`, `docs/FSD.md` (v0.11.5), `docs/BRD.md` (v0.6.3), `docs/README.md`, `docs/progres/PER-FITUR.md` (v5), `docs/progres/LOG.md`
+- Tes / lint / build: lulus menurut `b7dbc6e` (2538 tes); tidak dijalankan ulang dokumentator (working tree memuat T1 rate limit). Uji browser: belum. Uji DB dev: belum (P1001).
+- Perbedaan dokumen vs kode / CLAUDE.md:
+  1. Peta fitur `CLAUDE.md` masih menulis 3.1.5, 3.1.6, 3.1.7 dan 3.2.3 [rencana], padahal kodenya sudah di `main`; "Catatan yang diketahui" belum memuat endpoint F5b, dokumentasi, dan handler galat global. Tidak diubah dokumentator (PER-FITUR bagian 5 no. 20).
+  2. Status push `docs/claude-md-akses-f5b`: ringkasan menyebut push gagal, tetapi ref lokal `origin/docs/claude-md-akses-f5b` = `6a32926` ada dan branch lokal melacaknya, tanda push (mungkin percobaan ulang) sudah berhasil. Belum dicek di GitHub; PR untuk branch ini: belum diketahui.
+  3. `origin/feat/dokumentasi-event` kini 1 commit di atas `main` (`1ca0848`); jangan dipakai ulang sebagai dasar PR agar CLAUDE.md tidak masuk dua kali.
+  4. Koreksi PER-FITUR: sub-total 3.1 v4 tertulis 550/8 = 69 (dan v3 530/8 = 66), seharusnya 450/8 = 56,25 (v3 430/8 = 53,75); modul 3 dan total tidak terpengaruh. Angka lama dibiarkan sebagai riwayat, koreksi di bagian 1.3.
+  5. Entri LOG sebelumnya (perbaikan T5 "belum di-commit") kini usang: sudah di `b7dbc6e`.
+- Status: selesai (merge); sebagian (syarat merge dan verifikasi prod belum terbukti)
+- Tindak lanjut:
+  1. Pemilik: cek log build Production (`vercel-build: migrate deploy (sumber: ...)`, dua migrasi diterapkan), status Render, dan apakah snapshot prod sempat diambil.
+  2. Uji browser admin + member untuk `/events/:id/pertandingan`, `/events/:id/dokumentasi`, dan statistik di Profil Saya.
+  3. Saat Neon `dev` terjangkau: terapkan migrasi dokumentasi (ikut `migrate dev` T1 rate limit), uji S2 F5b, uji DB dokumentasi.
+  4. Pemilik: putuskan `tglEvent` setelah ada statistik/MOTM dan statistik pemain absen (P1).
+  5. Verifikasi push `docs/claude-md-akses-f5b` di GitHub, buat PR (manusia merge); setelah itu sesi utama/pemilik menyelaraskan Peta fitur CLAUDE.md 3.1.5-3.1.7 dan 3.2.3.
+
 ### 2026-12-14 — api-dev + reviewer + web-dev + sesi utama + dokumentator — Link dokumentasi: commit `4e1f0b5`, handler galat global, review T5 dan perbaikan
 - Rencana: rencana/2026-12-14-link-dokumentasi-event.md (perbaikan T3 (a)/(b), tugas T5; bagian "Hasil T5")
 - Yang dikerjakan:

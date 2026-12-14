@@ -6,7 +6,7 @@
 | Perencana | perencana (agen) |
 | Rujukan | Peta fitur 3.1.7, 3.2.3; BR-15; FR-30, FR-42. Sebagian dari F5c di [rencana induk F5](2026-12-13-drawing-jadwal-statistik.md). Pencarian riwayat dan halaman detail event (FR-43, sisa 3.1.8) **tidak** termasuk di sini |
 | Status persetujuan | **disetujui** (pemilik, 2026-12-14; semua default Q1-Q11) |
-| Branch | `feat/dokumentasi-event`, bertumpuk dari `feat/pertandingan-f5b` (`f8d28b1`) |
+| Branch | `feat/dokumentasi-event`, bertumpuk dari `feat/pertandingan-f5b` (`f8d28b1`). **Update 2026-12-14: perbaikan T5 di-commit `b7dbc6e`; PR #22 dibuat dan di-merge pemilik ke `main` (merge `c2260bc`, 2026-12-14 11:00 +0700, setelah F5b PR #21). Syarat merge yang belum terbukti tetap terbuka (lihat "Status merge dan deploy")** |
 | Migrasi | Ya, aditif: satu tabel baru `dokumentasi_event`, tanpa kolom baru di tabel lama. Folder `20261216090000_dokumentasi_event` (wajib setelah `20261215090000_pertandingan_statistik`) |
 
 ## Tujuan
@@ -209,9 +209,10 @@ Urutan: T1 -> migrasi DB dev -> T2 -> T3 dan T4 paralel -> T5 -> perbaikan -> T6
 - [x] T4 halaman + tautan + `api.js` (web-dev; 2026-12-14; lint dan build lulus, build disalin ke `backend/public/`; di-commit `4e1f0b5`)
   - [ ] Uji browser admin + member
 - [x] Commit dan push T1-T4 + perbaikan T3 (`4e1f0b5`, branch `feat/dokumentasi-event`, sudah di-push; PR belum dibuat)
-- [x] T5 review + perbaikan (reviewer 2026-12-14: tanpa temuan kritis/tinggi; perbaikan S1, S2, R1, R3, R4 selesai, **belum di-commit**; `npm test` 29 file 2538 lulus; lihat "Hasil T5")
-- [ ] T6 dokumentasi (dokumentator mencatat per tugas; ditutup setelah perbaikan T5 di-commit dan uji browser)
-- [ ] PR (setelah F5b di `main`) dan syarat merge
+- [x] T5 review + perbaikan (reviewer 2026-12-14: tanpa temuan kritis/tinggi; perbaikan S1, S2, R1, R3, R4 selesai, ~~**belum di-commit**~~ di-commit `b7dbc6e` (update 2026-12-14); `npm test` 29 file 2538 lulus; lihat "Hasil T5")
+- [ ] T6 dokumentasi (dokumentator mencatat per tugas; ditutup setelah perbaikan T5 di-commit dan uji browser) (2026-12-14: perbaikan T5 sudah di-commit, status merge dicatat; uji browser masih terbuka)
+- [x] PR (setelah F5b di `main`): PR #22, di-merge pemilik ke `main` (`c2260bc`, 2026-12-14)
+- [ ] Syarat merge (2026-12-14: PR sudah di-merge; bukti snapshot, log build Production, uji DB dev, uji browser, Render belum ada; lihat "Status merge dan deploy")
 
 ## Hasil T1 (2026-12-14, api-dev)
 
@@ -321,6 +322,26 @@ Tidak ada temuan kritis/tinggi; tidak ada pemblokir merge dari sisi kode. `prism
 3. Migrasi + uji DB dev (Neon `dev` masih P1001).
 4. PR setelah F5b di `main`, lalu syarat merge.
 
+Update 2026-12-14: no. 1 selesai (`b7dbc6e`); no. 4 bagian PR selesai (PR #22 di-merge, `c2260bc`); no. 2, 3, dan sisa syarat merge masih terbuka (lihat "Status merge dan deploy").
+
+## Status merge dan deploy (2026-12-14)
+
+Perbaikan T5 di-commit `b7dbc6e`. Pemilik me-merge PR #22 (`feat/dokumentasi-event`) ke `main` sebagai `c2260bc` (2026-12-14 11:00 +0700), setelah F5b (PR #21, `61721d9`). Sumber: `git log`, ringkasan sesi utama.
+
+| No | Syarat merge | Status 2026-12-14 |
+| --- | --- | --- |
+| 1 | F5b di `main` dan migrasinya terbukti di prod | F5b di `main`: ya. Migrasi `20261215090000_pertandingan_statistik` di prod: belum terbukti |
+| 2 | Snapshot Neon prod sebelum merge | Belum terbukti |
+| 3 | Migrasi diuji di DB dev | Belum (Neon `dev` P1001) |
+| 4 | Log build Production memuat `vercel-build: migrate deploy (sumber: ...)` dan menerapkan `20261216090000_dokumentasi_event` | Belum terbukti. Prod menyajikan build terbaru (`index-Cbv1H4ue.js`) dan `GET /api/events/:id/dokumentasi` membalas 401 tanpa token (kode ter-deploy, dicek sesi utama); keberadaan tabel di DB prod belum dibuktikan (401 terjadi sebelum query DB) |
+| 5 | DB Preview/dev dimigrasi | Belum diketahui |
+| 6 | Status Render dicek | Belum diketahui |
+| 7 | Rollback tanpa drop tabel | Berlaku (aturan) |
+| 8 | Tes, lint, build lulus; uji browser admin + member | Tes/lint/build lulus (2538 tes, `b7dbc6e`); uji browser belum |
+| 9 | Agen tidak merge/push ke `main` | Dipenuhi: merge oleh pemilik |
+
+Catatan: commit CLAUDE.md `1ca0848` (endpoint F5b + dokumentasi di "Level akses", jawaban R6) ada di `feat/dokumentasi-event` tetapi tidak ikut PR #22 karena di-push setelah merge. Dipindah ke branch `docs/claude-md-akses-f5b` (`6a32926`, dari `main`); push gagal karena jaringan, akan dicoba lagi.
+
 ## Riwayat perubahan
 
 | Tanggal | Perubahan | Oleh |
@@ -331,3 +352,4 @@ Tidak ada temuan kritis/tinggi; tidak ada pemblokir merge dari sisi kode. `prism
 | 2026-12-14 | CHECK `url` dikoreksi ke `~` (peka huruf besar); T2 selesai (lihat "Hasil T2"), uji DB dev terbuka; T3 dan T4 berjalan | dokumentator |
 | 2026-12-14 | T3 selesai (lihat "Hasil T3"; temuan (a), (b) sedang diperbaiki api-dev); T4 selesai (lihat "Hasil T4"), uji browser dan uji DB dev tetap terbuka; berikutnya T5 | dokumentator |
 | 2026-12-14 | T1-T4 + perbaikan T3 (a)/(b) di-commit dan di-push (`4e1f0b5`); T5 review selesai dan perbaikan S1, S2, R1, R3, R4 (belum di-commit); bagian "Hasil T5"; koreksi nama asset di "Hasil T4" no. 8 | dokumentator |
+| 2026-12-14 | Perbaikan T5 di-commit `b7dbc6e`; PR #22 di-merge pemilik ke `main` (`c2260bc`): atribut Branch, bagian baru "Status merge dan deploy" (syarat merge yang belum terbukti tetap terbuka), checklist dicentang; catatan CLAUDE.md `1ca0848` -> `docs/claude-md-akses-f5b` | sesi utama + pemilik, dicatat dokumentator |

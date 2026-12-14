@@ -548,6 +548,13 @@
     transform: translateY(-1px);
 }
 
+.login-card .primary-action:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    filter: none;
+    transform: none;
+}
+
 .login-error {
     color: #ff6b6b;
     margin: 0;

@@ -8,6 +8,7 @@
 const bcrypt = require("bcryptjs");
 const { ROLES, VALID_ROLES, isValidRole } = require("./roles");
 const { ServiceError, validationError, notFoundError, conflictError } = require("./errors");
+const loginRateLimit = require("./loginRateLimitService");
 
 const MIN_PASSWORD_LENGTH = 8;
 // bcrypt only uses the first 72 bytes of the input; anything longer would be
@@ -312,6 +313,18 @@ async function resetPassword(actor, id, password, deps) {
     data: { passwordHash, mustChangePassword: true, tokenVersion: { increment: 1 } },
     select: { id: true },
   });
+  // A12 (rate limit login): unlock this username. Best effort: the reset has
+  // already succeeded, so a failure here (e.g. table not migrated yet) is
+  // only logged inside hapusUntukUsername.
+  try {
+    await loginRateLimit.hapusUntukUsername(existing.username, {
+      prisma,
+      ...(deps && deps.secret !== undefined ? { secret: deps.secret } : {}),
+      ...(deps && deps.logger ? { logger: deps.logger } : {}),
+    });
+  } catch {
+    // never fails the reset
+  }
 }
 
 module.exports = {

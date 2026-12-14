@@ -143,6 +143,10 @@ const fakePrisma = new Proxy(
         return async (arg) =>
           Array.isArray(arg) ? Promise.all(arg) : arg(fakePrisma);
       }
+      // Login rate limit (services/loginRateLimitService.js): the upsert
+      // returns no locked row ("not locked"), deletes/updates touch 0 rows.
+      if (prop === "$queryRaw") return async () => [];
+      if (prop === "$executeRaw") return async () => 0;
       if (prop.startsWith("$")) return async () => undefined;
       if (!target[prop]) target[prop] = makeModel(prop);
       return target[prop];

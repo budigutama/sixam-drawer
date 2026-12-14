@@ -2,11 +2,11 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | **v4, 2026-12-13** (v3 2026-12-13 dari `8dab262`; v2 dari `f5d80a4`; v1 dari `94c705d`; ringkasan perubahan di bagian 6). v4 hanya memperbarui sub-fitur yang tersentuh F5a (3.1.4, 3.1.8, modul 3) dan temuan yang tertutup; bagian lain tetap teks v3 |
+| Versi | **v5, 2026-12-14** (hanya sub-fitur yang tersentuh F5b dan link dokumentasi: 3.1.5, 3.1.6, 3.1.7, 3.2.3, modul 3, total; hitungan di bagian 1.3). v4, 2026-12-13 (v3 2026-12-13 dari `8dab262`; v2 dari `f5d80a4`; v1 dari `94c705d`; ringkasan perubahan di bagian 6). v4 hanya memperbarui sub-fitur yang tersentuh F5a (3.1.4, 3.1.8, modul 3) dan temuan yang tertutup; bagian lain tetap teks v3 |
 | Penyusun | dokumentator |
 | Acuan | [BRD.md](../BRD.md) (BR-01 s.d. BR-23), [FSD.md](../FSD.md) (FR-01 s.d. FR-73), Peta fitur di `CLAUDE.md` (versi di disk 2026-12-13, sudah memuat status F4: 2.4, 2.5, 3.3 [ada]) |
-| Kode yang diverifikasi | **v4: `origin/main` = `8eb8ca7`** (PR #13 `docs/progres-f4-update`, 2026-12-13 16:18 +0700; sebelumnya PR #12 `feat/teams-f5a` `ce78924`, 16:16 +0700), dibaca dari checkout `fix/drawing-event-simpan-tampil` = `8eb8ca7`; branch lokal `main` tertinggal 36 commit. v3: `origin/main` = `8dab262` (PR #11 `feat/points-f4`, 2026-12-13 15:46 +0700; sebelumnya PR #10 `docs/progres-f3-update` `86b70eb`, PR #9 `3144ae8`). Dibaca dari checkout `docs/progres-f4-update` = `8dab262` (working copy hanya berubah di `docs/`). Branch lokal `main` masih `94c705d` (tertinggal 25 commit dari `origin/main`) |
-| Tes yang dijalankan | v4: `npx vitest run` di `backend/`: **21 file, 1435 tes lulus** (dokumentator 2026-12-13 di `8eb8ca7`). v3: **19 file, 1282 tes lulus** (dijalankan dokumentator 2026-12-13 di `8dab262`, durasi 25,5 dtk); lint/build frontend tidak dijalankan dokumentator |
+| Kode yang diverifikasi | **v5: `origin/main` = `c2260bc`** (PR #22 `feat/dokumentasi-event`, 2026-12-14 11:00 +0700; sebelumnya PR #21 `feat/pertandingan-f5b` `61721d9`, 10:16 +0700), dibaca dari checkout `feat/rate-limit-login` (= `c2260bc` + pekerjaan T1 rate limit yang belum di-commit, tidak dinilai). Diperiksa: model di `schema.prisma`, service, route di `server.js`, route `App.jsx`, halaman, dan file tes (keberadaan, bukan isi baris per baris). **v4: `origin/main` = `8eb8ca7`** (PR #13 `docs/progres-f4-update`, 2026-12-13 16:18 +0700; sebelumnya PR #12 `feat/teams-f5a` `ce78924`, 16:16 +0700), dibaca dari checkout `fix/drawing-event-simpan-tampil` = `8eb8ca7`; branch lokal `main` tertinggal 36 commit. v3: `origin/main` = `8dab262` (PR #11 `feat/points-f4`, 2026-12-13 15:46 +0700; sebelumnya PR #10 `docs/progres-f3-update` `86b70eb`, PR #9 `3144ae8`). Dibaca dari checkout `docs/progres-f4-update` = `8dab262` (working copy hanya berubah di `docs/`). Branch lokal `main` masih `94c705d` (tertinggal 25 commit dari `origin/main`) |
+| Tes yang dijalankan | v5: tidak dijalankan dokumentator (working tree memuat pekerjaan T1 rate limit yang sedang berjalan); angka dari pesan commit `b7dbc6e`: `npm test` 2538 lulus, lint dan build lulus. v4: `npx vitest run` di `backend/`: **21 file, 1435 tes lulus** (dokumentator 2026-12-13 di `8eb8ca7`). v3: **19 file, 1282 tes lulus** (dijalankan dokumentator 2026-12-13 di `8dab262`, durasi 25,5 dtk); lint/build frontend tidak dijalankan dokumentator |
 | Branch lain | Diperiksa hanya dengan perintah baca git (`git branch -r`, `git rev-list --count`, `git log`); tidak di-checkout |
 
 > Riwayat versi: v0 (dari `05345b2`) tersimpan di cadangan pemilik (`team-drawer-backup-2026-12-13/files/docs/progres/PER-FITUR.md`)
@@ -14,7 +14,16 @@
 > git (`da4a4c3`, PR #10). v3 (dari `8dab262`, total 65%) ada di riwayat git (`8eb8ca7`, PR #13). Angka v3, v2, dan v1 tetap
 > ditampilkan sebagai pembanding di tabel 1.1 dan 1.2.
 
-## A. Ringkasan progres dan URL fitur (angka diperbarui ke v4)
+## A. Ringkasan progres dan URL fitur (angka diperbarui ke v5)
+
+> **Update v5 (2026-12-14):** F5b (jadwal, skor, statistik, MOTM; PR #21 `61721d9`) dan link dokumentasi event (PR #22
+> `c2260bc`) sudah di `origin/main`. Tanda **(F5b)** dan **(dok)** = halaman/endpoint yang ada sejak commit tersebut. Perubahan
+> angka: 3.1.5, 3.1.6, 3.1.7, 3.2.3 masing-masing 0 -> 100; modul 3 63 -> 96; total 65 -> 80 (bagian 1.3). 3.1.8 tetap 50
+> (pencarian riwayat dan detail event belum ada). Status deploy: prod menyajikan build terbaru (`index-Cbv1H4ue.js`) dan
+> route `/api/events/:id/pertandingan` dan `/api/events/:id/dokumentasi` membalas 401 tanpa token (dicek sesi utama, bukan
+> dokumentator). Belum terbukti: migrasi `20261215090000_pertandingan_statistik` dan `20261216090000_dokumentasi_event` di DB
+> prod (log build Production), snapshot prod sebelum merge, uji browser, uji DB dev (Neon `dev` P1001). Angka progres tidak
+> menilai deploy (bagian 0 no. 6). Peta fitur `CLAUDE.md` masih menulis 3.1.5-3.1.7 dan 3.2.3 [rencana] (bagian 5 no. 20).
 
 > Bagian ini ada di atas bagian 0-6; penomoran bagian lama tetap (bagian baru memakai huruf A agar rujukan
 > "PER-FITUR bagian 4/5" di LOG dan README tetap benar).
@@ -65,25 +74,25 @@ F4 menambah satu route halaman: `/leaderboard` (`ProtectedRoute` tanpa `adminOnl
 | 1.3 | Admin tambah, nonaktifkan, reset password user | [ada] | 100 | https://sixam-drawer.vercel.app/users | admin | `GET`/`POST /api/users`; `PATCH /api/users/:id`; `POST /api/users/:id/reset-password` |
 | 1.4 | Logout / ganti / reset password mencabut sesi | [ada] | 100 | https://sixam-drawer.vercel.app/profile (form ganti password); https://sixam-drawer.vercel.app/change-password; tombol Logout di header | admin, member | `POST /api/logout`; `POST /api/me/password`; `POST /api/users/:id/reset-password` |
 | 1.5 | Wajib ganti password | [ada] | 100 | https://sixam-drawer.vercel.app/change-password | admin, member | `POST /api/me/password` (server membalas 403 `MUST_CHANGE_PASSWORD` di endpoint lain) |
-| 1.6 | Rate limit percobaan login | [rencana] | 0 | - | - | - |
+| 1.6 | Rate limit percobaan login | [rencana] (rencana disetujui 2026-12-14; T1 dan T2 selesai di working copy `feat/rate-limit-login` belum di-commit, T3 dan T4 berjalan; update 2026-12-14. Update 2026-12-14: T3, T4, T5 + perbaikan review selesai, 2680 tes lulus, uji Neon `dev` tertunda, belum di-commit) | 0 | - | - | - |
 | 2 | Manajemen member | [ada] | 100 | | | |
 | 2.1 | Registrasi member (data pemain) | [ada] | 100 | https://sixam-drawer.vercel.app/players | admin (kelola); member (lihat, tanpa `noHp`) | `GET`/`POST /api/players`; `GET`/`PUT`/`DELETE /api/players/:id`; `GET /api/players-stats` |
 | 2.2 | Akun user per member + Profil Saya (kini dengan total poin **(F4)**) | [ada] | 100 | https://sixam-drawer.vercel.app/players (buat akun); https://sixam-drawer.vercel.app/profile | admin (buat akun); admin, member yang akunnya tertaut pemain (profil) | `POST /api/players/:id/account`; `GET /api/me/profile` (+ `totalPoin`, `poin`/`hadir` per event **(F4)**) |
 | 2.3 | Member join / batal event | [ada] | 100 | https://sixam-drawer.vercel.app/events; https://sixam-drawer.vercel.app/profile (batal) **(F3)** | member (panel daftar hanya untuk non-admin; server: user login yang tertaut pemain) | `POST`/`DELETE /api/events/:id/registration` **(F3)**; batal ditolak 409 setelah kehadiran dikonfirmasi **(F4)** |
 | 2.4 | Poin kehadiran + riwayat poin **(F4)** | [ada] | 100 | https://sixam-drawer.vercel.app/profile (total poin + kolom poin per event) **(F4)** | member (poin sendiri); admin (bila akunnya tertaut pemain) | `GET /api/me/profile` (`totalPoin` = `SUM` ledger `point_transactions`; `poin`, `hadir`, `kehadiranDikonfirmasi` per event) **(F4)** |
 | 2.5 | Leaderboard poin **(F4)** | [ada] | 100 | https://sixam-drawer.vercel.app/leaderboard **(F4)** | admin, member (lihat; hanya pemain aktif, tanpa `noHp`) | `GET /api/points/leaderboard?periode=semua\|tahun&tahun=YYYY` **(F4)** |
-| 3 | Event komunitas | [sebagian] | 63 | | | |
+| 3 | Event komunitas | [sebagian] | 96 (v4: 63) | | | |
 | 3.1.1 | Data event (tanggal, nama, jumlah tim, formasi, poin; poin kini diberikan **(F4)**) | [ada] | 100 | https://sixam-drawer.vercel.app/events | admin (buat, ubah, hapus); member (lihat; event `draft` tidak tampil, F3) | `GET`/`POST /api/events`; `GET`/`PUT`/`DELETE /api/events/:id` (setelah konfirmasi kehadiran: ubah `nilaiPoin` menulis selisih ledger, ubah `tglEvent`/status ke `draft`/`open` dan hapus event 409 **(F4)**); `GET /api/config/formations` |
 | 3.1.2 | Kuota per posisi = formasi x jumlah tim | [ada] | 100 | https://sixam-drawer.vercel.app/events | admin (ringkasan kuota); member (kuota di panel daftar, F3) | `GET /api/events/:id/quota` **(F3)**; `GET /api/config/formations` |
 | 3.1.3 | Member daftar pilih posisi; posisi penuh ditolak | [ada] | 100 | https://sixam-drawer.vercel.app/events **(F3)** | member (daftar sendiri); admin (tambah/pindah peserta) | `POST /api/events/:id/registration` **(F3)**; `GET`/`POST /api/events/:id/participants`; `PUT`/`DELETE /api/events/:eventId/participants/:participantId` (hapus setelah konfirmasi hanya bila `hadir !== true` dan tanpa ledger **(F4)**) |
 | 3.1.4 | Drawing tim (pot + warna jersey) **(F5a)** | [ada] | 100 | https://sixam-drawer.vercel.app/events/:id/tim (contoh `/events/1/tim`; dibuka dari tombol "Drawing tim" / "Lihat tim" di `/events` dan "Lihat tim" di `/profile`) **(F5a)** | admin (acak, acak ulang, simpan); member (lihat hasil tersimpan, hanya baca) | `POST /api/events/:id/randomize` (`{ teams, cadangan }`); `POST /api/events/:id/save-teams` (dipanggil UI **(F5a)**); `GET /api/events/:id/teams`; `GET /api/config/colors` |
-| 3.1.5 | Jumlah pertandingan dan jadwal | [rencana] | 0 | - | - | - |
-| 3.1.6 | Statistik (skor, gol, assist, kartu, MOTM) | [rencana] | 0 | - | - | - |
-| 3.1.7 | Link dokumentasi event | [rencana] | 0 | - | - | - |
+| 3.1.5 | Jumlah pertandingan dan jadwal **(F5b)** | [ada] | 100 | https://sixam-drawer.vercel.app/events/:id/pertandingan (tombol dari `/events`; tautan "Pertandingan" di `/profile`) **(F5b)** | admin (buat manual / round robin, ubah, hapus); member (lihat) | `GET`/`POST /api/events/:id/pertandingan`; `POST /api/events/:id/pertandingan/round-robin`; `PUT`/`DELETE /api/events/:id/pertandingan/:pertandinganId` **(F5b)** |
+| 3.1.6 | Statistik (skor, gol, assist, kartu, MOTM) **(F5b)** | [ada] | 100 | https://sixam-drawer.vercel.app/events/:id/pertandingan; https://sixam-drawer.vercel.app/profile (statistik pribadi) **(F5b)** | admin (catat kejadian, MOTM); member (lihat; statistik sendiri di profil) | `POST /api/events/:id/pertandingan/:pertandinganId/kejadian`; `DELETE /api/events/:id/pertandingan/:pertandinganId/kejadian/:kejadianId`; `PUT /api/events/:id/motm`; `GET /api/me/profile` (statistik) **(F5b)** |
+| 3.1.7 | Link dokumentasi event **(dok)** | [ada] | 100 | https://sixam-drawer.vercel.app/events/:id/dokumentasi (tautan dari `/events`, halaman pertandingan, dan `/profile`) **(dok)** | admin (tambah, ubah, hapus, urutkan); member (lihat) | `GET`/`POST /api/events/:id/dokumentasi`; `PUT`/`DELETE /api/events/:id/dokumentasi/:dokumentasiId` **(dok)** |
 | 3.1.8 | Riwayat event dapat dicari dan dilihat | [sebagian] | 50 | https://sixam-drawer.vercel.app/events; https://sixam-drawer.vercel.app/profile (riwayat event milik member, kini dengan hadir + poin **(F4)**); https://sixam-drawer.vercel.app/events/:id/tim (hasil drawing tersimpan **(F5a)**) | admin, member | `GET /api/events` (filter `status`, `jenis`, paginasi; tanpa pencarian teks); `GET /api/events/:id`; `GET /api/events/:id/teams`; `GET /api/me/profile` |
 | 3.2.1 | Data event non-football | [ada] | 100 | https://sixam-drawer.vercel.app/events **(F3)** | admin (buat); member (lihat) | `POST /api/events`, `PUT /api/events/:id` dengan `jenis = non_football` **(F3)** |
 | 3.2.2 | Member mendaftar (non-football) | [ada] | 100 | https://sixam-drawer.vercel.app/events **(F3)** | member | `POST`/`DELETE /api/events/:id/registration` **(F3)** |
-| 3.2.3 | Link dokumentasi (non-football) | [rencana] | 0 | - | - | - |
+| 3.2.3 | Link dokumentasi (non-football) **(dok)** | [ada] | 100 | https://sixam-drawer.vercel.app/events/:id/dokumentasi **(dok)** | admin (kelola); member (lihat) | sama dengan 3.1.7 **(dok)** |
 | 3.3 | Kehadiran + poin otomatis **(F4)** | [ada] | 100 | https://sixam-drawer.vercel.app/events (tombol "Kehadiran" pada event `closed`/`completed`, panel `AttendancePanel`) **(F4)** | admin (tandai + konfirmasi); member (melihat `hadir` dan poin di `/profile` setelah konfirmasi) | `GET`/`PUT /api/events/:id/attendance`; `POST /api/events/:id/attendance/confirm` **(F4)** |
 | 4 | Pengacakan tim generik | [ada] | 80 | https://sixam-drawer.vercel.app/ (Configuration); https://sixam-drawer.vercel.app/results (sejak F5a khusus hasil generik) | admin (`/`, acak, acak ulang); member (`/results` hanya baca; menu tetap tampil walau hasil hanya ada di state navigasi admin). **Update 2026-12-13: `/results` admin saja** (route `adminOnly`, member diarahkan ke `/events`; menu Results disembunyikan untuk member) | `GET`/`POST /api/config`; `POST /api/randomize` |
 | 5 | Pre-order merchandise | [rencana] | 0 | | | |
@@ -91,7 +100,7 @@ F4 menambah satu route halaman: `/leaderboard` (`ProtectedRoute` tanpa `adminOnl
 | 5.2 | Member memesan | [rencana] | 0 | - | - | - |
 | 5.3 | Status pesanan | [rencana] | 0 | - | - | - |
 | 5.4 | Rekap per barang dan ukuran | [rencana] | 0 | - | - | - |
-| | **Total** | [sebagian] | **65** (v3: 65; v2: 54; v1: 39) | | | |
+| | **Total** | [sebagian] | **80** (v4: 65; v3: 65; v2: 54; v1: 39) | | | |
 
 ### A.3 Ringkasan per modul
 
@@ -160,6 +169,8 @@ bertanda F3/F4 hanya berlaku di prod bila prod sudah menjalankan commit tersebut
 
 ### 1.1 Per sub-fitur (v4: `origin/main` = `8eb8ca7`; kolom Status terverifikasi dan M/S/E/U/T = v4)
 
+> v5 (2026-12-14): tabel ini tetap snapshot v4; angka v5 untuk sub-fitur yang berubah ada di bagian 1.3.
+
 | No | Fitur | Status menurut CLAUDE.md | Status terverifikasi dari kode | M/S/E/U/T | Progres v4 `8eb8ca7` (%) | Progres v3 `8dab262` (%) | v2 `f5d80a4` (%) | v1 `94c705d` (%) | BR/FR terkait |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | **Manajemen user dan login** | [sebagian] | [sebagian] | | **83** | **83** | 83 | 83 | BR-01 s.d. BR-03 |
@@ -224,6 +235,32 @@ Selisih dengan v2 (1510/28): naik 300 poin persentase dari tiga sub-fitur F4 (2.
 lain tidak berubah angka; 3.1.1 dan 3.1.8 mendapat tambahan kemampuan F4 (poin benar-benar diberikan; riwayat di profil memuat
 hadir + poin), tetapi nilai 3.1.1 sudah 100 dan sisa 3.1.8 (pencarian, jadwal, skor, statistik) belum tersentuh.
 
+### 1.3 Pembaruan v5 (`origin/main` = `c2260bc`, 2026-12-14)
+
+| No | Fitur | Status menurut CLAUDE.md | Status terverifikasi v5 | M/S/E/U/T v5 | Progres v5 (%) | v4 (%) | Bukti (kode) | BR/FR |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3.1.5 | Jumlah pertandingan dan jadwal | [rencana] (belum diselaraskan) | [ada] | 1/1/1/1/1 | 100 | 0 | M: `Pertandingan`; S: `pertandinganService.js`; E: 5 route `/api/events/:id/pertandingan*`; U: `EventMatchesPage.jsx` (`/events/:id/pertandingan`); T: `pertandinganService.test.js`, `pertandinganDb.test.js`, `pertandinganGaps.test.js` | BR-13; FR-28 |
+| 3.1.6 | Statistik (skor, gol, assist, kartu, MOTM) | [rencana] (belum diselaraskan) | [ada] | 1/1/1/1/1 | 100 | 0 | M: `KejadianPertandingan`, `MotmEvent`; S: `pertandinganService.js`, statistik di `memberService.js`; E: route kejadian, `PUT /motm`, `/api/me/profile`; U: `EventMatchesPage.jsx`, `ProfilePage.jsx`; T: sama dengan 3.1.5 | BR-14; FR-29 |
+| 3.1.7 | Link dokumentasi event | [rencana] (belum diselaraskan) | [ada] | 1/1/1/1/1 | 100 | 0 | M: `DokumentasiEvent`; S: `dokumentasiService.js`; E: 4 route `/api/events/:id/dokumentasi*`; U: `EventDocsPage.jsx` (`/events/:id/dokumentasi`); T: `dokumentasiService.test.js`, `dokumentasiDb.test.js`, `dokumentasiGaps.test.js` | BR-15; FR-30 |
+| 3.2.3 | Link dokumentasi (non-football) | [rencana] (belum diselaraskan) | [ada] | 1/1/1/1/1 | 100 | 0 | Sama dengan 3.1.7 (berlaku untuk semua `jenis`) | BR-15; FR-42 |
+| 3.1.8 | Riwayat event dapat dicari dan dilihat | [sebagian] | [sebagian] | 0,5/0,5/0,5/0,5/0,5 | 50 | 50 | Jadwal, skor, statistik, dokumentasi kini bisa dilihat per event; pencarian (`eventService.js` tanpa filter teks/tanggal) dan halaman detail event belum. Tidak dinilai ulang per kriteria | BR-16; FR-27, FR-43 |
+
+| Modul | Sub-fitur | Progres v5 `c2260bc` (%) | v4 `8eb8ca7` (%) | Status terverifikasi v5 |
+| --- | --- | --- | --- | --- |
+| 1 Manajemen user dan login | 6 | 83 | 83 | [sebagian] (sisa: rate limit 1.6, rencana disetujui 2026-12-14) |
+| 2 Manajemen member | 5 | 100 | 100 | [ada] |
+| 3 Event komunitas | 12 | **96** | 63 | [sebagian] (sisa: pencarian riwayat dan detail event, 3.1.8) |
+| 4 Pengacakan tim generik | 1 | 80 | 80 | [ada] |
+| 5 Pre-order merchandise | 4 | 0 | 0 | [rencana] |
+| **Total** | **28** | **80** | 65 | [sebagian] |
+
+Rincian hitungan v5: modul 3 = (100+100+100+100+**100+100+100**+50+100+100+**100**+100)/12 = 1150/12 = 95,8 (dibulatkan 96);
+sub-total 3.1 = (100+100+100+100+100+100+100+50)/8 = 750/8 = 93,75 (dibulatkan 94);
+sub-total 3.2 = 300/3 = 100; total = (500+500+1150+80+0)/28 = 2230/28 = 79,6 (dibulatkan 80).
+Koreksi hitungan lama: sub-total 3.1 v4 tertulis 550/8 = 69 dan v3 530/8 = 66, padahal jumlah 3.1.1-3.1.8 v4 = 450 (56,25) dan v3 = 430 (53,75);
+angka modul 3 dan total v3/v4 tidak terpengaruh. Angka lama di 1.1 dibiarkan sebagai riwayat.
+Kriteria U diberi 1 karena halaman memakai endpoint; uji browser dan deploy prod tidak dinilai (bagian 0 no. 6) dan masih belum terbukti.
+
 ## 2. Detail per sub-fitur (v3: `origin/main` = `8dab262`; 3.1.4 dan 3.1.8 diperbarui v4 dari `8eb8ca7`)
 
 Sub-fitur yang tidak berubah sejak v2 ditandai "(tidak berubah sejak v2)"; nomor baris diperbarui bila bergeser.
@@ -273,6 +310,8 @@ Sub-fitur yang tidak berubah sejak v2 ditandai "(tidak berubah sejak v2)"; nomor
 2. **Belum**: pembatas percobaan login (FSD R-05), tes.
 3. **Risiko**: brute force; naik karena jumlah akun member bertambah dan kini ada data poin per member.
 4. **Langkah berikutnya**: pemilik memutuskan; perencana menyusun tugas kecil; api-dev + penguji.
+5. **Update 2026-12-14 (dalam pengerjaan, angka tetap 0 sampai di-merge)**: T1 (tabel `login_attempts`, migrasi `20261217090000_login_attempts`, fungsi murni) dan T2 (limiter di `POST /api/login`, 429 + `Retry-After`, fail-open, reset password membuka kunci, CORS) selesai di working copy `feat/rate-limit-login`, belum di-commit; `npm test` 31 file, 2630 lulus. Migrasi belum diuji di Neon `dev` (P1001). T3 (tes celah) dan T4 (LoginPage) berjalan.
+6. **Update 2026-12-14 (T3-T5, angka tetap 0)**: T3 `loginRateLimitGaps.test.js` (49 tes), T4 `LoginPage.jsx`/`api.js`/`App.css` (pesan 429 dengan perkiraan menit, tombol nonaktif selama request; lint dan build lulus), T5 review: temuan wajib (kunci `u` terkunci lagi setelah kunci habis) diperbaiki dengan tes regresi; `npm test` 32 file, 2680 lulus. Sisa sebelum [ada]: uji SQL di Postgres asli (Neon `dev`, P1001), uji browser, keputusan pemilik temuan no. 3-5, commit, PR, syarat merge.
 
 ### 2.1 Registrasi member — 100% [ada] (tidak berubah sejak v2)
 
@@ -369,6 +408,8 @@ Catatan v3 (dipertahankan sebagai riwayat; semuanya tertutup F5a kecuali no. 6 y
 
 ### 3.1.5 Jumlah pertandingan dan jadwal — 0% [rencana] (tidak berubah sejak v2)
 
+> **v5 (2026-12-14): 100% [ada]** di `main` lewat F5b (PR #21 `61721d9`); rincian di bagian 1.3 dan [rencana F5b](../rencana/2026-12-13-pertandingan-f5b.md). Teks di bawah = riwayat v4. Belum terbukti: migrasi di DB prod, uji browser.
+
 1. **Yang sudah ada**: tidak ada.
 2. **Belum**: model, endpoint, UI, tes (FR-28).
 3. **Risiko**: bergantung pada 3.1.4 (tim harus tersimpan).
@@ -376,12 +417,16 @@ Catatan v3 (dipertahankan sebagai riwayat; semuanya tertutup F5a kecuali no. 6 y
 
 ### 3.1.6 Statistik pertandingan — 0% [rencana] (tidak berubah sejak v2)
 
+> **v5 (2026-12-14): 100% [ada]** di `main` lewat F5b (PR #21); statistik/MOTM tanpa poin ([keputusan](../keputusan/2026-12-13-statistik-pertandingan.md)). Teks di bawah = riwayat v4. Terbuka: keputusan pemilik soal `tglEvent` setelah ada statistik/MOTM dan statistik pemain absen (P1); P2; uji browser; uji S2 di DB dev.
+
 1. **Yang sudah ada**: tidak ada.
 2. **Belum**: model statistik, endpoint, UI input, tes (FR-29).
 3. **Risiko**: bergantung pada 3.1.5. MOTM bisa kelak memakai ledger `jenis = 'manual'` (keputusan Q4), belum diputuskan.
 4. **Langkah berikutnya**: rencana F5 (perencana).
 
 ### 3.1.7 Link dokumentasi event — 0% [rencana] (tidak berubah sejak v2)
+
+> **v5 (2026-12-14): 100% [ada]** di `main` lewat PR #22 (`c2260bc`); rincian di bagian 1.3 dan [rencana](../rencana/2026-12-14-link-dokumentasi-event.md). Teks di bawah = riwayat v4. Belum terbukti: migrasi di DB prod dan DB dev (P1001), uji browser.
 
 1. **Yang sudah ada**: hanya `notes` bebas.
 2. **Belum**: field link, validasi URL, UI (FR-30).
@@ -403,6 +448,8 @@ Catatan v3 (dipertahankan sebagai riwayat; semuanya tertutup F5a kecuali no. 6 y
 4. **Langkah berikutnya**: pemilik menjalankan checklist deploy F3.
 
 ### 3.2.3 Link dokumentasi non-football — 0% [rencana] (tidak berubah sejak v2)
+
+> **v5 (2026-12-14): 100% [ada]**, sama dengan 3.1.7 (berlaku untuk semua `jenis`). Teks di bawah = riwayat v4.
 
 1. **Yang sudah ada**: tidak ada.
 2. **Belum**: FR-42.
@@ -447,6 +494,11 @@ Catatan v3 (dipertahankan sebagai riwayat; semuanya tertutup F5a kecuali no. 6 y
 (`8eb8ca7`). Tambahan sejak v3: `feat/teams-f5a` (`483557e`) di `main` lewat PR #12 (`ce78924`); `docs/progres-f4-update`
 (`970f5f1`) di `main` lewat PR #13 (`8eb8ca7`). Branch lokal baru `fix/drawing-event-simpan-tampil` = `8eb8ca7` tanpa commit
 tambahan (perubahan hanya di `docs/`, belum di-commit). Branch lokal `main` tertinggal 36 commit. Tabel di bawah = keadaan v3.
+
+**Update v5 (2026-12-14, `git rev-list --count origin/main..<branch>`):** semua branch remote 0 commit di atas `origin/main` (`c2260bc`)
+kecuali `origin/feat/dokumentasi-event` (1: `1ca0848`, CLAUDE.md yang di-push setelah PR #22 di-merge) dan
+`origin/docs/claude-md-akses-f5b` (1: `6a32926`, isi sama dipindah dari `main`). `feat/pertandingan-f5b` di `main` lewat PR #21,
+`feat/dokumentasi-event` (sampai `b7dbc6e`) lewat PR #22. Branch kerja baru: `feat/rate-limit-login` (= `c2260bc`, T1 belum di-commit).
 
 ### 3.1 Status semua branch remote
 
@@ -499,7 +551,7 @@ perlu `git pull` oleh pemilik (dokumentator tidak mengubah branch).
 | 1 | Selaraskan Peta fitur `CLAUDE.md`: 3.1.4 [ada] -> [sebagian]? Teks 3.1.8 "hasil drawing tersimpan"? **Baru v3:** modul 2 masih [sebagian] padahal 2.1-2.5 semuanya [ada] | 3.1.4: hasil drawing tidak tersimpan dari UI dan `/results` salah format. Modul 2: semua sub-fitur [ada] di kode | Ubah 3.1.4 ke [sebagian] sampai F5; ubah modul 2 ke [ada]. Dokumentator tidak mengubah `CLAUDE.md`. **v4:** 3.1.4 dan teks 3.1.8 kini sesuai kode (F5a; `CLAUDE.md` di `9b13ce4` sudah memuat rincian F5a); yang tersisa: modul 2 masih [sebagian] di `CLAUDE.md` |
 | 2 | Tampilan dan penyimpanan hasil drawing per event | Dijadwalkan F5 | Tugas kecil lebih awal karena memengaruhi fitur inti dan penutupan pendaftaran. **v4: selesai lewat F5a (PR #12)**; sisa ditutup oleh [rencana penutupan](../rencana/2026-12-13-penutupan-drawing-event.md) (menunggu persetujuan) |
 | 3 | Data pribadi di repo | `backend/config.json` sudah dummy; root `config.json` dan `backend/team_drawer.db` dilacak git, isi belum diperiksa; nama lama ada di riwayat git | Pemilik memutuskan; menulis ulang riwayat git dilarang pagar pengaman #4 tanpa keputusan eksplisit |
-| 4 | Rate limit login dan domain CORS | Keduanya masih terbuka di `8dab262` | Pemilik memutuskan, lalu tugas kecil api-dev |
+| 4 | Rate limit login dan domain CORS | Keduanya masih terbuka di `8dab262` | Pemilik memutuskan, lalu tugas kecil api-dev. **v5 (2026-12-14): rate limit diputuskan** (rencana disetujui, semua default Q1-Q14, [keputusan](../keputusan/2026-12-14-rate-limit-login.md)); CORS masih terbuka |
 | 5 | Checklist deploy F1/F2 | Belum dicentang; status di produksi belum diketahui | Pemilik mengonfirmasi |
 | 6 | Checklist deploy F3 | F3 di `main` sejak PR #7. Apakah sudah terdeploy: belum diketahui. Checklist belum dicentang | Pemilik menjalankan checklist |
 | 7 | F3 (a): koreksi zona waktu event lama | Event lama tampil +7 jam. Kini juga memengaruhi tahun leaderboard bila event lama di sekitar pergantian tahun dikonfirmasi | menunggu |
@@ -515,6 +567,9 @@ perlu `git pull` oleh pemilik (dokumentator tidak mengubah branch).
 | 17 | (baru v4) Empat default [aturan simpan tim](../keputusan/2026-12-13-aturan-simpan-tim.md) | Berjalan di kode, status diusulkan | Pemilik mengonfirmasi atau mengoreksi |
 | 18 | (baru v4) Menu "Results" untuk member; riwayat versi drawing (fitur baru + migrasi) | Menu tampil untuk semua user; simpan ulang menimpa hasil lama | Pemilik memutuskan; riwayat versi butuh rencana terpisah. Update 2026-12-13: menu Results **diputuskan** (disembunyikan untuk member, [keputusan](../keputusan/2026-12-13-menu-results-member.md)); lanjutan route `/results` `adminOnly` dan riwayat versi drawing belum diputuskan. Update 2026-12-13: route `/results` `adminOnly` **diputuskan** (ya); riwayat versi drawing masih belum diputuskan |
 | 19 | (baru v4) Status deploy F5a ke prod + snapshot DB sebelumnya | PR #12 di-merge 2026-12-13 16:16 +0700; build/deploy: belum diketahui | Pemilik mengecek log build Vercel; F5a tanpa migrasi |
+| 20 | (baru v5) Selaraskan Peta fitur `CLAUDE.md`: 3.1.5, 3.1.6, 3.1.7, 3.2.3 masih [rencana] padahal di `main` [ada]; "Level akses" belum memuat endpoint F5b dan dokumentasi | Teks akses ada di `6a32926` (branch `docs/claude-md-akses-f5b`), belum di `main`; Peta fitur belum diubah | Pemilik/sesi utama mengubah CLAUDE.md (dokumentator tidak mengubah CLAUDE.md) |
+| 21 | (baru v5) F5b: aturan `tglEvent` setelah ada statistik/MOTM (sisa S3) dan statistik pemain absen (P1) | Masih terbuka setelah merge PR #21 | Pemilik memutuskan |
+| 22 | (baru v5) Bukti deploy F5b + dokumentasi: log build Production menerapkan `20261215090000_pertandingan_statistik` dan `20261216090000_dokumentasi_event`; snapshot prod sebelum merge; status Render | Kode ter-deploy (401 tanpa token, build `index-Cbv1H4ue.js`); migrasi di DB prod belum terbukti | Pemilik mengecek log build Vercel dan dashboard Neon/Render |
 
 ## 6. Riwayat perubahan
 
@@ -528,3 +583,4 @@ perlu `git pull` oleh pemilik (dokumentator tidak mengubah branch).
 | 2026-12-13 | Catatan UI di A (menu header -> sidebar kiri, branch `feat/sidebar-menu`); angka progres tidak berubah | dokumentator |
 | 2026-12-13 | Menu Results disembunyikan untuk member: catatan di A, temuan 15 (bagian menu teratasi), keputusan no. 18 (bagian menu diputuskan); angka progres tidak berubah | dokumentator |
 | 2026-12-13 | Route `/results` admin saja (keputusan pemilik): A.2 baris 4 kolom peran, A.4 no. 3, temuan 15, keputusan no. 18; angka progres tidak berubah | dokumentator |
+| 2026-12-14 | v5: diperbarui dari `origin/main` = `c2260bc` (F5b PR #21 `61721d9`, link dokumentasi PR #22 `c2260bc`); tes tidak dijalankan dokumentator (2538 lulus menurut `b7dbc6e`). 3.1.5, 3.1.6, 3.1.7, 3.2.3 0->100 ([ada]); modul 3 63->96; total 65->80; bagian 1.3 baru; koreksi sub-total 3.1 v3/v4; catatan v5 di A, bagian 2, 3, 5 (no. 4, 20-22 baru). Rate limit login (1.6): rencana disetujui, angka tetap 0 | dokumentator |
