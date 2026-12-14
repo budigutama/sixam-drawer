@@ -7,6 +7,7 @@ const prisma = require('./database');
 const { validationError, notFoundError, TX_OPTIONS } = require('./errors');
 const { lockEvent, footballLayout } = require('./registrationService');
 const pertandinganService = require('./pertandinganService');
+const { potEfektif } = require('./potEventService');
 
 const NOT_FOOTBALL_MSG = 'Team drawing is only available for football events.';
 
@@ -61,12 +62,19 @@ class RandomizerService {
    * Randomize teams for an event.
    * Players over the formation capacity (formation x jumlahTim) and football
    * participants without a valid position are returned as `cadangan`.
-   * Player objects only carry public fields (no noHp).
+   * Player objects only carry public fields (no noHp) plus `pot`, the
+   * effective pot for this event (potUntukEvent ?? skillPot), which is what
+   * distributeByPot uses (B7).
+   * Optional body { warna: string[] } (B4): one active team color per team,
+   * given in order to team 1..n (players are still shuffled). Without
+   * `warna` the active colors are shuffled as before.
    * @param {number} eventId - Event ID
+   * @param {object} [body] request body
    * @returns {Promise<{teams: Array, cadangan: Array}>}
    */
-  async randomizeEvent(eventId) {
+  async randomizeEvent(eventId, body) {
     assertEventId(eventId);
+    const warnaInput = readWarna(body);
     // Get event with participants
     const event = await this.db.event.findUnique({
       where: { id: eventId },
@@ -102,15 +110,17 @@ class RandomizerService {
       if (!p || !p.player) return;
       const pos = p.posisiUntukEvent;
       if (POSITIONS.includes(pos)) {
-        playersByPosition[pos].push(publicPlayer(p.player));
+        playersByPosition[pos].push(publicPlayer(p.player, potEfektif(p)));
       } else {
-        cadangan.push(reservePlayer(p.player, pos));
+        cadangan.push(reservePlayer(publicPlayer(p.player, potEfektif(p)), pos));
       }
     });
 
     // Initialize teams
     const teams = [];
-    const colors = await this.getTeamColors(jumlahTim);
+    const colors = warnaInput === undefined
+      ? await this.getTeamColors(jumlahTim)
+      : await this.resolveWarna(warnaInput, jumlahTim);
 
     for (let i = 1; i <= jumlahTim; i++) {
       teams.push({
@@ -142,10 +152,10 @@ class RandomizerService {
     const cap = Number.isInteger(countPerTeam) && countPerTeam > 0 ? countPerTeam : 0;
     const overflow = [];
 
-    // Group by skill pot
+    // Group by effective pot (`pot`, B7); falls back to skillPot.
     const byPot = new Map();
     players.forEach(p => {
-      const key = p.skillPot ?? null;
+      const key = (p.pot !== undefined ? p.pot : p.skillPot) ?? null;
       if (!byPot.has(key)) byPot.set(key, []);
       byPot.get(key).push(p);
     });
@@ -196,6 +206,54 @@ class RandomizerService {
   }
 
   /**
+   * Validates the colors chosen by the admin (B4): exactly jumlahTim items,
+   * each 1..30 characters after trim, unique (case-insensitive) and the name
+   * of an ACTIVE team color (case-insensitive). Returns the stored names, in
+   * the given order.
+   */
+  async resolveWarna(warna, jumlahTim) {
+    if (!Array.isArray(warna)) {
+      throw validationError(WARNA_MSG.INVALID);
+    }
+    if (warna.length !== jumlahTim) {
+      throw validationError(fmt(WARNA_MSG.COUNT, { n: jumlahTim }));
+    }
+    const keys = new Set();
+    const trimmed = warna.map(w => {
+      const name = typeof w === 'string' ? w.trim() : '';
+      if (!name || name.length > MAX_COLOR_LENGTH) {
+        throw validationError(WARNA_MSG.ITEM);
+      }
+      const key = name.toLowerCase();
+      if (keys.has(key)) {
+        throw validationError(WARNA_MSG.DUPLICATE);
+      }
+      keys.add(key);
+      return name;
+    });
+
+    const active = await this.db.teamColor.findMany({
+      where: { isActive: true },
+      orderBy: { displayOrder: 'asc' },
+      select: { colorName: true }
+    });
+    const byKey = new Map();
+    for (const c of active || []) {
+      if (c && typeof c.colorName === 'string') {
+        const key = c.colorName.trim().toLowerCase();
+        if (!byKey.has(key)) byKey.set(key, c.colorName);
+      }
+    }
+    return trimmed.map(name => {
+      const stored = byKey.get(name.toLowerCase());
+      if (stored === undefined) {
+        throw validationError(WARNA_MSG.NOT_ACTIVE);
+      }
+      return stored;
+    });
+  }
+
+  /**
    * Save drawn teams. Runs in a transaction with the event row locked
    * (registrationService.lockEvent, same lock as registration). Everything is
    * validated against the locked event and its current participants before
@@ -226,6 +284,7 @@ class RandomizerService {
           where: { eventId },
           select: {
             playerId: true,
+            potUntukEvent: true,
             player: { select: { id: true, nama: true, skillPot: true } }
           }
         });
@@ -236,7 +295,10 @@ class RandomizerService {
           pertandinganService.MSG.SAVE_TEAMS_HAS_MATCHES
         );
         const playersById = new Map(
-          participants.map(p => [p.playerId, p.player || { id: p.playerId }])
+          participants.map(p => [
+            p.playerId,
+            { ...(p.player || { id: p.playerId }), pot: potEfektif(p) }
+          ])
         );
 
         const assignments = validateTeams(teams, event, playersById);
@@ -253,7 +315,8 @@ class RandomizerService {
           });
         }
 
-        return formatTeams(assignments, playersById);
+        // save-teams is admin only: include the effective pot (B9).
+        return formatTeams(assignments, playersById, { withPot: true });
       }, TX_OPTIONS);
     } catch (err) {
       // Foreign key failure (player/event removed concurrently): client error.
@@ -284,21 +347,44 @@ const SAVE_MSG = Object.freeze({
   FK: 'Player or event no longer exists. Reload and try again.'
 });
 
+/** Errors for the optional `warna` of POST /api/events/:id/randomize (B4). */
+const WARNA_MSG = Object.freeze({
+  INVALID: 'warna must be a list of team colors.',
+  COUNT: 'warna must have exactly one color per team ({n}).',
+  ITEM: 'Each color in warna must be text of 1 to 30 characters.',
+  DUPLICATE: 'Each team must have a different color.',
+  NOT_ACTIVE: 'Each color in warna must be an active team color.'
+});
+
+/**
+ * `warna` from the randomize body. undefined = not sent (old behavior); any
+ * other value (including null) is validated by resolveWarna.
+ */
+function readWarna(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return undefined;
+  if (!Object.prototype.hasOwnProperty.call(body, 'warna')) return undefined;
+  return body.warna;
+}
+
 const fmt = (msg, vars) => msg.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 
-/** Public player fields sent in drawing results (never noHp). */
-function publicPlayer(player) {
+/**
+ * Public player fields sent in drawing results (never noHp). `pot` is the
+ * effective pot for the event (admin-only endpoint); defaults to skillPot.
+ */
+function publicPlayer(player, pot) {
   return {
     id: player.id,
     nama: player.nama,
     skillPot: player.skillPot,
+    pot: pot !== undefined ? pot : (player.skillPot ?? null),
     posisiDefault: player.posisiDefault ?? null
   };
 }
 
-/** Reserve entry: public fields plus the position the player registered for. */
-function reservePlayer(player, posisi) {
-  return { ...publicPlayer(player), posisiUntukEvent: posisi ?? null };
+/** Reserve entry: a publicPlayer plus the position the player registered for. */
+function reservePlayer(pub, posisi) {
+  return { ...pub, posisiUntukEvent: posisi ?? null };
 }
 
 /**
@@ -366,8 +452,11 @@ function validateTeams(teams, event, playersById) {
   return assignments;
 }
 
-/** Same shape as eventService.getEventById(...).teams. */
-function formatTeams(assignments, playersById) {
+/**
+ * Same shape as eventService.getEventById(...).teams. With { withPot: true }
+ * (admin responses only, B9) each player also gets `pot` (effective pot).
+ */
+function formatTeams(assignments, playersById, { withPot = false } = {}) {
   const byTeam = new Map();
   for (const a of assignments) {
     if (!byTeam.has(a.teamNumber)) {
@@ -383,11 +472,13 @@ function formatTeams(assignments, playersById) {
     if (!Object.hasOwn(bucket, a.posisi)) {
       Object.defineProperty(bucket, a.posisi, { value: [], enumerable: true, writable: true, configurable: true });
     }
-    bucket[a.posisi].push({
+    const entry = {
       id: a.playerId,
       nama: p.nama,
       skillPot: p.skillPot
-    });
+    };
+    if (withPot) entry.pot = p.pot !== undefined ? p.pot : (p.skillPot ?? null);
+    bucket[a.posisi].push(entry);
   }
   return [...byTeam.values()].sort((x, y) => x.teamNumber - y.teamNumber);
 }
@@ -397,5 +488,6 @@ randomizerService.assertDrawable = assertDrawable;
 randomizerService.NOT_FOOTBALL_MSG = NOT_FOOTBALL_MSG;
 randomizerService.SAVE_MSG = SAVE_MSG;
 randomizerService.formatTeams = formatTeams;
+randomizerService.WARNA_MSG = WARNA_MSG;
 
 module.exports = randomizerService;

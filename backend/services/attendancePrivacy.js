@@ -9,6 +9,7 @@
  *   bayarDitandaiOleh) are never sent here (A13). A member sees their own
  *   sudahBayar only through explicit selects (profile, quota). event.htm is
  *   public to logged-in viewers and is not hidden.
+ * - potUntukEvent (pot for this event only, B9) is never sent here.
  * Admins get the data unchanged. noHp is stripped by playerPrivacy.forViewer.
  */
 
@@ -22,6 +23,7 @@ const ADMIN_ONLY_PARTICIPANT_FIELDS = Object.freeze([
   "catatan",
   "bayarDitandaiPada",
   "bayarDitandaiOleh",
+  "potUntukEvent",
 ]);
 const ADMIN_ONLY_EVENT_FIELDS = Object.freeze(["kehadiranDikonfirmasiOleh"]);
 

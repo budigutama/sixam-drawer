@@ -6,7 +6,7 @@
 | Perencana | perencana (agen) |
 | Rujukan | Permintaan pemilik 2026-12-14 (3 poin); Peta fitur 3.1.1, 3.1.4, 3.2.1; F5a drawing tim |
 | Status persetujuan | **disetujui pemilik 2026-12-14: semua default Q1-Q16 ("lanjutkan")** |
-| Branch | Usulan: bagian A `feat/htm-bayar-peserta`, bagian B `feat/drawing-pot-event`, keduanya dari `main` **setelah** PR `feat/rate-limit-login` di-merge (lihat Q13). Update 2026-12-14: T6 di `main` (PR #25 `64d4cfd`); `feat/htm-bayar-peserta` dibuat dari `64d4cfd` |
+| Branch | Usulan: bagian A `feat/htm-bayar-peserta`, bagian B `feat/drawing-pot-event`, keduanya dari `main` **setelah** PR `feat/rate-limit-login` di-merge (lihat Q13). Update 2026-12-14: T6 di `main` (PR #25 `64d4cfd`); `feat/htm-bayar-peserta` dibuat dari `64d4cfd`. Update 2026-12-14: bagian A di `main` (PR #26, commit `1e3c172`, merge `67753a6`); `feat/drawing-pot-event` dibuat dari `67753a6` |
 | Migrasi | Ya, **ALTER tabel lama** (beda dari K6 rencana sebelumnya, lihat Q12): A = `20261218090000_htm_pembayaran_peserta` (kolom baru di `events` dan `event_participants`); B = `20261219090000_pot_untuk_event` (satu kolom baru di `event_participants`). Keduanya setelah `20261217090000_login_attempts` |
 
 ## Permintaan pemilik
@@ -259,6 +259,8 @@ Branch kerja saat ini: `feat/form-event-ringkas`, dibuat di atas `feat/rate-limi
 
 Update 2026-12-14 (sore): PR #24 (`feat/rate-limit-login`) di-merge pemilik ke `main` (`38f9343`), lalu PR #25 (`feat/form-event-ringkas`, T6) di-merge (`64d4cfd`). Urutan Q13 dan syarat merge no. 7 (rate limit di `main` lebih dulu) terpenuhi. Pemilik: "sudah merge rate limit, lanjutkan bagian A". Branch kerja bagian A: `feat/htm-bayar-peserta` dari `main` `64d4cfd`. Neon `dev` masih P1001 (dicek dengan `prisma migrate status`).
 
+Update 2026-12-14 (malam): bagian A di-commit `1e3c172` dan di-merge pemilik ke `main` lewat PR #26 (merge `67753a6`). Status: **[ada] di kode `main`, verifikasi prod tertunda** (lihat "Syarat merge PR A yang belum terverifikasi" di bawah). Pemilik: "lanjutkan" -> bagian B dimulai di branch `feat/drawing-pot-event` dari `main` `67753a6`. Neon `dev` masih P1001.
+
 | # | Tugas | Status |
 | --- | --- | --- |
 | T1 | Skema + migrasi A, validasi `htm`, privasi | [x] selesai 2026-12-14 di `feat/htm-bayar-peserta` (belum di-commit; migrasi belum diterapkan/diuji di DB dev, P1001). Semula: belum mulai (menunggu PR rate limit di-merge, Q13) |
@@ -267,10 +269,10 @@ Update 2026-12-14 (sore): PR #24 (`feat/rate-limit-login`) di-merge pemilik ke `
 | T4 | Tes celah A | [x] selesai 2026-12-14 (penguji, `htmBayarGaps.test.js`; 3 temuan ringan diperbaiki; belum di-commit). Semula: sedang berjalan; belum mulai (menunggu PR rate limit di-merge, Q13) |
 | T5 | Review A | [x] selesai 2026-12-14 (reviewer; tanpa temuan wajib; perbaikan (2), (3), (4), (6), (7) oleh sesi utama). Semula: belum mulai (menunggu PR rate limit di-merge, Q13) |
 | T6 | Form event ringkas (tanpa backend) | [x] selesai 2026-12-14 (commit `6c43e40`), di `main` lewat PR #25 (`64d4cfd`); uji browser belum |
-| T7 | Skema + migrasi B, `PUT /api/events/:id/pot`, `warna` di randomize | [ ] belum mulai (menunggu PR rate limit di-merge, Q13) |
-| T8 | Halaman Drawing Tim: Pengaturan Tim + Pot Pemain | [ ] belum mulai |
-| T9 | Tes celah B + review B | [ ] belum mulai |
-| T10 | Dokumentasi | [ ] belum mulai (catatan per tugas di LOG tetap dibuat; BRD/FSD final dan usulan pembaruan CLAUDE.md belum) |
+| T7 | Skema + migrasi B, `PUT /api/events/:id/pot`, `warna` di randomize | [x] selesai 2026-12-14 di `feat/drawing-pot-event` (api-dev; belum di-commit; 3152 tes lulus; migrasi belum diuji di DB dev, P1001). Semula: belum mulai (menunggu PR rate limit di-merge, Q13) |
+| T8 | Halaman Drawing Tim: Pengaturan Tim + Pot Pemain | [x] selesai 2026-12-14 (web-dev + perbaikan review; lint/build lulus, build disalin; belum di-commit; **uji browser belum**). Semula: sedang berjalan; belum mulai |
+| T9 | Tes celah B + review B | [x] selesai 2026-12-14 (penguji `drawingPotGaps.test.js` 140 tes; reviewer tanpa bug pasti; temuan 2-7 diperbaiki; temuan 1 migrasi di Postgres tetap terbuka; belum di-commit). Semula: tes celah sedang berjalan, review belum; belum mulai |
+| T10 | Dokumentasi | [x] selesai 2026-12-14: usulan pembaruan `CLAUDE.md` disetujui pemilik ("lanjutkan", 2026-12-14) dan diterapkan sesi utama di branch `feat/drawing-pot-event` (belum di-commit; ikut PR B); dokumentator mencatat di LOG, PER-FITUR (v8), README, BRD, FSD. Semula: sebagian (catatan per tugas di LOG, rencana, BRD/FSD dibuat; tersisa usulan pembaruan CLAUDE.md, menunggu keputusan); belum mulai |
 
 Catatan T1 terhadap aturan A1 (bukan perubahan aturan): implementasi juga menganggap string berisi spasi saja sebagai `NULL`, dan menolak tanda plus, desimal, pemisah ribuan ("50.000"), notasi ilmiah ("1e3"), boolean, NaN, array, dan objek. `htm` tidak ikut kunci F4 (konfirmasi kehadiran) maupun F5b (ada pertandingan), sesuai A3/Q5.
 
@@ -294,7 +296,7 @@ Checklist T1 (api-dev, 2026-12-14, branch `feat/htm-bayar-peserta`, belum di-com
 - [x] Daftar hitam `ADMIN_ONLY_PARTICIPANT_FIELDS` di `attendancePrivacy.js` ditambah `sudahBayar`, `catatan`, `bayarDitandaiPada`, `bayarDitandaiOleh` (`htm` tetap terlihat)
 - [x] Tes: `eventHtm.test.js` baru (91 tes), `attendancePrivacy.test.js` +7; `npm test` 33 file, 2778 lulus (dicek ulang sesi utama)
 - [ ] Migrasi diterapkan dengan `migrate dev` dan diuji di Neon `dev` (tertunda: P1001)
-- [ ] Commit
+- [x] Commit (`1e3c172`, 2026-12-14; di `main` lewat PR #26 `67753a6`)
 
 Checklist T2 (api-dev, 2026-12-14, branch `feat/htm-bayar-peserta`, belum di-commit):
 
@@ -304,7 +306,7 @@ Checklist T2 (api-dev, 2026-12-14, branch `feat/htm-bayar-peserta`, belum di-com
 - [x] `memberService.js`: `PROFILE_SELECT` + `participants.sudahBayar`, `event.htm`; riwayat profil mengeluarkan `htm` dan `sudahBayar`, tanpa `catatan`/`bayarDitandai*`
 - [x] Tes: `pembayaranPeserta.test.js` baru (67), `accessControl.test.js` (baris `ROUTES` + 9 kasus), `registrationService.test.js` (+5), `memberService.test.js` (+2); `npm test` 34 file, 2878 lulus (dicek ulang sesi utama)
 - [ ] Uji endpoint di Neon `dev` dengan data dummy (tertunda: migrasi belum diterapkan, P1001)
-- [ ] Commit
+- [x] Commit (`1e3c172`, 2026-12-14; di `main` lewat PR #26 `67753a6`)
 
 Rincian T2 (keputusan desain kecil api-dev, bukan perubahan aturan):
 
@@ -331,20 +333,123 @@ Checklist T3 (web-dev, 2026-12-14, belum di-commit):
 - [x] Catatan dirender sebagai teks (tanpa `dangerouslySetInnerHTML`)
 - [x] Lint dan build lulus; build disalin ke `backend/public/` (`index-C_oR5eNQ.js`, `index-Do1Hecy-.css`)
 - [ ] Uji browser admin + member
-- [ ] Commit
+- [x] Commit (`1e3c172`, 2026-12-14; di `main` lewat PR #26 `67753a6`)
 
 Checklist T4 (penguji, 2026-12-14, belum di-commit):
 
 - [x] `backend/tests/htmBayarGaps.test.js` (fake Prisma mengabaikan `select`): privasi 16 GET x 2 jenis member, `/quota`, profil, respons `POST /registration`; mass assignment lewat `POST/PUT /api/events`, attendance, confirm, route peserta lama; body jahat; IDOR + 21 bentuk id aneh; hapus/batal saat sudah bayar; balapan dengan kunci baris (termasuk tes kontrol tanpa kunci)
 - [x] Hasil: tidak ada kebocoran, mass assignment, atau bug keamanan
 - [x] 3 temuan ringan `catatan` diperbaiki di `pembayaranService.js` dan frontend; `it.todo` diganti tes nyata
-- [ ] Commit
+- [x] Commit (`1e3c172`, 2026-12-14; di `main` lewat PR #26 `67753a6`)
 
 Checklist T5 (reviewer, 2026-12-14):
 
 - [x] Review selesai, tanpa bug pasti/wajib
 - [x] Perbaikan temuan (2), (3), (4), (6), (7) oleh sesi utama; (1) tertutup oleh T4; (5) dicatat saja
-- [ ] Temuan (8) P2022: dipenuhi lewat syarat merge no. 2-5 (belum)
+- [ ] Temuan (8) P2022: dipenuhi lewat syarat merge no. 2-5 (belum; PR #26 sudah di-merge, verifikasi tertunda)
+
+Checklist PR A (2026-12-14):
+
+- [x] Commit `1e3c172` di `feat/htm-bayar-peserta` (34 file; dicek dokumentator dengan `git show --stat`)
+- [x] PR #26, di-merge pemilik ke `main` (`67753a6`, 2026-12-14)
+
+Syarat merge PR A yang belum terverifikasi (tertunda, sama seperti 1.6 rate limit):
+
+- [ ] No. 1: snapshot Neon prod sebelum merge (belum diketahui)
+- [ ] No. 2: migrasi `20261218090000_htm_pembayaran_peserta` diuji di Neon `dev` (P1001; persetujuan pemilik atas P1001: belum diketahui)
+- [ ] No. 3: DB Preview dimigrasi sebelum Preview diuji (belum diketahui)
+- [ ] No. 4: log build Production memuat `vercel-build: migrate deploy (sumber: ...)` dan menerapkan `20261218090000_htm_pembayaran_peserta` (belum diketahui)
+- [ ] No. 5: status Render (belum diketahui)
+- [ ] Uji browser admin + member (bagian A)
+
+Checklist T7 (api-dev, 2026-12-14, branch `feat/drawing-pot-event` dari `67753a6`, belum di-commit):
+
+- [x] `schema.prisma` +4 baris: `EventParticipant.potUntukEvent Int? @map("pot_untuk_event")`
+- [x] Migrasi `20261219090000_pot_untuk_event` dibuat offline (`prisma migrate diff`): `ADD COLUMN pot_untuk_event INTEGER` + CHECK `event_participants_pot_untuk_event_check` (NULL atau 1..5)
+- [x] `attendancePrivacy.js`: `potUntukEvent` admin-only (B9); tes penjaga privasi tetap lulus
+- [x] `services/potEventService.js` baru + route `PUT /api/events/:id/pot` (`adminOnly`) (B6)
+- [x] `randomizerService.js`: pot efektif untuk `distributeByPot`, `pot` + `skillPot` per pemain di tim dan cadangan (B7); `warna` opsional (B4), pesan `WARNA_MSG`
+- [x] `eventService.js`: `pot` efektif di tim tersimpan hanya untuk admin (B9)
+- [x] Tes: `potEvent.test.js` baru (79), `randomizerService.test.js` +28, `saveTeams.test.js` +3, `attendancePrivacy.test.js` +3, `accessControl.test.js` (`ROUTES` + 19 tes HTTP); 4 tes lama diperbarui (respons bertambah `pot`); `npm test` 37 file, 3152 lulus (dicek ulang sesi utama)
+- [ ] Migrasi diterapkan dengan `migrate dev` dan diuji di Neon `dev` (tertunda: P1001; setelah migrasi A)
+- [ ] Commit
+
+Rincian T7 (keputusan desain kecil api-dev, bukan perubahan aturan):
+
+| No | Rincian | Rujukan aturan |
+| --- | --- | --- |
+| 1 | Body `{ pot: [{ participantId, pot: 1..5 \| null }] }`; key `pot` per item wajib eksplisit (`null` = ikut master); duplikat `participantId` 400; maks. 500 item dicek sebelum transaksi, lalu maks. jumlah peserta event | Endpoint no. 7 |
+| 2 | Event tidak ada 404; non-football 400; satu peserta bukan milik event -> 404 dan tidak ada yang ditulis (IDOR) | Endpoint no. 7 |
+| 3 | Transaksi + `lockEvent`; hanya baris yang berubah di-update; respons dibaca setelah commit (S2) berisi SEMUA peserta event `{ participantId, playerId, potUntukEvent, potEfektif }` | B6, Risiko 9 |
+| 4 | `players.skill_pot` tidak disentuh | B6, Q11 |
+| 5 | Ubah pot tetap diizinkan server walau event punya pertandingan, kehadiran dikonfirmasi, atau `completed` (pot hanya memengaruhi drawing berikutnya; `save-teams` sudah 409 saat ada pertandingan) | B8 |
+| 6 | `warna`: panjang = `jumlahTim`; item string 1..30 setelah trim; unik tak peka huruf besar; harus warna aktif `team_colors` (dicocokkan tak peka huruf besar, nama tersimpan yang dipakai); berurutan ke tim 1..n; tanpa `warna` perilaku lama; `warna: null` -> 400 | B4 |
+| 7 | `pot` efektif di `GET /api/events/:id/teams`, `.teams` di `GET /api/events/:id`, dan respons `save-teams` hanya untuk admin | B9 |
+
+Catatan T7:
+
+1. `POST /api/events/:id/randomize` (pratinjau) tidak diblokir server saat event sudah punya pertandingan (perilaku lama); hanya `save-teams` yang 409. B8 mengandalkan UI T8 untuk menonaktifkan acak dan edit pot.
+2. Efek samping B9: `pot` di tim tersimpan dihitung dari pot sekarang, bukan pot saat drawing (`team_assignments` tidak menyimpan pot). Mengubah pot setelah simpan tim ikut mengubah angka yang tampil.
+3. Koreksi 2026-12-14 (perbaikan T9): rincian no. 1 dan no. 3 berubah. Cek TOO_MANY (maks. jumlah peserta) di dalam transaksi dihapus; yang tersisa batas 500 item sebelum transaksi, lalu cek keanggotaan (404 tanpa tulis) dan duplikat. Penulisan kini `updateMany` per nilai pot (maks. 6 query), bukan satu `update` per baris; tetap hanya baris yang berubah. Baris di atas tidak diubah agar riwayat terjaga.
+
+Checklist T8 (web-dev, 2026-12-14, belum di-commit):
+
+- [x] `api.js`: `simpanPotEvent`, `randomizeEventTeams(eventId, { warna })`, `ubahJumlahTimEvent`, terjemahan `potEventService.MSG` dan `WARNA_MSG`, regex pesan COUNT
+- [x] "Pengaturan Tim": jumlah tim 2..10 + simpan; warna per tim dari warna aktif (default urutan `displayOrder`), validasi semua terisi dan unik; `warna` tidak dikirim bila warna aktif kurang/gagal dimuat (B3, B4)
+- [x] "Pot Pemain": peserta per posisi dengan kapasitas formasi x jumlah tim; kelompok "Tanpa posisi valid" (cadangan); pot master + pot event ("Ikut master (n)"/1..5); sorot baris berubah; "Simpan pot (n)" hanya baris berubah; "Batalkan perubahan" (B5, B6)
+- [x] Acak menyimpan pot berubah dulu lalu randomize dengan `warna`; kartu tim/cadangan menampilkan `pot ?? skillPot` (B7); penjaga klik ganda
+- [x] Semua kontrol dikunci saat event sudah punya pertandingan (B8; juga menjawab R3 T6 untuk halaman drawing); member tidak melihat bagian ini (B9)
+- [x] Perbaikan review: pratinjau basi, kunci saat status pertandingan gagal dimuat, muat ulang saat 404/400 simpan pot, "Batalkan perubahan" terkunci
+- [x] Lint dan build lulus; build disalin ke `backend/public/` (`index-CN0swy0U.js`, `index-BoWPtpqv.css`)
+- [ ] Uji browser admin + member
+- [ ] Commit
+
+Checklist T9 (penguji + reviewer, 2026-12-14, belum di-commit):
+
+- [x] `backend/tests/drawingPotGaps.test.js` (140 tes): kebocoran 21 endpoint x member/linkedMember, mass assignment 7 endpoint lama, `skillPot` master tetap, 28 body jahat `PUT /pot`, `warna` jahat, distribusi pot (300 seed), balapan dengan lock
+- [x] Review B: tanpa bug pasti, tanpa kebocoran, `PUT /pot` atomik
+- [x] Perbaikan temuan 2-7 (web-dev, api-dev, sesi utama); temuan 8 dicatat saja
+- [ ] Temuan 1: migrasi `20261219090000_pot_untuk_event` diuji di Postgres (Neon `dev` P1001) sebelum merge
+- [x] `npm test` 38 file, 3297 lulus (sesi utama)
+- [ ] Commit
+
+Checklist PR B:
+
+- [ ] Commit di `feat/drawing-pot-event` (sesi utama)
+- [ ] PR B (deskripsi memuat syarat merge dan Risiko 1)
+- [ ] Syarat merge no. 1-5 untuk PR A dan B (snapshot prod, migrasi diuji di DB dev, DB Preview dimigrasi dulu, log build Production, Render)
+
+## Hasil T8, T9 dan perbaikan bagian B (2026-12-14)
+
+1. **T8 (web-dev)**: lihat checklist T8.
+2. **T9 tes celah (penguji)**: tidak ada kebocoran `potUntukEvent`/`pot` ke member; mass assignment tidak tertulis; body dan `warna` jahat ditolak 400. Satu bug: cek TOO_MANY sebelum keanggotaan menutupi 404 (sama dengan review no. 7), diperbaiki.
+3. **T9 review B (reviewer)**:
+
+| No | Jenis | Temuan | Tindak lanjut |
+| --- | --- | --- | --- |
+| 1 | wajib sebelum merge | Migrasi `20261219090000_pot_untuk_event` belum pernah jalan di Postgres; risiko P2022 (`include participants` memilih semua kolom) | Terbuka (Neon `dev` P1001; syarat merge no. 2-4) |
+| 2 | saran | Pratinjau basi tidak ditandai setelah pot disimpan; "Simpan hasil" tetap aktif | Diperbaiki: pratinjau mencatat jumlah tim, warna, pot efektif per peserta; bila berbeda "Simpan hasil" nonaktif + "Pengaturan berubah sejak pratinjau dibuat. Klik Acak ulang." |
+| 3 | saran | Kunci tidak berlaku bila `GET /pertandingan` gagal | Diperbaiki: semua kontrol terkunci + "Status pertandingan tidak bisa dimuat." + tombol "Coba lagi" |
+| 4 | saran | Satu `update` per baris bisa lambat (500 item, timeout 10 s) | Diperbaiki: `updateMany({ where: { id: { in }, eventId } })` per nilai pot, maks. 6 query; `count !== ids.length` -> 404 + rollback; fungsi murni `groupChanges` |
+| 5 | saran | 404 peserta tidak memuat ulang data | Diperbaiki: galat 404/400 simpan pot memuat ulang event, perubahan pot yang masih valid dipertahankan |
+| 6 | nit | "Batalkan perubahan" tidak ikut terkunci | Diperbaiki |
+| 7 | nit | TOO_MANY 400 menutupi 404 | Diperbaiki: keanggotaan dicek lebih dulu, TOO_MANY di transaksi dihapus; pesan TOO_MANY kini "The list has too many items (at most 500)." (terjemahan "Data pot terlalu banyak (maksimal 500)...") |
+| 8 | nit | Status pertandingan hanya dibaca saat halaman dimuat (perilaku lama) | Dicatat saja |
+
+4. **Tes**: `npm test` 38 file, 3297 lulus; lint dan build frontend lulus (sesi utama). Satu tes `loginRateLimit` gagal sekali di run penuh reviewer (kemungkinan timeout), lulus saat diulang dan tidak muncul di 3 run berikutnya.
+5. **Ringkasan bagian B per 2026-12-14**: T7-T9 selesai kecuali uji migrasi di Neon `dev` (P1001) dan uji browser admin + member. Semua perubahan **belum di-commit**, belum ada PR. T10 tersisa: usulan pembaruan `CLAUDE.md` (Peta fitur 1.6, 3.1.4, nomor untuk HTM/bayar/pot per event; level akses: route pembayaran, `PUT /api/events/:id/pot`, `warna` di randomize, `potUntukEvent` admin-only) diajukan ke pemilik.
+6. **T10 selesai (2026-12-14)**: pemilik menyetujui usulan pembaruan `CLAUDE.md` ("lanjutkan"); sesi utama mengubah `CLAUDE.md` di branch `feat/drawing-pot-event` (belum di-commit, ikut PR B; dicek dokumentator dengan `git diff CLAUDE.md`). Agen tidak mengubah `CLAUDE.md`.
+
+Checklist T10 (dokumentator):
+
+- [x] Catatan per tugas T1-T9 di LOG, rencana, BRD, FSD, PER-FITUR, README
+- [x] Usulan pembaruan `CLAUDE.md` diajukan ke pemilik (sesi utama)
+- [x] Disetujui pemilik ("lanjutkan", 2026-12-14) dan diterapkan sesi utama (belum di-commit, ikut PR B):
+  1. Peta fitur: modul 1 -> [ada]; 1.6 rate limit [ada] (verifikasi prod tertunda); 3.1.4 ditambah pengaturan jumlah tim, warna per tim, dan pot per event (`potUntukEvent`, `services/potEventService.js`) di Drawing Tim, `skillPot` master tidak berubah; 3.1.5 dan 3.1.6 [ada] (`pertandinganService.js`); 3.1.7 dan 3.2.3 [ada] (`dokumentasiService.js`); butir baru 3.4 HTM + status bayar + catatan per peserta [ada] (`Event.htm`, `pembayaranService.js`). Modul 3 tetap [sebagian] (3.1.8).
+  2. Level akses: `PUT /api/events/:id/participants/:participantId/pembayaran`, `PUT /api/events/:id/pot`, `warna` opsional di randomize (admin); status bayar milik sendiri untuk member (`terdaftarSaya.sudahBayar` di `/quota`, `htm`/`sudahBayar` di `/api/me/profile`), 409 batal daftar setelah bayar.
+  3. Catatan baru: privasi peserta (`ADMIN_ONLY_PARTICIPANT_FIELDS`, tes penjaga `participantPrivacyGuard.test.js`) dan rate limit login (per username+IP, per IP, per username; 429 + `Retry-After`).
+- [x] PER-FITUR dihitung ulang (v8: 29 sub-fitur, modul 3 = 96, total = 84)
+- [ ] Commit `CLAUDE.md` bersama PR B (oleh sesi utama; agen tidak merge)
 
 ## Hasil T3, T4, T5 dan perbaikan bagian A (2026-12-14)
 
@@ -398,3 +503,6 @@ Checklist T5 (reviewer, 2026-12-14):
 | 2026-12-14 | PR #24 (rate limit, `38f9343`) dan PR #25 (T6, `64d4cfd`) di-merge pemilik; branch bagian A `feat/htm-bayar-peserta` dari `64d4cfd`; T1 selesai (belum di-commit, 2778 tes lulus, migrasi belum diuji di DB dev karena P1001); T2 berjalan; checklist T1 dan catatan A1 ditambahkan | dokumentator |
 | 2026-12-14 | T2 selesai (belum di-commit; 2878 tes lulus; uji DB dev tertunda P1001); checklist dan rincian T2 ditambahkan; T3 dan T4 sedang berjalan | dokumentator |
 | 2026-12-14 | T3, T4, T5 selesai dan perbaikan bagian A (belum di-commit; 3020 tes lulus; uji DB dev dan uji browser belum); checklist T3/T4/T5 dan bagian "Hasil T3, T4, T5 dan perbaikan bagian A" ditambahkan; T7-T10 belum | dokumentator |
+| 2026-12-14 | Bagian A di-commit `1e3c172` dan di-merge pemilik (PR #26 `67753a6`): checkbox commit T1-T4 dicentang, checklist PR A dan syarat merge tertunda ditambahkan. Bagian B dimulai di `feat/drawing-pot-event` dari `67753a6`: T7 selesai (belum di-commit; 3152 tes lulus; migrasi belum diuji di DB dev, P1001), checklist, rincian, dan catatan T7 ditambahkan; T8 dan tes celah T9 berjalan | dokumentator |
+| 2026-12-14 | T8 dan T9 selesai beserta perbaikan bagian B (belum di-commit; 3297 tes lulus; lint/build lulus; uji migrasi di Neon `dev` dan uji browser belum): status T8/T9 [x], T10 sebagian; checklist T8, T9, PR B, koreksi rincian T7 (catatan no. 3), dan bagian "Hasil T8, T9 dan perbaikan bagian B" ditambahkan | dokumentator |
+| 2026-12-14 | T10 selesai: usulan pembaruan `CLAUDE.md` disetujui pemilik ("lanjutkan") dan diterapkan sesi utama di `feat/drawing-pot-event` (belum di-commit, ikut PR B); status T10 [x], ringkasan no. 6 dan checklist T10 ditambahkan | dokumentator |

@@ -1530,3 +1530,81 @@ a.doc-link-title:focus-visible {
     flex-basis: 100%;
     margin: 0;
 }
+
+/* --- Drawing Tim: Pengaturan Tim & Pot Pemain (T8) --- */
+.team-settings-row {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.team-settings-jumlah {
+    flex: 1 1 320px;
+}
+
+.inline-actions {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.form-group .inline-actions input[type="number"] {
+    width: 90px;
+}
+
+.team-color-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.config-section .team-color-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin-right: 0;
+}
+
+.team-color-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.team-color-item select,
+.pot-table select {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.9em;
+    border-radius: 5px;
+    border: 1px solid #243044;
+    background-color: #1a2438;
+    color: #c8d4e0;
+}
+
+.team-color-item select {
+    min-width: 140px;
+}
+
+.team-color-item select.input-invalid {
+    border-color: #ff5c5c;
+}
+
+.pot-table .pot-group-row td {
+    background-color: #1a2438;
+    color: #fff;
+    font-weight: 600;
+}
+
+.pot-table tr.pot-row-changed td {
+    background-color: rgba(255, 202, 0, 0.08);
+}
+
+.pot-changed-mark {
+    color: #ffca00;
+    font-size: 0.8em;
+}
+
+.pot-actions {
+    margin-top: 1rem;
+}

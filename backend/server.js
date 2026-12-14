@@ -28,6 +28,7 @@ const pointService = require("./services/pointService");
 const pertandinganService = require("./services/pertandinganService");
 const dokumentasiService = require("./services/dokumentasiService");
 const pembayaranService = require("./services/pembayaranService");
+const potEventService = require("./services/potEventService");
 const loginRateLimit = require("./services/loginRateLimitService");
 const { toHttpError } = require("./services/errors");
 
@@ -498,11 +499,24 @@ app.get("/api/points/leaderboard", memberOnly, async (req, res) => {
 // RANDOMIZATION ENDPOINTS
 // ============================================
 
-// Randomize teams for an event
+// Pot per event (admin): body { pot: [{ participantId, pot: 1..5 | null }] }.
+// Does not change players.skill_pot. A participant of another event is 404.
+app.put("/api/events/:id/pot", adminOnly, async (req, res) => {
+  try {
+    const data = await potEventService.simpanPotEvent(req.params.id, req.body);
+    res.json({ success: true, data });
+  } catch (error) {
+    sendServiceError(res, error, "Error saving event pots:");
+  }
+});
+
+// Randomize teams for an event: optional body { warna: string[] } (one active
+// team color per team, given to team 1..n in order).
 app.post("/api/events/:id/randomize", adminOnly, async (req, res) => {
   try {
     const { teams, cadangan } = await randomizerService.randomizeEvent(
       parseInt(req.params.id, 10),
+      req.body,
     );
     res.json({ data: { teams, cadangan } });
   } catch (error) {
