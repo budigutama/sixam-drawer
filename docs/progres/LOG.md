@@ -2,6 +2,29 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-14 — reviewer + api-dev + web-dev + sesi utama + dokumentator — F5b T6: review dan perbaikan, commit `4e70968`
+- Rencana: rencana/2026-12-13-pertandingan-f5b.md (tugas T6; bagian "Hasil T6")
+- Yang dikerjakan:
+  1. Reviewer T6: tidak ada temuan kritis/tinggi. Sedang: S1 (endpoint lama `GET /api/me/profile`, `DELETE` event, `save-teams`, hapus peserta admin, `PUT` event bila `jumlahTim`/formasi/`jenis`/status mundur, plus semua route F5b -> 500 bila migrasi F5b belum ada di DB tujuan, termasuk deploy Preview bila DB-nya belum dimigrasi; bergantung cek T0 `DATABASE_URL` Preview), S2 (`susunRingkasan` di dalam transaksi), S3 (event ber-MOTM tanpa pertandingan bisa kembali ke `draft`/`open`; `tglEvent` bisa dipindah ke masa depan setelah statistik ada). Rendah: R1 tahun 0000-9999, R2 baca GET tanpa transaksi (kosmetik), R3 pilihan tim basi di `SchedulePanel`, R4 form ubah mereset detik. Perlu dicek: P1 pemain ditandai tidak hadir setelah statistiknya tercatat; P2 rekap hanya menghitung pemain di `team_assignments`.
+  2. api-dev: S2 (ringkasan dibangun setelah commit dengan client biasa; `buatPertandingan` satu aggregate), S3 bagian status (helper `assertBolehUbahEvent`; `MSG.UPDATE_HAS_MOTM` -> 409), R1 (tahun 2000-2100, `WAKTU_INVALID`).
+  3. web-dev: R3 dan R4 (form ubah hanya mengirim field yang berubah; tanpa perubahan tidak ada request).
+  4. Sesi utama: terjemahan `UPDATE_HAS_MOTM` di `api.js`; semua `MSG` F5b sudah diterjemahkan.
+  5. Tidak diperbaiki: R2 (diterima), S1 (lewat syarat merge), aturan `tglEvent` dan P1 (menunggu pemilik; usulan: `tglEvent` ke masa depan ditolak 409 setelah ada statistik/MOTM; statistik pemain absen dibiarkan dengan peringatan saat konfirmasi kehadiran). P2: belum ditindaklanjuti.
+  6. Uji ulang ke DB dev dengan batas transaksi normal 10 s (bukti S2/U1): gagal, DB dev tidak bisa dihubungi (P1001); tidak ada data yang dibuat. Hasil S2 di DB: belum diketahui.
+  7. Commit `4e70968` di `feat/pertandingan-f5b` (T3-T6 + perbaikan + docs). Push gagal: github.com tidak terjangkau dari laptop (port 443 timeout); branch belum ada di GitHub, PR belum dibuat.
+- File berubah (kode, isi commit `4e70968` menurut `git show --stat`, gabungan T3-T6): `backend/services/eventService.js`, `backend/services/pertandinganService.js`, `backend/tests/pertandinganDb.test.js`, `backend/tests/pertandinganGaps.test.js`, `frontend/src/App.css`, `frontend/src/App.jsx`, `frontend/src/EventManagementPage.jsx`, `frontend/src/EventMatchesPage.jsx`, `frontend/src/EventTeamsPage.jsx`, `frontend/src/ProfilePage.jsx`, `frontend/src/api.js`, `backend/public/index.html`, `backend/public/assets/` (`index-CYkvu1mA.js` baru, `index-D2oSOXRZ.js` dihapus, css menjadi `index-DX4cmMFX.css`); juga `docs/` termasuk `docs/keputusan/2026-12-13-statistik-pertandingan.md`
+- File berubah (docs): `docs/rencana/2026-12-13-pertandingan-f5b.md`, `docs/rencana/README.md`, `docs/FSD.md` (v0.10.11), `docs/README.md`, `docs/progres/LOG.md`
+- Tes / lint / build: lulus. `npm test` backend 25 file, 2082 lulus; `npm run lint` dan `npm run build` frontend lulus. Uji browser: belum. Uji DB dev: gagal dijalankan (P1001).
+- Perbedaan dokumen vs kode / CLAUDE.md: CLAUDE.md "Catatan yang diketahui" belum menyebut F5b (endpoint, guard 409 termasuk `UPDATE_HAS_MOTM`, aturan `waktuMulai` WIB dan tahun 2000-2100); butuh izin pemilik, tidak diubah dokumentator.
+- Status: selesai (T6 + perbaikan); push terblokir (jaringan)
+- Tindak lanjut:
+  1. Pemilik: putuskan aturan `tglEvent` setelah ada statistik/MOTM dan P1 (pemain absen dengan statistik).
+  2. P2 rekap pemain di luar `team_assignments`.
+  3. Ulangi uji S2 di DB dev (timeout 10 s) saat DB dev terjangkau.
+  4. Push `feat/pertandingan-f5b` dan buat PR saat jaringan pulih (manusia yang merge).
+  5. Uji browser T4/T5; T7 dokumentasi akhir; batas id INT4 di service lama; syarat merge no. 1-5 dan 7 (S1, termasuk cek DB Preview T0).
+  6. Izin pemilik untuk memperbarui CLAUDE.md dengan catatan F5b.
+
 ### 2026-12-14 — sesi utama + web-dev + dokumentator — F5b: uji service di DB dev 19/19 lulus, T4/T5 frontend selesai
 - Rencana: rencana/2026-12-13-pertandingan-f5b.md (T2 sub-tugas "Uji di DB dev", T4, T5; T6 berjalan)
 - Yang dikerjakan:

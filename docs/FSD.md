@@ -2,10 +2,10 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.10.10 |
+| Versi | 0.10.11 |
 | Tanggal | 2026-12-14 |
 | Acuan | [BRD.md](BRD.md) |
-| Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`; v0.8: branch `feat/points-f4` s.d. `168668f`, ditambah `services/pointService.js`, `services/attendancePrivacy.js`, migrasi `20261214090000_points_attendance`, `AttendancePanel.jsx`, `LeaderboardPage.jsx`; v0.10: branch `feat/teams-f5a` s.d. `66a34ce` (stacked di atas `feat/points-f4` `a1e99df`), ditambah `EventTeamsPage.jsx`, `tests/saveTeams.test.js`, `tests/teamsF5aGaps.test.js`; tanpa migrasi; v0.10.7: branch `feat/pertandingan-f5b` s.d. `faeeffa` (lokal), ditambah `services/pertandinganService.js`, migrasi `20261215090000_pertandingan_statistik`, `tests/pertandinganDb.test.js`; v0.10.10: working copy belum di-commit, ditambah `tests/pertandinganGaps.test.js`, `EventMatchesPage.jsx`) |
+| Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`; v0.8: branch `feat/points-f4` s.d. `168668f`, ditambah `services/pointService.js`, `services/attendancePrivacy.js`, migrasi `20261214090000_points_attendance`, `AttendancePanel.jsx`, `LeaderboardPage.jsx`; v0.10: branch `feat/teams-f5a` s.d. `66a34ce` (stacked di atas `feat/points-f4` `a1e99df`), ditambah `EventTeamsPage.jsx`, `tests/saveTeams.test.js`, `tests/teamsF5aGaps.test.js`; tanpa migrasi; v0.10.7: branch `feat/pertandingan-f5b` s.d. `faeeffa` (lokal), ditambah `services/pertandinganService.js`, migrasi `20261215090000_pertandingan_statistik`, `tests/pertandinganDb.test.js`; v0.10.10: working copy belum di-commit, ditambah `tests/pertandinganGaps.test.js`, `EventMatchesPage.jsx`; v0.10.11: s.d. `4e70968` (lokal)) |
 
 Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[rencana]** belum dibuat.
 
@@ -680,6 +680,15 @@ Rincian lengkap dan aturan A1-A16 di `rencana/2026-12-13-pertandingan-f5b.md` (b
 
    Celah diketahui: (1) list event tidak memuat jumlah pertandingan, jadi tombol "Drawing tim" di list tidak dikunci (ditahan `EventTeamsPage` + 409 server); (2) pemain absen (A9) tidak difilter di dropdown (ditolak server). Status FR tetap [rencana] sampai merge.
 
+11. (v0.10.11, 2026-12-14) Hasil review T6 dan perbaikan (commit `4e70968`, lokal, belum di-push). Rincian di rencana ("Hasil T6").
+    1. `PUT /api/events/:id`: aturan guard no. 5 diperluas lewat helper `assertBolehUbahEvent`. Bila event punya MOTM (walau tanpa pertandingan), perubahan `jumlahTim`, formasi, `jenis`, atau status ke `draft`/`open` -> 409 `UPDATE_HAS_MOTM` ("This event has a MOTM; the number of teams, formation, type and status draft/open cannot be changed."). Terjemahan ada di `translateError`.
+    2. `waktuMulai`: tahun dibatasi 2000-2100; di luar itu 400 `WAKTU_INVALID` (melengkapi no. 4.1).
+    3. Respons ringkasan endpoint tulis F5b kini dibangun setelah transaksi commit dengan client biasa (bukan di dalam transaksi); `POST /api/events/:id/pertandingan` memakai satu aggregate. Bentuk respons tidak berubah. Tujuan: memperpendek transaksi (no. 9). Bukti di DB dev dengan timeout 10 s: belum diketahui (uji ulang gagal P1001).
+    4. Frontend: form ubah pertandingan hanya mengirim field yang berubah (tanpa perubahan tidak ada request; detik `waktuMulai` tidak lagi direset); pilihan tim di `SchedulePanel` tidak lagi basi.
+    5. Belum diputuskan (pemilik): `tglEvent` dipindah ke masa depan setelah ada statistik/MOTM (usulan: 409); pemain ditandai tidak hadir setelah statistiknya tercatat (usulan: statistik dibiarkan, peringatan saat konfirmasi kehadiran). Belum ditindaklanjuti: rekap pemain hanya menghitung pemain di `team_assignments`.
+    6. Risiko deploy no. 7 (S1) berlaku juga untuk deploy Preview bila DB Preview belum dimigrasi; ditangani lewat syarat merge.
+    7. Tes: 25 file, 2082 lulus; lint dan build frontend lulus. Uji browser: belum. Status FR tetap [rencana] sampai merge.
+
 ## 4. Modul Event non-football
 
 | ID | Kebutuhan | BR | Status |
@@ -923,3 +932,4 @@ Endpoint, model data, dan halaman: belum ada.
 | 2026-12-13 | 0.10.8 | Keputusan pemilik I1 (A3 hanya mengunci ganti `timA`/`timB`) dan I3 (`waktuMulai` tanpa offset = WIB +07:00) dicatat di 3.11 no. 6. Status FR tidak berubah | dokumentator |
 | 2026-12-13 | 0.10.9 | 3.11: perbaikan temuan T3 no. 1-4 (parse `waktuMulai`, `MAX_ID`, pesan `CONFLICT`, MOTM `""` -> 400), I3 diterapkan, migrasi F5b diterapkan di DB dev, tes 2056 lulus. Status FR tidak berubah | dokumentator |
 | 2026-12-13 | 0.10.10 | 3.11: hasil uji service F5b di DB dev (19/19 lulus), risiko timeout transaksi (no. 9), frontend T4/T5 (no. 10). Status FR tidak berubah ([rencana] sampai merge) | dokumentator |
+| 2026-12-14 | 0.10.11 | 3.11 no. 11: hasil review T6 dan perbaikan (`UPDATE_HAS_MOTM` 409, tahun `waktuMulai` 2000-2100, ringkasan setelah commit, form ubah hanya field berubah), keputusan tertunda `tglEvent`/P1, tes 2082 lulus; commit `4e70968`. Status FR tidak berubah | dokumentator |

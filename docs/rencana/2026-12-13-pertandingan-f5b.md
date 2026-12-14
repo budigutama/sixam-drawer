@@ -7,7 +7,7 @@
 | Rujukan | Peta fitur 3.1.5, 3.1.6, dampak ke 3.1.8; BR-13, BR-14, BR-16; FR-27, FR-28, FR-29 |
 | Induk | [2026-12-13-drawing-jadwal-statistik.md](2026-12-13-drawing-jadwal-statistik.md) (baris F5b) |
 | Status persetujuan | ~~**menunggu** (usulan, 2026-12-13; belum disetujui pemilik)~~ **disetujui** (2026-12-13, pemilik) dengan semua default Q1-Q13 dan konfirmasi K1-K2 |
-| Branch | `feat/pertandingan-f5b` (dibuat setelah disetujui). Update 2026-12-13: dibuat dari `docs/rencana-f5b` (`8339f6a`); T1 sedang dikerjakan api-dev. Update 2026-12-13: T1 selesai (belum di-commit); migrasi menunggu diterapkan ke DB dev. Update 2026-12-13: T1 di-commit `a8f01bb`, T2 di-commit `faeeffa` (lokal, belum di-push) |
+| Branch | `feat/pertandingan-f5b` (dibuat setelah disetujui). Update 2026-12-13: dibuat dari `docs/rencana-f5b` (`8339f6a`); T1 sedang dikerjakan api-dev. Update 2026-12-13: T1 selesai (belum di-commit); migrasi menunggu diterapkan ke DB dev. Update 2026-12-13: T1 di-commit `a8f01bb`, T2 di-commit `faeeffa` (lokal, belum di-push). Update 2026-12-14: T3-T6 + perbaikan review di-commit `4e70968`; push gagal (github.com tidak terjangkau), branch belum ada di GitHub |
 | Migrasi | Ya, aditif: `pertandingan_statistik` (3 tabel baru, tanpa kolom baru di tabel lama) |
 | Keputusan terkait | [aturan simpan tim](../keputusan/2026-12-13-aturan-simpan-tim.md) (diusulkan), [kunci setelah konfirmasi](../keputusan/2026-12-13-kunci-setelah-konfirmasi.md) no. 7 (diusulkan; dibatasi A15). Update 2026-12-13: keduanya **diterima** (K1, K2); keputusan Q1-Q13 di [statistik pertandingan](../keputusan/2026-12-13-statistik-pertandingan.md) (diterima) |
 
@@ -256,6 +256,40 @@ Belum dikerjakan (diketahui):
 | W1 | List event tidak memuat jumlah pertandingan, jadi tombol "Drawing tim" di list tidak dikunci | Kunci di `EventTeamsPage` + 409 server (A15) |
 | W2 | Pemain absen (A9, `hadir = false` setelah konfirmasi) tidak difilter di dropdown pencetak/assist/kartu/MOTM | Server menolak |
 
+### Hasil T6 (reviewer, 2026-12-14) dan perbaikannya
+
+Tidak ada temuan kritis atau tinggi.
+
+| No | Tingkat | Temuan | Tindakan | Status |
+| --- | --- | --- | --- | --- |
+| S1 | Sedang | Endpoint lama (`GET /api/me/profile`, `DELETE /api/events/:id`, `save-teams`, hapus peserta admin, `PUT /api/events/:id` bila `jumlahTim`/formasi/`jenis`/status mundur) plus semua route F5b membalas 500 bila migrasi F5b belum ada di DB tujuan, termasuk deploy Preview bila DB Preview belum dimigrasi (bergantung cek T0 `DATABASE_URL` Preview) | Tidak diubah di kode; ditangani lewat syarat merge no. 4 dan 7 | terbuka (syarat merge) |
+| S2 | Sedang | `susunRingkasan` dibangun di dalam transaksi tulis (menambah query dalam transaksi; terkait U1) | api-dev: ringkasan dibangun setelah commit dengan client biasa; `buatPertandingan` memakai satu aggregate | diperbaiki (uji DB: belum diketahui, lihat catatan) |
+| S3 | Sedang | Event dengan MOTM tetapi tanpa pertandingan bisa kembali ke `draft`/`open` (dan `jumlahTim`/formasi/`jenis` bisa diubah); `tglEvent` bisa dipindah ke masa depan setelah statistik ada | api-dev: helper `assertBolehUbahEvent`; pesan baru `UPDATE_HAS_MOTM` -> 409. Aturan `tglEvent`: tidak diubah | bagian status diperbaiki; `tglEvent` menunggu pemilik |
+| R1 | Rendah | Tahun `waktuMulai` diterima 0000-9999 | Tahun dibatasi 2000-2100, di luar itu 400 `WAKTU_INVALID` | diperbaiki |
+| R2 | Rendah | Baca GET tanpa transaksi (kosmetik) | Tidak diperbaiki | diterima |
+| R3 | Rendah | Pilihan tim basi di `SchedulePanel` | web-dev memperbaiki | diperbaiki |
+| R4 | Rendah | Form ubah pertandingan mereset detik `waktuMulai` | web-dev: form ubah hanya mengirim field yang berubah; tanpa perubahan tidak ada request | diperbaiki |
+| P1 | Perlu dicek | Pemain bisa ditandai tidak hadir setelah statistiknya tercatat | Menunggu keputusan pemilik | terbuka |
+| P2 | Perlu dicek | Rekap hanya menghitung pemain yang ada di `team_assignments` | Belum ditindaklanjuti | terbuka |
+
+Pesan baru `UPDATE_HAS_MOTM` (409): "This event has a MOTM; the number of teams, formation, type and status draft/open cannot be changed." Terjemahannya ditambahkan sesi utama di `frontend/src/api.js`; semua `MSG` F5b kini diterjemahkan.
+
+Usulan untuk diputuskan pemilik (belum diputuskan):
+
+1. `tglEvent`: pemindahan ke masa depan ditolak 409 setelah event punya statistik (kejadian) atau MOTM.
+2. P1: statistik pemain yang ditandai absen dibiarkan, dengan peringatan saat konfirmasi kehadiran.
+
+Hasil uji setelah perbaikan (2026-12-14, sesi utama):
+
+1. `npm test` backend 25 file, 2082 tes lulus; `npm run lint` dan `npm run build` frontend lulus; build di `backend/public/`: `assets/index-CYkvu1mA.js` + `assets/index-DX4cmMFX.css`.
+2. Uji browser: belum.
+3. Uji ulang ke DB dev dengan batas transaksi normal 10 s (membuktikan S2/U1): gagal dijalankan, DB dev tidak bisa dihubungi (P1001); tidak ada data yang dibuat. Hasil S2 di DB: belum diketahui.
+
+Commit dan push:
+
+1. Commit `4e70968` di `feat/pertandingan-f5b`: T3-T6 + perbaikan review + docs.
+2. Push gagal: github.com tidak bisa dihubungi dari laptop (port 443 timeout). Branch belum ada di GitHub; PR belum dibuat.
+
 ## Antarmuka (usulan)
 
 1. Halaman baru `frontend/src/EventMatchesPage.jsx` di `/events/:id/pertandingan`: admin membuat jadwal dan menginput kejadian; member melihat saja.
@@ -335,7 +369,7 @@ Belum dikerjakan (diketahui):
   - [x] Konfirmasi pemilik interpretasi I1 (ubah `waktuMulai`/`status` walau ada kejadian) (diterima 2026-12-13)
   - [x] Uji di DB dev: 13 CHECK, P2003 -> 409, sintaks Prisma, UNIQUE (`event_id`, `urutan`) bersamaan (2026-12-13, sesi utama: 19/19 lulus, data dummy dibersihkan; lihat "Hasil uji service F5b di DB dev"; temuan U1 timeout transaksi dari laptop. Catatan: hanya 3 dari 13 CHECK diuji langsung; UNIQUE diuji lewat P2002, bukan dua permintaan bersamaan)
   - [x] Pesan `pertandinganService.MSG` ditambahkan ke `translateError` (T5) (2026-12-13, termasuk `CONFLICT`)
-  - [ ] Tindak lanjut U1: transaksi tulis F5b >10 s dari laptop -> P2028/503 (menunggu penilaian reviewer T6)
+  - [ ] Tindak lanjut U1: transaksi tulis F5b >10 s dari laptop -> P2028/503 (menunggu penilaian reviewer T6). Update 2026-12-14: dikurangi lewat perbaikan S2 (ringkasan setelah commit, satu aggregate); bukti di DB dev belum ada (uji ulang gagal P1001)
 - [x] T3 `ROUTES` + tes celah (penguji) (2026-12-13; `backend/tests/pertandinganGaps.test.js` baru, 277 tes, belum di-commit; `npm test` 2003 lulus, 1 gagal sengaja untuk temuan no. 1; lint frontend lulus)
   - [x] api-dev memperbaiki temuan T3 no. 1-4 (lihat "Hasil T3") dan menerapkan I3 (`waktuMulai` tanpa offset = WIB +07:00, dengan tes), lalu `npm test` lulus penuh (2026-12-13; belum di-commit; 25 file, 2056 tes lulus)
   - [ ] Tindak lanjut terpisah: batas id INT4 di `eventService` / `registrationService`
@@ -344,8 +378,20 @@ Belum dikerjakan (diketahui):
 - [x] T4 `EventMatchesPage.jsx` (web-dev) (selesai 2026-12-13, belum di-commit; lint + build lulus; belum diuji di browser)
 - [x] T5 sambungan + profil (web-dev) (selesai 2026-12-13, belum di-commit; sisa W1, W2 di "Hasil T4/T5")
   - [ ] Uji browser T4/T5
-- [ ] T6 review (reviewer) (sedang berjalan per 2026-12-13)
+- [x] T6 review (reviewer) (selesai 2026-12-14; tanpa temuan kritis/tinggi; lihat "Hasil T6")
+  - [x] api-dev: perbaikan S2 (ringkasan setelah commit, `buatPertandingan` satu aggregate) (2026-12-14)
+  - [x] api-dev: perbaikan S3 bagian status (`assertBolehUbahEvent`, `UPDATE_HAS_MOTM` 409) (2026-12-14)
+  - [x] api-dev: perbaikan R1 (tahun 2000-2100, `WAKTU_INVALID`) (2026-12-14)
+  - [x] web-dev: perbaikan R3 dan R4 (form ubah hanya kirim field berubah) (2026-12-14)
+  - [x] Sesi utama: terjemahan `UPDATE_HAS_MOTM` di `api.js` (2026-12-14)
+  - [x] Tes setelah perbaikan: 2082 lulus (25 file), lint + build lulus (2026-12-14)
+  - [ ] Uji S2 di DB dev dengan timeout 10 s (2026-12-14 gagal dijalankan: P1001, DB dev tidak terjangkau)
+  - [ ] Keputusan pemilik: aturan `tglEvent` setelah ada statistik/MOTM (sisa S3) dan P1 pemain absen
+  - [ ] Tindak lanjut P2 (rekap hanya pemain di `team_assignments`)
+  - [ ] S1: ditangani lewat syarat merge no. 4 dan 7 (termasuk DB Preview, cek T0)
+  - [x] R2 diterima tanpa perbaikan
 - [ ] T7 dokumentasi (dokumentator)
+- [ ] Push branch `feat/pertandingan-f5b` dan PR (2026-12-14: push gagal, github.com tidak terjangkau)
 - [ ] Syarat merge deploy no. 1-5
 
 ## Riwayat perubahan
@@ -361,3 +407,4 @@ Belum dikerjakan (diketahui):
 | 2026-12-13 | Temuan T3 no. 1-4 diperbaiki, I3 diterapkan (tabel di "Hasil T3"); migrasi F5b diterapkan di DB dev (Persetujuan no. 8); checklist dicentang; T4/T5 berjalan | api-dev + pemilik, dicatat dokumentator |
 | 2026-12-13 | Uji service di DB dev 19/19 lulus + temuan U1/U2 (timeout transaksi dari laptop); T4/T5 selesai (bagian "Hasil T4/T5", celah W1-W2); checklist dicentang; T6 berjalan | sesi utama + web-dev, dicatat dokumentator |
 | 2026-12-14 | Tabel uji DB dev disesuaikan dengan daftar persis 19 skenario dari sesi utama (catatan "satu baris memuat dua cek" dihapus) | sesi utama, dicatat dokumentator |
+| 2026-12-14 | T6 selesai: bagian "Hasil T6" (S1-S3, R1-R4, P1-P2), perbaikan S2/S3/R1/R3/R4, tes 2082 lulus, uji DB dev gagal P1001, commit `4e70968`, push gagal; checklist T6 dicentang dengan sub-tugas | reviewer + api-dev + web-dev + sesi utama, dicatat dokumentator |
