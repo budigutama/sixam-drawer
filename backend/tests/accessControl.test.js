@@ -264,6 +264,9 @@ const ROUTES = [
   { method: "post", path: "/api/events/1/participants", access: "admin", body: { playerId: 1, posisiUntukEvent: "GK" } },
   { method: "put", path: "/api/events/1/participants/1", access: "admin", body: { posisiUntukEvent: "DEF" } },
   { method: "delete", path: "/api/events/1/participants/1", access: "admin" },
+  // HTM + status bayar (A7): admin only. The fake has no participant row, so
+  // admin gets a 404 from the service (never 401/403) and nothing is written.
+  { method: "put", path: "/api/events/1/participants/1/pembayaran", access: "admin", body: { sudahBayar: true } },
   { method: "post", path: "/api/events/1/randomize", access: "admin" },
   // F5a: a well-formed body; the dummy event has no participants in the
   // transaction, so admin gets a 400 (not 401/403), never a write.
@@ -874,7 +877,7 @@ describe("F3 event registration routes", () => {
     expect(res.status).toBe(200);
     expect(res.body.data.kuota.perPosisi.GK).toEqual({ kuota: 2, terisi: 1, sisa: 1 });
     expect(res.body.data.statusPendaftaran).toEqual({ terbuka: true });
-    expect(res.body.data.terdaftarSaya).toEqual({ posisi: "GK", didaftarkanOleh: "admin" });
+    expect(res.body.data.terdaftarSaya).toEqual({ posisi: "GK", didaftarkanOleh: "admin", sudahBayar: false });
   });
 
   it.each([
@@ -1068,7 +1071,7 @@ describe("F3 (T4) registration access control", () => {
       });
       const res = await as("linkedMember")(request(app).get("/api/events/1/quota?playerId=2"));
       expect(res.status).toBe(200);
-      expect(res.body.data.terdaftarSaya).toEqual({ posisi: "GK", didaftarkanOleh: "self" });
+      expect(res.body.data.terdaftarSaya).toEqual({ posisi: "GK", didaftarkanOleh: "self", sudahBayar: false });
       expect(JSON.stringify(res.body)).not.toContain("noHp");
     });
 
@@ -1140,7 +1143,7 @@ describe("F3 (T4) registration access control", () => {
       });
       const res = await as("linkedAdmin")(request(app).get("/api/events/1/quota"));
       expect(res.status).toBe(200);
-      expect(res.body.data.terdaftarSaya).toEqual({ posisi: "MID", didaftarkanOleh: "self" });
+      expect(res.body.data.terdaftarSaya).toEqual({ posisi: "MID", didaftarkanOleh: "self", sudahBayar: false });
     });
   });
 
@@ -2069,5 +2072,149 @@ describe("Dokumentasi: dokumentasi routes", () => {
     for (const fn of ["findMany", "findUnique", "findFirst", "count", "aggregate"]) {
       expect(fakePrisma.dokumentasiEvent[fn]).not.toHaveBeenCalled();
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// HTM + status bayar: PUT /api/events/:id/participants/:participantId/pembayaran
+// (ROUTES row is above). Dummy data only.
+// ---------------------------------------------------------------------------
+describe("Pembayaran peserta: route and old endpoints", () => {
+  const as = (t) => (req) => req.set("Authorization", `Bearer ${TOKENS[t]()}`);
+  const PATH = "/api/events/1/participants/1/pembayaran";
+  const OPEN_EVENT = {
+    ...EVENT,
+    jenis: "football",
+    status: "open",
+    tglEvent: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
+    batasDaftar: null,
+    formasi: "2-2-1",
+  };
+  const PESERTA = (over = {}) => ({
+    id: 1,
+    eventId: 1,
+    playerId: 1,
+    posisiUntukEvent: "GK",
+    didaftarkanOleh: "admin",
+    sudahBayar: false,
+    catatan: null,
+    bayarDitandaiPada: null,
+    bayarDitandaiOleh: null,
+    ...over,
+  });
+  const reset = () => {
+    for (const fn of ["findUnique", "create", "update", "delete"]) fakePrisma.eventParticipant[fn].mockClear();
+    fakePrisma.event.findUnique.mockClear();
+  };
+
+  it("ROUTES contains the pembayaran route as admin only", () => {
+    const rows = ROUTES.filter((r) => /\/pembayaran$/.test(r.path)).map((r) => [r.method, r.path, r.access]);
+    expect(rows).toEqual([["put", PATH, "admin"]]);
+  });
+
+  it("without token -> 401; member -> 403; nothing read or written", async () => {
+    reset();
+    const a = await request(app).put(PATH).send({ sudahBayar: true });
+    const b = await as("member")(request(app).put(PATH)).send({ sudahBayar: true });
+    const c = await as("linkedMember")(request(app).put(PATH)).send({ catatan: "Lunas" });
+    expect([a.status, b.status, c.status]).toEqual([401, 403, 403]);
+    expect(fakePrisma.eventParticipant.findUnique).not.toHaveBeenCalled();
+    expect(fakePrisma.eventParticipant.update).not.toHaveBeenCalled();
+  });
+
+  it("admin -> 200 { success, data } with payment fields; bayarDitandaiOleh = admin id", async () => {
+    reset();
+    fakePrisma.eventParticipant.findUnique
+      .mockResolvedValueOnce(PESERTA())
+      .mockResolvedValueOnce(PESERTA({ sudahBayar: true, catatan: "Transfer", bayarDitandaiOleh: 1, player: PLAYERS[0] }));
+    const res = await as("admin")(request(app).put(PATH)).send({ sudahBayar: true, catatan: "  Transfer  ", bayarDitandaiOleh: 99 });
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data).toMatchObject({ id: 1, sudahBayar: true, catatan: "Transfer", bayarDitandaiOleh: 1 });
+    const { data } = fakePrisma.eventParticipant.update.mock.calls[0][0];
+    expect(Object.keys(data).sort()).toEqual(["bayarDitandaiOleh", "bayarDitandaiPada", "catatan", "sudahBayar"]);
+    expect(data.bayarDitandaiOleh).toBe(1);
+    expect(data.catatan).toBe("Transfer");
+  });
+
+  it.each([
+    [PATH, { sudahBayar: "true" }, 400, "sudahBayar must be true or false."],
+    [PATH, { eventId: 2 }, 400, "Nothing to update. Send sudahBayar and/or catatan."],
+    [PATH, [{ sudahBayar: true }], 400, "Request body must be an object."],
+    ["/api/events/abc/participants/1/pembayaran", { sudahBayar: true }, 404, "Event not found"],
+    ["/api/events/1/participants/2147483648/pembayaran", { sudahBayar: true }, 404, "Participant not found"],
+    ["/api/events/1/participants/1x/pembayaran", { sudahBayar: true }, 404, "Participant not found"],
+  ])("PUT %s %j -> %i { error }", async (path, body, status, error) => {
+    reset();
+    const res = await as("admin")(request(app).put(path)).send(body);
+    expect(res.status).toBe(status);
+    expect(res.body).toEqual({ error });
+    expect(fakePrisma.eventParticipant.update).not.toHaveBeenCalled();
+  });
+
+  it("IDOR: participant of another event -> 404, nothing written", async () => {
+    reset();
+    fakePrisma.eventParticipant.findUnique.mockResolvedValueOnce(PESERTA({ eventId: 2 }));
+    const res = await as("admin")(request(app).put(PATH)).send({ sudahBayar: true });
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Participant not found" });
+    expect(fakePrisma.eventParticipant.update).not.toHaveBeenCalled();
+  });
+
+  it("mass assignment: sudahBayar / catatan in old endpoints never reach the data", async () => {
+    reset();
+    // Self-registration.
+    fakePrisma.event.findUnique.mockResolvedValueOnce({ ...OPEN_EVENT });
+    const r1 = await as("linkedMember")(request(app).post("/api/events/1/registration")).send({
+      posisi: "DEF", sudahBayar: true, catatan: "x", bayarDitandaiOleh: 7,
+    });
+    expect(r1.status).toBe(201);
+    expect(fakePrisma.eventParticipant.create.mock.calls[0][0].data).toEqual({
+      eventId: 1, playerId: 1, posisiUntukEvent: "DEF", didaftarkanOleh: "self",
+    });
+    // Admin add participant.
+    fakePrisma.eventParticipant.create.mockClear();
+    fakePrisma.event.findUnique.mockResolvedValueOnce({ ...OPEN_EVENT });
+    const r2 = await as("admin")(request(app).post("/api/events/1/participants")).send({
+      playerId: 2, posisiUntukEvent: "DEF", sudahBayar: true, catatan: "x",
+    });
+    expect(r2.status).toBe(201);
+    expect(fakePrisma.eventParticipant.create.mock.calls[0][0].data).toEqual({
+      eventId: 1, playerId: 2, posisiUntukEvent: "DEF", didaftarkanOleh: "admin",
+    });
+    // Admin move participant (old PUT /participants/:participantId).
+    fakePrisma.event.findUnique.mockResolvedValueOnce({ ...OPEN_EVENT });
+    fakePrisma.eventParticipant.findUnique.mockResolvedValueOnce(PESERTA({ posisiUntukEvent: "DEF" }));
+    const r3 = await as("admin")(request(app).put("/api/events/1/participants/1")).send({
+      posisiUntukEvent: "DEF", sudahBayar: true, catatan: "x",
+    });
+    expect(r3.status).toBe(200);
+    expect(fakePrisma.eventParticipant.update.mock.calls[0][0].data).toEqual({ posisiUntukEvent: "DEF" });
+  });
+
+  it("GET /quota: own sudahBayar only, no catatan, nothing about others", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce({
+      ...OPEN_EVENT,
+      participants: [
+        { id: 1, playerId: 1, posisiUntukEvent: "GK", didaftarkanOleh: "self", sudahBayar: true },
+        { id: 2, playerId: 2, posisiUntukEvent: "DEF", didaftarkanOleh: "self", sudahBayar: false },
+      ],
+      _count: { assignments: 0 },
+    });
+    const res = await as("linkedMember")(request(app).get("/api/events/1/quota"));
+    expect(res.status).toBe(200);
+    expect(res.body.data.terdaftarSaya).toEqual({ posisi: "GK", didaftarkanOleh: "self", sudahBayar: true });
+    expect(res.body.data).not.toHaveProperty("participants");
+    expect(JSON.stringify(res.body)).not.toContain("catatan");
+  });
+
+  it("DELETE /registration when already paid -> 409, nothing deleted", async () => {
+    reset();
+    fakePrisma.event.findUnique.mockResolvedValueOnce({ ...OPEN_EVENT });
+    fakePrisma.eventParticipant.findUnique.mockResolvedValueOnce(PESERTA({ didaftarkanOleh: "self", sudahBayar: true }));
+    const res = await as("linkedMember")(request(app).delete("/api/events/1/registration"));
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "Your payment is already recorded; contact the admin to cancel." });
+    expect(fakePrisma.eventParticipant.delete).not.toHaveBeenCalled();
   });
 });

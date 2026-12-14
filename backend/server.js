@@ -27,6 +27,7 @@ const registrationService = require("./services/registrationService");
 const pointService = require("./services/pointService");
 const pertandinganService = require("./services/pertandinganService");
 const dokumentasiService = require("./services/dokumentasiService");
+const pembayaranService = require("./services/pembayaranService");
 const loginRateLimit = require("./services/loginRateLimitService");
 const { toHttpError } = require("./services/errors");
 
@@ -392,6 +393,22 @@ app.delete(
     }
   },
 );
+
+// Payment status + note of a participant (admin): body { sudahBayar?, catatan? }.
+// Other body fields are ignored. A participant of another event is 404.
+app.put("/api/events/:id/participants/:participantId/pembayaran", adminOnly, async (req, res) => {
+  try {
+    const participant = await pembayaranService.ubahPembayaran(
+      req.user,
+      req.params.id,
+      req.params.participantId,
+      req.body,
+    );
+    res.json({ success: true, data: participant });
+  } catch (error) {
+    sendServiceError(res, error, "Error updating participant payment:");
+  }
+});
 
 // ============================================
 // EVENT REGISTRATION ENDPOINTS (F3, member: own registration only)

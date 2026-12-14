@@ -27,6 +27,9 @@ const MAX_JENIS_KEGIATAN = 100;
 const MAX_NILAI_POIN = 100000;
 const MIN_KUOTA = 1;
 const MAX_KUOTA = 10000;
+const MIN_HTM = 0;
+const MAX_HTM = 10000000;
+const MSG_HTM = `htm must be a whole number from ${MIN_HTM} to ${MAX_HTM} (or empty).`;
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
 const MSG_BATAS_DAFTAR = 'batasDaftar must be on or before tglEvent';
@@ -51,6 +54,23 @@ function toInt(value) {
 }
 
 const isBlank = (v) => v === null || (typeof v === 'string' && v.trim() === '');
+
+/**
+ * HTM: empty (null / blank string) or a whole number 0..MAX_HTM, given as a
+ * number or a string of digits only (no sign, decimals or exponent).
+ */
+function isValidHtm(value) {
+  if (isBlank(value)) return true;
+  let n;
+  if (typeof value === 'number') {
+    n = value;
+  } else if (typeof value === 'string' && /^\s*\d+\s*$/.test(value)) {
+    n = parseInt(value, 10);
+  } else {
+    return false;
+  }
+  return Number.isInteger(n) && n >= MIN_HTM && n <= MAX_HTM;
+}
 
 // A date string must start with YYYY-MM-DD (ISO, as sent by the frontend).
 const DATE_STRING = /^\d{4}-\d{2}-\d{2}/;
@@ -132,6 +152,11 @@ function buildEventUpdateData(data) {
 
   if (data.batasDaftar !== undefined) {
     updateData.batasDaftar = isBlank(data.batasDaftar) ? null : new Date(data.batasDaftar);
+  }
+
+  // HTM (entry fee, whole rupiah): both event types; null/'' clears it.
+  if (data.htm !== undefined) {
+    updateData.htm = isBlank(data.htm) ? null : toInt(data.htm);
   }
 
   return updateData;
@@ -269,6 +294,10 @@ function eventServiceValidate(data, { isCreate = false } = {}) {
     if (Number.isNaN(n) || n < MIN_KUOTA || n > MAX_KUOTA) {
       errors.push(`kuota must be a whole number between ${MIN_KUOTA} and ${MAX_KUOTA} (or empty for no limit)`);
     }
+  }
+
+  if (data.htm !== undefined && !isValidHtm(data.htm)) {
+    errors.push(MSG_HTM);
   }
 
   if (data.batasDaftar !== undefined && !isBlank(data.batasDaftar) && !isValidDate(data.batasDaftar)) {

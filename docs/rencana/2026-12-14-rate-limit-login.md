@@ -214,9 +214,18 @@ Catatan A3 (perubahan 2026-12-14 dari temuan no. 1): baris yang `terkunci_sampai
 - [x] T5 review (2026-12-14, reviewer)
   - [x] Perbaikan temuan no. 1 (wajib) + tes regresi (sesi utama; 2680 tes lulus)
   - [ ] Keputusan pemilik untuk temuan no. 3-5
-- [ ] T6 dokumentasi (sebagian: hasil T1-T5 dicatat 2026-12-14; CLAUDE.md setelah merge)
-- [ ] Commit di `feat/rate-limit-login`
-- [ ] PR dan syarat merge (termasuk uji Postgres di Neon `dev` dan uji kotak hitam IP)
+- [ ] T6 dokumentasi (sebagian: hasil T1-T5 dicatat 2026-12-14; status merge dicatat 2026-12-14; CLAUDE.md 1.6 diusulkan ke pemilik, belum diubah)
+- [x] Commit di `feat/rate-limit-login` (`ed014ec`)
+- [x] PR #24 di-merge pemilik ke `main` (merge commit `38f9343`, 2026-12-14)
+- [ ] Syarat merge yang belum terverifikasi (tertunda, merge dilakukan pemilik sebelum syarat ini terbukti):
+  - [ ] no. 1 uji browser admin + member
+  - [ ] no. 2 migrasi + uji SQL di Postgres asli (Neon `dev`, masih P1001 menurut `prisma migrate status`)
+  - [ ] no. 3 snapshot Neon prod sebelum merge (belum diketahui)
+  - [ ] no. 4 log build Production menerapkan `20261217090000_login_attempts` (belum diketahui)
+  - [ ] no. 5 uji kotak hitam `X-Forwarded-For` di prod
+  - [ ] no. 6 satu 429 di Production dengan akun dummy
+  - [ ] no. 7 status Render (belum diketahui)
+  - [ ] Keputusan pemilik temuan review no. 3-5
 
 ## Riwayat perubahan
 
@@ -226,3 +235,4 @@ Catatan A3 (perubahan 2026-12-14 dari temuan no. 1): baris yang `terkunci_sampai
 | 2026-12-14 | Disetujui pemilik (semua default); disesuaikan karena F5b dan dokumentasi sudah di `main` (Q12, Q13); branch dibuat | sesi utama |
 | 2026-12-14 | T1 dan T2 selesai (2630 tes lulus; uji DB dev tertunda P1001; belum di-commit); T3 dan T4 berjalan; bagian "Hasil T1 dan T2" ditambahkan | dokumentator |
 | 2026-12-14 | T3, T4, T5 selesai; perbaikan temuan review no. 1 (reset jendela saat kunci kedaluwarsa, catatan A3); bagian "Hasil T3, T4, T5" ditambahkan; 2680 tes lulus; uji Neon `dev` dan uji browser tertunda; belum di-commit | dokumentator |
+| 2026-12-14 | Di-commit `ed014ec`; PR #24 di-merge pemilik ke `main` (`38f9343`). Kode ada di `main`; verifikasi prod belum: syarat merge no. 1-7 tertunda (Neon `dev` P1001, log build Production, snapshot, XFF, 429 prod, Render, uji browser). Checklist diperbarui | dokumentator |

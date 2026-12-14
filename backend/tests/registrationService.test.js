@@ -489,6 +489,39 @@ describe("cancelSelf", () => {
     await expectError(cancelSelf(MEMBER, 1, db.deps), 409);
     expect(db.tx.eventParticipant.delete).not.toHaveBeenCalled();
   });
+  // A14 (Q7): paid registrations are cancelled by the admin only.
+  it.each([
+    ["football", footballEvent()],
+    ["non-football", touringEvent()],
+  ])("already paid (%s) -> 409, nothing deleted", async (_l, event) => {
+    const db = makeDb({ event, existing: { ...mine, eventId: event.id, sudahBayar: true } });
+    await expectError(cancelSelf(MEMBER, event.id, db.deps), 409, MSG.ALREADY_PAID);
+    expect(MSG.ALREADY_PAID).toBe("Your payment is already recorded; contact the admin to cancel.");
+    expect(db.tx.eventParticipant.delete).not.toHaveBeenCalled();
+    expect(db.tx.teamAssignment.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("paid status is read inside the transaction, after the event lock", async () => {
+    const db = makeDb({ existing: { ...mine, sudahBayar: true } });
+    const order = [];
+    db.tx.$queryRaw.mockImplementationOnce(async () => {
+      order.push(`lock:${db.state.inTx}`);
+      return [{ id: 1 }];
+    });
+    const original = db.tx.eventParticipant.findUnique.getMockImplementation();
+    db.tx.eventParticipant.findUnique.mockImplementationOnce(async (args) => {
+      order.push(`read:${db.state.inTx}`);
+      return original(args);
+    });
+    await expectError(cancelSelf(MEMBER, 1, db.deps), 409, MSG.ALREADY_PAID);
+    expect(order).toEqual(["lock:true", "read:true"]);
+  });
+
+  it("sudahBayar false (or missing on old rows) -> cancel still allowed", async () => {
+    const db = makeDb({ existing: { ...mine, sudahBayar: false } });
+    await expect(cancelSelf(MEMBER, 1, db.deps)).resolves.toEqual({ success: true });
+    expect(db.tx.eventParticipant.delete).toHaveBeenCalledWith({ where: { id: 55 } });
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -515,8 +548,26 @@ describe("getQuota", () => {
     expect(q.kuota.total).toBe(12);
     expect(q.kuota.perPosisi.DEF).toEqual({ kuota: 4, terisi: 1, sisa: 3 });
     expect(q.statusPendaftaran).toEqual({ terbuka: true });
-    expect(q.terdaftarSaya).toEqual({ posisi: "DEF", didaftarkanOleh: "self" });
+    expect(q.terdaftarSaya).toEqual({ posisi: "DEF", didaftarkanOleh: "self", sudahBayar: false });
     expect(q.batasDaftar).toEqual(FUTURE);
+  });
+
+  it("terdaftarSaya.sudahBayar is the caller's own status only (A13)", async () => {
+    const participants = [
+      { id: 1, playerId: 10, posisiUntukEvent: "DEF", didaftarkanOleh: "self", sudahBayar: true },
+      { id: 2, playerId: 11, posisiUntukEvent: "GK", didaftarkanOleh: "admin", sudahBayar: false },
+    ];
+    const deps = withParticipants(footballEvent(), participants);
+    const q = await getQuota(MEMBER, 1, deps);
+    expect(q.terdaftarSaya).toEqual({ posisi: "DEF", didaftarkanOleh: "self", sudahBayar: true });
+    expect(q).not.toHaveProperty("participants");
+    expect(JSON.stringify(q)).not.toContain("catatan");
+    // Another member (playerId 11) sees their own false, not player 10's true.
+    const q2 = await getQuota({ id: 8, role: "user", playerId: 11 }, 1, deps);
+    expect(q2.terdaftarSaya.sudahBayar).toBe(false);
+    // catatan / bayarDitandai* are not even selected.
+    const select = deps.prisma.event.findUnique.mock.calls[0][0].include.participants.select;
+    expect(select).toEqual({ id: true, playerId: true, posisiUntukEvent: true, didaftarkanOleh: true, sudahBayar: true });
   });
 
   it("not registered / no linked player -> terdaftarSaya null", async () => {

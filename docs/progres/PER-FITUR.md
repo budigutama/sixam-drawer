@@ -14,7 +14,13 @@
 > git (`da4a4c3`, PR #10). v3 (dari `8dab262`, total 65%) ada di riwayat git (`8eb8ca7`, PR #13). Angka v3, v2, dan v1 tetap
 > ditampilkan sebagai pembanding di tabel 1.1 dan 1.2.
 
-## A. Ringkasan progres dan URL fitur (angka diperbarui ke v5)
+## A. Ringkasan progres dan URL fitur (angka diperbarui ke v5; pembaruan v6 untuk 1.6 di bagian 1.3a)
+
+> **Update v6 (2026-12-14, `main` = `64d4cfd`):** rate limit login (1.6) di `main` lewat PR #24 (`38f9343`); T6 form event ringkas
+> lewat PR #25 (`64d4cfd`). Perubahan angka: 1.6 0 -> 100; modul 1 83 -> 100; total 80 -> 83 (bagian 1.3a). Angka tidak menilai
+> deploy (bagian 0 no. 6): migrasi `20261217090000_login_attempts` di DB prod, 429 di prod, uji kotak hitam `X-Forwarded-For`, snapshot,
+> Render, uji Postgres di Neon `dev` (P1001), dan uji browser **belum terbukti**. T6 tidak punya nomor di Peta fitur (BR-26), angka tidak berubah.
+> Peta fitur `CLAUDE.md` 1.6 masih [rencana] (bagian 5 no. 24).
 
 > **Update v5 (2026-12-14):** F5b (jadwal, skor, statistik, MOTM; PR #21 `61721d9`) dan link dokumentasi event (PR #22
 > `c2260bc`) sudah di `origin/main`. Tanda **(F5b)** dan **(dok)** = halaman/endpoint yang ada sejak commit tersebut. Perubahan
@@ -74,7 +80,7 @@ F4 menambah satu route halaman: `/leaderboard` (`ProtectedRoute` tanpa `adminOnl
 | 1.3 | Admin tambah, nonaktifkan, reset password user | [ada] | 100 | https://sixam-drawer.vercel.app/users | admin | `GET`/`POST /api/users`; `PATCH /api/users/:id`; `POST /api/users/:id/reset-password` |
 | 1.4 | Logout / ganti / reset password mencabut sesi | [ada] | 100 | https://sixam-drawer.vercel.app/profile (form ganti password); https://sixam-drawer.vercel.app/change-password; tombol Logout di header | admin, member | `POST /api/logout`; `POST /api/me/password`; `POST /api/users/:id/reset-password` |
 | 1.5 | Wajib ganti password | [ada] | 100 | https://sixam-drawer.vercel.app/change-password | admin, member | `POST /api/me/password` (server membalas 403 `MUST_CHANGE_PASSWORD` di endpoint lain) |
-| 1.6 | Rate limit percobaan login | [rencana] (rencana disetujui 2026-12-14; T1 dan T2 selesai di working copy `feat/rate-limit-login` belum di-commit, T3 dan T4 berjalan; update 2026-12-14. Update 2026-12-14: T3, T4, T5 + perbaikan review selesai, 2680 tes lulus, uji Neon `dev` tertunda, belum di-commit) | 0 | - | - | - |
+| 1.6 | Rate limit percobaan login | **[ada] di `main` (v6, PR #24 `38f9343`; verifikasi prod tertunda)**. Semula: [rencana] (rencana disetujui 2026-12-14; T1 dan T2 selesai di working copy `feat/rate-limit-login` belum di-commit, T3 dan T4 berjalan; update 2026-12-14. Update 2026-12-14: T3, T4, T5 + perbaikan review selesai, 2680 tes lulus, uji Neon `dev` tertunda, belum di-commit) | 0 | - | - | - |
 | 2 | Manajemen member | [ada] | 100 | | | |
 | 2.1 | Registrasi member (data pemain) | [ada] | 100 | https://sixam-drawer.vercel.app/players | admin (kelola); member (lihat, tanpa `noHp`) | `GET`/`POST /api/players`; `GET`/`PUT`/`DELETE /api/players/:id`; `GET /api/players-stats` |
 | 2.2 | Akun user per member + Profil Saya (kini dengan total poin **(F4)**) | [ada] | 100 | https://sixam-drawer.vercel.app/players (buat akun); https://sixam-drawer.vercel.app/profile | admin (buat akun); admin, member yang akunnya tertaut pemain (profil) | `POST /api/players/:id/account`; `GET /api/me/profile` (+ `totalPoin`, `poin`/`hadir` per event **(F4)**) |
@@ -261,6 +267,27 @@ Koreksi hitungan lama: sub-total 3.1 v4 tertulis 550/8 = 69 dan v3 530/8 = 66, p
 angka modul 3 dan total v3/v4 tidak terpengaruh. Angka lama di 1.1 dibiarkan sebagai riwayat.
 Kriteria U diberi 1 karena halaman memakai endpoint; uji browser dan deploy prod tidak dinilai (bagian 0 no. 6) dan masih belum terbukti.
 
+### 1.3a Pembaruan v6 (`main` = `64d4cfd`, 2026-12-14)
+
+Diperiksa dokumentator dengan `git show 64d4cfd:<file>` (baca saja); tes tidak dijalankan dokumentator (working tree berisi T1 bagian A yang belum di-commit).
+
+| No | Fitur | Status menurut CLAUDE.md | Status terverifikasi v6 | M/S/E/U/T v6 | Progres v6 (%) | v5 (%) | Bukti (kode) | BR/FR |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1.6 | Rate limit percobaan login | [rencana] (belum diselaraskan) | [ada] (kode `main`; prod belum terverifikasi) | 1/1/1/1/1 | 100 | 0 | M: `login_attempts` (migrasi `20261217090000_login_attempts`); S: `loginRateLimitService.js`, `userService.js` (reset membuka kunci); E: `POST /api/login` (429 + `Retry-After`); U: `LoginPage.jsx`, `api.js`; T: `loginRateLimit.test.js`, `loginRateLimitService.test.js`, `loginRateLimitGaps.test.js` | BR-01; FR-08 |
+
+| Modul | Sub-fitur | Progres v6 `64d4cfd` (%) | v5 `c2260bc` (%) | Status terverifikasi v6 |
+| --- | --- | --- | --- | --- |
+| 1 Manajemen user dan login | 6 | **100** | 83 | [ada] (kode; verifikasi prod 1.6 tertunda) |
+| 2 Manajemen member | 5 | 100 | 100 | [ada] |
+| 3 Event komunitas | 12 | 96 | 96 | [sebagian] |
+| 4 Pengacakan tim generik | 1 | 80 | 80 | [ada] |
+| 5 Pre-order merchandise | 4 | 0 | 0 | [rencana] |
+| **Total** | **28** | **83** | 80 | [sebagian] |
+
+Rincian hitungan v6: modul 1 = 600/6 = 100; total = (600+500+1150+80+0)/28 = 2330/28 = 83,2 (dibulatkan 83).
+Kriteria T diberi 1 walau SQL belum diuji di Postgres asli (bagian 0 no. 8, dicatat sebagai kekurangan: Neon `dev` P1001).
+T6 (form event ringkas, BR-26/FR-34 [sebagian]) dan bagian A (HTM, status bayar; branch `feat/htm-bayar-peserta`, belum di-commit) tidak dinilai: belum bernomor di Peta fitur.
+
 ## 2. Detail per sub-fitur (v3: `origin/main` = `8dab262`; 3.1.4 dan 3.1.8 diperbarui v4 dari `8eb8ca7`)
 
 Sub-fitur yang tidak berubah sejak v2 ditandai "(tidak berubah sejak v2)"; nomor baris diperbarui bila bergeser.
@@ -312,6 +339,7 @@ Sub-fitur yang tidak berubah sejak v2 ditandai "(tidak berubah sejak v2)"; nomor
 4. **Langkah berikutnya**: pemilik memutuskan; perencana menyusun tugas kecil; api-dev + penguji.
 5. **Update 2026-12-14 (dalam pengerjaan, angka tetap 0 sampai di-merge)**: T1 (tabel `login_attempts`, migrasi `20261217090000_login_attempts`, fungsi murni) dan T2 (limiter di `POST /api/login`, 429 + `Retry-After`, fail-open, reset password membuka kunci, CORS) selesai di working copy `feat/rate-limit-login`, belum di-commit; `npm test` 31 file, 2630 lulus. Migrasi belum diuji di Neon `dev` (P1001). T3 (tes celah) dan T4 (LoginPage) berjalan.
 6. **Update 2026-12-14 (T3-T5, angka tetap 0)**: T3 `loginRateLimitGaps.test.js` (49 tes), T4 `LoginPage.jsx`/`api.js`/`App.css` (pesan 429 dengan perkiraan menit, tombol nonaktif selama request; lint dan build lulus), T5 review: temuan wajib (kunci `u` terkunci lagi setelah kunci habis) diperbaiki dengan tes regresi; `npm test` 32 file, 2680 lulus. Sisa sebelum [ada]: uji SQL di Postgres asli (Neon `dev`, P1001), uji browser, keputusan pemilik temuan no. 3-5, commit, PR, syarat merge.
+7. **Update v6 (2026-12-14, angka 0 -> 100)**: di-commit `ed014ec`, di `main` lewat PR #24 (`38f9343`). Tertunda (tidak menurunkan angka, bagian 0 no. 6 dan 8): uji SQL di Neon `dev` (P1001), log build Production menerapkan `20261217090000_login_attempts`, snapshot prod, uji kotak hitam `X-Forwarded-For` dan 429 di prod, Render, uji browser, keputusan temuan no. 3-5. Tidak dianggap terverifikasi di prod.
 
 ### 2.1 Registrasi member — 100% [ada] (tidak berubah sejak v2)
 
@@ -557,7 +585,7 @@ perlu `git pull` oleh pemilik (dokumentator tidak mengubah branch).
 | 7 | F3 (a): koreksi zona waktu event lama | Event lama tampil +7 jam. Kini juga memengaruhi tahun leaderboard bila event lama di sekitar pergantian tahun dikonfirmasi | menunggu |
 | 8 | F3 (b): admin tidak terikat status / batas daftar saat menambah atau memindah peserta (hanya kuota) | Tidak berubah | menunggu |
 | 9 | F3 (c): `POST/DELETE /registration` pada event `draft` membalas 409 | Tidak berubah | menunggu |
-| 10 | F3 (d): event ganda bila `POST /api/config` gagal setelah event tersimpan | `saveEvent` (`EventManagementPage.jsx` baris 253-268) | menunggu. Update 2026-12-14: tidak berlaku lagi di branch `feat/form-event-ringkas` (T6: form event tidak memanggil `POST /api/config`); tertutup setelah PR T6 di-merge |
+| 10 | F3 (d): event ganda bila `POST /api/config` gagal setelah event tersimpan | `saveEvent` (`EventManagementPage.jsx` baris 253-268) | menunggu. Update 2026-12-14: tidak berlaku lagi di branch `feat/form-event-ringkas` (T6: form event tidak memanggil `POST /api/config`); tertutup setelah PR T6 di-merge. **Update v6: tertutup** (PR #25 `64d4cfd` di `main`) |
 | 11 | Q1 aturan poin (F4) | **Terjawab** 2026-12-13: poin setelah admin konfirmasi kehadiran ([keputusan](../keputusan/2026-12-13-waktu-pemberian-poin.md)); Q2-Q4 F4 juga terjawab (leaderboard, event lama, bonus manual ditunda) | Selesai |
 | 12 | Pembayaran pre-order (F6; di v2 tertulis "Q2", bukan Q2 F4) | Masih terbuka; BRD 4.2: payment gateway di luar lingkup | Dijawab pemilik sebelum rencana F6 |
 | 13 | (baru v3) Aturan kunci setelah konfirmasi kehadiran | Diterapkan di kode sebagai default aman; status "diusulkan" ([keputusan](../keputusan/2026-12-13-kunci-setelah-konfirmasi.md)) | Pemilik mengonfirmasi atau mengoreksi |
@@ -570,7 +598,8 @@ perlu `git pull` oleh pemilik (dokumentator tidak mengubah branch).
 | 20 | (baru v5) Selaraskan Peta fitur `CLAUDE.md`: 3.1.5, 3.1.6, 3.1.7, 3.2.3 masih [rencana] padahal di `main` [ada]; "Level akses" belum memuat endpoint F5b dan dokumentasi | Teks akses ada di `6a32926` (branch `docs/claude-md-akses-f5b`), belum di `main`; Peta fitur belum diubah | Pemilik/sesi utama mengubah CLAUDE.md (dokumentator tidak mengubah CLAUDE.md) |
 | 21 | (baru v5) F5b: aturan `tglEvent` setelah ada statistik/MOTM (sisa S3) dan statistik pemain absen (P1) | Masih terbuka setelah merge PR #21 | Pemilik memutuskan |
 | 22 | (baru v5) Bukti deploy F5b + dokumentasi: log build Production menerapkan `20261215090000_pertandingan_statistik` dan `20261216090000_dokumentasi_event`; snapshot prod sebelum merge; status Render | Kode ter-deploy (401 tanpa token, build `index-Cbv1H4ue.js`); migrasi di DB prod belum terbukti | Pemilik mengecek log build Vercel dan dashboard Neon/Render |
-| 23 | (2026-12-14) Rencana form event ringkas, HTM event, status bayar + catatan peserta (usulan BR-24 s.d. BR-26, FR-32 s.d. FR-34) | Direncanakan, belum ada kode; [rencana](../rencana/2026-12-14-form-event-htm-bayar.md) menunggu Q1-Q16. Bila disetujui, no. 10 (F3 (d)) ikut hilang karena form tidak lagi memanggil `POST /api/config` | Pemilik menyetujui atau mengoreksi; angka progres tidak berubah sampai ada kode (belum ada nomor di Peta fitur `CLAUDE.md`). Update 2026-12-14: **disetujui** (semua default Q1-Q16). T6 selesai di `feat/form-event-ringkas` (commit `6c43e40`, belum PR, belum uji browser): BR-26/FR-34 [sebagian]. Angka progres tidak diubah (belum di `main`, belum bernomor di Peta fitur) |
+| 23 | (2026-12-14) Rencana form event ringkas, HTM event, status bayar + catatan peserta (usulan BR-24 s.d. BR-26, FR-32 s.d. FR-34) | Direncanakan, belum ada kode; [rencana](../rencana/2026-12-14-form-event-htm-bayar.md) menunggu Q1-Q16. Bila disetujui, no. 10 (F3 (d)) ikut hilang karena form tidak lagi memanggil `POST /api/config` | Pemilik menyetujui atau mengoreksi; angka progres tidak berubah sampai ada kode (belum ada nomor di Peta fitur `CLAUDE.md`). Update 2026-12-14: **disetujui** (semua default Q1-Q16). T6 selesai di `feat/form-event-ringkas` (commit `6c43e40`, belum PR, belum uji browser): BR-26/FR-34 [sebagian]. Angka progres tidak diubah (belum di `main`, belum bernomor di Peta fitur). Update v6 (2026-12-14): T6 di `main` (PR #25 `64d4cfd`); bagian A di branch `feat/htm-bayar-peserta`: T1 selesai (belum di-commit, migrasi belum diuji di DB dev), T2 berjalan. Update 2026-12-14: T1-T5 bagian A selesai di branch (belum di-commit, 3020 tes lulus), kecuali uji DB dev dan uji browser; angka progres tidak berubah (belum di `main`, belum bernomor di Peta fitur) |
+| 24 | (baru v6) Selaraskan Peta fitur `CLAUDE.md` 1.6 (rate limit) dari [rencana] ke [ada] setelah verifikasi prod, dan beri nomor untuk HTM, status bayar, pot per event (BR-24 s.d. BR-26) | 1.6 di `main` (PR #24), prod belum terverifikasi | Usulan untuk pemilik; dokumentator tidak mengubah CLAUDE.md |
 
 ## 6. Riwayat perubahan
 
@@ -587,3 +616,5 @@ perlu `git pull` oleh pemilik (dokumentator tidak mengubah branch).
 | 2026-12-14 | v5: diperbarui dari `origin/main` = `c2260bc` (F5b PR #21 `61721d9`, link dokumentasi PR #22 `c2260bc`); tes tidak dijalankan dokumentator (2538 lulus menurut `b7dbc6e`). 3.1.5, 3.1.6, 3.1.7, 3.2.3 0->100 ([ada]); modul 3 63->96; total 65->80; bagian 1.3 baru; koreksi sub-total 3.1 v3/v4; catatan v5 di A, bagian 2, 3, 5 (no. 4, 20-22 baru). Rate limit login (1.6): rencana disetujui, angka tetap 0 | dokumentator |
 | 2026-12-14 | Catatan rencana usulan form event ringkas, HTM, status bayar + catatan: bagian 5 no. 23 baru; angka progres tidak berubah | dokumentator |
 | 2026-12-14 | Rencana form event/HTM/bayar disetujui; T6 (form event ringkas) selesai di branch: catatan di bagian 5 no. 10 (F3 (d) tidak berlaku lagi di branch) dan no. 23; angka progres tidak berubah | dokumentator |
+| 2026-12-14 | v6 (parsial, `main` = `64d4cfd`): 1.6 0->100 ([ada] di kode `main`, verifikasi prod tertunda); modul 1 83->100; total 80->83; bagian 1.3a baru; bagian 5 no. 10 tertutup, no. 23 diperbarui, no. 24 baru. Tes tidak dijalankan dokumentator | dokumentator |
+| 2026-12-14 | Bagian A HTM/bayar T3-T5 selesai di branch (belum di-commit): catatan di bagian 5 no. 23; angka progres tidak berubah | dokumentator |

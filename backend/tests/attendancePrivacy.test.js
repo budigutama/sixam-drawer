@@ -124,3 +124,86 @@ describe("newParticipantForViewer", () => {
     expect(out.player).not.toHaveProperty("noHp");
   });
 });
+
+// ---------------------------------------------------------------------------
+// A13: payment status and admin note are admin only; htm is public
+// ---------------------------------------------------------------------------
+describe("payment fields (A13)", () => {
+  const BAYAR_FIELDS = ["sudahBayar", "catatan", "bayarDitandaiPada", "bayarDitandaiOleh"];
+  const bayar = (over = {}) =>
+    peserta({
+      sudahBayar: true,
+      catatan: "Catatan dummy\nbaris dua",
+      bayarDitandaiPada: "2026-06-07T02:00:00.000Z",
+      bayarDitandaiOleh: 1,
+      ...over,
+    });
+  const eventBayar = (over = {}) =>
+    event({
+      htm: 50000,
+      participants: [bayar(), bayar({ id: 102, playerId: 12, sudahBayar: false, catatan: null })],
+      ...over,
+    });
+  const expectNoPaymentFields = (row) => {
+    for (const f of BAYAR_FIELDS) expect(row).not.toHaveProperty(f);
+  };
+  const expectPaymentFields = (row) => {
+    for (const f of BAYAR_FIELDS) expect(row).toHaveProperty(f);
+  };
+
+  it("the blacklist lists all four payment fields", () => {
+    for (const f of BAYAR_FIELDS) expect(attendancePrivacy.ADMIN_ONLY_PARTICIPANT_FIELDS).toContain(f);
+    expect(attendancePrivacy.ADMIN_ONLY_EVENT_FIELDS).not.toContain("htm");
+  });
+
+  it("participantForMember drops payment fields before and after confirmation", () => {
+    expectNoPaymentFields(participantForMember(bayar(), false));
+    expectNoPaymentFields(participantForMember(bayar(), true));
+    // falsy values are dropped too, not only true / filled ones
+    expectNoPaymentFields(participantForMember(bayar({ sudahBayar: false, catatan: null, bayarDitandaiPada: null, bayarDitandaiOleh: null }), false));
+  });
+
+  it("eventForViewer: member gets htm but no payment fields; admin gets everything", () => {
+    for (const confirmedAt of [null, CONFIRMED_AT]) {
+      const out = eventForViewer(MEMBER, eventBayar({ kehadiranDikonfirmasiPada: confirmedAt }));
+      expect(out.htm).toBe(50000);
+      out.participants.forEach(expectNoPaymentFields);
+    }
+    const e = eventBayar();
+    const admin = eventForViewer(ADMIN, e);
+    expect(admin.htm).toBe(50000);
+    admin.participants.forEach(expectPaymentFields);
+    expect(admin.participants[0].catatan).toBe("Catatan dummy\nbaris dua");
+  });
+
+  it("participantsForViewer: member without payment fields, admin with them", () => {
+    participantsForViewer(MEMBER, eventBayar()).forEach(expectNoPaymentFields);
+    participantsForViewer(ADMIN, eventBayar()).forEach(expectPaymentFields);
+  });
+
+  it("eventListForViewer: htm stays visible for members (htm 0 and null too)", () => {
+    const result = {
+      events: [
+        { id: 1, htm: 25000, kehadiranDikonfirmasiOleh: 1 },
+        { id: 2, htm: 0 },
+        { id: 3, htm: null },
+      ],
+      pagination: { total: 3, limit: 20, offset: 0 },
+    };
+    const out = eventListForViewer(MEMBER, result);
+    expect(out.events.map((e) => e.htm)).toEqual([25000, 0, null]);
+  });
+
+  it("newParticipantForViewer: member without payment fields, admin with them", () => {
+    const row = bayar({ sudahBayar: false, catatan: null, bayarDitandaiPada: null, bayarDitandaiOleh: null });
+    expectNoPaymentFields(newParticipantForViewer(MEMBER, row));
+    expectPaymentFields(newParticipantForViewer(ADMIN, row));
+  });
+
+  it("does not mutate the input rows", () => {
+    const e = eventBayar();
+    eventForViewer(MEMBER, e);
+    expectPaymentFields(e.participants[0]);
+    expect(e.participants[0].sudahBayar).toBe(true);
+  });
+});

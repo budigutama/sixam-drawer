@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.7.1 |
+| Versi | 0.7.3 |
 | Tanggal | 2026-12-14 |
 | Sumber | `CLAUDE.md` (Tentang aplikasi, Peran pengguna, Peta fitur), kode di branch `main`; v0.2: branch `feat/auth-f1`; v0.3: branch `feat/member-f2`; v0.4: branch `feat/event-f3` s.d. `01f49fc`; v0.6: branch `feat/points-f4` s.d. `168668f` |
 | Penyusun | dokumentator |
@@ -54,7 +54,7 @@ Status mengikuti Peta fitur di `CLAUDE.md`: **[ada]**, **[sebagian]**, **[rencan
 
 | ID | Kebutuhan bisnis | Peta fitur | Status |
 | --- | --- | --- | --- |
-| BR-01 | Pengguna login dengan username dan password; password disimpan sebagai hash. | 1.1 | [ada]. Update 2026-12-14: perlindungan tambahan rate limit percobaan login (Peta fitur 1.6, usulan FR-08) [rencana], disetujui pemilik ([rencana](rencana/2026-12-14-rate-limit-login.md), [keputusan](keputusan/2026-12-14-rate-limit-login.md)) |
+| BR-01 | Pengguna login dengan username dan password; password disimpan sebagai hash. | 1.1 | [ada]. Update 2026-12-14: perlindungan tambahan rate limit percobaan login (Peta fitur 1.6, usulan FR-08) [rencana], disetujui pemilik ([rencana](rencana/2026-12-14-rate-limit-login.md), [keputusan](keputusan/2026-12-14-rate-limit-login.md)). Update 2026-12-14 (v0.7.2): rate limit di `main` (PR #24 `38f9343`); verifikasi prod tertunda (migrasi `20261217090000_login_attempts` di DB prod, 429 di prod, uji browser) |
 | BR-02 | Hak akses per peran (admin / member) dicek di server, bukan hanya di frontend. | 1.2 | [ada] (branch `feat/auth-f1`) |
 | BR-03 | Admin dapat menambah, menonaktifkan, dan me-reset password user. | 1.3 | [ada] (branch `feat/auth-f1`) |
 | BR-04 | Admin dapat meregistrasi member: nama, no. HP, tanggal bergabung, posisi favorit, skill pot. | 2.1 | [ada] (branch `feat/member-f2`: data pemain terhubung ke akun login; sebelumnya [sebagian]) |
@@ -84,9 +84,9 @@ Belum ada nomor di Peta fitur `CLAUDE.md`; kolom Peta fitur menunjuk sub-fitur t
 
 | ID | Kebutuhan bisnis | Peta fitur terkait | Status |
 | --- | --- | --- | --- |
-| BR-24 | Event (football dan non-football) memiliki biaya/harga tiket masuk (HTM) yang diisi admin dan terlihat oleh member sebelum mendaftar. Usulan: rupiah bulat 0..10.000.000; kosong = belum ditentukan, 0 = gratis (Q3). | 3.1.1, 3.2.1 | usulan [rencana] |
-| BR-25 | Admin menandai setiap peserta event sudah/belum bayar dan menulis catatan (remark). Member hanya melihat status bayar miliknya sendiri; catatan hanya untuk admin (Q9, Q10). Pembayaran tetap dicatat manual (lihat 4.2 no. 1). | 3.1, 3.2 (peserta) | usulan [rencana] |
-| BR-26 | Form buat/edit event tidak lagi berisi pengaturan tim (Team Settings) dan pot pemain (Player Pots); jumlah tim, warna jersey per tim, dan pot pemain diatur di halaman Drawing Tim dengan daftar pot terisi dari peserta terdaftar. Pot per event tidak mengubah skill pot master (Q11). Jumlah tim tetap diisi di form karena dipakai menghitung kuota (Q1). | 3.1.4 (terkait BR-12) | **[sebagian]** (2026-12-14, branch `feat/form-event-ringkas`, belum di-merge): form sudah ringkas (T6); pengaturan tim dan pot di Drawing Tim belum. Riwayat: usulan [rencana] |
+| BR-24 | Event (football dan non-football) memiliki biaya/harga tiket masuk (HTM) yang diisi admin dan terlihat oleh member sebelum mendaftar. Usulan: rupiah bulat 0..10.000.000; kosong = belum ditentukan, 0 = gratis (Q3). | 3.1.1, 3.2.1 | [rencana] (disetujui v0.7.1). Update 2026-12-14 (v0.7.2): kolom dan validasi server dikerjakan di branch `feat/htm-bayar-peserta` (T1 selesai, belum di-commit); belum bisa dipakai pengguna. Update 2026-12-14 (v0.7.3): input dan tampilan HTM di frontend selesai di branch (T3), belum di-commit, belum uji browser; tetap [rencana] sampai merge |
+| BR-25 | Admin menandai setiap peserta event sudah/belum bayar dan menulis catatan (remark). Member hanya melihat status bayar miliknya sendiri; catatan hanya untuk admin (Q9, Q10). Pembayaran tetap dicatat manual (lihat 4.2 no. 1). | 3.1, 3.2 (peserta) | [rencana] (disetujui v0.7.1). Update 2026-12-14 (v0.7.2): kolom dan privasi di branch `feat/htm-bayar-peserta` (T1, belum di-commit); endpoint (T2) berjalan. Update 2026-12-14 (v0.7.3): endpoint, UI admin (sudah bayar + catatan), status bayar milik sendiri untuk member, tes celah, dan review selesai di branch, belum di-commit; uji DB dev dan uji browser belum; tetap [rencana] sampai merge |
+| BR-26 | Form buat/edit event tidak lagi berisi pengaturan tim (Team Settings) dan pot pemain (Player Pots); jumlah tim, warna jersey per tim, dan pot pemain diatur di halaman Drawing Tim dengan daftar pot terisi dari peserta terdaftar. Pot per event tidak mengubah skill pot master (Q11). Jumlah tim tetap diisi di form karena dipakai menghitung kuota (Q1). | 3.1.4 (terkait BR-12) | **[sebagian]** (update 2026-12-14 v0.7.2: di `main` lewat PR #25 `64d4cfd`, uji browser belum. Semula 2026-12-14, branch `feat/form-event-ringkas`, belum di-merge): form sudah ringkas (T6); pengaturan tim dan pot di Drawing Tim belum. Riwayat: usulan [rencana] |
 
 ## 6. Asumsi
 
@@ -129,3 +129,5 @@ Belum ada nomor di Peta fitur `CLAUDE.md`; kolom Peta fitur menunjuk sub-fitur t
 | 2026-12-14 | 0.6.3 | F5b (PR #21) dan link dokumentasi (PR #22) di `main`: BR-13, BR-14, BR-15 menjadi [ada] dengan catatan verifikasi prod tertunda; BR-16 diberi update. BR-01: rujukan rencana rate limit login (disetujui, [rencana]). Tidak ada kebutuhan bisnis baru | dokumentator |
 | 2026-12-14 | 0.7 | Kebutuhan usulan baru dari permintaan pemilik: BR-24 (HTM event), BR-25 (status bayar + catatan per peserta), BR-26 (pengaturan tim dan pot dipindah ke Drawing Tim), status usulan [rencana], rencana `rencana/2026-12-14-form-event-htm-bayar.md` menunggu persetujuan Q1-Q16; catatan di asumsi no. 5. BR lama tidak berubah | dokumentator |
 | 2026-12-14 | 0.7.1 | Rencana `rencana/2026-12-14-form-event-htm-bayar.md` disetujui (semua default Q1-Q16). BR-26 menjadi [sebagian] (form ringkas selesai di branch, pengaturan tim/pot di Drawing Tim belum); BR-24, BR-25 tetap [rencana] | dokumentator |
+| 2026-12-14 | 0.7.2 | PR #24 (rate limit, `38f9343`) dan PR #25 (T6, `64d4cfd`) di-merge pemilik: BR-01 dicatat rate limit di `main` (verifikasi prod tertunda); BR-26 [sebagian] di `main`; BR-24, BR-25 tetap [rencana] dengan catatan T1 di branch `feat/htm-bayar-peserta`. Tidak ada kebutuhan bisnis baru | dokumentator |
+| 2026-12-14 | 0.7.3 | Bagian A T3-T5 selesai di branch `feat/htm-bayar-peserta` (belum di-commit): catatan di BR-24, BR-25; status tetap [rencana] sampai PR A di-merge. Tidak ada kebutuhan bisnis baru | dokumentator |

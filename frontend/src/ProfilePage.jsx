@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import ChangePasswordForm from "./ChangePasswordForm";
 import { apiJson, cancelEventRegistration, useCurrentUser } from "./api";
+import BayarBadge from "./BayarBadge";
+import { formatRupiah } from "./format";
 
 const POSITION_LABELS = {
   GK: "Goalkeeper (GK)",
@@ -239,6 +241,8 @@ function ProfilePage() {
                     <th>Tanggal</th>
                     <th>Status</th>
                     <th>Posisi</th>
+                    <th>HTM</th>
+                    <th>Pembayaran</th>
                     <th>Tim</th>
                     <th>Kehadiran</th>
                     <th>Poin</th>
@@ -254,6 +258,10 @@ function ProfilePage() {
                       <td>{formatDate(ev.tglEvent)}</td>
                       <td>{statusLabel(ev.status)}</td>
                       <td>{ev.posisiUntukEvent || "-"}</td>
+                      <td>{formatRupiah(ev.htm)}</td>
+                      <td>
+                        <BayarBadge sudahBayar={ev.sudahBayar === true} htm={ev.htm} />
+                      </td>
                       <td>
                         {ev.jenis === "non_football" ? (
                           "-"
@@ -290,7 +298,7 @@ function ProfilePage() {
                       </td>
                       <td>
                         <div className="profile-aksi">
-                          {ev.pendaftaranTerbuka && (
+                          {ev.pendaftaranTerbuka && !ev.sudahBayar && (
                             <button
                               type="button"
                               onClick={() => handleCancelRegistration(ev)}
@@ -302,6 +310,14 @@ function ProfilePage() {
                           {/* Event draft tidak terlihat oleh member (404). */}
                           {ev.status !== "draft" && (
                             <Link to={`/events/${ev.eventId}/dokumentasi`}>Dokumentasi</Link>
+                          )}
+                          {ev.pendaftaranTerbuka && ev.sudahBayar && (
+                            <span
+                              style={{ color: "#8a9bb5" }}
+                              title="Pembayaran sudah tercatat; hubungi admin untuk membatalkan."
+                            >
+                              Hubungi admin untuk batal
+                            </span>
                           )}
                           {!ev.pendaftaranTerbuka && ev.status === "draft" && "-"}
                         </div>

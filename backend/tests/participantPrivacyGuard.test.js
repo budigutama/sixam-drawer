@@ -1,0 +1,56 @@
+// Guard for the participant privacy filter (review bagian A, finding 2).
+//
+// attendancePrivacy hides admin-only participant fields with a blacklist, and
+// getEventById includes participants with all columns. A new column on
+// EventParticipant would therefore reach members unless it is added to
+// ADMIN_ONLY_PARTICIPANT_FIELDS. This test fails for any column that is not
+// classified below, so adding a column forces a decision.
+import { describe, it, expect } from "vitest";
+import { createRequire } from "module";
+
+const require = createRequire(import.meta.url);
+const { Prisma } = require("@prisma/client");
+const { ADMIN_ONLY_PARTICIPANT_FIELDS, participantForMember } = require("../services/attendancePrivacy");
+
+// Columns a member may see on another participant's row. `hadir` is shown
+// only after confirmation (handled separately by participantForMember).
+const MEMBER_VISIBLE = Object.freeze([
+  "id",
+  "eventId",
+  "playerId",
+  "posisiUntukEvent",
+  "didaftarkanOleh",
+  "createdAt",
+  "hadir",
+]);
+
+const scalarFields = Prisma.dmmf.datamodel.models
+  .find((m) => m.name === "EventParticipant")
+  .fields.filter((f) => f.kind === "scalar")
+  .map((f) => f.name);
+
+describe("EventParticipant privacy guard", () => {
+  it("every scalar column is classified as member-visible or admin-only", () => {
+    const unclassified = scalarFields.filter(
+      (f) => !MEMBER_VISIBLE.includes(f) && !ADMIN_ONLY_PARTICIPANT_FIELDS.includes(f),
+    );
+    expect(unclassified).toEqual([]);
+  });
+
+  it("no column is in both lists", () => {
+    expect(MEMBER_VISIBLE.filter((f) => ADMIN_ONLY_PARTICIPANT_FIELDS.includes(f))).toEqual([]);
+  });
+
+  it("the lists only name real columns", () => {
+    for (const f of [...MEMBER_VISIBLE, ...ADMIN_ONLY_PARTICIPANT_FIELDS]) {
+      expect(scalarFields).toContain(f);
+    }
+  });
+
+  it("a full row filtered for a member keeps only member-visible columns", () => {
+    const row = Object.fromEntries(scalarFields.map((f) => [f, `nilai-${f}`]));
+    const out = participantForMember(row, true);
+    for (const f of ADMIN_ONLY_PARTICIPANT_FIELDS) expect(out).not.toHaveProperty(f);
+    for (const f of Object.keys(out)) expect(MEMBER_VISIBLE).toContain(f);
+  });
+});
