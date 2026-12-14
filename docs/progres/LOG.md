@@ -26,6 +26,7 @@ Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan seba
   3. Commit dan PR T6; deskripsi PR menyebut Risiko 6 (admin mengatur pot generik lewat halaman `/`, bukan form event).
   4. Setelah PR rate limit di-merge: mulai T1 (bagian A) dari `main`.
   5. Catat keputusan persetujuan Q1-Q16 di `docs/keputusan/` bila diminta sesi utama.
+- Koreksi (2026-12-14, dokumentator): selama entri ini ditulis, sesi utama membuat commit `6c43e40` "feat(event): form event tanpa Team Settings/Player Pots (T6)" (kode T6, build `backend/public/`, dan versi awal perubahan docs termasuk entri ini). Jadi "belum di-commit" di atas sudah usang; T6 sudah di-commit, belum PR. Penyesuaian docs sesudahnya (BRD v0.7.1, FSD v0.11.9 final, README, PER-FITUR, indeks rencana, checklist commit di rencana) belum di-commit. Tindak lanjut no. 3 tinggal PR.
 
 ### 2026-12-14 — perencana + dokumentator — Rencana form event ringkas, HTM, status bayar + catatan peserta (usulan)
 - Rencana: rencana/2026-12-14-form-event-htm-bayar.md (seluruh rencana; T1-T10 belum mulai)

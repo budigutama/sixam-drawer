@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.7 |
+| Versi | 0.7.1 |
 | Tanggal | 2026-12-14 |
 | Sumber | `CLAUDE.md` (Tentang aplikasi, Peran pengguna, Peta fitur), kode di branch `main`; v0.2: branch `feat/auth-f1`; v0.3: branch `feat/member-f2`; v0.4: branch `feat/event-f3` s.d. `01f49fc`; v0.6: branch `feat/points-f4` s.d. `168668f` |
 | Penyusun | dokumentator |
@@ -79,13 +79,14 @@ Status mengikuti Peta fitur di `CLAUDE.md`: **[ada]**, **[sebagian]**, **[rencan
 | BR-23 | Rekap pesanan per barang dan per ukuran untuk dikirim ke vendor. | 5.4 | [rencana] |
 
 Kebutuhan usulan (2026-12-14, permintaan pemilik; [rencana](rencana/2026-12-14-form-event-htm-bayar.md) **menunggu persetujuan Q1-Q16**).
+Update 2026-12-14 (v0.7.1): rencana **disetujui** pemilik dengan semua default Q1-Q16; BR-24 s.d. BR-26 tidak lagi berstatus usulan.
 Belum ada nomor di Peta fitur `CLAUDE.md`; kolom Peta fitur menunjuk sub-fitur terkait. Status **usulan** = belum disetujui, belum ada di kode.
 
 | ID | Kebutuhan bisnis | Peta fitur terkait | Status |
 | --- | --- | --- | --- |
 | BR-24 | Event (football dan non-football) memiliki biaya/harga tiket masuk (HTM) yang diisi admin dan terlihat oleh member sebelum mendaftar. Usulan: rupiah bulat 0..10.000.000; kosong = belum ditentukan, 0 = gratis (Q3). | 3.1.1, 3.2.1 | usulan [rencana] |
 | BR-25 | Admin menandai setiap peserta event sudah/belum bayar dan menulis catatan (remark). Member hanya melihat status bayar miliknya sendiri; catatan hanya untuk admin (Q9, Q10). Pembayaran tetap dicatat manual (lihat 4.2 no. 1). | 3.1, 3.2 (peserta) | usulan [rencana] |
-| BR-26 | Form buat/edit event tidak lagi berisi pengaturan tim (Team Settings) dan pot pemain (Player Pots); jumlah tim, warna jersey per tim, dan pot pemain diatur di halaman Drawing Tim dengan daftar pot terisi dari peserta terdaftar. Pot per event tidak mengubah skill pot master (Q11). Jumlah tim tetap diisi di form karena dipakai menghitung kuota (Q1). | 3.1.4 (terkait BR-12) | usulan [rencana] |
+| BR-26 | Form buat/edit event tidak lagi berisi pengaturan tim (Team Settings) dan pot pemain (Player Pots); jumlah tim, warna jersey per tim, dan pot pemain diatur di halaman Drawing Tim dengan daftar pot terisi dari peserta terdaftar. Pot per event tidak mengubah skill pot master (Q11). Jumlah tim tetap diisi di form karena dipakai menghitung kuota (Q1). | 3.1.4 (terkait BR-12) | **[sebagian]** (2026-12-14, branch `feat/form-event-ringkas`, belum di-merge): form sudah ringkas (T6); pengaturan tim dan pot di Drawing Tim belum. Riwayat: usulan [rencana] |
 
 ## 6. Asumsi
 
@@ -127,3 +128,4 @@ Belum ada nomor di Peta fitur `CLAUDE.md`; kolom Peta fitur menunjuk sub-fitur t
 | 2026-12-14 | 0.6.2 | BR-15: rujukan rencana link dokumentasi event (disetujui pemilik, semua default Q1-Q11) dan keputusan `keputusan/2026-12-14-link-dokumentasi-event.md`. Status tetap [rencana]; isi kebutuhan tidak berubah | dokumentator |
 | 2026-12-14 | 0.6.3 | F5b (PR #21) dan link dokumentasi (PR #22) di `main`: BR-13, BR-14, BR-15 menjadi [ada] dengan catatan verifikasi prod tertunda; BR-16 diberi update. BR-01: rujukan rencana rate limit login (disetujui, [rencana]). Tidak ada kebutuhan bisnis baru | dokumentator |
 | 2026-12-14 | 0.7 | Kebutuhan usulan baru dari permintaan pemilik: BR-24 (HTM event), BR-25 (status bayar + catatan per peserta), BR-26 (pengaturan tim dan pot dipindah ke Drawing Tim), status usulan [rencana], rencana `rencana/2026-12-14-form-event-htm-bayar.md` menunggu persetujuan Q1-Q16; catatan di asumsi no. 5. BR lama tidak berubah | dokumentator |
+| 2026-12-14 | 0.7.1 | Rencana `rencana/2026-12-14-form-event-htm-bayar.md` disetujui (semua default Q1-Q16). BR-26 menjadi [sebagian] (form ringkas selesai di branch, pengaturan tim/pot di Drawing Tim belum); BR-24, BR-25 tetap [rencana] | dokumentator |

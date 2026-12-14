@@ -264,7 +264,7 @@ Branch kerja saat ini: `feat/form-event-ringkas`, dibuat di atas `feat/rate-limi
 | T3 | Frontend A | [ ] belum mulai (menunggu PR rate limit di-merge, Q13) |
 | T4 | Tes celah A | [ ] belum mulai (menunggu PR rate limit di-merge, Q13) |
 | T5 | Review A | [ ] belum mulai (menunggu PR rate limit di-merge, Q13) |
-| T6 | Form event ringkas (tanpa backend) | [x] selesai 2026-12-14, kecuali uji browser (belum) dan commit (belum) |
+| T6 | Form event ringkas (tanpa backend) | [x] selesai 2026-12-14 (commit `6c43e40`), kecuali uji browser (belum) dan PR (belum) |
 | T7 | Skema + migrasi B, `PUT /api/events/:id/pot`, `warna` di randomize | [ ] belum mulai (menunggu PR rate limit di-merge, Q13) |
 | T8 | Halaman Drawing Tim: Pengaturan Tim + Pot Pemain | [ ] belum mulai |
 | T9 | Tes celah B + review B | [ ] belum mulai |
@@ -279,7 +279,8 @@ Checklist T6:
 - [x] Build disalin ke `backend/public/` (aset `index-bU3vLqmq.js`, aset lama `index-Bm-lH1KZ.js` dihapus)
 - [x] Review T6 (tanpa temuan wajib)
 - [ ] Uji browser: buat/edit event football tanpa panggilan `/api/config` (tab Network), config di halaman `/` tidak berubah, kuota mengikuti jumlah tim
-- [ ] Commit dan PR (sampaikan Risiko 6 di deskripsi PR)
+- [x] Commit (`6c43e40`, 2026-12-14, oleh sesi utama)
+- [ ] PR (sampaikan Risiko 6 di deskripsi PR)
 
 ## Hasil T6 dan review (2026-12-14)
 
@@ -306,4 +307,4 @@ Checklist T6:
 | --- | --- | --- |
 | 2026-12-14 | Rencana dibuat (usulan, menunggu Q1-Q16) | perencana; disimpan sesi utama |
 | 2026-12-14 | Disetujui pemilik dengan semua default Q1-Q16; mulai T6 di branch `feat/form-event-ringkas` (dibuat di atas `feat/rate-limit-login` karena dokumen bergantung padanya) | sesi utama |
-| 2026-12-14 | Bagian "Progres tugas" dan "Hasil T6 dan review" ditambahkan: T6 selesai kecuali uji browser dan commit; T1-T5, T7-T10 belum mulai (A/B menunggu PR rate limit di-merge, Q13); temuan review R1-R4 | dokumentator |
+| 2026-12-14 | Bagian "Progres tugas" dan "Hasil T6 dan review" ditambahkan: T6 selesai kecuali uji browser dan commit (koreksi: commit `6c43e40` dibuat sesi utama di hari yang sama); T1-T5, T7-T10 belum mulai (A/B menunggu PR rate limit di-merge, Q13); temuan review R1-R4 | dokumentator |
