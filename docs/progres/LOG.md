@@ -2,6 +2,54 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-14 — pemilik + web-dev + reviewer + sesi utama + dokumentator — Rencana form event/HTM/bayar disetujui; T6 form event ringkas selesai
+- Rencana: rencana/2026-12-14-form-event-htm-bayar.md (persetujuan; tugas T6; bagian "Progres tugas" dan "Hasil T6 dan review")
+- Yang dikerjakan:
+  1. Pemilik menyetujui rencana dengan semua default Q1-Q16 ("lanjutkan", 2026-12-14); status di file rencana diubah sesi utama menjadi disetujui.
+  2. Branch `feat/form-event-ringkas` dibuat di atas `feat/rate-limit-login` (`ed014ec`, belum di-merge) karena perubahan dokumen bergantung padanya; setelah rate limit di-merge, PR ini hanya berisi perubahannya sendiri (Q13).
+  3. T6 (web-dev): `frontend/src/EventManagementPage.jsx` (+33/-212; dicek dokumentator dengan `git diff --stat`). Dihapus Team Settings, Player Pots, state `config`, `GET/POST /api/config` dari form, helper `COLOR_OPTIONS`/`adjustArrayToSize`/`adjustPotsToTeamCount`/`deepCopy`, handler terkait, layar "Memuat konfigurasi...". Ditambah input "Jumlah Tim *" (football, 2..10, default 2 event baru, nilai tersimpan saat edit), validasi klien, `jumlahTim` di payload, teks bantuan kuota. `GET /api/config/formations` tetap; `ConfigPage.jsx`, route `/api/config`, dan config global tidak diubah.
+  4. Sesi utama: lint dan build lulus, build disalin ke `backend/public/` (aset baru `index-bU3vLqmq.js`, `index-Bm-lH1KZ.js` dihapus, `index.html` diubah). Tidak ada perubahan backend; pesan 409 kapasitas/formasi sudah diterjemahkan di `api.js`.
+  5. Review T6: tanpa temuan wajib. Perlu dicek: R1 event football lama `jumlahTim` NULL yang sudah punya pertandingan mendapat 409 saat diedit (form mengirim default 2; bukan regresi, kode lama mengirim config global 3; server mewajibkan `jumlahTim`, `eventService.js` sekitar baris 169-171), R2 event lama dengan `jumlahTim` di luar 2..10 harus dibetulkan sebelum disimpan. Nit: R3 input Jumlah Tim/Formasi masih aktif walau ada pertandingan (server tetap 409; bisa di T8), R4 teks bantuan kuota satu baris panjang.
+  6. Dokumentator: bagian progres + hasil T6 di rencana; FSD v0.11.9 (3.13, FR-34 [sebagian]); BRD v0.7.1 (status disetujui, BR-26 [sebagian]); PER-FITUR bagian 5 no. 10 dan 23; README; indeks rencana.
+- File berubah (kode, belum di-commit; sumber `git status`): `frontend/src/EventManagementPage.jsx`, `backend/public/index.html`, `backend/public/assets/index-bU3vLqmq.js` (baru, staged), `backend/public/assets/index-Bm-lH1KZ.js` (dihapus, staged)
+- File berubah (docs): `docs/rencana/2026-12-14-form-event-htm-bayar.md`, `docs/rencana/README.md`, `docs/BRD.md`, `docs/FSD.md`, `docs/README.md`, `docs/progres/PER-FITUR.md`, `docs/progres/LOG.md`
+- Tes / lint / build: lint dan build frontend lulus (menurut sesi utama, tidak dijalankan ulang dokumentator); `npm test` backend tidak relevan (tanpa perubahan backend). Uji browser: belum.
+- Perbedaan dokumen vs kode / CLAUDE.md:
+  1. Peta fitur 3.1.4 di `CLAUDE.md` masih menyebut "admin menentukan pot pemain dan warna jersey"; di kode admin belum bisa (T7/T8 belum mulai). Tidak diubah dokumentator.
+  2. Peta fitur `CLAUDE.md` belum punya nomor untuk HTM, status bayar, dan pot per event (BR-24 s.d. BR-26); diajukan ke pemilik di T10.
+  3. Catatan PER-FITUR bagian 5 no. 10 (F3 (d)) tidak berlaku lagi di branch ini; tertutup di `main` setelah PR T6 di-merge.
+  4. Belum ada catatan keputusan di `docs/keputusan/` untuk persetujuan Q1-Q16 (dianjurkan entri LOG sebelumnya).
+- Status: sebagian (T6 selesai kecuali uji browser; belum di-commit; T1-T5, T7-T10 belum mulai, bagian A/B menunggu PR rate limit di-merge sesuai Q13)
+- Tindak lanjut:
+  1. Uji browser T6: buat/edit event football tanpa panggilan `/api/config` (tab Network), config di halaman `/` tidak berubah, kuota mengikuti jumlah tim.
+  2. Saat Neon `dev` terjangkau (saat ini P1001): cek event football dengan `jumlahTim` NULL yang punya pertandingan, dan `jumlahTim` di luar 2..10 (R1, R2).
+  3. Commit dan PR T6; deskripsi PR menyebut Risiko 6 (admin mengatur pot generik lewat halaman `/`, bukan form event).
+  4. Setelah PR rate limit di-merge: mulai T1 (bagian A) dari `main`.
+  5. Catat keputusan persetujuan Q1-Q16 di `docs/keputusan/` bila diminta sesi utama.
+
+### 2026-12-14 — perencana + dokumentator — Rencana form event ringkas, HTM, status bayar + catatan peserta (usulan)
+- Rencana: rencana/2026-12-14-form-event-htm-bayar.md (seluruh rencana; T1-T10 belum mulai)
+- Yang dikerjakan:
+  1. Perencana menyusun rencana atas permintaan pemilik 2026-12-14 (3 poin): (1) form buat event tanpa "Team Settings" dan "Player Pots", pengaturan tim dan pot dilakukan saat Drawing Tim dengan pot terisi dari peserta terdaftar; (2) field HTM (harga tiket masuk) di data event; (3) penanda sudah/belum bayar + catatan (remark) per peserta. File rencana disimpan sesi utama; isinya tidak diubah dokumentator.
+  2. Ringkasan usulan: bagian A (HTM + bayar, migrasi `20261218090000_htm_pembayaran_peserta`, endpoint baru `PUT /api/events/:id/participants/:participantId/pembayaran`) dan bagian B (form ringkas T6 tanpa backend; Pengaturan Tim + Pot Pemain di `/events/:id/tim`, migrasi `20261219090000_pot_untuk_event`, endpoint baru `PUT /api/events/:id/pot`, `warna` opsional di `POST /api/events/:id/randomize`). Kedua migrasi ALTER aditif ke tabel lama `events`/`event_participants` (berbeda dari pola tabel baru sebelumnya; Q12).
+  3. Temuan penting (temuan 1, 2, 6 dicek ulang sesi utama; dokumentator mengecek dengan grep baca saja):
+     1. Team Settings/Player Pots di form event (`EventManagementPage.jsx`) hanya membaca dan menimpa config global pengacakan generik (`jumlah_tim`, `clr`, `gk`, `pots` lewat `GET/POST /api/config`) dan **tidak dipakai** drawing per event.
+     2. Drawing per event (`randomizerService.randomizeEvent`) sudah memakai peserta terdaftar, pot dari `skillPot` master, dan warna dari `team_colors` aktif.
+     3. Privasi peserta untuk member memakai **daftar hitam** `ADMIN_ONLY_PARTICIPANT_FIELDS` di `attendancePrivacy.js` (saat ini hanya `hadirDitandaiPada`, `hadirDitandaiOleh`), sehingga kolom baru di `event_participants` (`sudahBayar`, `catatan`, `bayarDitandai*`, `potUntukEvent`) bisa bocor ke member bila tidak ditambahkan.
+     4. Kolom baru di tabel lama: bila kode baru jalan di DB yang belum dimigrasi, semua endpoint event/peserta/kuota/profil/drawing gagal 500 (P2022).
+  4. Dokumentator: baris indeks rencana, kebutuhan usulan BR-24 s.d. BR-26 di BRD, FSD 3.13 dengan usulan FR-32 s.d. FR-34 [rencana], catatan README dan PER-FITUR. Tidak ada yang ditandai [ada].
+- File berubah (kode): tidak ada.
+- File berubah (docs): `docs/rencana/README.md`, `docs/BRD.md` (v0.7), `docs/FSD.md` (v0.11.8), `docs/README.md`, `docs/progres/PER-FITUR.md`, `docs/progres/LOG.md`. `docs/rencana/2026-12-14-form-event-htm-bayar.md` masih untracked di branch `feat/rate-limit-login`, isinya tidak diubah.
+- Tes / lint / build: tidak relevan (hanya rencana).
+- Perbedaan dokumen vs kode / CLAUDE.md:
+  1. Peta fitur `CLAUDE.md` belum punya nomor untuk HTM, status bayar, dan pot per event; BRD memakai nomor usulan BR-24 s.d. BR-26 dengan rujukan sub-fitur terkait (3.1.1, 3.1.4, 3.2.1). Pembaruan CLAUDE.md (peta fitur, level akses) diajukan ke pemilik setelah disetujui (T10), tidak diubah dokumentator.
+  2. Peta fitur 3.1.4 menyebut "admin menentukan pot pemain dan warna jersey", padahal di kode drawing per event pot diambil dari `skillPot` master dan warna diacak dari `team_colors`; admin belum bisa memilih keduanya per event (temuan 2 rencana).
+- Status: selesai (perencanaan); rencana **menunggu persetujuan pemilik (Q1-Q16)**
+- Tindak lanjut:
+  1. Pemilik menjawab Q1-Q16 (terutama Q11 pot disimpan vs sementara, Q12 kolom di tabel lama vs tabel terpisah, Q13 urutan PR).
+  2. Setelah disetujui: catat keputusan di `docs/keputusan/`, buat branch dari `main` setelah PR `feat/rate-limit-login` di-merge, bawa file rencana ke branch itu.
+  3. Uji migrasi di Neon `dev` (saat ini P1001); jangan memakai DB lain.
+
 ### 2026-12-14 — penguji + web-dev + reviewer + sesi utama + dokumentator — Rate limit login: T3, T4, T5 dan perbaikan review
 - Rencana: rencana/2026-12-14-rate-limit-login.md (tugas T3, T4, T5; bagian "Hasil T3, T4, T5 dan perbaikan review")
 - Yang dikerjakan:

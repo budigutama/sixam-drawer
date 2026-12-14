@@ -570,6 +570,7 @@ perlu `git pull` oleh pemilik (dokumentator tidak mengubah branch).
 | 20 | (baru v5) Selaraskan Peta fitur `CLAUDE.md`: 3.1.5, 3.1.6, 3.1.7, 3.2.3 masih [rencana] padahal di `main` [ada]; "Level akses" belum memuat endpoint F5b dan dokumentasi | Teks akses ada di `6a32926` (branch `docs/claude-md-akses-f5b`), belum di `main`; Peta fitur belum diubah | Pemilik/sesi utama mengubah CLAUDE.md (dokumentator tidak mengubah CLAUDE.md) |
 | 21 | (baru v5) F5b: aturan `tglEvent` setelah ada statistik/MOTM (sisa S3) dan statistik pemain absen (P1) | Masih terbuka setelah merge PR #21 | Pemilik memutuskan |
 | 22 | (baru v5) Bukti deploy F5b + dokumentasi: log build Production menerapkan `20261215090000_pertandingan_statistik` dan `20261216090000_dokumentasi_event`; snapshot prod sebelum merge; status Render | Kode ter-deploy (401 tanpa token, build `index-Cbv1H4ue.js`); migrasi di DB prod belum terbukti | Pemilik mengecek log build Vercel dan dashboard Neon/Render |
+| 23 | (2026-12-14) Rencana form event ringkas, HTM event, status bayar + catatan peserta (usulan BR-24 s.d. BR-26, FR-32 s.d. FR-34) | Direncanakan, belum ada kode; [rencana](../rencana/2026-12-14-form-event-htm-bayar.md) menunggu Q1-Q16. Bila disetujui, no. 10 (F3 (d)) ikut hilang karena form tidak lagi memanggil `POST /api/config` | Pemilik menyetujui atau mengoreksi; angka progres tidak berubah sampai ada kode (belum ada nomor di Peta fitur `CLAUDE.md`) |
 
 ## 6. Riwayat perubahan
 
@@ -584,3 +585,4 @@ perlu `git pull` oleh pemilik (dokumentator tidak mengubah branch).
 | 2026-12-13 | Menu Results disembunyikan untuk member: catatan di A, temuan 15 (bagian menu teratasi), keputusan no. 18 (bagian menu diputuskan); angka progres tidak berubah | dokumentator |
 | 2026-12-13 | Route `/results` admin saja (keputusan pemilik): A.2 baris 4 kolom peran, A.4 no. 3, temuan 15, keputusan no. 18; angka progres tidak berubah | dokumentator |
 | 2026-12-14 | v5: diperbarui dari `origin/main` = `c2260bc` (F5b PR #21 `61721d9`, link dokumentasi PR #22 `c2260bc`); tes tidak dijalankan dokumentator (2538 lulus menurut `b7dbc6e`). 3.1.5, 3.1.6, 3.1.7, 3.2.3 0->100 ([ada]); modul 3 63->96; total 65->80; bagian 1.3 baru; koreksi sub-total 3.1 v3/v4; catatan v5 di A, bagian 2, 3, 5 (no. 4, 20-22 baru). Rate limit login (1.6): rencana disetujui, angka tetap 0 | dokumentator |
+| 2026-12-14 | Catatan rencana usulan form event ringkas, HTM, status bayar + catatan: bagian 5 no. 23 baru; angka progres tidak berubah | dokumentator |

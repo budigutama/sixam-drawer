@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.11.7 |
+| Versi | 0.11.8 |
 | Tanggal | 2026-12-14 |
 | Acuan | [BRD.md](BRD.md) |
 | Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`; v0.8: branch `feat/points-f4` s.d. `168668f`, ditambah `services/pointService.js`, `services/attendancePrivacy.js`, migrasi `20261214090000_points_attendance`, `AttendancePanel.jsx`, `LeaderboardPage.jsx`; v0.10: branch `feat/teams-f5a` s.d. `66a34ce` (stacked di atas `feat/points-f4` `a1e99df`), ditambah `EventTeamsPage.jsx`, `tests/saveTeams.test.js`, `tests/teamsF5aGaps.test.js`; tanpa migrasi; v0.10.7: branch `feat/pertandingan-f5b` s.d. `faeeffa` (lokal), ditambah `services/pertandinganService.js`, migrasi `20261215090000_pertandingan_statistik`, `tests/pertandinganDb.test.js`; v0.10.10: working copy belum di-commit, ditambah `tests/pertandinganGaps.test.js`, `EventMatchesPage.jsx`; v0.10.11: s.d. `4e70968` (lokal); v0.11: branch `feat/dokumentasi-event` dari `f8d28b1`, hanya rencana, belum ada kode dokumentasi; v0.11.2: working copy `feat/dokumentasi-event` belum di-commit, ditambah `services/dokumentasiService.js`, migrasi `20261216090000_dokumentasi_event`, `tests/dokumentasiService.test.js`, `tests/dokumentasiDb.test.js`; v0.11.3: ditambah `tests/dokumentasiGaps.test.js`, `EventDocsPage.jsx`, perubahan `api.js`, `App.jsx`, `EventManagementPage.jsx`, `EventMatchesPage.jsx`, `ProfilePage.jsx`, `App.css`, belum di-commit; v0.11.4: s.d. commit `4e1f0b5` (sudah di-push), ditambah `tests/errorHandler.test.js`, plus perbaikan T5 belum di-commit di `dokumentasiService.js`, `dokumentasiService.test.js`, `EventDocsPage.jsx`) |
@@ -812,6 +812,26 @@ Rujukan: FR-30, FR-42, BR-15; [rencana](rencana/2026-12-14-link-dokumentasi-even
    3. Dicatat saja: host internal (`localhost`, `10.x`) diterima (R2; bukan SSRF karena server tidak mengambil URL); R5 di bagian 0; CLAUDE.md belum memuat F5b dan dokumentasi (R6, menunggu izin pemilik).
    4. Tes: `npm test` 29 file, 2538 lulus; lint dan build lulus, build disalin (`index-Cbv1H4ue.js`, `index-DLEz2EPk.css`). Masih terbuka: uji browser admin + member, migrasi dan uji DB dev (P1001), PR setelah F5b di `main`, syarat merge. Status FR-30, FR-42 tetap [rencana] sampai merge.
 
+
+### 3.13 Rencana form event ringkas, HTM, status bayar + catatan peserta (v0.11.8, usulan, [rencana])
+
+Rencana: [rencana/2026-12-14-form-event-htm-bayar.md](rencana/2026-12-14-form-event-htm-bayar.md), **usulan, menunggu persetujuan pemilik (Q1-Q16)**.
+Belum ada kode. Kontrak lengkap (aturan A1-A16, B1-B10, endpoint, tes) ada di file rencana; di sini hanya ringkasan.
+
+| ID | Kebutuhan (usulan) | BR | Status |
+| --- | --- | --- | --- |
+| FR-32 | Field `htm` (INT NULL, rupiah 0..10.000.000; `NULL` = belum ditentukan, `0` = gratis) di create/update event kedua jenis; terlihat semua user login; tidak terkunci setelah konfirmasi kehadiran | BR-24 | [rencana] (usulan) |
+| FR-33 | Admin menandai `sudahBayar` dan `catatan` (maks. 200) per peserta lewat `PUT /api/events/:id/participants/:participantId/pembayaran` (`adminOnly`, `lockEvent`, cek IDOR); member hanya melihat `sudahBayar` miliknya (`/api/me/profile`, `terdaftarSaya` di `/quota`); batal daftar member saat sudah bayar 409 | BR-25 | [rencana] (usulan) |
+| FR-34 | Form event tanpa Team Settings/Player Pots dan tanpa `GET/POST /api/config`; input Jumlah Tim (2..10) di form. Halaman `/events/:id/tim` mendapat Pengaturan Tim (jumlah tim, warna per tim dikirim sebagai `warna` ke randomize) dan Pot Pemain (prefill dari peserta terdaftar, simpan ke `event_participants.pot_untuk_event` lewat `PUT /api/events/:id/pot`; `skillPot` master tidak berubah) | BR-26, BR-12 | [rencana] (usulan) |
+
+Usulan model data (migrasi ALTER aditif, Q12): `events.htm`; `event_participants.sudah_bayar` (DEFAULT false), `catatan`, `bayar_ditandai_pada`, `bayar_ditandai_oleh` (migrasi `20261218090000_htm_pembayaran_peserta`); `event_participants.pot_untuk_event` 1..5 NULL (migrasi `20261219090000_pot_untuk_event`). Pot efektif = `potUntukEvent ?? player.skillPot`.
+
+Temuan kode yang mendasari (dicek ulang dokumentator 2026-12-14 dengan grep, baca saja):
+1. Bagian Team Settings/Player Pots di `EventManagementPage.jsx` membaca dan menulis config global (`jumlah_tim`, `clr`, `gk`, `pots`); saat simpan event, seluruh config di-POST ulang. Bagian ini **tidak dipakai** drawing per event dan hanya menimpa config pengacakan generik (Modul 6). Terkait PER-FITUR bagian 5 no. 10 (F3 (d), event ganda bila `POST /api/config` gagal): akan hilang bila FR-34 dikerjakan.
+2. Drawing per event (`randomizerService.randomizeEvent`) sudah memakai peserta terdaftar, pot dari `player.skillPot` master, dan warna dari `team_colors` aktif (diacak).
+3. Penyaring peserta untuk member (`attendancePrivacy.js`, `ADMIN_ONLY_PARTICIPANT_FIELDS`) adalah **daftar hitam**; kolom baru di `event_participants` otomatis terkirim ke member kecuali ditambahkan ke daftar itu (risiko privasi no. 2 di rencana).
+4. Risiko deploy: kolom baru di tabel lama berarti kode baru di DB yang belum dimigrasi membuat semua endpoint event/peserta 500 (P2022), bukan hanya fitur baru.
+
 ## 4. Modul Event non-football
 
 | ID | Kebutuhan | BR | Status |
@@ -1028,6 +1048,9 @@ Endpoint, model data, dan halaman: belum ada.
 | BR-18 | FR-51, FR-52 |
 | BR-19 | FR-60, FR-62 |
 | BR-20 s.d. BR-23 | FR-70 s.d. FR-73 |
+| BR-24 (usulan) | FR-32 (usulan) |
+| BR-25 (usulan) | FR-33 (usulan) |
+| BR-26 (usulan) | FR-34 (usulan) |
 
 ## 9. Riwayat perubahan
 
@@ -1064,3 +1087,4 @@ Endpoint, model data, dan halaman: belum ada.
 | 2026-12-14 | 0.11.5 | F5b (PR #21 `61721d9`) dan link dokumentasi (PR #22 `c2260bc`) di `main`: FR-28, FR-29, FR-30, FR-42 menjadi [ada] dengan catatan verifikasi prod tertunda; judul 3.11, 3.12, Handler galat global diberi update; catatan status v0.11.5. Rencana rate limit login disetujui: FR-08 usulan [rencana], bagian 1.7 baru, R-05 dan matriks BR-01 diperbarui | dokumentator |
 | 2026-12-14 | 0.11.6 | Rate limit login T1 dan T2 selesai (belum di-commit, 2630 tes lulus, uji DB dev tertunda P1001): catatan di FR-08 dan 1.7 (termasuk `kunciUntukLogin` tanpa limit bila `JWT_SECRET` kosong). FR-08 tetap [rencana] (dalam pengerjaan) | dokumentator |
 | 2026-12-14 | 0.11.7 | Rate limit login T3, T4, T5 + perbaikan temuan wajib (kunci kedaluwarsa memulai jendela baru): catatan di FR-08 dan 1.7 (perubahan A3, perilaku frontend 429, temuan no. 3-5 menunggu pemilik). FR-08 tetap [rencana] (dalam pengerjaan; uji Neon `dev` tertunda, belum di-commit) | dokumentator |
+| 2026-12-14 | 0.11.8 | Rencana form event ringkas, HTM, status bayar + catatan (`rencana/2026-12-14-form-event-htm-bayar.md`, usulan, menunggu Q1-Q16): bagian 3.13 baru dengan usulan FR-32, FR-33, FR-34 [rencana], ringkasan model data dan temuan kode; matriks BR-24 s.d. BR-26 (usulan). FR lama tidak berubah | dokumentator |
