@@ -342,6 +342,7 @@ function EventDocsPage() {
   const header = (
     <p style={{ marginTop: 0 }} className="match-nav">
       <Link to="/events">&larr; Kembali ke daftar event</Link>
+      <Link to={`/events/${id}`}>Ringkasan event</Link>
     </p>
   );
 

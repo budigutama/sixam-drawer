@@ -34,6 +34,175 @@ const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
 const MSG_BATAS_DAFTAR = 'batasDaftar must be on or before tglEvent';
 
+// ---------------------------------------------------------------------------
+// Event search (GET /api/events): q, pemain, dari, sampai, waktu, urut
+// ---------------------------------------------------------------------------
+const MAX_Q = 100;
+const MAX_PEMAIN = 60;
+const WAKTU = Object.freeze({ LALU: 'lalu', AKAN: 'akan' });
+const VALID_WAKTU = Object.freeze([WAKTU.LALU, WAKTU.AKAN]);
+const URUT = Object.freeze({ TERBARU: 'terbaru', TERLAMA: 'terlama' });
+const VALID_URUT = Object.freeze([URUT.TERBARU, URUT.TERLAMA]);
+// Search dates are calendar days in WIB (no DST, fixed offset).
+const ZONA_WIB = '+07:00';
+const SATU_HARI_MS = 24 * 60 * 60 * 1000;
+const TANGGAL_CARI = /^(\d{4})-(\d{2})-(\d{2})$/;
+const TAHUN_CARI_MIN = 1900;
+const TAHUN_CARI_MAX = 2999;
+
+const SEARCH_MSG = Object.freeze({
+  Q_INVALID: `q must be text of at most ${MAX_Q} characters.`,
+  PEMAIN_INVALID: `pemain must be text of at most ${MAX_PEMAIN} characters.`,
+  TANGGAL_INVALID: 'dari and sampai must be valid dates (YYYY-MM-DD).',
+  RENTANG_INVALID: 'dari must be on or before sampai.',
+  WAKTU_INVALID: `waktu must be one of: ${VALID_WAKTU.join(', ')}`,
+  URUT_INVALID: `urut must be one of: ${VALID_URUT.join(', ')}`
+});
+
+const isAbsent = (v) => v === undefined || v === null;
+
+/** Length in characters (Unicode code points, so an emoji counts as 1). */
+const charLength = (s) => Array.from(s).length;
+
+/**
+ * Optional search text: absent / blank -> null (ignored); otherwise the
+ * trimmed text. Non-strings (arrays/objects from the query parser), text
+ * longer than `max` characters after trimming, or a NUL character (rejected
+ * by PostgreSQL) -> 400 with `message`.
+ */
+function parseSearchText(value, max, message) {
+  if (isAbsent(value)) return null;
+  if (typeof value !== 'string') throw validationError(message);
+  const text = value.trim();
+  if (text === '') return null;
+  if (charLength(text) > max || text.includes('\u0000')) throw validationError(message);
+  return text;
+}
+
+/**
+ * Escapes the LIKE wildcards so `contains` matches them literally. Prisma 5.22
+ * builds `LIKE/ILIKE '%' || value || '%'` without escaping `%`, `_` or `\`;
+ * PostgreSQL's default LIKE escape character is the backslash.
+ */
+function escapeLike(text) {
+  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+/**
+ * Optional WIB calendar date YYYY-MM-DD: absent / blank -> null; otherwise
+ * the Date of 00:00 WIB that day. Wrong format or a day that does not exist
+ * (2026-02-30) -> 400.
+ */
+function parseTanggalWib(value) {
+  if (isAbsent(value)) return null;
+  if (typeof value !== 'string') throw validationError(SEARCH_MSG.TANGGAL_INVALID);
+  const text = value.trim();
+  if (text === '') return null;
+  const m = TANGGAL_CARI.exec(text);
+  if (!m) throw validationError(SEARCH_MSG.TANGGAL_INVALID);
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  // Years outside this range produce bounds whose ISO string is not a 4-digit
+  // RFC 3339 timestamp (e.g. 9999-12-31 -> "+010000-01-01..."), which Prisma
+  // cannot send to the database.
+  if (y < TAHUN_CARI_MIN || y > TAHUN_CARI_MAX) {
+    throw validationError(SEARCH_MSG.TANGGAL_INVALID);
+  }
+  const check = new Date(`${text}T00:00:00Z`);
+  if (
+    Number.isNaN(check.getTime()) ||
+    check.getUTCFullYear() !== y ||
+    check.getUTCMonth() + 1 !== mo ||
+    check.getUTCDate() !== d
+  ) {
+    throw validationError(SEARCH_MSG.TANGGAL_INVALID);
+  }
+  return new Date(`${text}T00:00:00${ZONA_WIB}`);
+}
+
+/** Optional enum value: absent / '' -> fallback; exact match or 400. */
+function parseEnum(value, valid, message, fallback = null) {
+  if (isAbsent(value) || value === '') return fallback;
+  if (typeof value !== 'string' || !valid.includes(value)) throw validationError(message);
+  return value;
+}
+
+/**
+ * Pure. Builds the Prisma `where` and `orderBy` for the event list.
+ * Every condition goes into `where.AND` (no top-level OR), including
+ * NOT draft for non-admins, so no filter can let a draft through.
+ * `pemain` only matches the participant's player.nama, never noHp.
+ * @param {object} options query (status, jenis, q, pemain, dari, sampai, waktu, urut)
+ * @param {object|null} viewer req.user
+ * @param {Date} now reference time for `waktu`
+ * @returns {{ where: object, orderBy: object[] }}
+ */
+function buildEventListQuery(options = {}, viewer = null, now = new Date()) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const { status, jenis } = opts;
+  const and = [];
+
+  if (status !== undefined && status !== '') {
+    if (typeof status !== 'string' || !VALID_STATUS.includes(status)) {
+      throw validationError(`status must be one of: ${VALID_STATUS.join(', ')}`);
+    }
+    and.push({ status });
+  }
+  if (jenis !== undefined && jenis !== '') {
+    if (typeof jenis !== 'string' || !VALID_JENIS.includes(jenis)) {
+      throw validationError(`jenis must be one of: ${VALID_JENIS.join(', ')}`);
+    }
+    and.push({ jenis });
+  }
+
+  const q = parseSearchText(opts.q, MAX_Q, SEARCH_MSG.Q_INVALID);
+  const pemain = parseSearchText(opts.pemain, MAX_PEMAIN, SEARCH_MSG.PEMAIN_INVALID);
+  const dari = parseTanggalWib(opts.dari);
+  const sampai = parseTanggalWib(opts.sampai);
+  if (dari && sampai && dari.getTime() > sampai.getTime()) {
+    throw validationError(SEARCH_MSG.RENTANG_INVALID);
+  }
+  const waktu = parseEnum(opts.waktu, VALID_WAKTU, SEARCH_MSG.WAKTU_INVALID);
+  const urut = parseEnum(opts.urut, VALID_URUT, SEARCH_MSG.URUT_INVALID, URUT.TERBARU);
+
+  if (q) {
+    const contains = escapeLike(q);
+    and.push({
+      OR: [
+        { judul: { contains, mode: 'insensitive' } },
+        { jenisKegiatan: { contains, mode: 'insensitive' } }
+      ]
+    });
+  }
+  if (pemain) {
+    and.push({
+      participants: {
+        some: { player: { nama: { contains: escapeLike(pemain), mode: 'insensitive' } } }
+      }
+    });
+  }
+  if (dari || sampai) {
+    const tglEvent = {};
+    if (dari) tglEvent.gte = dari;
+    // sampai is inclusive: up to (sampai + 1 day) 00:00 WIB, exclusive.
+    if (sampai) tglEvent.lt = new Date(sampai.getTime() + SATU_HARI_MS);
+    and.push({ tglEvent });
+  }
+  if (waktu === WAKTU.LALU) {
+    and.push({ tglEvent: { lt: now } });
+  } else if (waktu === WAKTU.AKAN) {
+    and.push({ tglEvent: { gte: now } });
+  }
+  if (!isAdmin(viewer)) {
+    and.push({ NOT: { status: STATUS.DRAFT } });
+  }
+
+  const dir = urut === URUT.TERLAMA ? 'asc' : 'desc';
+  return {
+    where: and.length > 0 ? { AND: and } : {},
+    orderBy: [{ tglEvent: dir }, { id: dir }]
+  };
+}
+
 function parseId(id, notFoundMessage) {
   const n = parseInt(id, 10);
   if (Number.isNaN(n)) {
@@ -319,37 +488,23 @@ function eventServiceValidate(data, { isCreate = false } = {}) {
 
 class EventService {
   constructor() {
-    // Tests may replace this with a fake client.
+    // Tests may replace these with a fake client / a fixed clock.
     this.db = prisma;
+    this.now = () => new Date();
   }
 
   /**
-   * Get all events with pagination. Filters: ?status=, ?jenis=
+   * Get all events with pagination. Filters: ?status=, ?jenis=, ?q=
+   * (judul/jenisKegiatan), ?pemain= (participant name), ?dari=/?sampai=
+   * (WIB dates, inclusive), ?waktu=lalu|akan, ?urut=terbaru|terlama.
    * Non-admin viewers never see 'draft' events. limit is capped at 100.
-   * @param {object} options query (status, jenis, limit, offset)
+   * @param {object} options query (status, jenis, q, pemain, dari, sampai, waktu, urut, limit, offset)
    * @param {object|null} viewer req.user; drafts are listed only for admins
    */
   async getAllEvents(options = {}, viewer = null) {
-    const { status, jenis } = options || {};
     const limit = clampInt(options && options.limit, 1, MAX_LIMIT, DEFAULT_LIMIT);
     const offset = clampInt(options && options.offset, 0, Number.MAX_SAFE_INTEGER, 0);
-
-    const where = {};
-    if (status !== undefined && status !== '') {
-      if (typeof status !== 'string' || !VALID_STATUS.includes(status)) {
-        throw validationError(`status must be one of: ${VALID_STATUS.join(', ')}`);
-      }
-      where.status = status;
-    }
-    if (jenis !== undefined && jenis !== '') {
-      if (typeof jenis !== 'string' || !VALID_JENIS.includes(jenis)) {
-        throw validationError(`jenis must be one of: ${VALID_JENIS.join(', ')}`);
-      }
-      where.jenis = jenis;
-    }
-    if (!isAdmin(viewer)) {
-      where.NOT = { status: STATUS.DRAFT };
-    }
+    const { where, orderBy } = buildEventListQuery(options, viewer, this.now());
 
     const [events, total] = await Promise.all([
       this.db.event.findMany({
@@ -362,7 +517,7 @@ class EventService {
             }
           }
         },
-        orderBy: { tglEvent: 'desc' },
+        orderBy,
         take: limit,
         skip: offset
       }),
@@ -603,5 +758,10 @@ eventService.normalizeEventInput = normalizeEventInput;
 eventService.isFootball = isFootball;
 eventService.isValidDate = isValidDate;
 eventService.MAX_LIMIT = MAX_LIMIT;
+eventService.buildEventListQuery = buildEventListQuery;
+eventService.escapeLike = escapeLike;
+eventService.SEARCH_MSG = SEARCH_MSG;
+eventService.MAX_Q = MAX_Q;
+eventService.MAX_PEMAIN = MAX_PEMAIN;
 
 module.exports = eventService;

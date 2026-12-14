@@ -412,6 +412,13 @@ const ERROR_MESSAGES = {
     "Setiap warna jersey harus warna aktif di Configuration. Muat ulang halaman lalu coba lagi.",
   // Rate limit login
   "Too many login attempts. Please try again later.": TOO_MANY_REQUESTS_MESSAGE,
+  // Pencarian daftar event (riwayat event)
+  "q must be text of at most 100 characters.": "Kata kunci maksimal 100 karakter.",
+  "pemain must be text of at most 60 characters.": "Nama pemain maksimal 60 karakter.",
+  "dari and sampai must be valid dates (YYYY-MM-DD).": "Tanggal tidak valid.",
+  "dari must be on or before sampai.": 'Tanggal "dari" harus sebelum atau sama dengan "sampai".',
+  "waktu must be one of: lalu, akan": "Pilihan waktu tidak valid.",
+  "urut must be one of: terbaru, terlama": "Pilihan urutan tidak valid.",
 };
 
 // Pesan dengan bagian dinamis: [regex, fungsi pembuat pesan Indonesia].
@@ -768,6 +775,44 @@ export async function ubahDokumentasi(eventId, dokumentasiId, changes) {
 export async function hapusDokumentasi(eventId, dokumentasiId) {
   const res = await apiJson(`/events/${eventId}/dokumentasi/${dokumentasiId}`, { method: "DELETE" });
   return Array.isArray(res?.data) ? res.data : [];
+}
+
+// --- Detail event (riwayat event, halaman /events/:id) ---
+
+/**
+ * GET /events/:id -> event + participants + teams (sudah disaring server per peran:
+ * member tanpa noHp, tanpa field bayar/catatan/pot, hadir null sebelum konfirmasi).
+ * Event draft 404 untuk member.
+ */
+export async function getEventDetail(eventId) {
+  const res = await apiJson(`/events/${encodeURIComponent(eventId)}`);
+  return res?.data || null;
+}
+
+// --- Pencarian daftar event (riwayat event) ---
+
+/** Parameter yang dikenal GET /events; kunci lain diabaikan. */
+const PARAM_CARI_EVENT = ["q", "pemain", "dari", "sampai", "waktu", "urut", "status", "jenis", "limit", "offset"];
+
+/**
+ * GET /events dengan filter: { q, pemain, dari, sampai, waktu, urut, status, jenis, limit, offset }.
+ * Nilai kosong (undefined/null/"" atau teks berisi spasi saja) tidak dikirim.
+ * Mengembalikan { events, pagination: { total, limit, offset } }.
+ */
+export async function cariEvent(filter = {}, options = {}) {
+  const params = new URLSearchParams();
+  for (const key of PARAM_CARI_EVENT) {
+    const value = filter?.[key];
+    if (value === undefined || value === null) continue;
+    const text = String(value).trim();
+    if (text !== "") params.append(key, text);
+  }
+  const qs = params.toString();
+  const res = await apiJson(qs ? `/events?${qs}` : "/events", options);
+  return {
+    events: Array.isArray(res?.events) ? res.events : [],
+    pagination: res?.pagination || null,
+  };
 }
 
 // --- Aksi sesi ---

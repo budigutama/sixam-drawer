@@ -23,13 +23,13 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
    4. Logout, ganti password, dan reset password mencabut semua sesi di server. [ada: `tokenVersion` di DB, klaim `tv` di JWT]
    5. Wajib ganti password saat login pertama dan setelah di-reset admin. [ada: `mustChangePassword`]
    6. Rate limit percobaan login. [ada: `services/loginRateLimitService.js`, tabel `login_attempts`; verifikasi prod tertunda]
-2. **Manajemen member** [sebagian]
+2. **Manajemen member** [ada]
    1. Registrasi member: nama, no. HP, tanggal bergabung, posisi favorit, skill pot. [ada: data pemain; akun login dibuat admin per pemain]
    2. Setiap member memiliki akun user untuk login dengan tampilan member, termasuk halaman Profil Saya (data diri + riwayat event). [ada: `User.playerId`, `/profile`]
    3. Member dapat mendaftar (join) dan membatalkan pendaftaran event. [ada: `/api/events/:id/registration`, selama pendaftaran dibuka]
    4. Poin member bertambah setiap kali hadir di event; riwayat poin per event dapat dilihat. [ada: `services/pointService.js`, ledger `point_transactions`, poin di `/profile`]
    5. Leaderboard poin member. [ada: `GET /api/points/leaderboard`, halaman `/leaderboard`]
-3. **Event komunitas** [sebagian]
+3. **Event komunitas** [ada]
    Setiap event memiliki nilai poin bagi member yang menjadi peserta. Ada dua jenis event:
    1. **Event fun football (rutin)**
       1. Data event: tanggal, nama event, jumlah tim, formasi tim, nilai poin, status, batas daftar. [ada; poin diberikan setelah kehadiran dikonfirmasi, lihat 3.3]
@@ -39,7 +39,7 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
       5. Menentukan jumlah pertandingan dan jadwalnya (misalnya Tim Merah vs Tim Hitam). [ada: `services/pertandinganService.js`]
       6. Input statistik saat event berlangsung: skor, pencetak gol, assist, kartu kuning, kartu merah, dan MOTM. [ada: `services/pertandinganService.js`]
       7. Menyimpan link dokumentasi event (foto/video). [ada: `services/dokumentasiService.js`]
-      8. Riwayat event dapat dicari dan dilihat kembali: peserta, tim, jadwal, skor, dan statistik. [sebagian: event dan hasil drawing tersimpan]
+      8. Riwayat event dapat dicari dan dilihat kembali: peserta, tim, jadwal, skor, dan statistik. [ada: filter di `GET /api/events` (`buildEventListQuery`), halaman `/events` (cari + paging) dan `/events/:id`; verifikasi DB dev tertunda]
    2. **Event non-football** (misalnya touring motor atau jalan-jalan)
       1. Data event: tanggal, nama event, jenis kegiatan, nilai poin, dan kuota peserta (opsional). [ada: `jenis = non_football`]
       2. Member dapat mendaftar. [ada]

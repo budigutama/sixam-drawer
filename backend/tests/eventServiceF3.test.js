@@ -391,8 +391,10 @@ describe("eventService.getAllEvents filters", () => {
     const f = makeDb();
     eventService.db = f.db;
     await eventService.getAllEvents({ jenis: "non_football", status: "open" }, ADMIN);
-    expect(f.db.event.findMany.mock.calls[0][0].where).toEqual({ jenis: "non_football", status: "open" });
-    expect(f.db.event.count.mock.calls[0][0].where).toEqual({ jenis: "non_football", status: "open" });
+    const expected = { AND: [{ status: "open" }, { jenis: "non_football" }] };
+    expect(f.db.event.findMany.mock.calls[0][0].where).toEqual(expected);
+    expect(f.db.event.count.mock.calls[0][0].where).toEqual(expected);
+    expect(f.db.event.findMany.mock.calls[0][0].orderBy).toEqual([{ tglEvent: "desc" }, { id: "desc" }]);
   });
 
   it("empty filters are ignored (admin)", async () => {
@@ -774,7 +776,7 @@ describe("eventService: draft visibility and limit", () => {
       const f = makeDb();
       eventService.db = f.db;
       await eventService.getAllEvents({ jenis: "football" }, viewer);
-      const expected = { jenis: "football", NOT: { status: "draft" } };
+      const expected = { AND: [{ jenis: "football" }, { NOT: { status: "draft" } }] };
       expect(f.db.event.findMany.mock.calls[0][0].where).toEqual(expected);
       expect(f.db.event.count.mock.calls[0][0].where).toEqual(expected);
     }
@@ -784,14 +786,14 @@ describe("eventService: draft visibility and limit", () => {
     const f = makeDb();
     eventService.db = f.db;
     await eventService.getAllEvents({ status: "draft" }, MEMBER);
-    expect(f.db.event.findMany.mock.calls[0][0].where).toEqual({ status: "draft", NOT: { status: "draft" } });
+    expect(f.db.event.findMany.mock.calls[0][0].where).toEqual({ AND: [{ status: "draft" }, { NOT: { status: "draft" } }] });
   });
 
   it("getAllEvents: admin sees drafts", async () => {
     const f = makeDb();
     eventService.db = f.db;
     await eventService.getAllEvents({ status: "draft" }, ADMIN);
-    expect(f.db.event.findMany.mock.calls[0][0].where).toEqual({ status: "draft" });
+    expect(f.db.event.findMany.mock.calls[0][0].where).toEqual({ AND: [{ status: "draft" }] });
   });
 
   it.each([

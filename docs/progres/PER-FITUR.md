@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | **v8 parsial, 2026-12-14** (Peta fitur `CLAUDE.md` working copy `feat/drawing-pot-event`, belum di-commit; kode `main` = `67753a6`; butir baru 3.4, jadi 29 sub-fitur; total 83 -> 84; bagian 1.3c). v7 parsial, 2026-12-14 (`main` = `67753a6`; hanya HTM/status bayar BR-24/BR-25, bagian 1.3b; angka tidak berubah). v6 parsial, 2026-12-14 (`main` = `64d4cfd`, 1.6; bagian 1.3a). **v5, 2026-12-14** (hanya sub-fitur yang tersentuh F5b dan link dokumentasi: 3.1.5, 3.1.6, 3.1.7, 3.2.3, modul 3, total; hitungan di bagian 1.3). v4, 2026-12-13 (v3 2026-12-13 dari `8dab262`; v2 dari `f5d80a4`; v1 dari `94c705d`; ringkasan perubahan di bagian 6). v4 hanya memperbarui sub-fitur yang tersentuh F5a (3.1.4, 3.1.8, modul 3) dan temuan yang tertutup; bagian lain tetap teks v3 |
+| Versi | **v9 parsial, 2026-12-14** (`main` = `53ddeec`, PR #27 bagian B; 3.1.4 pot per event [ada] di kode `main`, verifikasi prod tertunda; 3.1.8 direncanakan; angka tidak berubah, total 84; bagian 1.3d). v8 parsial, 2026-12-14 (Peta fitur `CLAUDE.md` working copy `feat/drawing-pot-event`, belum di-commit; kode `main` = `67753a6`; butir baru 3.4, jadi 29 sub-fitur; total 83 -> 84; bagian 1.3c). v7 parsial, 2026-12-14 (`main` = `67753a6`; hanya HTM/status bayar BR-24/BR-25, bagian 1.3b; angka tidak berubah). v6 parsial, 2026-12-14 (`main` = `64d4cfd`, 1.6; bagian 1.3a). **v5, 2026-12-14** (hanya sub-fitur yang tersentuh F5b dan link dokumentasi: 3.1.5, 3.1.6, 3.1.7, 3.2.3, modul 3, total; hitungan di bagian 1.3). v4, 2026-12-13 (v3 2026-12-13 dari `8dab262`; v2 dari `f5d80a4`; v1 dari `94c705d`; ringkasan perubahan di bagian 6). v4 hanya memperbarui sub-fitur yang tersentuh F5a (3.1.4, 3.1.8, modul 3) dan temuan yang tertutup; bagian lain tetap teks v3 |
 | Penyusun | dokumentator |
 | Acuan | v8: [BRD.md](../BRD.md) BR-01 s.d. BR-26, [FSD.md](../FSD.md) s.d. FR-73 + FR-08, FR-32 s.d. FR-34, Peta fitur `CLAUDE.md` versi working copy 2026-12-14 (disetujui pemilik, belum di-commit, ikut PR B; 1 [ada], 1.6, 3.1.5-3.1.7, 3.2.3, 3.4 [ada]). Semula: [BRD.md](../BRD.md) (BR-01 s.d. BR-23), [FSD.md](../FSD.md) (FR-01 s.d. FR-73), Peta fitur di `CLAUDE.md` (versi di disk 2026-12-13, sudah memuat status F4: 2.4, 2.5, 3.3 [ada]) |
 | Kode yang diverifikasi | **v5: `origin/main` = `c2260bc`** (PR #22 `feat/dokumentasi-event`, 2026-12-14 11:00 +0700; sebelumnya PR #21 `feat/pertandingan-f5b` `61721d9`, 10:16 +0700), dibaca dari checkout `feat/rate-limit-login` (= `c2260bc` + pekerjaan T1 rate limit yang belum di-commit, tidak dinilai). Diperiksa: model di `schema.prisma`, service, route di `server.js`, route `App.jsx`, halaman, dan file tes (keberadaan, bukan isi baris per baris). **v4: `origin/main` = `8eb8ca7`** (PR #13 `docs/progres-f4-update`, 2026-12-13 16:18 +0700; sebelumnya PR #12 `feat/teams-f5a` `ce78924`, 16:16 +0700), dibaca dari checkout `fix/drawing-event-simpan-tampil` = `8eb8ca7`; branch lokal `main` tertinggal 36 commit. v3: `origin/main` = `8dab262` (PR #11 `feat/points-f4`, 2026-12-13 15:46 +0700; sebelumnya PR #10 `docs/progres-f3-update` `86b70eb`, PR #9 `3144ae8`). Dibaca dari checkout `docs/progres-f4-update` = `8dab262` (working copy hanya berubah di `docs/`). Branch lokal `main` masih `94c705d` (tertinggal 25 commit dari `origin/main`) |
@@ -15,6 +15,13 @@
 > ditampilkan sebagai pembanding di tabel 1.1 dan 1.2.
 
 ## A. Ringkasan progres dan URL fitur (angka diperbarui ke v5; pembaruan v6 untuk 1.6 di bagian 1.3a; v8 di bagian 1.3c)
+
+> **Update v9 (2026-12-14, `main` = `53ddeec`):** bagian B (pengaturan tim dan pot per event di Drawing Tim; BR-26/FR-34) di `main` lewat PR #27
+> (commit `f834982`, termasuk `CLAUDE.md` T10). Status: **[ada] di kode `main`, verifikasi prod tertunda** (metode sama dengan bagian A di v7).
+> 3.1.4 tetap 100; total tetap 84. Rencana sisa 3.1.8 (pencarian, paginasi, halaman detail) dibuat, menunggu pemilik; 3.1.8 tetap 50. Rincian di bagian 1.3d.
+> **Koreksi + update 2026-12-14 (catatan v9, angka tidak berubah):** rencana riwayat event **disetujui** pemilik 2026-12-14 (semua default Q1-Q12;
+> semula tertulis "menunggu"). T1-T6 selesai di `feat/riwayat-event` (belum di-commit, 3540 tes lulus, lint/build lulus). 3.1.8 **dalam pengerjaan**,
+> tetap 50 sampai merge. Modul 2 di `CLAUDE.md` -> [ada] disetujui lewat Q12 (bagian 5 no. 1 tertutup).
 
 > **Update v8 (2026-12-14, Peta fitur baru; kode `main` = `67753a6`):** pemilik menyetujui ("lanjutkan") usulan T10 dan sesi utama mengubah
 > `CLAUDE.md` di branch `feat/drawing-pot-event` (**belum di-commit**, ikut PR B). Peta fitur kini: modul 1 [ada], 1.6 [ada] (verifikasi prod
@@ -134,7 +141,7 @@ bertanda F3/F4 hanya berlaku di prod bila prod sudah menjalankan commit tersebut
 2. **Manajemen member (100%; v2 60%)**: semua 5 sub-fitur kini [ada] menurut kode. Admin mengelola data pemain dan akun
    login; member melihat daftar pemain (tanpa `noHp`), Profil Saya, daftar/batal event (F3), serta (F4) total poin, poin
    dan status hadir per event di `/profile`, dan leaderboard semua waktu / per tahun di `/leaderboard`. Catatan: Peta fitur
-   `CLAUDE.md` masih menulis modul 2 [sebagian] (bagian 5 no. 1). Penguncian transaksi poin baru teruji dengan simulasi/mock.
+   `CLAUDE.md` masih menulis modul 2 [sebagian] (bagian 5 no. 1). Update 2026-12-14: `CLAUDE.md` working copy `feat/riwayat-event` kini [ada] (disetujui lewat Q12, belum di-commit). Penguncian transaksi poin baru teruji dengan simulasi/mock.
 3. **Event komunitas (63%; v3 61%; v2 53%)**: admin membuat event football/non-football dengan `nilaiPoin`, kuota, batas daftar, dan
    status, mengelola peserta dengan cek kuota, mengacak tim per event, dan (F4) menandai lalu mengonfirmasi kehadiran sehingga
    poin diberikan otomatis lewat ledger. **v4 (F5a):** hasil drawing per event kini diacak, dipratinjau (dengan cadangan),
@@ -333,7 +340,7 @@ Dasar: `git diff CLAUDE.md` di branch `feat/drawing-pot-event` (perubahan sesi u
 | Modul | Sub-fitur | Progres v8 (%) | v7/v6 (%) | Status terverifikasi v8 |
 | --- | --- | --- | --- | --- |
 | 1 Manajemen user dan login | 6 | 100 | 100 | [ada] (kode; verifikasi prod 1.6 tertunda) |
-| 2 Manajemen member | 5 | 100 | 100 | [ada] (`CLAUDE.md` masih [sebagian], bagian 5 no. 1) |
+| 2 Manajemen member | 5 | 100 | 100 | [ada] (`CLAUDE.md` masih [sebagian], bagian 5 no. 1; update 2026-12-14: [ada] di `CLAUDE.md` working copy `feat/riwayat-event`, disetujui lewat Q12) |
 | 3 Event komunitas | **13** | **96** | 96 | [sebagian] (sisa: 3.1.8 pencarian riwayat dan detail event) |
 | 4 Pengacakan tim generik | 1 | 80 | 80 | [ada] |
 | 5 Pre-order merchandise | 4 | 0 | 0 | [rencana] |
@@ -344,6 +351,19 @@ Kenaikan total 83 -> 84 hanya karena 3.4 (yang sudah [ada] di `main` sejak v7) k
 Verifikasi prod tertunda (tidak dinilai, bagian 0 no. 6): 1.6 (migrasi `20261217090000_login_attempts` di DB prod, 429 di prod, uji `X-Forwarded-For`),
 3.4 (migrasi `20261218090000_htm_pembayaran_peserta` di DB prod, DB Preview, Render, uji browser), dan uji Postgres di Neon `dev` (P1001) untuk keduanya.
 Pot per event (3.1.4) belum di `main`: syarat PR B (uji migrasi `20261219090000_pot_untuk_event` di Postgres, wajib sebelum merge; uji browser) masih terbuka.
+
+### 1.3d Pembaruan v9 (`main` = `53ddeec`, 2026-12-14)
+
+Diperiksa dokumentator dengan `git log` dan `git show --stat f834982` / `53ddeec` (baca saja); tes tidak dijalankan dokumentator (angka dari sesi utama sebelum commit: 38 file, 3297 lulus; lint/build lulus). Metode sama dengan bagian A di 1.3b: **[ada] di kode `main`, verifikasi prod tertunda**.
+
+| No | Fitur | Status menurut CLAUDE.md (`main`) | Status terverifikasi v9 | M/S/E/U/T v9 | Progres v9 (%) | v8 (%) | Bukti (kode) | BR/FR |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3.1.4 | Drawing tim (pot + warna jersey; jumlah tim, warna per tim, pot per event di Drawing Tim) | [ada] (teks T10 kini di `main` lewat `f834982`) | [ada] (kode `main` lewat PR #27 `53ddeec`; prod belum terverifikasi) | 1/1/1/1/1 | 100 | 100 | M: `event_participants.pot_untuk_event` (migrasi `20261219090000_pot_untuk_event`); S: `potEventService.js`, `randomizerService.js` (pot efektif, `warna`), `eventService.js`, `attendancePrivacy.js`; E: `PUT /api/events/:id/pot`, `warna` di `POST /api/events/:id/randomize`; U: `EventTeamsPage.jsx` (Pengaturan Tim, Pot Pemain); T: `potEvent.test.js`, `drawingPotGaps.test.js`, `randomizerService.test.js`, `saveTeams.test.js`, `accessControl.test.js` | BR-12, BR-26; FR-25, FR-26, FR-61, FR-34 |
+| 3.1.8 | Riwayat event dapat dicari dan dilihat | [sebagian] | [sebagian] (tidak berubah) | 0,5/0,5/0,5/0,5/0,5 | 50 | 50 | Direncanakan: [rencana riwayat event](../rencana/2026-12-14-riwayat-event.md) (disetujui pemilik 2026-12-14, semua default Q1-Q12; koreksi: semula tertulis "usulan, menunggu Q1-Q12"). Update 2026-12-14: **dalam pengerjaan**, T1-T6 selesai di branch `feat/riwayat-event` (belum di-commit); angka tetap 50 sampai merge. Temuan rencana: daftar event di UI hanya pernah memuat 20 event terbaru (frontend tanpa `limit`/`offset`), belum ada pencarian teks/tanggal, belum ada halaman detail `/events/:id` | BR-16; FR-26, FR-27, FR-43 |
+
+Angka modul dan total **tidak berubah** dari v8 (modul 3 = 96, total = 84): 3.1.4 sudah 100 dan 3.1.8 belum dikerjakan.
+Selisih v8 "teks `CLAUDE.md` baru hanya di branch" tertutup: `CLAUDE.md` T10 ikut `f834982` dan kini di `main`.
+Verifikasi prod tertunda (tidak dinilai, bagian 0 no. 6) untuk pot per event: uji migrasi `20261219090000_pot_untuk_event` di Neon `dev` (P1001; temuan review B no. 1 "wajib sebelum merge" belum terpenuhi saat merge), log build Production menerapkan migrasi itu, snapshot prod, DB Preview, Render, uji browser admin + member.
 
 ## 2. Detail per sub-fitur (v3: `origin/main` = `8dab262`; 3.1.4 dan 3.1.8 diperbarui v4 dari `8eb8ca7`)
 
@@ -524,6 +544,12 @@ Catatan v3 (dipertahankan sebagai riwayat; semuanya tertutup F5a kecuali no. 6 y
 2. **Belum / kekurangan**: pencarian event (judul/tanggal; `getAllEvents` hanya menerima `status`, `jenis`, paginasi), jadwal, skor, statistik. ~~hasil drawing kosong karena 3.1.4 tidak menyimpan~~ **v4: teratasi** (hasil drawing tersimpan dan bisa dilihat admin/member di `/events/:id/tim`, tautan dari `/events` dan Profil Saya).
 3. **Risiko**: v3: CLAUDE.md 3.1.8 menyebut "hasil drawing tersimpan", kenyataannya tidak dari UI. **v4: kini sesuai kode**; risiko tersisa rendah.
 4. **Langkah berikutnya**: rencana F5 (perencana); web-dev halaman detail riwayat.
+5. **Update v9 (2026-12-14)**: direncanakan di [rencana riwayat event](../rencana/2026-12-14-riwayat-event.md) (koreksi: disetujui pemilik 2026-12-14, semua default Q1-Q12; semula tertulis "usulan, menunggu Q1-Q12"; tanpa migrasi, tanpa route baru). Temuan tambahan: `fetchEvents` di `EventManagementPage.jsx` tidak mengirim `limit`/`offset` dan mengabaikan `pagination`, jadi hanya 20 event terbaru yang pernah tampil di UI. Angka tetap 50.
+6. **Update 2026-12-14 (dalam pengerjaan, branch `feat/riwayat-event`, belum di-commit)**: T1-T6 selesai.
+   1. S/E: `buildEventListQuery` di `eventService.js`: `q`, `pemain`, `dari`/`sampai` (WIB, tahun 1900-2999), `waktu`, `urut` + pemutus seri `id`; semua di `where.AND`, non-admin `NOT draft`; `escapeLike` manual untuk `\`, `%`, `_`; tanpa route baru.
+   2. U: panel pencarian + paging 20/halaman, filter di URL (`EventManagementPage.jsx`); halaman `/events/:id` (`EventDetailPage.jsx`, `RingkasanPertandingan.jsx`); tautan dari Profil Saya dan halaman Tim/Pertandingan/Dokumentasi.
+   3. T: `eventSearch.test.js` (80), `eventSearchGaps.test.js` (147); backend 40 file, 3540 lulus; lint/build lulus.
+   4. Belum (syarat sebelum dinilai ulang): verifikasi `escapeLike` di DB dev (P1001, syarat merge), uji browser admin + member, commit, PR, merge. Angka tetap 50 sampai di `main`; perkiraan setelah merge: 100 (dinilai ulang saat itu).
 
 ### 3.2.1 dan 3.2.2 Event non-football — 100% [ada] (tidak berubah sejak v2)
 
@@ -633,7 +659,7 @@ perlu `git pull` oleh pemilik (dokumentator tidak mengubah branch).
 
 | No | Pertanyaan | Kondisi v3 | Usulan |
 | --- | --- | --- | --- |
-| 1 | Selaraskan Peta fitur `CLAUDE.md`: 3.1.4 [ada] -> [sebagian]? Teks 3.1.8 "hasil drawing tersimpan"? **Baru v3:** modul 2 masih [sebagian] padahal 2.1-2.5 semuanya [ada] | 3.1.4: hasil drawing tidak tersimpan dari UI dan `/results` salah format. Modul 2: semua sub-fitur [ada] di kode | Ubah 3.1.4 ke [sebagian] sampai F5; ubah modul 2 ke [ada]. Dokumentator tidak mengubah `CLAUDE.md`. **v4:** 3.1.4 dan teks 3.1.8 kini sesuai kode (F5a; `CLAUDE.md` di `9b13ce4` sudah memuat rincian F5a); yang tersisa: modul 2 masih [sebagian] di `CLAUDE.md` |
+| 1 | Selaraskan Peta fitur `CLAUDE.md`: 3.1.4 [ada] -> [sebagian]? Teks 3.1.8 "hasil drawing tersimpan"? **Baru v3:** modul 2 masih [sebagian] padahal 2.1-2.5 semuanya [ada] | 3.1.4: hasil drawing tidak tersimpan dari UI dan `/results` salah format. Modul 2: semua sub-fitur [ada] di kode | Ubah 3.1.4 ke [sebagian] sampai F5; ubah modul 2 ke [ada]. Dokumentator tidak mengubah `CLAUDE.md`. **v4:** 3.1.4 dan teks 3.1.8 kini sesuai kode (F5a; `CLAUDE.md` di `9b13ce4` sudah memuat rincian F5a); yang tersisa: modul 2 masih [sebagian] di `CLAUDE.md`. **Tertutup 2026-12-14:** pemilik menyetujui modul 2 -> [ada] lewat Q12 rencana riwayat event; diterapkan sesi utama di `CLAUDE.md` working copy `feat/riwayat-event` (belum di-commit). Q12 juga mencakup 3.1.8 dan modul 3 -> [ada] setelah fitur selesai (diusulkan saat PR) |
 | 2 | Tampilan dan penyimpanan hasil drawing per event | Dijadwalkan F5 | Tugas kecil lebih awal karena memengaruhi fitur inti dan penutupan pendaftaran. **v4: selesai lewat F5a (PR #12)**; sisa ditutup oleh [rencana penutupan](../rencana/2026-12-13-penutupan-drawing-event.md) (menunggu persetujuan) |
 | 3 | Data pribadi di repo | `backend/config.json` sudah dummy; root `config.json` dan `backend/team_drawer.db` dilacak git, isi belum diperiksa; nama lama ada di riwayat git | Pemilik memutuskan; menulis ulang riwayat git dilarang pagar pengaman #4 tanpa keputusan eksplisit |
 | 4 | Rate limit login dan domain CORS | Keduanya masih terbuka di `8dab262` | Pemilik memutuskan, lalu tugas kecil api-dev. **v5 (2026-12-14): rate limit diputuskan** (rencana disetujui, semua default Q1-Q14, [keputusan](../keputusan/2026-12-14-rate-limit-login.md)); CORS masih terbuka |
@@ -678,3 +704,5 @@ perlu `git pull` oleh pemilik (dokumentator tidak mengubah branch).
 | 2026-12-14 | v7 (parsial, `main` = `67753a6`): HTM dan status bayar (BR-24/BR-25) [ada] di kode `main` lewat PR #26, verifikasi prod tertunda; tanpa nomor di Peta fitur sehingga angka modul/total tetap (83); bagian 1.3b baru; bagian 5 no. 23 dan 24 diperbarui. Tes tidak dijalankan dokumentator | dokumentator |
 | 2026-12-14 | Bagian B T8, T9 dan perbaikan selesai di branch `feat/drawing-pot-event` (belum di-commit): catatan di 1.3b, bagian 5 no. 23 dan 24 (usulan T10 `CLAUDE.md`); angka progres tidak berubah | dokumentator |
 | 2026-12-14 | v8 (parsial): Peta fitur `CLAUDE.md` baru (T10 disetujui pemilik, diterapkan sesi utama di `feat/drawing-pot-event`, belum di-commit): 29 sub-fitur (3.4 baru, 100, kode `main` PR #26, verifikasi prod tertunda); modul 3 = 1250/13 = 96; total = 2430/29 = 84; 3.1.4 tetap 100 (perluasan pot per event belum di `main`); bagian 1.3c baru, A.2 (baris 1, 3, 3.4, Total), bagian 0 no. 7; bagian 5 no. 20 dan 24 tertutup. Tes tidak dijalankan dokumentator | dokumentator |
+| 2026-12-14 | v9 (parsial, `main` = `53ddeec`): PR #27 bagian B (`f834982`, termasuk `CLAUDE.md` T10) di-merge; 3.1.4 pot per event [ada] di kode `main`, verifikasi prod tertunda (metode sama dengan v7); 3.1.8 direncanakan (rencana riwayat event, menunggu Q1-Q12); angka tidak berubah (modul 3 = 96, total = 84); bagian 1.3d baru, catatan v9 di bagian A dan 3.1.8 no. 5. Tes tidak dijalankan dokumentator | dokumentator |
+| 2026-12-14 | Koreksi + catatan v9 (angka tidak berubah): rencana riwayat event disetujui pemilik (semua default Q1-Q12; entri sebelumnya menulis "menunggu"); T1-T6 selesai di `feat/riwayat-event` (belum di-commit), 3.1.8 dalam pengerjaan, tetap 50 sampai merge (bagian A, 1.3d, 3.1.8 no. 6); modul 2 `CLAUDE.md` -> [ada] disetujui lewat Q12 (A.3 no. 2, tabel 1.3c, bagian 5 no. 1 tertutup). Tes tidak dijalankan dokumentator | dokumentator |

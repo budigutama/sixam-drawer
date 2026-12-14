@@ -236,6 +236,8 @@ const ROUTES = [
   { method: "get", path: "/api/players/1", access: "member" },
   { method: "get", path: "/api/players-stats", access: "member" },
   { method: "get", path: "/api/events", access: "member" },
+  // Riwayat event T1: search parameters on the same route.
+  { method: "get", path: "/api/events?q=x", access: "member" },
   { method: "get", path: "/api/events/1", access: "member" },
   { method: "get", path: "/api/events/1/participants", access: "member" },
   { method: "get", path: "/api/events/1/teams", access: "member" },
@@ -1316,8 +1318,8 @@ describe("draft events", () => {
     fakePrisma.event.count.mockClear();
     const m = await as("member")(request(app).get("/api/events"));
     expect(m.status).toBe(200);
-    expect(fakePrisma.event.findMany.mock.calls[0][0].where).toEqual({ NOT: { status: "draft" } });
-    expect(fakePrisma.event.count.mock.calls[0][0].where).toEqual({ NOT: { status: "draft" } });
+    expect(fakePrisma.event.findMany.mock.calls[0][0].where).toEqual({ AND: [{ NOT: { status: "draft" } }] });
+    expect(fakePrisma.event.count.mock.calls[0][0].where).toEqual({ AND: [{ NOT: { status: "draft" } }] });
 
     fakePrisma.event.findMany.mockClear();
     const a = await as("admin")(request(app).get("/api/events"));
@@ -1329,7 +1331,7 @@ describe("draft events", () => {
     fakePrisma.event.findMany.mockClear();
     const res = await as("member")(request(app).get("/api/events?status=draft"));
     expect(res.status).toBe(200);
-    expect(fakePrisma.event.findMany.mock.calls[0][0].where).toEqual({ status: "draft", NOT: { status: "draft" } });
+    expect(fakePrisma.event.findMany.mock.calls[0][0].where).toEqual({ AND: [{ status: "draft" }, { NOT: { status: "draft" } }] });
   });
 
   it("GET /api/events?limit=1000 is capped at 100", async () => {

@@ -1,11 +1,12 @@
-import { useState, useEffect, useCallback, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AttendancePanel from "./AttendancePanel";
 import BayarBadge from "./BayarBadge";
 
 import {
   apiJson,
   cancelEventRegistration,
+  cariEvent,
   getEventQuota,
   registerForEvent,
   translateError,
@@ -71,14 +72,19 @@ const toLocalInput = (value) => {
 /** Nilai datetime-local (waktu lokal) -> ISO string, atau null bila kosong. */
 const localInputToIso = (value) => (value ? new Date(value).toISOString() : null);
 
-const formatDateTime = (dateString) =>
-  new Date(dateString).toLocaleString("id-ID", {
+/** Tanggal + jam dalam WIB (sama dengan pencarian tanggal di server). */
+const formatDateTime = (dateString) => {
+  const d = new Date(dateString);
+  if (!dateString || Number.isNaN(d.getTime())) return "-";
+  return `${d.toLocaleString("id-ID", {
+    timeZone: "Asia/Jakarta",
     year: "numeric",
     month: "short",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-  });
+  })} WIB`;
+};
 
 /** Ringkasan kuota dari data event di daftar (tanpa request tambahan). */
 const kuotaRingkas = (event) => {
@@ -802,14 +808,259 @@ function MemberRegistration({ event, user, onChanged }) {
   );
 }
 
+// --- Pencarian & paginasi daftar event (riwayat event) ---
+
+const PER_HALAMAN = 20;
+// Batas sama dengan server (eventService: q 100, pemain 60 karakter setelah trim).
+const MAKS_KATA_KUNCI = 100;
+const MAKS_NAMA_PEMAIN = 60;
+const WAKTU_OPTIONS = [
+  { value: "", label: "Semua" },
+  { value: "akan", label: "Akan datang" },
+  { value: "lalu", label: "Sudah lewat" },
+];
+const URUT_OPTIONS = [
+  { value: "terbaru", label: "Terbaru" },
+  { value: "terlama", label: "Terlama" },
+];
+// Kunci filter yang disimpan di URL (selain "hal" = nomor halaman).
+const KUNCI_FILTER = ["q", "pemain", "dari", "sampai", "waktu", "urut", "status", "jenis"];
+const FORMAT_TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Filter dari query string URL; nilai kosong menjadi "". */
+const bacaFilter = (searchParams) => {
+  const filter = {};
+  for (const key of KUNCI_FILTER) filter[key] = (searchParams.get(key) || "").trim();
+  return filter;
+};
+
+/** Nomor halaman dari URL (bilangan bulat >= 1, selain itu 1). */
+const bacaHalaman = (searchParams) => {
+  const n = Number(searchParams.get("hal"));
+  return Number.isInteger(n) && n >= 1 ? n : 1;
+};
+
+const adaFilter = (filter) => KUNCI_FILTER.some((key) => key !== "urut" && filter[key]);
+
+/**
+ * Validasi ringan sisi klien; server tetap sumber kebenaran.
+ * Mengembalikan { field, pesan } (field = kunci isian yang salah) atau null bila valid.
+ */
+const validasiFilter = (filter) => {
+  if (filter.q.length > MAKS_KATA_KUNCI) {
+    return { field: "q", pesan: `Isian "Judul / kegiatan" maksimal ${MAKS_KATA_KUNCI} karakter.` };
+  }
+  if (filter.pemain.length > MAKS_NAMA_PEMAIN) {
+    return { field: "pemain", pesan: `Isian "Nama pemain" maksimal ${MAKS_NAMA_PEMAIN} karakter.` };
+  }
+  if (filter.dari && !FORMAT_TANGGAL.test(filter.dari)) {
+    return { field: "dari", pesan: 'Isian "Dari tanggal" tidak valid.' };
+  }
+  if (filter.sampai && !FORMAT_TANGGAL.test(filter.sampai)) {
+    return { field: "sampai", pesan: 'Isian "Sampai tanggal" tidak valid.' };
+  }
+  if (filter.dari && filter.sampai && filter.dari > filter.sampai) {
+    return {
+      field: "dari",
+      pesan: 'Isian "Dari tanggal" harus sebelum atau sama dengan "Sampai tanggal".',
+    };
+  }
+  return null;
+};
+
+/**
+ * Panel pencarian. Kata kunci, nama pemain, dan tanggal baru diterapkan lewat
+ * tombol "Cari" (atau Enter); pilihan Status/Jenis/Waktu/Urutan langsung diterapkan.
+ * Komponen di-remount (key) saat URL berubah, jadi isian selalu sama dengan URL.
+ */
+function PanelCariEvent({ filter, onTerapkan, onReset }) {
+  const [draft, setDraft] = useState(filter);
+  // { field, pesan } dari validasiFilter, atau null.
+  const [error, setError] = useState(null);
+
+  /** dariPilihan: dipanggil dari dropdown (pesan galat menjelaskan bahwa pilihan belum diterapkan). */
+  const terapkan = (next, dariPilihan = false) => {
+    const bersih = { ...next, q: next.q.trim(), pemain: next.pemain.trim() };
+    const invalid = validasiFilter(bersih);
+    if (invalid) {
+      setError({
+        ...invalid,
+        pesan: dariPilihan
+          ? `${invalid.pesan} Pilihan baru belum diterapkan; perbaiki isian itu lalu klik "Cari".`
+          : invalid.pesan,
+      });
+      return;
+    }
+    setError(null);
+    onTerapkan(bersih);
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    terapkan(draft);
+  };
+
+  const setTeks = (key) => (e) => setDraft({ ...draft, [key]: e.target.value });
+  // Pilihan langsung diterapkan bersama isian teks yang sedang diketik. Draft diperbarui dulu
+  // agar pilihan tetap terlihat walau isian lain tidak valid (lalu tidak diterapkan).
+  const setPilihan = (key) => (e) => {
+    const next = { ...draft, [key]: e.target.value };
+    setDraft(next);
+    terapkan(next, true);
+  };
+  // Atribut aksesibilitas untuk isian yang ditunjuk pesan galat.
+  const tandaGalat = (key) =>
+    error?.field === key ? { "aria-invalid": true, "aria-describedby": "cari-event-error" } : {};
+
+  return (
+    <fieldset className="config-section cari-event">
+      <legend>
+        <h3>Cari & Filter</h3>
+      </legend>
+      <form onSubmit={handleSubmit} noValidate>
+        <div className="cari-event-grid">
+          <div className="form-group">
+            <label htmlFor="cari-q">Judul / kegiatan</label>
+            <input
+              id="cari-q"
+              type="search"
+              value={draft.q}
+              maxLength={MAKS_KATA_KUNCI}
+              placeholder="Contoh: Futsal, Touring"
+              onChange={setTeks("q")}
+              {...tandaGalat("q")}
+            />
+          </div>
+          <div className="form-group">
+            <label htmlFor="cari-pemain">Nama pemain</label>
+            <input
+              id="cari-pemain"
+              type="search"
+              value={draft.pemain}
+              maxLength={MAKS_NAMA_PEMAIN}
+              placeholder="Nama peserta"
+              onChange={setTeks("pemain")}
+              {...tandaGalat("pemain")}
+            />
+          </div>
+          <div className="form-group">
+            <label htmlFor="cari-dari">Dari tanggal</label>
+            <input
+              id="cari-dari"
+              type="date"
+              value={draft.dari}
+              max={draft.sampai || undefined}
+              onChange={setTeks("dari")}
+              {...tandaGalat("dari")}
+            />
+          </div>
+          <div className="form-group">
+            <label htmlFor="cari-sampai">Sampai tanggal</label>
+            <input
+              id="cari-sampai"
+              type="date"
+              value={draft.sampai}
+              min={draft.dari || undefined}
+              onChange={setTeks("sampai")}
+              {...tandaGalat("sampai")}
+            />
+          </div>
+          <div className="form-group">
+            <label htmlFor="cari-waktu">Waktu</label>
+            <select id="cari-waktu" value={draft.waktu} onChange={setPilihan("waktu")}>
+              {WAKTU_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-group">
+            <label htmlFor="cari-urut">Urutan</label>
+            <select id="cari-urut" value={draft.urut || "terbaru"} onChange={setPilihan("urut")}>
+              {URUT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-group">
+            <label htmlFor="cari-status">Status</label>
+            <select id="cari-status" value={draft.status} onChange={setPilihan("status")}>
+              <option value="">Semua</option>
+              {STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-group">
+            <label htmlFor="cari-jenis">Jenis</label>
+            <select id="cari-jenis" value={draft.jenis} onChange={setPilihan("jenis")}>
+              <option value="">Semua</option>
+              {JENIS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        {error && (
+          <p id="cari-event-error" className="login-error" role="alert">
+            {error.pesan}
+          </p>
+        )}
+        <div className="cari-event-actions">
+          <button type="submit" className="primary-action">
+            Cari
+          </button>
+          <button type="button" onClick={onReset}>
+            Reset filter
+          </button>
+        </div>
+      </form>
+    </fieldset>
+  );
+}
+
+/** Navigasi halaman: Sebelumnya / Berikutnya + "Halaman x dari y". */
+function PaginasiEvent({ halaman, totalHalaman, total, disabled, onPindah }) {
+  if (!total) return null;
+  return (
+    <nav className="paginasi-event" aria-label="Halaman daftar event">
+      <button type="button" onClick={() => onPindah(halaman - 1)} disabled={disabled || halaman <= 1}>
+        Sebelumnya
+      </button>
+      <span className="paginasi-info">
+        Halaman {halaman} dari {totalHalaman}
+      </span>
+      <button
+        type="button"
+        onClick={() => onPindah(halaman + 1)}
+        disabled={disabled || halaman >= totalHalaman}
+      >
+        Berikutnya
+      </button>
+    </nav>
+  );
+}
+
 function EventManagementPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isAdmin = useIsAdmin();
   const user = useCurrentUser();
   const [view, setView] = useState("list");
   const [events, setEvents] = useState([]);
-  const [statusFilter, setStatusFilter] = useState("");
-  const [jenisFilter, setJenisFilter] = useState("");
+  const [totalEvent, setTotalEvent] = useState(0);
+  const [memuatDaftar, setMemuatDaftar] = useState(false);
+  const [errorDaftar, setErrorDaftar] = useState("");
+  // Dinaikkan saat "Reset filter" agar panel pencarian di-remount walau URL sudah kosong.
+  const [versiPanel, setVersiPanel] = useState(0);
   const [editingEvent, setEditingEvent] = useState(null);
   const [showParticipantsModal, setShowParticipantsModal] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -825,19 +1076,92 @@ function EventManagementPage() {
     posisiUntukEvent: "DEF",
   });
 
-  const fetchEvents = useCallback(async () => {
-    setLoading(true);
-    try {
+  // Filter dan halaman disimpan di URL (tahan tombol Kembali/refresh, bisa dibagikan).
+  const queryString = searchParams.toString();
+  const filter = useMemo(() => bacaFilter(new URLSearchParams(queryString)), [queryString]);
+  const halaman = useMemo(() => bacaHalaman(new URLSearchParams(queryString)), [queryString]);
+  const kunciFilter = KUNCI_FILTER.map((key) => filter[key]).join("\u0001");
+  const totalHalaman = Math.max(1, Math.ceil(totalEvent / PER_HALAMAN));
+  const filterAktif = adaFilter(filter);
+
+  /** Tulis filter + halaman ke URL; "urut=terbaru" (default) dan "hal=1" tidak ditulis. */
+  const tulisUrl = useCallback(
+    (filterBaru, hal, opsi) => {
       const params = new URLSearchParams();
-      if (statusFilter) params.append("status", statusFilter);
-      if (jenisFilter) params.append("jenis", jenisFilter);
-      const data = await apiJson(`/events?${params}`);
-      setEvents(data?.events || []);
+      for (const key of KUNCI_FILTER) {
+        const value = (filterBaru[key] || "").trim();
+        if (value && !(key === "urut" && value === "terbaru")) params.set(key, value);
+      }
+      if (hal > 1) params.set("hal", String(hal));
+      setSearchParams(params, opsi);
+      return params.toString();
+    },
+    [setSearchParams]
+  );
+
+  // Hanya respons permintaan terakhir yang dipakai; permintaan lama dibatalkan.
+  const permintaanRef = useRef(0);
+  const abortRef = useRef(null);
+
+  const fetchEvents = useCallback(async () => {
+    const id = ++permintaanRef.current;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setMemuatDaftar(true);
+    setErrorDaftar("");
+    try {
+      const hasil = await cariEvent(
+        { ...filter, limit: PER_HALAMAN, offset: (halaman - 1) * PER_HALAMAN },
+        { signal: controller.signal }
+      );
+      if (id !== permintaanRef.current) return;
+      const total = Number(hasil.pagination?.total ?? hasil.events.length) || 0;
+      // Halaman kosong di luar jangkauan (mis. setelah hapus event terakhir di halaman itu, atau
+      // "hal" di URL lebih besar dari total halaman): ganti URL ke halaman terakhir yang ada;
+      // bila total 0, "hal" dihapus (halaman 1).
+      if (hasil.events.length === 0 && halaman > 1) {
+        const halamanTerakhir = Math.max(1, Math.ceil(total / PER_HALAMAN));
+        if (halamanTerakhir < halaman) {
+          tulisUrl(filter, halamanTerakhir, { replace: true });
+          return;
+        }
+      }
+      setEvents(hasil.events);
+      setTotalEvent(total);
     } catch (err) {
-      setMessage(`Error: Gagal memuat event. ${err.message}`);
+      if (id !== permintaanRef.current || err?.name === "AbortError") return;
+      setEvents([]);
+      setTotalEvent(0);
+      setErrorDaftar(`Gagal memuat event. ${err.message}`);
+    } finally {
+      if (id === permintaanRef.current) setMemuatDaftar(false);
     }
-    setLoading(false);
-  }, [statusFilter, jenisFilter]);
+  }, [filter, halaman, tulisUrl]);
+
+  // Batalkan permintaan yang masih berjalan saat halaman ditinggalkan.
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  /** Terapkan filter dari panel: selalu kembali ke halaman 1. */
+  const handleTerapkanFilter = (filterBaru) => {
+    const sebelum = queryString;
+    const sesudah = tulisUrl(filterBaru, 1);
+    // URL tidak berubah (mis. klik "Cari" lagi): muat ulang secara eksplisit.
+    if (sesudah === sebelum) fetchEvents();
+  };
+
+  const handleResetFilter = () => {
+    setVersiPanel((v) => v + 1);
+    if (queryString === "") fetchEvents();
+    else tulisUrl({}, 1);
+  };
+
+  const handlePindahHalaman = (hal) => {
+    const target = Math.min(Math.max(1, hal), totalHalaman);
+    if (target === halaman) return;
+    tulisUrl(filter, target);
+    window.scrollTo({ top: 0 });
+  };
 
   const fetchPlayers = useCallback(async () => {
     try {
@@ -1003,35 +1327,12 @@ function EventManagementPage() {
     <div>
       <h2>{isAdmin ? "Event Management" : "Event"}</h2>
 
-      <fieldset className="config-section">
-        <legend>
-          <h3>Filter</h3>
-        </legend>
-        <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
-          <div>
-            <label>Status: </label>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              <option value="">Semua</option>
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label>Jenis: </label>
-            <select value={jenisFilter} onChange={(e) => setJenisFilter(e.target.value)}>
-              <option value="">Semua</option>
-              {JENIS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </fieldset>
+      <PanelCariEvent
+        key={`${kunciFilter}|${versiPanel}`}
+        filter={filter}
+        onTerapkan={handleTerapkanFilter}
+        onReset={handleResetFilter}
+      />
 
       <div style={{ marginTop: "1rem", marginBottom: "1rem" }}>
         {isAdmin && <button onClick={() => { setEditingEvent(null); setView("form"); }} className="primary-action">
@@ -1044,7 +1345,21 @@ function EventManagementPage() {
           {message}
         </p>
       )}
-      {loading && <p>Loading...</p>}
+      <div role="status" aria-live="polite">
+        {(loading || memuatDaftar) && <p>Memuat...</p>}
+      </div>
+      {errorDaftar && (
+        <p className="login-error" role="alert">
+          Error: {errorDaftar}
+        </p>
+      )}
+
+      {!errorDaftar && totalEvent > 0 && (
+        <p className="cari-event-ringkasan">
+          {totalEvent} event ditemukan
+          {totalHalaman > 1 && ` - halaman ${halaman} dari ${totalHalaman}`}
+        </p>
+      )}
 
       <div className="events-grid">
         {events.map((event) => {
@@ -1080,6 +1395,15 @@ function EventManagementPage() {
                 <MemberRegistration event={event} user={user} onChanged={fetchEvents} />
               )}
               <div className="event-actions">
+                <button
+                  onClick={() =>
+                    navigate(`/events/${event.id}`, {
+                      state: { kembaliKe: `/events${location.search}` },
+                    })
+                  }
+                >
+                  Detail
+                </button>
                 {isAdmin && <button onClick={() => { setEditingEvent(event); setView("form"); }}>Edit</button>}
                 <button onClick={() => handleManageParticipants(event)}>Peserta</button>
                 {football && punyaTim(event) && (
@@ -1125,13 +1449,23 @@ function EventManagementPage() {
         })}
       </div>
 
-      {events.length === 0 && !loading && (
+      {events.length === 0 && !memuatDaftar && !errorDaftar && (
         <p style={{ textAlign: "center", color: "#aaa", marginTop: "2rem" }}>
-          {isAdmin
-            ? 'Belum ada event. Klik "Buat Event Baru" untuk membuat event.'
-            : "Belum ada event."}
+          {filterAktif
+            ? "Tidak ada event yang cocok."
+            : isAdmin
+              ? 'Belum ada event. Klik "Buat Event Baru" untuk membuat event.'
+              : "Belum ada event."}
         </p>
       )}
+
+      <PaginasiEvent
+        halaman={halaman}
+        totalHalaman={totalHalaman}
+        total={totalEvent}
+        disabled={memuatDaftar}
+        onPindah={handlePindahHalaman}
+      />
 
       {/* Kehadiran & poin (F4) */}
       {isAdmin && attendanceEvent && (
