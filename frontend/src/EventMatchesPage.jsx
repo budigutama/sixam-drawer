@@ -913,6 +913,7 @@ function EventMatchesPage() {
     <p style={{ marginTop: 0 }} className="match-nav">
       <Link to="/events">&larr; Kembali ke daftar event</Link>
       <Link to={`/events/${id}/tim`}>Lihat tim</Link>
+      <Link to={`/events/${id}/dokumentasi`}>Dokumentasi</Link>
     </p>
   );
 

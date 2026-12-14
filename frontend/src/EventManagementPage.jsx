@@ -984,6 +984,8 @@ function EventManagementPage() {
   const openTeamsPage = (eventId) => navigate(`/events/${eventId}/tim`);
   // Jadwal, skor, statistik & MOTM (F5b) ada di halaman /events/:id/pertandingan.
   const openMatchesPage = (eventId) => navigate(`/events/${eventId}/pertandingan`);
+  // Link dokumentasi (foto/video) ada di halaman /events/:id/dokumentasi (semua jenis event).
+  const openDocsPage = (eventId) => navigate(`/events/${eventId}/dokumentasi`);
 
   if (view === "form") {
     return (
@@ -1086,6 +1088,7 @@ function EventManagementPage() {
                 {football && punyaTim(event) && STATUS_JADWAL.includes(event.status) && (
                   <button onClick={() => openMatchesPage(event.id)}>Pertandingan</button>
                 )}
+                <button onClick={() => openDocsPage(event.id)}>Dokumentasi</button>
                 {isAdmin && <>
                 {(event.status === "draft" || event.status === "closed") && !kehadiranDikonfirmasi(event) &&
                   !((event._count?.assignments || 0) > 0) && (

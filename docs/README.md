@@ -1,6 +1,6 @@
 # Dokumentasi Team Drawer (Six A.M. Fun Football)
 
-Terakhir diperbarui: 2026-12-13
+Terakhir diperbarui: 2026-12-14
 
 ## Indeks
 
@@ -34,6 +34,9 @@ Terakhir diperbarui: 2026-12-13
 > Update 2026-12-13: F5b T3 selesai, temuan T3 no. 1-4 diperbaiki dan I3 (`waktuMulai` tanpa offset = WIB) diterapkan (belum di-commit; 2056 tes lulus); migrasi `pertandingan_statistik` sudah diterapkan di DB dev (branch Neon `dev`); T4/T5 frontend sedang berjalan; uji service ke DB dev, T6, T7 belum.
 > Update 2026-12-14: uji service F5b ke DB dev (branch Neon `dev`) 19/19 lulus, sisa data dummy 0; T4/T5 frontend selesai (`/events/:id/pertandingan`, statistik di Profil Saya; lint, build, 2056 tes lulus; belum di-commit, belum diuji browser); reviewer T6 berjalan. Risiko baru: transaksi tulis F5b dari laptop ke Neon >10 s -> P2028/503 (lihat [FSD](FSD.md) 3.11 no. 9). Status fitur 3.1.5/3.1.6 tetap [rencana] sampai merge.
 > Update 2026-12-14: F5b T6 review selesai (tanpa temuan kritis/tinggi); perbaikan S2, S3 (status, `UPDATE_HAS_MOTM` 409), R1, R3, R4 selesai; 2082 tes lulus, lint dan build lulus; belum diuji browser. Di-commit `4e70968` (lokal); push gagal (github.com tidak terjangkau), PR belum ada. Terbuka: keputusan pemilik soal `tglEvent` dan pemain absen (P1), P2, uji S2 di DB dev (P1001), syarat merge (S1: 500 bila migrasi F5b belum ada di DB tujuan, termasuk Preview). Status fitur 3.1.5/3.1.6 tetap [rencana].
+> **Rencana aktif (2026-12-14): link dokumentasi event** (3.1.7, 3.2.3; BR-15) ([rencana/2026-12-14-link-dokumentasi-event.md](rencana/2026-12-14-link-dokumentasi-event.md)),
+> **disetujui** pemilik 2026-12-14 (semua default Q1-Q11; [keputusan](keputusan/2026-12-14-link-dokumentasi-event.md)). Branch `feat/dokumentasi-event` bertumpuk dari `feat/pertandingan-f5b` (`f8d28b1`); T1 selesai 2026-12-14 (skema, migrasi offline belum diterapkan ke DB dev, validasi murni; 2120 tes lulus). Update 2026-12-14: T2 selesai (4 endpoint `/api/events/:id/dokumentasi*`, kontrak di FSD 3.12; CHECK `url` dikoreksi ke `~` peka huruf besar; 2256 tes lulus; belum di-commit); uji DB dev terbuka (P1001); T3 dan T4 berjalan. Update 2026-12-14: T3 selesai (251 tes celah, tanpa bug fitur; 2507 tes lulus) dan T4 selesai (halaman `/events/:id/dokumentasi`, tautan di kelola event, pertandingan, Profil Saya; lint dan build lulus; FSD 3.12 no. 6-7); belum uji browser. api-dev memperbaiki temuan T3 (error JSON global, batas `urutan` POST), lalu T5 review.
+> Merge hanya setelah F5b di `main`. Status 3.1.7/3.2.3 tetap [rencana]. Pencarian riwayat dan detail event (sisa F5c) belum direncanakan rinci.
 >
 > **Update 2026-12-13: F5a selesai di branch `feat/teams-f5a`** (`aa64523` s.d. `66a34ce`; 1435 tes lulus, lint 0/0, build sukses; tanpa migrasi).
 > Belum diuji di browser; PR belum dibuat (menunggu F4 di-merge). Keputusan [aturan simpan tim](keputusan/2026-12-13-aturan-simpan-tim.md) diusulkan, menunggu pemilik.

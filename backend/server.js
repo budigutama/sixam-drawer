@@ -26,6 +26,7 @@ const memberService = require("./services/memberService");
 const registrationService = require("./services/registrationService");
 const pointService = require("./services/pointService");
 const pertandinganService = require("./services/pertandinganService");
+const dokumentasiService = require("./services/dokumentasiService");
 const { toHttpError } = require("./services/errors");
 
 // Access levels (see CLAUDE.md, F1):
@@ -604,6 +605,55 @@ app.put("/api/events/:id/motm", adminOnly, async (req, res) => {
 });
 
 // ============================================
+// DOKUMENTASI EVENT (links to photos/videos)
+// Members read (draft events are 404 for them); every write is admin.
+// A link of another event is 404. Every write answers with the full list.
+// ============================================
+
+app.get("/api/events/:id/dokumentasi", memberOnly, async (req, res) => {
+  try {
+    const data = await dokumentasiService.ambilDokumentasi(req.user, req.params.id);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error fetching documentation links:");
+  }
+});
+
+// Add a link: body { url, judul?, jenis? }
+app.post("/api/events/:id/dokumentasi", adminOnly, async (req, res) => {
+  try {
+    const data = await dokumentasiService.tambahDokumentasi(req.user, req.params.id, req.body || {});
+    res.status(201).json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error adding documentation link:");
+  }
+});
+
+// Update a link: body any of { url, judul, jenis, urutan }
+app.put("/api/events/:id/dokumentasi/:dokumentasiId", adminOnly, async (req, res) => {
+  try {
+    const data = await dokumentasiService.ubahDokumentasi(
+      req.user,
+      req.params.id,
+      req.params.dokumentasiId,
+      req.body || {},
+    );
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error updating documentation link:");
+  }
+});
+
+app.delete("/api/events/:id/dokumentasi/:dokumentasiId", adminOnly, async (req, res) => {
+  try {
+    const data = await dokumentasiService.hapusDokumentasi(req.user, req.params.id, req.params.dokumentasiId);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error deleting documentation link:");
+  }
+});
+
+// ============================================
 // USER MANAGEMENT ENDPOINTS (admin only)
 // ============================================
 
@@ -688,6 +738,36 @@ app.use("/api", (req, res) => {
 app.use((req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
+
+// Global error handler (last in the pipeline). Only reached by errors that a
+// route did not handle itself: express.json() failures (malformed JSON, body
+// too large, unsupported charset), route parameter decode failures
+// (URIError, e.g. /api/events/%E0%A4%A/...), sendFile failures and errors
+// thrown outside a route's try/catch. Always answers JSON { error } with a
+// fixed message: never err.message or the stack.
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const { status, message } = mapUnhandledError(err);
+  if (status >= 500) console.error("Unhandled error:", err);
+  res.status(status).json({ error: message });
+});
+
+function mapUnhandledError(err) {
+  const type = err && err.type;
+  const status = Number((err && (err.status || err.statusCode)) || 0);
+  if (type === "entity.parse.failed") return { status: 400, message: "Invalid JSON body." };
+  if (type === "entity.too.large" || status === 413) {
+    return { status: 413, message: "Request body too large." };
+  }
+  if (err instanceof URIError) return { status: 400, message: "Invalid request data." };
+  if (status === 404) return { status: 404, message: "Not found." };
+  // Other client errors from body-parser / the router (400 request.aborted,
+  // 415 unsupported charset or encoding, ...): keep the status.
+  if (Number.isInteger(status) && status >= 400 && status < 500) {
+    return { status, message: "Invalid request data." };
+  }
+  return { status: 500, message: "Server error." };
+}
 
 // Auto-seed initial users if DB is empty. Passwords come from the
 // environment only (see backend/.env.example); never hard-code them.

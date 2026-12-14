@@ -289,17 +289,22 @@ function ProfilePage() {
                         )}
                       </td>
                       <td>
-                        {ev.pendaftaranTerbuka ? (
-                          <button
-                            type="button"
-                            onClick={() => handleCancelRegistration(ev)}
-                            disabled={cancellingId !== null}
-                          >
-                            {cancellingId === ev.eventId ? "Membatalkan..." : "Batalkan"}
-                          </button>
-                        ) : (
-                          "-"
-                        )}
+                        <div className="profile-aksi">
+                          {ev.pendaftaranTerbuka && (
+                            <button
+                              type="button"
+                              onClick={() => handleCancelRegistration(ev)}
+                              disabled={cancellingId !== null}
+                            >
+                              {cancellingId === ev.eventId ? "Membatalkan..." : "Batalkan"}
+                            </button>
+                          )}
+                          {/* Event draft tidak terlihat oleh member (404). */}
+                          {ev.status !== "draft" && (
+                            <Link to={`/events/${ev.eventId}/dokumentasi`}>Dokumentasi</Link>
+                          )}
+                          {!ev.pendaftaranTerbuka && ev.status === "draft" && "-"}
+                        </div>
                       </td>
                     </tr>
                   ))}

@@ -278,6 +278,8 @@ const ERROR_MESSAGES = {
   // Galat umum server
   "Server error.": "Terjadi kesalahan di server. Silakan coba lagi.",
   "Invalid request data.": "Data permintaan tidak valid.",
+  "Invalid JSON body.": "Data yang dikirim tidak valid.",
+  "Request body too large.": "Data yang dikirim terlalu besar.",
   "Data not found.": "Data tidak ditemukan.",
   // Jadwal pertandingan, statistik & MOTM (F5b, pertandinganService.MSG)
   "Teams must be a list of at least 2 different positive whole team numbers.":
@@ -352,6 +354,18 @@ const ERROR_MESSAGES = {
     "Event ini sudah punya pertandingan atau MOTM; event tidak bisa dihapus.",
   "This event has matches or the player is its MOTM; the participant cannot be removed.":
     "Event ini sudah punya pertandingan atau pemain ini MOTM event; peserta tidak bisa dihapus.",
+  // Link dokumentasi event (dokumentasiService.MSG); "Event not found" sudah ada di atas.
+  "Documentation link not found": "Link dokumentasi tidak ditemukan.",
+  "url is required.": "Link wajib diisi.",
+  "url must be a valid https link.": "Link harus berupa alamat https yang valid.",
+  "url must be at most 2048 characters.": "Link maksimal 2048 karakter.",
+  "judul must be text of at most 120 characters.": "Judul maksimal 120 karakter.",
+  "jenis must be one of: foto, video, lainnya": "Jenis harus foto, video, atau lainnya.",
+  "urutan must be a whole number from 1 to 1000.": "Urutan harus angka 1 sampai 1000.",
+  "Nothing to update.": "Tidak ada yang diubah.",
+  "An event can have at most 20 documentation links.": "Satu event maksimal 20 link dokumentasi.",
+  "This link is already saved for this event.": "Link ini sudah tersimpan di event ini.",
+  "Request body must be an object.": "Data yang dikirim tidak valid.",
 };
 
 // Pesan dengan bagian dinamis: [regex, fungsi pembuat pesan Indonesia].
@@ -626,6 +640,40 @@ export async function setEventMotm(eventId, playerId) {
     body: { playerId: playerId ?? null },
   });
   return res?.data || null;
+}
+
+// --- Link dokumentasi event ---
+// Semua tulis (admin) membalas daftar lengkap terbaru dengan bentuk yang sama seperti GET.
+// item: { id, url, judul, jenis: "foto"|"video"|"lainnya", urutan, createdAt }
+
+/** GET /events/:id/dokumentasi -> daftar link (urut `urutan`). Event draft 404 untuk member. */
+export async function getEventDokumentasi(eventId) {
+  const res = await apiJson(`/events/${eventId}/dokumentasi`);
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+/** POST /events/:id/dokumentasi (admin). link: { url, judul?, jenis? }. */
+export async function tambahDokumentasi(eventId, { url, judul, jenis }) {
+  const res = await apiJson(`/events/${eventId}/dokumentasi`, {
+    method: "POST",
+    body: { url, judul, jenis },
+  });
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+/** PUT /events/:id/dokumentasi/:dokumentasiId (admin). changes: sebagian dari { url, judul, jenis, urutan }. */
+export async function ubahDokumentasi(eventId, dokumentasiId, changes) {
+  const res = await apiJson(`/events/${eventId}/dokumentasi/${dokumentasiId}`, {
+    method: "PUT",
+    body: changes,
+  });
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+/** DELETE /events/:id/dokumentasi/:dokumentasiId (admin). */
+export async function hapusDokumentasi(eventId, dokumentasiId) {
+  const res = await apiJson(`/events/${eventId}/dokumentasi/${dokumentasiId}`, { method: "DELETE" });
+  return Array.isArray(res?.data) ? res.data : [];
 }
 
 // --- Aksi sesi ---
