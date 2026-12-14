@@ -2,6 +2,110 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-14 — api-dev + reviewer + web-dev + sesi utama + dokumentator — Link dokumentasi: commit `4e1f0b5`, handler galat global, review T5 dan perbaikan
+- Rencana: rencana/2026-12-14-link-dokumentasi-event.md (perbaikan T3 (a)/(b), tugas T5; bagian "Hasil T5")
+- Yang dikerjakan:
+  1. Sudah di-commit dan di-push sebelumnya: `4e1f0b5` di `feat/dokumentasi-event` (terverifikasi `git branch -vv`: melacak `origin/feat/dokumentasi-event`), berisi T1-T4 + perbaikan T3. PR belum dibuat (bertumpuk di F5b).
+  2. Perbaikan T3 (b): `urutan` POST = min(maks + 1, 1000).
+  3. Perbaikan T3 (a): middleware galat global `mapUnhandledError` di `server.js`: JSON rusak 400 "Invalid JSON body.", body terlalu besar 413 "Request body too large.", parameter rusak 400 "Invalid request data.", 404 "Not found.", 4xx lain dari body-parser/router mempertahankan status dengan "Invalid request data.", selain itu 500 "Server error."; tanpa stack/`err.message`. Tes `errorHandler.test.js` 26 tes. Terjemahan dua pesan baru di `api.js` (sesi utama).
+  4. Reviewer T5: tidak ada temuan kritis/tinggi, tidak ada pemblokir merge dari sisi kode; `migrate diff` offline cocok dengan `migration.sql`. Temuan: S1 daftar admin basi setelah galat server -> 409 membingungkan; S2 naik/turun dengan tukar 2 PUT salah posisi saat `urutan` kembar dan setengah jadi bila gagal; R1 `judul` menerima zero-width; R2 host internal diterima (dicatat, bukan SSRF karena server tidak mengambil URL); R3 `href` mentah; R4 cek panjang klien beda dengan server; R5 `ServiceError` di luar try/catch route kehilangan pesan di handler global (catatan untuk middleware async); R6 CLAUDE.md belum memuat F5b dan dokumentasi (menunggu izin pemilik); R7 asset build sudah ikut `4e1f0b5`.
+  5. Perbaikan (belum di-commit): web-dev S1 (`load()` pada 404/409/5xx/galat jaringan + catatan "Data mungkin sudah tersimpan; daftar dimuat ulang."), S2 (renumber 1..n, PUT hanya item berubah, `load()` sekali bila gagal), R3 (`href={parsed.href}`), R4 (panjang dari `new URL(u).href`, `maxLength` input URL dihapus), cegah klik ganda (`runningRef`). api-dev R1: `judul` menolak U+200B-U+200F, U+2060-U+2064, U+2066-U+206F, U+FEFF (sebelum trim) dan `judul` hanya karakter kosong tak terlihat; akibatnya emoji gabungan ZWJ ditolak di `judul` (emoji tunggal boleh).
+  6. Sesi utama: lint dan build lulus; build disalin ke `backend/public/` (`index-Cbv1H4ue.js`, `index-DLEz2EPk.css`).
+- File berubah (kode, sudah di `4e1f0b5`; sumber `git show --stat`): migrasi `20261216090000_dokumentasi_event`, `schema.prisma`, `server.js`, `services/dokumentasiService.js`, `tests/accessControl.test.js`, `tests/dokumentasiDb.test.js`, `tests/dokumentasiGaps.test.js`, `tests/dokumentasiService.test.js`, `tests/errorHandler.test.js`, `frontend/src/` (`App.css`, `App.jsx`, `EventDocsPage.jsx`, `EventManagementPage.jsx`, `EventMatchesPage.jsx`, `ProfilePage.jsx`, `api.js`), `backend/public/`, serta dokumen `docs/` sebelumnya.
+- File berubah (kode, belum di-commit; sumber `git status`): `backend/services/dokumentasiService.js`, `backend/tests/dokumentasiService.test.js`, `frontend/src/EventDocsPage.jsx`, `backend/public/index.html`, `backend/public/assets/index-Cbv1H4ue.js` (baru, untracked), `backend/public/assets/index-CYczX74S.js` (dihapus, staged)
+- File berubah (docs): `docs/rencana/2026-12-14-link-dokumentasi-event.md`, `docs/rencana/README.md`, `docs/FSD.md` (v0.11.4), `docs/README.md`, `docs/progres/LOG.md`
+- Tes / lint / build: lulus. `npm test` 29 file, 2538 tes; lint dan build frontend lulus (sesi utama). Uji browser: belum. Uji DB dev: belum (Neon `dev` P1001).
+- Perbedaan dokumen vs kode / CLAUDE.md:
+  1. Entri T3/T4 dan FSD 3.12 no. 7 mencatat asset `index-D7gWs13n.js`; yang ikut commit `4e1f0b5` adalah `index-CYczX74S.js` (build ulang). Dikoreksi lewat anotasi di rencana "Hasil T4" no. 8 dan FSD 3.12 no. 7.
+  2. Entri sebelumnya menulis T1-T4 "belum di-commit"; kini sudah di `4e1f0b5`.
+  3. CLAUDE.md "Catatan yang diketahui" belum memuat F5b, endpoint dokumentasi, maupun handler galat global (R6); tidak diubah dokumentator, menunggu izin pemilik.
+  4. Jumlah 26 tes `errorHandler.test.js` dari ringkasan; file memuat 15 blok `it` termasuk 3 `it.each`, konsisten tapi tidak dihitung ulang dokumentator.
+- Status: sebagian (T5 dan perbaikan selesai; perbaikan belum di-commit; uji browser dan DB dev terbuka)
+- Tindak lanjut:
+  1. Commit perbaikan T5 (manusia/sesi utama).
+  2. Uji browser admin + member, termasuk muat ulang setelah galat (S1) dan naik/turun (S2).
+  3. Terapkan migrasi dan uji DB dev saat Neon `dev` terjangkau.
+  4. PR setelah F5b di `main`, lalu syarat merge di rencana.
+  5. Pemilik: putuskan pembaruan CLAUDE.md (R6).
+
+### 2026-12-14 — penguji + web-dev + sesi utama + dokumentator — Link dokumentasi T3 tes celah dan T4 frontend
+- Rencana: rencana/2026-12-14-link-dokumentasi-event.md (tugas T3, T4; bagian "Hasil T3", "Hasil T4")
+- Yang dikerjakan:
+  1. Penguji T3: `backend/tests/dokumentasiGaps.test.js`, 251 tes baru, semua lulus; tidak ada bug fitur dokumentasi. Cakupan: balapan dengan fake yang memodelkan lock (19 link + 2 POST -> satu 201, satu 409; 5 POST; kontrol tanpa lock membuktikan fake bisa saling menyela; URL sama beda penulisan; PUT vs POST; DELETE vs PUT), body jahat (`__proto__`, array, JSON rusak, field palsu diabaikan), 40 URL berbahaya lewat PUT (trik unicode, duplikat setelah normalisasi), IDOR dua arah, sekitar 150 id aneh (tidak pernah 500), privasi respons, `mustChangePassword`, pemetaan galat Prisma lewat HTTP tanpa bocor detail, K6 (14 endpoint lama tidak menyentuh `dokumentasiEvent`; tabel belum ada (P2021) -> endpoint lama tetap 200).
+  2. Temuan T3: (a) global, sudah ada sebelumnya: JSON rusak dan decode parameter gagal dibalas HTML oleh handler bawaan Express, dengan stack trace di luar production; (b) POST bisa menghasilkan `urutan` 1001 padahal PUT dibatasi 1..1000; (c) daftar dibaca setelah commit, bila baca gagal klien dapat 500 padahal data tersimpan dan POST ulang menjadi 409 `DUPLICATE_URL` (konsekuensi sengaja pelajaran S2); (d) `parseId` menerima `"01"` (tidak berbahaya). Tindakan: api-dev sedang memperbaiki (a) dengan error middleware JSON global dan (b) dengan batas min(maks + 1, 1000); (c) dan (d) dicatat saja.
+  3. Web-dev T4: `EventDocsPage.jsx` baru di `/events/:id/dokumentasi` (daftar untuk semua user login; admin tambah/ubah/hapus, naik/turun dengan tukar `urutan` lewat 2 PUT, penanda x/20, form disembunyikan saat 20 link); `DokumentasiList` diekspor. `parseHttpsUrl` cek ulang `https` di klien; tautan `target="_blank" rel="noopener noreferrer"`; URL tidak valid tampil sebagai teks; tanpa `dangerouslySetInnerHTML`/iframe/img. Tautan "Dokumentasi" di `EventManagementPage` (semua event), `EventMatchesPage`, `ProfilePage` (event bukan draft). `api.js`: 4 fungsi + 12 terjemahan (dicek script, lengkap). CSS responsif.
+  4. Sesi utama: lint dan build frontend, salin build ke `backend/public/` (`index-D7gWs13n.js`, `index-DLEz2EPk.css`); asset lama `index-CYkvu1mA.js`, `index-DX4cmMFX.css` dihapus dengan `git rm` (terlihat di `git status` sebagai `D` staged).
+- File berubah (kode, belum di-commit; sumber `git status`): `backend/tests/dokumentasiGaps.test.js` (baru), `frontend/src/EventDocsPage.jsx` (baru), `frontend/src/api.js`, `frontend/src/App.jsx`, `frontend/src/App.css`, `frontend/src/EventManagementPage.jsx`, `frontend/src/EventMatchesPage.jsx`, `frontend/src/ProfilePage.jsx`, `backend/public/index.html`, `backend/public/assets/` (asset baru; 2 asset lama dihapus)
+- File berubah (docs): `docs/rencana/2026-12-14-link-dokumentasi-event.md`, `docs/rencana/README.md`, `docs/FSD.md` (v0.11.3, 3.12 no. 6-7), `docs/README.md`, `docs/progres/LOG.md`
+- Tes / lint / build: `npm test` backend lulus (28 file, 2507 tes). Lint dan build frontend lulus (sesi utama). Uji browser: belum. Uji DB dev: belum (Neon `dev` P1001; migrasi belum diterapkan).
+- Perbedaan dokumen vs kode / CLAUDE.md:
+  1. FSD header Versi tertulis 0.11 padahal riwayat sudah 0.11.2; dikoreksi menjadi 0.11.3 (dicatat di riwayat FSD).
+  2. CLAUDE.md "Catatan yang diketahui" belum menyebut F5b maupun endpoint/halaman dokumentasi; tidak diubah dokumentator.
+  3. Temuan (a) menyangkut seluruh API (bukan hanya dokumentasi); bila perbaikan api-dev mengubah bentuk respons galat global, FSD bagian 0 perlu diperbarui setelahnya.
+- Status: selesai (T3, T4); sub-tugas uji browser admin + member dan uji DB dev tetap terbuka
+- Tindak lanjut:
+  1. api-dev: perbaikan temuan (a) dan (b), dengan tes; catat hasilnya.
+  2. Reviewer T5, lalu perbaikan, lalu T6.
+  3. Uji browser admin + member; terapkan migrasi ke DB dev saat Neon `dev` terjangkau.
+  4. Branch tidak di-merge sebelum F5b di `main`.
+
+### 2026-12-14 — sesi utama + api-dev + dokumentator — Link dokumentasi T2: service DB, 4 route, koreksi CHECK `url`
+- Rencana: rencana/2026-12-14-link-dokumentasi-event.md (tugas T2; bagian "Hasil T2")
+- Yang dikerjakan:
+  1. Koreksi migrasi (sesi utama, menindaklanjuti temuan dokumentator di entri T1): CHECK `dokumentasi_event_url_https_check` di `20261216090000_dokumentasi_event` diubah dari `url ~* '^https://'` menjadi `url ~ '^https://'` (peka huruf besar), sama dengan validasi service. Aman: migrasi belum diterapkan di DB mana pun dan belum di-commit (diverifikasi di `migration.sql` baris 29). Koreksi untuk entri T1 no. 2 dan perbedaan no. 2: tidak berlaku lagi.
+  2. api-dev T2: `ambilDokumentasi`, `tambahDokumentasi`, `ubahDokumentasi`, `hapusDokumentasi` dengan `$transaction(TX_OPTIONS)` -> `lockEvent` -> cek -> tulis; daftar respons dibaca setelah commit. POST: batas 20 -> 409 `LIMIT_REACHED`, duplikat -> 409 `DUPLICATE_URL`, `urutan` = maks + 1 via aggregate, 201. PUT: cek duplikat hanya bila `url` berubah (baris sendiri dikecualikan), tanpa field -> 400 `BODY_EMPTY`, `jenis: null` -> `lainnya`. IDOR -> 404 `DOC_NOT_FOUND`. P2002 -> 409, P2025 -> 404, P2003 -> 404 event, P2028 -> 503. Draft 404 untuk member.
+  3. 4 route di `server.js` (GET `memberOnly`; POST/PUT/DELETE `adminOnly`). `parseId` ketat: angka atau string digit 1..2147483647, tanpa trim.
+  4. Endpoint lama tidak disentuh (K6), dibuktikan tes.
+- File berubah (kode, belum di-commit; sumber `git status`): `backend/services/dokumentasiService.js`, `backend/server.js`, `backend/tests/dokumentasiDb.test.js` (baru), `backend/tests/accessControl.test.js`, `backend/prisma/migrations/20261216090000_dokumentasi_event/migration.sql`. Catatan: `frontend/src/api.js` juga sudah berubah di working copy (T4 web-dev berjalan; isi belum dicatat).
+- File berubah (docs): `docs/rencana/2026-12-14-link-dokumentasi-event.md`, `docs/rencana/README.md`, `docs/FSD.md` (v0.11.2, bagian 3.12 baru), `docs/README.md`, `docs/progres/LOG.md`
+- Tes / lint / build: `npm test` backend lulus (27 file, 2256 tes; dijalankan sesi utama), termasuk 68 tes baru `dokumentasiDb.test.js` dan 4 baris `ROUTES` + blok `DOK_ROUTES` di `accessControl.test.js`. Lint/build frontend: belum (T4 berjalan). Uji DB dev: belum (Neon `dev` P1001; migrasi belum diterapkan).
+- Perbedaan dokumen vs kode / CLAUDE.md:
+  1. `MSG.BODY_INVALID` "Request body must be an object." (400) ada di kode, tidak ada di tabel MSG rencana (11 kunci). Dicatat di rencana "Hasil T2" dan FSD 3.12; butuh terjemahan di `api.js` (T4).
+  2. Tabel Model data rencana masih menulis `~*`; diberi anotasi koreksi, isi asli tidak dihapus.
+  3. CLAUDE.md "Catatan yang diketahui" belum menyebut F5b maupun endpoint dokumentasi (wajib `ROUTES`, akses member/admin); tidak diubah dokumentator.
+- Status: selesai (T2); sub-tugas uji DB dev terblokir (jaringan)
+- Tindak lanjut:
+  1. Penguji T3 (`dokumentasiGaps.test.js`) dan web-dev T4 (`EventDocsPage`, tautan, `api.js` termasuk terjemahan `BODY_INVALID`) sedang berjalan.
+  2. Terapkan migrasi ke DB dev dengan `npx prisma migrate dev` saat Neon `dev` terjangkau, lalu uji CHECK (termasuk `HTTPS://` ditolak), UNIQUE, CASCADE, waktu transaksi dengan data dummy "Uji Dokumentasi".
+  3. T5 review, T6 dokumentasi; branch tidak di-merge sebelum F5b di `main`.
+
+### 2026-12-14 — api-dev + sesi utama + dokumentator — Link dokumentasi T1: skema, migrasi offline, validasi murni
+- Rencana: rencana/2026-12-14-link-dokumentasi-event.md (tugas T1; bagian "Hasil T1")
+- Yang dikerjakan:
+  1. Model `DokumentasiEvent` (`dokumentasi_event`): FK `event_id` ke `events` ON DELETE CASCADE, UNIQUE (`event_id`, `url`), INDEX (`event_id`, `urutan`), relasi balik `Event.dokumentasi`.
+  2. Migrasi `20261216090000_dokumentasi_event` dibuat offline: CREATE TABLE, 2 index, FK, 5 CHECK (panjang `url` <= 2048, `url ~* '^https://'`, `judul` NULL atau 1..120 setelah `btrim`, `jenis` foto/video/lainnya, `urutan >= 1`). Tidak ada ALTER tabel lama. Indeks terpisah `event_id` tidak dibuat (dua indeks gabungan sudah diawali `event_id`).
+  3. `services/dokumentasiService.js`: konstanta, `MSG` 11 kunci sesuai rencana, `validasiUrl`, `validasiJudul`, `validasiJenis`, `validasiUrutan`, `susunItem`. Lebih ketat dari teks rencana (diterima sesi utama sebagai default aman): backslash di URL ditolak, karakter zero-width/bidi/kontrol ditolak, `judul` tanpa newline, awalan persis `https://` huruf kecil, string mentah > 8192 langsung ditolak.
+  4. Tes unit `tests/dokumentasiService.test.js`: 38 tes.
+  5. Migrasi **belum diterapkan** ke DB dev: Neon branch `dev` tidak bisa dihubungi (P1001). T2 dimulai dengan tes mock.
+- File berubah (kode, belum di-commit; sumber `git status`): `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261216090000_dokumentasi_event/migration.sql` (baru), `backend/services/dokumentasiService.js` (baru), `backend/tests/dokumentasiService.test.js` (baru)
+- File berubah (docs): `docs/rencana/2026-12-14-link-dokumentasi-event.md`, `docs/rencana/README.md`, `docs/FSD.md` (v0.11.1), `docs/README.md`, `docs/progres/LOG.md`
+- Tes / lint / build: `npm test` backend lulus (26 file, 2120 tes; dijalankan sesi utama). Lint/build frontend: tidak relevan (tanpa perubahan frontend). Migrasi di DB dev: belum (P1001).
+- Perbedaan dokumen vs kode / CLAUDE.md:
+  1. Rencana (tabel Model data) menyebut INDEX untuk `event_id`; kode tidak membuat indeks terpisah (alasan di atas). Dicatat di rencana "Hasil T1", rencana tidak diubah isinya.
+  2. CHECK DB `url ~* '^https://'` tidak peka huruf besar, sedangkan service menolak `HTTPS://` (sesuai A3 rencana). Lapis DB lebih longgar dari service; bukan celah selama semua tulis lewat service.
+  3. CLAUDE.md "Catatan yang diketahui" belum menyebut F5b maupun dokumentasi event; tidak diubah dokumentator.
+- Status: selesai (T1); sub-tugas migrasi DB dev terblokir (jaringan)
+- Tindak lanjut:
+  1. api-dev T2 (service DB, 4 route, `ROUTES`) sedang berjalan dengan tes mock.
+  2. Terapkan migrasi ke DB dev dengan `npx prisma migrate dev` saat Neon `dev` terjangkau (setelah `prisma migrate status` menunjukkan migrasi F5b ada), lalu uji CHECK/UNIQUE/CASCADE dengan data dummy.
+  3. Push dan PR F5b masih menunggu jaringan; branch ini tidak di-merge sebelum F5b di `main`.
+
+### 2026-12-14 — perencana + pemilik + sesi utama + dokumentator — Rencana link dokumentasi event disetujui, branch dibuat, T1 mulai
+- Rencana: rencana/2026-12-14-link-dokumentasi-event.md (persetujuan; tugas T1 mulai)
+- Yang dikerjakan:
+  1. Perencana menulis rencana rinci link dokumentasi event (fitur 3.1.7, 3.2.3; BR-15; FR-30, FR-42): tabel baru `dokumentasi_event`, migrasi aditif `20261216090000_dokumentasi_event` (wajib setelah `20261215090000_pertandingan_statistik`), 4 endpoint `/api/events/:id/dokumentasi*`, halaman `/events/:id/dokumentasi`, aturan A1-A12, tugas T1-T6.
+  2. Pemilik menyetujui rencana pada 2026-12-14 dengan semua default Q1-Q11 (hanya `https`, 20 link per event, CASCADE, tidak terkunci setelah konfirmasi, halaman sendiri, branch bertumpuk, merge setelah F5b). Dicatat di keputusan baru.
+  3. Branch `feat/dokumentasi-event` dibuat dari `feat/pertandingan-f5b` (`f8d28b1`; sumber `git branch`/`git log`).
+  4. api-dev mulai T1 (skema, migrasi, fungsi murni validasi + `MSG`, tes unit). Hasil: belum diketahui.
+- File berubah (kode): tidak ada. File rencana masih untracked (`git status`).
+- File berubah (docs): `docs/rencana/2026-12-14-link-dokumentasi-event.md` (dibuat perencana, tidak diubah dokumentator), `docs/rencana/README.md`, `docs/keputusan/2026-12-14-link-dokumentasi-event.md` (baru), `docs/keputusan/README.md`, `docs/FSD.md` (v0.11), `docs/BRD.md` (v0.6.2), `docs/README.md`, `docs/progres/LOG.md`
+- Tes / lint / build: tidak dijalankan (hanya dokumen)
+- Perbedaan dokumen vs kode / CLAUDE.md: CLAUDE.md "Catatan yang diketahui" belum menyebut F5b maupun rencana dokumentasi; tidak diubah dokumentator.
+- Status: selesai (persetujuan dan pencatatan); T1 berjalan
+- Tindak lanjut:
+  1. api-dev T1, lalu migrasi ke DB dev (setelah `prisma migrate status` menunjukkan migrasi F5b ada), lalu T2.
+  2. Branch ini tidak di-merge ke `main` sebelum F5b; F5b masih menunggu push/PR (jaringan).
+
 ### 2026-12-14 — reviewer + api-dev + web-dev + sesi utama + dokumentator — F5b T6: review dan perbaikan, commit `4e70968`
 - Rencana: rencana/2026-12-13-pertandingan-f5b.md (tugas T6; bagian "Hasil T6")
 - Yang dikerjakan:

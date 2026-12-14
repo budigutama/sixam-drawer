@@ -99,6 +99,15 @@ const overrides = {
   config: {
     findUnique: async () => ({ key: "main", value: JSON.stringify({ teams: 2 }) }),
   },
+  // Dokumentasi: harmless defaults; tests override per call.
+  dokumentasiEvent: {
+    findMany: async () => [],
+    findUnique: async () => null,
+    findFirst: async () => null,
+    count: async () => 0,
+    aggregate: async () => ({ _max: { urutan: null } }),
+    create: async ({ data }) => ({ id: 1, createdAt: new Date(0), ...data }),
+  },
 };
 
 const defaultFor = (method) => {
@@ -234,6 +243,8 @@ const ROUTES = [
   { method: "get", path: "/api/points/leaderboard", access: "member" },
   // F5b: matches overview (member read)
   { method: "get", path: "/api/events/1/pertandingan", access: "member" },
+  // Dokumentasi: links per event (member read)
+  { method: "get", path: "/api/events/1/dokumentasi", access: "member" },
 
   // admin only
   { method: "get", path: "/api/config", access: "admin" },
@@ -266,6 +277,11 @@ const ROUTES = [
   { method: "post", path: "/api/events/1/pertandingan/1/kejadian", access: "admin", body: { jenis: "gol", tim: 1 } },
   { method: "delete", path: "/api/events/1/pertandingan/1/kejadian/1", access: "admin" },
   { method: "put", path: "/api/events/1/motm", access: "admin", body: { playerId: 1 } },
+  // Dokumentasi (admin). On the dummy event the fake returns no rows, so admin
+  // gets 201/200 or a 4xx from the service (never 401/403).
+  { method: "post", path: "/api/events/1/dokumentasi", access: "admin", body: { url: "https://photos.example.com/album" } },
+  { method: "put", path: "/api/events/1/dokumentasi/1", access: "admin", body: { judul: "Album Dummy" } },
+  { method: "delete", path: "/api/events/1/dokumentasi/1", access: "admin" },
   { method: "get", path: "/api/users", access: "admin" },
   { method: "post", path: "/api/users", access: "admin", body: { username: "baru_dummy", password: "password-dummy-1" } },
   { method: "patch", path: "/api/users/2", access: "admin", body: { role: "user" } },
@@ -1914,5 +1930,140 @@ describe("F5b: pertandingan routes", () => {
     const res = await as("admin")(request(app).put("/api/events/1").send({ jumlahTim: 3 }));
     expect(res.status).toBe(409);
     expect(fakePrisma.event.update).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Dokumentasi event: links to photos/videos (ROUTES rows are above)
+// ---------------------------------------------------------------------------
+describe("Dokumentasi: dokumentasi routes", () => {
+  const as = (t) => (req) => req.set("Authorization", `Bearer ${TOKENS[t]()}`);
+  const DOK_ROUTES = [
+    ["get", "/api/events/1/dokumentasi", "member"],
+    ["post", "/api/events/1/dokumentasi", "admin"],
+    ["put", "/api/events/1/dokumentasi/1", "admin"],
+    ["delete", "/api/events/1/dokumentasi/1", "admin"],
+  ];
+  const ROW = (over = {}) => ({
+    id: 1,
+    eventId: 1,
+    url: "https://photos.example.com/album",
+    judul: "Album Dummy",
+    jenis: "foto",
+    urutan: 1,
+    dibuatOleh: 1,
+    createdAt: "2026-06-01T00:00:00.000Z",
+    updatedAt: "2026-06-01T00:00:00.000Z",
+    ...over,
+  });
+
+  it("ROUTES contains every dokumentasi route with the right access", () => {
+    const rows = ROUTES.filter((r) => /\/dokumentasi(\/|$)/.test(r.path)).map((r) => [r.method, r.path, r.access]);
+    expect(rows.sort()).toEqual([...DOK_ROUTES].sort());
+  });
+
+  it("member cannot write (403), nothing written", async () => {
+    fakePrisma.dokumentasiEvent.create.mockClear();
+    fakePrisma.dokumentasiEvent.update.mockClear();
+    fakePrisma.dokumentasiEvent.delete.mockClear();
+    const a = await as("member")(request(app).post("/api/events/1/dokumentasi")).send({ url: "https://a.example.com/" });
+    const b = await as("member")(request(app).put("/api/events/1/dokumentasi/1")).send({ judul: "X" });
+    const c = await as("member")(request(app).delete("/api/events/1/dokumentasi/1"));
+    expect([a.status, b.status, c.status]).toEqual([403, 403, 403]);
+    expect(fakePrisma.dokumentasiEvent.create).not.toHaveBeenCalled();
+    expect(fakePrisma.dokumentasiEvent.update).not.toHaveBeenCalled();
+    expect(fakePrisma.dokumentasiEvent.delete).not.toHaveBeenCalled();
+  });
+
+  it("GET on a draft event as member -> 404; as admin -> 200", async () => {
+    fakePrisma.event.findUnique.mockResolvedValueOnce({ ...JSON.parse(JSON.stringify(EVENT)), status: "draft" });
+    const m = await as("member")(request(app).get("/api/events/1/dokumentasi"));
+    expect(m.status).toBe(404);
+    expect(m.body).toEqual({ error: "Event not found" });
+    fakePrisma.event.findUnique.mockResolvedValueOnce({ ...JSON.parse(JSON.stringify(EVENT)), status: "draft" });
+    const a = await as("admin")(request(app).get("/api/events/1/dokumentasi"));
+    expect(a.status).toBe(200);
+    expect(a.body).toEqual({ data: [] });
+  });
+
+  it("GET as member: items without dibuatOleh; admin gets dibuatOleh", async () => {
+    fakePrisma.dokumentasiEvent.findMany.mockResolvedValueOnce([ROW()]);
+    const m = await as("member")(request(app).get("/api/events/1/dokumentasi"));
+    expect(m.status).toBe(200);
+    expect(Object.keys(m.body.data[0]).sort()).toEqual(["createdAt", "id", "jenis", "judul", "url", "urutan"]);
+    fakePrisma.dokumentasiEvent.findMany.mockResolvedValueOnce([ROW()]);
+    const a = await as("admin")(request(app).get("/api/events/1/dokumentasi"));
+    expect(a.body.data[0].dibuatOleh).toBe(1);
+  });
+
+  it("POST as admin -> 201 { data: [item] }", async () => {
+    fakePrisma.dokumentasiEvent.findMany.mockResolvedValueOnce([ROW()]);
+    const res = await as("admin")(request(app).post("/api/events/1/dokumentasi")).send({
+      url: "https://photos.example.com/album",
+      jenis: "foto",
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.data).toHaveLength(1);
+  });
+
+  it.each([
+    ["post", "/api/events/1/dokumentasi", { url: "javascript:alert(1)" }, 400, "url must be a valid https link."],
+    ["post", "/api/events/1/dokumentasi", [{ url: "https://a.example.com/" }], 400, "Request body must be an object."],
+    ["put", "/api/events/1/dokumentasi/1", { eventId: 2 }, 400, "Nothing to update."],
+    ["get", "/api/events/abc/dokumentasi", undefined, 404, "Event not found"],
+    ["get", "/api/events/2147483648/dokumentasi", undefined, 404, "Event not found"],
+    ["put", "/api/events/1/dokumentasi/1x", { judul: "X" }, 404, "Documentation link not found"],
+    ["delete", "/api/events/1/dokumentasi/2147483648", undefined, 404, "Documentation link not found"],
+  ])("%s %s -> %i { error }", async (method, path, body, status, error) => {
+    let req = as("admin")(request(app)[method](path));
+    if (body !== undefined) req = req.send(body);
+    const res = await req;
+    expect(res.status).toBe(status);
+    expect(res.body).toEqual({ error });
+  });
+
+  it("POST at the limit (20) -> 409, nothing written", async () => {
+    fakePrisma.dokumentasiEvent.count.mockResolvedValueOnce(20);
+    fakePrisma.dokumentasiEvent.create.mockClear();
+    const res = await as("admin")(request(app).post("/api/events/1/dokumentasi")).send({ url: "https://a.example.com/" });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "An event can have at most 20 documentation links." });
+    expect(fakePrisma.dokumentasiEvent.create).not.toHaveBeenCalled();
+  });
+
+  it("IDOR: PUT / DELETE a link of another event -> 404, nothing written", async () => {
+    fakePrisma.dokumentasiEvent.update.mockClear();
+    fakePrisma.dokumentasiEvent.delete.mockClear();
+    fakePrisma.dokumentasiEvent.findUnique.mockResolvedValueOnce(ROW({ id: 7, eventId: 2 }));
+    const put = await as("admin")(request(app).put("/api/events/1/dokumentasi/7")).send({ judul: "X" });
+    fakePrisma.dokumentasiEvent.findUnique.mockResolvedValueOnce(ROW({ id: 7, eventId: 2 }));
+    const del = await as("admin")(request(app).delete("/api/events/1/dokumentasi/7"));
+    expect(put.status).toBe(404);
+    expect(del.status).toBe(404);
+    expect(put.body).toEqual({ error: "Documentation link not found" });
+    expect(fakePrisma.dokumentasiEvent.update).not.toHaveBeenCalled();
+    expect(fakePrisma.dokumentasiEvent.delete).not.toHaveBeenCalled();
+  });
+
+  it("P2002 on create -> 409 duplicate, no Prisma detail leaks", async () => {
+    const err = new Error("Unique constraint failed on dokumentasi_event_event_id_url_key");
+    err.code = "P2002";
+    fakePrisma.dokumentasiEvent.create.mockRejectedValueOnce(err);
+    const res = await as("admin")(request(app).post("/api/events/1/dokumentasi")).send({ url: "https://a.example.com/" });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "This link is already saved for this event." });
+  });
+
+  it("K6: old endpoints do not read dokumentasiEvent", async () => {
+    for (const fn of ["findMany", "findUnique", "findFirst", "count", "aggregate"]) {
+      fakePrisma.dokumentasiEvent[fn].mockClear();
+    }
+    await as("admin")(request(app).get("/api/events"));
+    await as("admin")(request(app).get("/api/events/1"));
+    await as("member")(request(app).get("/api/me/profile"));
+    await as("admin")(request(app).delete("/api/events/1"));
+    for (const fn of ["findMany", "findUnique", "findFirst", "count", "aggregate"]) {
+      expect(fakePrisma.dokumentasiEvent[fn]).not.toHaveBeenCalled();
+    }
   });
 });

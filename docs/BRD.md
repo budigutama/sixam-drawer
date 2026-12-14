@@ -2,8 +2,8 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.6.1 |
-| Tanggal | 2026-12-13 |
+| Versi | 0.6.2 |
+| Tanggal | 2026-12-14 |
 | Sumber | `CLAUDE.md` (Tentang aplikasi, Peran pengguna, Peta fitur), kode di branch `main`; v0.2: branch `feat/auth-f1`; v0.3: branch `feat/member-f2`; v0.4: branch `feat/event-f3` s.d. `01f49fc`; v0.6: branch `feat/points-f4` s.d. `168668f` |
 | Penyusun | dokumentator |
 
@@ -68,7 +68,7 @@ Status mengikuti Peta fitur di `CLAUDE.md`: **[ada]**, **[sebagian]**, **[rencan
 | BR-12 | Setelah kuota terpenuhi, admin melakukan drawing tim (pot pemain dan warna jersey). | 3.1.4 | [ada] |
 | BR-13 | Admin menentukan jumlah pertandingan dan jadwalnya (misalnya Tim Merah vs Tim Hitam). | 3.1.5 | [rencana] |
 | BR-14 | Admin menginput statistik saat event: skor, pencetak gol, assist, kartu kuning, kartu merah, MOTM. | 3.1.6 | [rencana] |
-| BR-15 | Link dokumentasi (foto/video) event dapat disimpan, untuk event football dan non-football. | 3.1.7, 3.2.3 | [rencana] |
+| BR-15 | Link dokumentasi (foto/video) event dapat disimpan, untuk event football dan non-football. | 3.1.7, 3.2.3 | [rencana]. Update 2026-12-14: rencana [rencana/2026-12-14-link-dokumentasi-event.md](rencana/2026-12-14-link-dokumentasi-event.md) disetujui pemilik ([keputusan](keputusan/2026-12-14-link-dokumentasi-event.md)); hanya link `https`, tanpa upload, maks. 20 per event, admin menulis, member melihat |
 | BR-16 | Riwayat event dapat dicari dan dilihat: peserta, tim, jadwal, skor, statistik. | 3.1.8 | [sebagian] |
 | BR-17 | Admin membuat event non-football: tanggal, nama, jenis kegiatan, nilai poin, kuota (opsional); member dapat mendaftar. | 3.2.1, 3.2.2 | [ada] (branch `feat/event-f3`, `jenis = non_football`). Riwayat: [rencana] v0.3 |
 | BR-18 | Setelah event selesai, admin menandai kehadiran dan poin diberikan otomatis. | 3.3 | [rencana] (rencana F4 disetujui 2026-12-13; pemicu poin = konfirmasi kehadiran oleh admin). **Update 2026-12-13: [ada] di branch `feat/points-f4`, belum di `main`** |
@@ -114,3 +114,4 @@ Status mengikuti Peta fitur di `CLAUDE.md`: **[ada]**, **[sebagian]**, **[rencan
 | 2026-12-13 | 0.5 | Rencana F4 disetujui: BR-07, BR-08, BR-18 tetap [rencana] dengan rujukan rencana F4; asumsi no. 6 (Q1 waktu pemberian poin diputuskan, Q3, Q4) dan batasan no. 8 (leaderboard) ditambah | dokumentator |
 | 2026-12-13 | 0.6 | F4 selesai di branch `feat/points-f4` (s.d. `168668f`, belum di-merge): BR-07, BR-08, BR-18 menjadi [ada] di branch; batasan no. 9 ditambah (kunci setelah konfirmasi, diusulkan) | dokumentator |
 | 2026-12-13 | 0.6.1 | Catatan status: BR-07, BR-08, BR-18 [ada] di `main` (PR #11, `8dab262`); keterangan "belum di `main`" pada BR-07, BR-08, BR-18 sudah usang. Isi kebutuhan tidak berubah | dokumentator |
+| 2026-12-14 | 0.6.2 | BR-15: rujukan rencana link dokumentasi event (disetujui pemilik, semua default Q1-Q11) dan keputusan `keputusan/2026-12-14-link-dokumentasi-event.md`. Status tetap [rencana]; isi kebutuhan tidak berubah | dokumentator |

@@ -2,10 +2,10 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.10.11 |
+| Versi | 0.11.4 |
 | Tanggal | 2026-12-14 |
 | Acuan | [BRD.md](BRD.md) |
-| Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`; v0.8: branch `feat/points-f4` s.d. `168668f`, ditambah `services/pointService.js`, `services/attendancePrivacy.js`, migrasi `20261214090000_points_attendance`, `AttendancePanel.jsx`, `LeaderboardPage.jsx`; v0.10: branch `feat/teams-f5a` s.d. `66a34ce` (stacked di atas `feat/points-f4` `a1e99df`), ditambah `EventTeamsPage.jsx`, `tests/saveTeams.test.js`, `tests/teamsF5aGaps.test.js`; tanpa migrasi; v0.10.7: branch `feat/pertandingan-f5b` s.d. `faeeffa` (lokal), ditambah `services/pertandinganService.js`, migrasi `20261215090000_pertandingan_statistik`, `tests/pertandinganDb.test.js`; v0.10.10: working copy belum di-commit, ditambah `tests/pertandinganGaps.test.js`, `EventMatchesPage.jsx`; v0.10.11: s.d. `4e70968` (lokal)) |
+| Sumber kode | `backend/server.js`, `backend/services/`, `backend/randomizer.js`, `backend/prisma/schema.prisma`, `frontend/src/*Page.jsx` (v0.1: branch `main`, termasuk perubahan belum di-commit per 2026-12-12; v0.2: branch `feat/auth-f1` s.d. commit `1e37d45`, ditambah `backend/middleware/auth.js`, `frontend/src/api.js`; v0.4: branch `feat/member-f2` s.d. commit `050c5ec` (koreksi v0.4.1: s.d. `923daba`), ditambah `services/memberService.js`, migrasi `20261212120000_link_user_player`, `ProfilePage.jsx`, `ChangePasswordPage.jsx`, `ChangePasswordForm.jsx`; v0.6: branch `feat/event-f3` s.d. `01f49fc`, ditambah `services/registrationService.js`, migrasi `20261213090000_event_registration`; v0.8: branch `feat/points-f4` s.d. `168668f`, ditambah `services/pointService.js`, `services/attendancePrivacy.js`, migrasi `20261214090000_points_attendance`, `AttendancePanel.jsx`, `LeaderboardPage.jsx`; v0.10: branch `feat/teams-f5a` s.d. `66a34ce` (stacked di atas `feat/points-f4` `a1e99df`), ditambah `EventTeamsPage.jsx`, `tests/saveTeams.test.js`, `tests/teamsF5aGaps.test.js`; tanpa migrasi; v0.10.7: branch `feat/pertandingan-f5b` s.d. `faeeffa` (lokal), ditambah `services/pertandinganService.js`, migrasi `20261215090000_pertandingan_statistik`, `tests/pertandinganDb.test.js`; v0.10.10: working copy belum di-commit, ditambah `tests/pertandinganGaps.test.js`, `EventMatchesPage.jsx`; v0.10.11: s.d. `4e70968` (lokal); v0.11: branch `feat/dokumentasi-event` dari `f8d28b1`, hanya rencana, belum ada kode dokumentasi; v0.11.2: working copy `feat/dokumentasi-event` belum di-commit, ditambah `services/dokumentasiService.js`, migrasi `20261216090000_dokumentasi_event`, `tests/dokumentasiService.test.js`, `tests/dokumentasiDb.test.js`; v0.11.3: ditambah `tests/dokumentasiGaps.test.js`, `EventDocsPage.jsx`, perubahan `api.js`, `App.jsx`, `EventManagementPage.jsx`, `EventMatchesPage.jsx`, `ProfilePage.jsx`, `App.css`, belum di-commit; v0.11.4: s.d. commit `4e1f0b5` (sudah di-push), ditambah `tests/errorHandler.test.js`, plus perbaikan T5 belum di-commit di `dokumentasiService.js`, `dokumentasiService.test.js`, `EventDocsPage.jsx`) |
 
 Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[rencana]** belum dibuat.
 
@@ -29,6 +29,7 @@ status 400 (validasi), 401 (tanpa token / token tidak valid / user nonaktif), 40
 404 (tidak ditemukan), 409 (konflik, mis. username sudah dipakai), atau 500 (server).
 Sejak v0.2 pesan 500 bersifat generik (`"Server error."`); detail galat hanya dicatat di log server
 (`backend/services/errors.js`, `toHttpError`).
+Sejak v0.11.4 (branch `feat/dokumentasi-event`) galat di luar route (JSON rusak, body terlalu besar, parameter rusak) juga dibalas JSON, termasuk status 413; lihat "Handler galat global" di bawah.
 
 ### Level akses endpoint (sejak v0.2)
 
@@ -61,6 +62,21 @@ Tambahan v0.8 (F4, branch `feat/points-f4`, belum di `main`):
 
 1. Admin: `GET`/`PUT /api/events/:id/attendance`, `POST /api/events/:id/attendance/confirm`. Member: `GET /api/points/leaderboard` (tanpa `noHp`, hanya pemain aktif).
 2. Privasi kehadiran (`services/attendancePrivacy.js`): untuk non-admin, `hadir` peserta = `null` sampai event dikonfirmasi; `hadirDitandaiPada`, `hadirDitandaiOleh`, `kehadiranDikonfirmasiOleh` tidak pernah dikirim (list event, detail, `/participants`, respons `/registration`). `/api/me/profile` memakai aturan yang sama.
+
+### Handler galat global (v0.11.4, branch `feat/dokumentasi-event` commit `4e1f0b5`, belum di `main`)
+
+Middleware galat terakhir di `server.js` (`mapUnhandledError`) menangani galat yang tidak ditangani route sendiri (gagal parse body `express.json()`, decode parameter gagal, `sendFile` gagal, galat di luar try/catch route). Sebelumnya galat ini dibalas HTML oleh handler bawaan Express, dengan stack trace di luar production (temuan T3 (a) rencana dokumentasi). Respons selalu `{ error: "<pesan tetap>" }`, tanpa stack dan tanpa `err.message`:
+
+| No | Kondisi | Status | Pesan | Terjemahan `api.js` |
+| --- | --- | --- | --- | --- |
+| 1 | JSON body rusak (`entity.parse.failed`) | 400 | `Invalid JSON body.` | ada (baru) |
+| 2 | Body terlalu besar (`entity.too.large` / 413) | 413 | `Request body too large.` | ada (baru) |
+| 3 | Parameter path rusak (`URIError`, mis. `%E0%A4%A`) | 400 | `Invalid request data.` | - |
+| 4 | Status 404 | 404 | `Not found.` | - |
+| 5 | 4xx lain dari body-parser/router (mis. 400 `request.aborted`, 415 charset) | status asli | `Invalid request data.` | - |
+| 6 | Lainnya | 500 | `Server error.` (galat dicatat di log server) | - |
+
+Catatan (review T5 R5): `ServiceError` yang dilempar di luar try/catch route akan jatuh ke baris 6 (500, pesan asli hilang); route dan middleware async baru tetap harus menangkap galat sendiri. Tes: `tests/errorHandler.test.js` (26 tes, termasuk SPA fallback tetap mengirim `index.html` untuk path non-API).
 
 ### Risiko dan catatan keamanan (berlaku untuk semua modul)
 
@@ -317,7 +333,7 @@ Perubahan dan endpoint baru v0.4 (F2, branch `feat/member-f2`):
 | FR-27 | Daftar event dengan filter `status` dan paginasi (`limit` default 20, `offset`), urut `tglEvent` desc; detail event berisi peserta dan tim. | BR-16 | [sebagian] (belum ada pencarian, jadwal, skor, statistik). Update 2026-12-13 (F3): filter `jenis` ditambah, `limit` dibatasi 1..100, draft disembunyikan dari non-admin. Update 2026-12-13 (v0.10.5): jadwal/skor/statistik per event direncanakan lewat `GET /api/events/:id/pertandingan` dan halaman `/events/:id/pertandingan` (F5b, menunggu); pencarian tetap F5c |
 | FR-28 | Jumlah pertandingan dan jadwal (Tim A vs Tim B). | BR-13 | [rencana]. Update 2026-12-13: diusulkan di F5b (tabel `pertandingan`), belum disetujui (rencana F5 `rencana/2026-12-13-drawing-jadwal-statistik.md`). Update 2026-12-13 (v0.10.5): rincian di `rencana/2026-12-13-pertandingan-f5b.md` (menunggu): tabel `pertandingan` (`urutan`, `tim_a`, `tim_b`, `waktu_mulai?`, status `terjadwal`/`selesai`), jadwal manual + `POST /api/events/:id/pertandingan/round-robin`, aturan A1-A3, guard 409 A13-A15. Update 2026-12-13 (v0.10.6): disetujui pemilik (semua default Q1-Q13); tetap [rencana]. Update 2026-12-13 (v0.10.7): endpoint jadwal (manual, round robin, ubah, hapus) dibuat di branch `feat/pertandingan-f5b` commit lokal `faeeffa`, belum di `main`; kontrak di 3.11; tetap [rencana] sampai merge |
 | FR-29 | Input statistik: skor, pencetak gol, assist, kartu kuning, kartu merah, MOTM. | BR-14 | [rencana]. Update 2026-12-13: diusulkan di F5b (`statistik_pertandingan`, `events.motm_player_id`), belum disetujui; apakah statistik memberi poin ditunda ke perencanaan F5b. Update 2026-12-13 (v0.10.5): usulan diganti `kejadian_pertandingan` (satu baris per gol/kartu, gol bunuh diri, skor dihitung dari gol) dan `motm_event` (tanpa kolom baru di `events`); statistik pribadi di `GET /api/me/profile`; default Q1 tidak memberi poin; rincian `rencana/2026-12-13-pertandingan-f5b.md` (menunggu). Update 2026-12-13 (v0.10.6): F5b disetujui pemilik; Q1 diputuskan tidak memberi poin (`keputusan/2026-12-13-statistik-pertandingan.md`); tetap [rencana]. Update 2026-12-13 (v0.10.7): endpoint kejadian, MOTM, dan statistik di `GET /api/me/profile` dibuat di `faeeffa` (lokal, belum di `main`); kontrak di 3.11; tetap [rencana] sampai merge |
-| FR-30 | Simpan link dokumentasi event (foto/video). | BR-15 | [rencana]. Update 2026-12-13: diusulkan di F5c (`dokumentasi_event`; hanya `https`, maks. 2048, tanpa upload), belum disetujui |
+| FR-30 | Simpan link dokumentasi event (foto/video). | BR-15 | [rencana]. Update 2026-12-13: diusulkan di F5c (`dokumentasi_event`; hanya `https`, maks. 2048, tanpa upload), belum disetujui. Update 2026-12-14 (v0.11): rencana rinci `rencana/2026-12-14-link-dokumentasi-event.md` **disetujui** pemilik (semua default Q1-Q11; `keputusan/2026-12-14-link-dokumentasi-event.md`): tabel baru `dokumentasi_event` (migrasi aditif `20261216090000_dokumentasi_event`, FK CASCADE), `GET/POST /api/events/:id/dokumentasi` dan `PUT/DELETE /api/events/:id/dokumentasi/:dokumentasiId` (tulis admin, baca semua user login, draft 404 untuk member), hanya `https`, maks. 20 link per event, URL duplikat 409, tidak terkunci setelah konfirmasi, halaman `/events/:id/dokumentasi`; branch `feat/dokumentasi-event` (bertumpuk dari F5b); T1 mulai. Update 2026-12-14 (v0.11.1): T1 selesai (belum di-commit): model `DokumentasiEvent`, migrasi `20261216090000_dokumentasi_event` dibuat offline (CREATE TABLE, UNIQUE `event_id`+`url`, INDEX `event_id`+`urutan`, FK CASCADE, 5 CHECK; tanpa ALTER tabel lama) **belum diterapkan ke DB dev** (P1001); `services/dokumentasiService.js` fungsi murni validasi + `MSG` 11 kunci, validasi URL lebih ketat dari rencana (awalan persis `https://` huruf kecil, backslash dan karakter zero-width/bidi/kontrol ditolak, string mentah > 8192 ditolak; judul tanpa newline). Endpoint belum ada (T2). Tetap [rencana] sampai merge. Update 2026-12-14 (v0.11.2): T2 selesai (belum di-commit): 4 endpoint ada di `server.js`, kontrak final di 3.12; CHECK `url` di migrasi dikoreksi menjadi `~ '^https://'` (peka huruf besar, sama dengan service); migrasi masih belum diterapkan ke DB dev (P1001). Tetap [rencana] sampai merge. Update 2026-12-14 (v0.11.3): T3 selesai (251 tes celah, tanpa bug fitur; temuan (a) dan (b) sedang diperbaiki api-dev) dan T4 selesai (halaman `/events/:id/dokumentasi`, tautan di 3 halaman, lint/build lulus; belum uji browser); lihat 3.12 no. 6-7. Tetap [rencana] sampai merge |
 | FR-31 | Nilai poin per event. | BR-09, BR-07 | [rencana]. Update 2026-12-13: [sebagian], `nilaiPoin` disimpan (branch `feat/event-f3`); sama dengan FR-50. Update 2026-12-13 (v0.8): [ada] (branch `feat/points-f4`), poin diberikan saat konfirmasi kehadiran |
 
 ### 3.2 Alur pengguna (saat ini)
@@ -689,13 +705,73 @@ Rincian lengkap dan aturan A1-A16 di `rencana/2026-12-13-pertandingan-f5b.md` (b
     6. Risiko deploy no. 7 (S1) berlaku juga untuk deploy Preview bila DB Preview belum dimigrasi; ditangani lewat syarat merge.
     7. Tes: 25 file, 2082 lulus; lint dan build frontend lulus. Uji browser: belum. Status FR tetap [rencana] sampai merge.
 
+### 3.12 Implementasi link dokumentasi event T2 (v0.11.2, branch `feat/dokumentasi-event`, belum di-commit, belum di `main`; T3 dan T4 ditambahkan v0.11.3; v0.11.4: T1-T4 di-commit `4e1f0b5` dan di-push, perbaikan T5 belum di-commit)
+
+Rujukan: FR-30, FR-42, BR-15; [rencana](rencana/2026-12-14-link-dokumentasi-event.md) ("Hasil T1", "Hasil T2"). Berlaku untuk event `football` dan `non_football`.
+
+1. Endpoint (kontrak final T2; route di blok "DOKUMENTASI EVENT" `server.js`, logika `services/dokumentasiService.js`):
+
+   | No | Method | Path | Akses | Request | Respons sukses | Galat |
+   | --- | --- | --- | --- | --- | --- | --- |
+   | 1 | GET | `/api/events/:id/dokumentasi` | `memberOnly`; event `draft` -> 404 untuk non-admin | - | 200 `{ data: [item] }` | 404 `EVENT_NOT_FOUND` |
+   | 2 | POST | `/api/events/:id/dokumentasi` | `adminOnly` | `{ url, judul?, jenis? }` | **201** `{ data: [item] }` | 400 (`BODY_INVALID`, `URL_*`, `JUDUL_INVALID`, `JENIS_INVALID`); 404 `EVENT_NOT_FOUND`; 409 `LIMIT_REACHED`, `DUPLICATE_URL`; 503 (P2028) |
+   | 3 | PUT | `/api/events/:id/dokumentasi/:dokumentasiId` | `adminOnly` | satu/lebih dari `{ url, judul, jenis, urutan }` | 200 `{ data: [item] }` | 400 (`BODY_INVALID`, `BODY_EMPTY`, validasi field, `URUTAN_INVALID`); 404 `EVENT_NOT_FOUND`/`DOC_NOT_FOUND`; 409 `DUPLICATE_URL`; 503 |
+   | 4 | DELETE | `/api/events/:id/dokumentasi/:dokumentasiId` | `adminOnly` | - | 200 `{ data: [item] }` | 404 `EVENT_NOT_FOUND`/`DOC_NOT_FOUND`; 503 |
+
+   `item`: `{ id, url, judul, jenis, urutan, createdAt }`; admin juga mendapat `dibuatOleh` (id user, bisa `null`). Daftar diurut `urutan` naik lalu `id` naik. Respons tulis berisi seluruh daftar event itu.
+
+   Contoh (data dummy): `POST /api/events/7/dokumentasi` body `{ "url": "https://photos.example.com/album/abc", "judul": "Foto Uji", "jenis": "foto" }` -> 201 `{ "data": [{ "id": 1, "url": "https://photos.example.com/album/abc", "judul": "Foto Uji", "jenis": "foto", "urutan": 1, "createdAt": "2026-12-14T00:00:00.000Z", "dibuatOleh": 1 }] }`.
+
+2. Aturan:
+   1. Id path (`:id`, `:dokumentasiId`): hanya angka atau string digit tanpa spasi (tanpa trim), 1..2147483647; selain itu 404 (`EVENT_NOT_FOUND` / `DOC_NOT_FOUND`).
+   2. Body bukan objek (null, array, primitif) -> 400 `BODY_INVALID`. Field tak dikenal (`eventId`, `id`, `dibuatOleh`, `urutan` di POST) diabaikan.
+   3. Tulis: `$transaction(..., TX_OPTIONS)` -> `lockEvent` -> cek -> tulis; daftar respons dibaca setelah commit dengan client biasa.
+   4. POST: jumlah link >= 20 -> 409 `LIMIT_REACHED`; URL (ternormalisasi) sama di event yang sama -> 409 `DUPLICATE_URL`; `urutan` = maks + 1 (aggregate `_max`); `dibuatOleh` = id admin; `jenis` kosong -> `lainnya`.
+   5. PUT: tanpa field yang dikenal -> 400 `BODY_EMPTY`; cek duplikat hanya bila `url` berubah (baris sendiri dikecualikan); `jenis: null` -> `lainnya`; `judul` kosong -> `null`; `urutan` 1..1000.
+   6. IDOR: link yang bukan milik event di URL -> 404 `DOC_NOT_FOUND`.
+   7. Kode Prisma: P2002 -> 409 `DUPLICATE_URL`; P2025 -> 404 `DOC_NOT_FOUND`; P2003 -> 404 `EVENT_NOT_FOUND`; P2028 dan lainnya lewat `toHttpError` (503 / 500).
+   8. Tidak terkunci oleh status `completed` maupun konfirmasi kehadiran (A10). Endpoint lama (`GET /api/events`, `GET /api/events/:id`, `DELETE /api/events/:id`, `GET /api/me/profile`) tidak membaca tabel baru (K6, dibuktikan tes).
+
+3. Pesan galat (`dokumentasiService.MSG`, 12 kunci): 11 kunci sesuai rencana ditambah `BODY_INVALID` "Request body must be an object." (400, di luar rencana; terjemahan di `api.js` menjadi bagian T4).
+
+4. Model data `DokumentasiEvent` (tabel `dokumentasi_event`): `id`, `eventId` (FK `events` ON DELETE CASCADE), `url` VARCHAR(2048), `judul` VARCHAR(120) NULL, `jenis` VARCHAR(16) default `lainnya`, `urutan` INT, `dibuatOleh` INT NULL (tanpa FK), `createdAt`, `updatedAt`; UNIQUE (`event_id`, `url`), INDEX (`event_id`, `urutan`). CHECK: panjang `url` <= 2048, `url ~ '^https://'` (**peka huruf besar**, dikoreksi 2026-12-14 dari `~*` sebelum migrasi diterapkan di mana pun), `judul` NULL atau 1..120 setelah `btrim`, `jenis` foto/video/lainnya, `urutan >= 1`.
+
+5. Tes: `tests/dokumentasiService.test.js` (38), `tests/dokumentasiDb.test.js` (68), `tests/accessControl.test.js` (4 baris `ROUTES` + blok `DOK_ROUTES`). `npm test`: 27 file, 2256 lulus. Uji DB dev: belum (Neon `dev` P1001, migrasi belum diterapkan). Halaman frontend `/events/:id/dokumentasi` (T4) dan tes celah (T3): sedang dikerjakan. (Update v0.11.3: T3 dan T4 selesai, lihat no. 6 dan 7.)
+
+6. Tes celah T3 (v0.11.3, 2026-12-14): `tests/dokumentasiGaps.test.js`, 251 tes, semua lulus; `npm test` 28 file, 2507 lulus. Cakupan: balapan dengan fake ber-lock (19 link + 2 POST -> satu 201, satu 409), body jahat, 40 URL berbahaya lewat PUT, IDOR dua arah, sekitar 150 id aneh (tidak pernah 500), privasi `dibuatOleh`, `mustChangePassword`, galat Prisma tanpa bocor detail, K6 (14 endpoint lama tidak menyentuh `dokumentasiEvent`; P2021 tidak merusak endpoint lama). Tidak ada bug fitur. Temuan dan tindak lanjut:
+   1. (a) Global, sudah ada sebelumnya: JSON rusak dan decode parameter gagal dibalas HTML oleh handler bawaan Express (stack trace di luar production). Sedang diperbaiki api-dev: error middleware JSON global.
+   2. (b) POST bisa menghasilkan `urutan` 1001 padahal PUT dibatasi 1..1000. Sedang diperbaiki: `urutan` POST = min(maks + 1, 1000).
+   3. (c) Daftar dibaca setelah commit; bila baca gagal klien mendapat 500 padahal data tersimpan, dan POST ulang menjadi 409 `DUPLICATE_URL`. Sengaja (pelajaran S2), dicatat saja.
+   4. (d) `parseId` menerima `"01"`; tidak berbahaya, dicatat saja.
+
+7. Halaman frontend T4 (v0.11.3, 2026-12-14, belum di-commit, **belum diuji di browser**):
+
+   | Halaman / file | Akses | Isi |
+   | --- | --- | --- |
+   | `EventDocsPage.jsx`, route `/events/:id/dokumentasi` (`App.jsx`, `ProtectedRoute` tanpa `adminOnly`) | Semua user login (data dari GET; draft 404 untuk member) | Daftar link (komponen `DokumentasiList`, diekspor): judul atau hostname, hostname selalu tampil, label jenis Foto/Video/Lainnya, "Belum ada dokumentasi." bila kosong |
+   | sama | Admin | Form tambah (`url`, `judul`, `jenis`), ubah, hapus, naik/turun (tukar `urutan` dua link lewat 2 PUT), penanda x/20, form tambah disembunyikan saat 20 link |
+   | `EventManagementPage.jsx` | Admin | Tautan "Dokumentasi" di kartu semua event (football dan non-football) |
+   | `EventMatchesPage.jsx` | Sesuai halaman | Tautan "Dokumentasi" |
+   | `ProfilePage.jsx` | Member | Tautan "Dokumentasi" di riwayat event, hanya event bukan draft |
+   | `api.js` | - | `getEventDokumentasi`, `tambahDokumentasi`, `ubahDokumentasi`, `hapusDokumentasi` lewat `apiJson`; 12 terjemahan pesan termasuk `BODY_INVALID` |
+
+   Keamanan render: `parseHttpsUrl` mengecek ulang `protocol === "https:"` di klien; tautan `target="_blank" rel="noopener noreferrer"`; URL tidak valid tampil sebagai teks biasa; tanpa `dangerouslySetInnerHTML`, iframe, embed, atau gambar dari URL. Lint dan build lulus; build disalin ke `backend/public/` (`index-D7gWs13n.js`, `index-DLEz2EPk.css`). (Koreksi v0.11.4: asset yang ikut commit `4e1f0b5` adalah `index-CYczX74S.js`; working copy kini `index-Cbv1H4ue.js`.)
+
+8. Commit dan perbaikan T3 (v0.11.4, 2026-12-14): T1-T4 beserta perbaikan T3 di-commit `4e1f0b5` dan di-push ke `origin/feat/dokumentasi-event`; PR belum dibuat (bertumpuk di F5b). Perbaikan: (b) `urutan` POST = min(maks + 1, 1000), sehingga aturan no. 2.4 menjadi "maks + 1, paling besar 1000"; (a) handler galat global, lihat bagian 0 "Handler galat global".
+
+9. Review T5 dan perbaikan (v0.11.4, 2026-12-14; perbaikan **belum di-commit**; rincian di rencana "Hasil T5"). Tidak ada temuan kritis/tinggi; `prisma migrate diff` offline cocok dengan `migration.sql`. Perubahan kontrak/perilaku:
+   1. `judul` (POST/PUT, R1): ditolak 400 `JUDUL_INVALID` bila mengandung U+200B-U+200F, U+2060-U+2064, U+2066-U+206F, atau U+FEFF (dicek sebelum trim), atau hanya berisi karakter kosong tak terlihat. Akibat: emoji gabungan dengan ZWJ ditolak di `judul`; emoji tunggal tetap boleh.
+   2. Halaman `EventDocsPage.jsx`: setelah 404/409/5xx/galat jaringan daftar dimuat ulang dengan catatan "Data mungkin sudah tersimpan; daftar dimuat ulang." (S1); naik/turun menomori ulang `urutan` 1..n dan hanya mengirim PUT untuk item yang berubah, muat ulang sekali bila gagal (S2); `href` dari `parsed.href` (R3); panjang URL dihitung dari `new URL(u).href`, tanpa `maxLength` di input (R4); klik ganda dicegah.
+   3. Dicatat saja: host internal (`localhost`, `10.x`) diterima (R2; bukan SSRF karena server tidak mengambil URL); R5 di bagian 0; CLAUDE.md belum memuat F5b dan dokumentasi (R6, menunggu izin pemilik).
+   4. Tes: `npm test` 29 file, 2538 lulus; lint dan build lulus, build disalin (`index-Cbv1H4ue.js`, `index-DLEz2EPk.css`). Masih terbuka: uji browser admin + member, migrasi dan uji DB dev (P1001), PR setelah F5b di `main`, syarat merge. Status FR-30, FR-42 tetap [rencana] sampai merge.
+
 ## 4. Modul Event non-football
 
 | ID | Kebutuhan | BR | Status |
 | --- | --- | --- | --- |
 | FR-40 | Admin membuat event non-football: tanggal, nama event, jenis kegiatan (misalnya touring, jalan-jalan), nilai poin, kuota peserta opsional. | BR-17 | [ada] (branch `feat/event-f3`, belum di-merge; `jenis = non_football`). Riwayat: [rencana] v0.5 |
 | FR-41 | Member mendaftar dan membatalkan pendaftaran; ditolak bila kuota (jika ada) penuh. | BR-17, BR-06 | [ada] (branch `feat/event-f3`, belum di-merge; tanpa posisi). Riwayat: [rencana] v0.5 |
-| FR-42 | Simpan link dokumentasi event. | BR-15 | [rencana]. Update 2026-12-13: diusulkan di F5c, belum disetujui |
+| FR-42 | Simpan link dokumentasi event. | BR-15 | [rencana]. Update 2026-12-13: diusulkan di F5c, belum disetujui. Update 2026-12-14 (v0.11): rencana `rencana/2026-12-14-link-dokumentasi-event.md` **disetujui**; berlaku sama untuk event `non_football` (tanpa aturan khusus per `jenis`), rincian di FR-30. Update 2026-12-14 (v0.11.1): T1 (skema, migrasi offline, validasi murni) selesai; lihat FR-30. Update 2026-12-14 (v0.11.2): T2 endpoint selesai, berlaku sama untuk `non_football`; kontrak di 3.12. Tetap [rencana] sampai merge. Update 2026-12-14 (v0.11.3): T3 tes celah dan T4 halaman `/events/:id/dokumentasi` selesai (tautan juga di kartu event non-football); belum uji browser; lihat 3.12 no. 6-7 |
 | FR-43 | Riwayat event non-football dapat dicari dan dilihat. | BR-16 | [rencana]. Update 2026-12-13: diusulkan di F5c (pencarian riwayat + halaman detail event), belum disetujui |
 
 Endpoint, model data, dan halaman: belum ada; akan ditentukan di rencana fitur.
@@ -933,3 +1009,8 @@ Endpoint, model data, dan halaman: belum ada.
 | 2026-12-13 | 0.10.9 | 3.11: perbaikan temuan T3 no. 1-4 (parse `waktuMulai`, `MAX_ID`, pesan `CONFLICT`, MOTM `""` -> 400), I3 diterapkan, migrasi F5b diterapkan di DB dev, tes 2056 lulus. Status FR tidak berubah | dokumentator |
 | 2026-12-13 | 0.10.10 | 3.11: hasil uji service F5b di DB dev (19/19 lulus), risiko timeout transaksi (no. 9), frontend T4/T5 (no. 10). Status FR tidak berubah ([rencana] sampai merge) | dokumentator |
 | 2026-12-14 | 0.10.11 | 3.11 no. 11: hasil review T6 dan perbaikan (`UPDATE_HAS_MOTM` 409, tahun `waktuMulai` 2000-2100, ringkasan setelah commit, form ubah hanya field berubah), keputusan tertunda `tglEvent`/P1, tes 2082 lulus; commit `4e70968`. Status FR tidak berubah | dokumentator |
+| 2026-12-14 | 0.11 | Rencana link dokumentasi event (`rencana/2026-12-14-link-dokumentasi-event.md`) disetujui pemilik (semua default Q1-Q11): rujukan rencana dan ringkasan kontrak di FR-30, FR-42; keputusan `keputusan/2026-12-14-link-dokumentasi-event.md`. Status FR tidak berubah ([rencana]) | dokumentator |
+| 2026-12-14 | 0.11.1 | Link dokumentasi T1: catatan di FR-30 dan FR-42 (skema `DokumentasiEvent`, migrasi offline belum diterapkan ke DB dev, validasi murni lebih ketat dari rencana, 38 tes unit). Status FR tidak berubah ([rencana]) | dokumentator |
+| 2026-12-14 | 0.11.2 | Link dokumentasi T2: bagian 3.12 baru (kontrak final 4 endpoint, aturan, `MSG.BODY_INVALID`, model data dengan CHECK `url ~` peka huruf besar); catatan di FR-30, FR-42. Status FR tidak berubah ([rencana]) | dokumentator |
+| 2026-12-14 | 0.11.3 | Link dokumentasi T3 dan T4: 3.12 no. 6 (tes celah, temuan (a)-(d)) dan no. 7 (halaman `EventDocsPage`, tautan, `api.js`, keamanan render); catatan di FR-30, FR-42. Koreksi: kolom Versi di header tertulis 0.11 padahal riwayat sudah 0.11.2; kini 0.11.3. Status FR tidak berubah ([rencana] sampai merge) | dokumentator |
+| 2026-12-14 | 0.11.4 | Bagian 0 "Handler galat global" baru (`mapUnhandledError`, 6 pemetaan, catatan R5); 3.12 no. 8 (commit `4e1f0b5`, `urutan` POST maks. 1000) dan no. 9 (review T5, `judul` menolak karakter zero-width, perbaikan S1/S2/R3/R4 halaman, 2538 tes); koreksi nama asset di no. 7. Status FR tidak berubah ([rencana] sampai merge) | dokumentator |

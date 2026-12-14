@@ -70,6 +70,8 @@ model Event {
   // F5b: matches and MOTM (separate tables, no new columns on events)
   pertandingan    Pertandingan[]
   motm            MotmEvent?
+  // Documentation links (separate table, no new columns on events)
+  dokumentasi     DokumentasiEvent[]
 
   @@index([tglEvent])
   @@index([status])
@@ -243,4 +245,26 @@ model MotmEvent {
 
   @@index([playerId])
   @@map("motm_event")
+}
+
+// Documentation links (photo/video albums) per event, for football and
+// non-football events. Only https links are stored, normalized with
+// new URL(...).href. CHECK constraints (url length and https scheme, judul,
+// jenis, urutan >= 1) are added by hand in the migration.
+model DokumentasiEvent {
+  id              Int       @id @default(autoincrement())
+  eventId         Int       @map("event_id")
+  url             String    @db.VarChar(2048)
+  judul           String?   @db.VarChar(120)
+  jenis           String    @default("lainnya") @db.VarChar(16) // 'foto' | 'video' | 'lainnya'
+  urutan          Int       // 1, 2, 3, ... per event (not unique)
+  dibuatOleh      Int?      @map("dibuat_oleh") // users.id (no FK)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  event           Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, url])
+  @@index([eventId, urutan])
+  @@map("dokumentasi_event")
 }

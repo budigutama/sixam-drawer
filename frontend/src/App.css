@@ -1313,3 +1313,130 @@
         padding: 0.65rem;
     }
 }
+
+/* --- Link dokumentasi event --- */
+.doc-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.doc-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid #243044;
+    border-radius: 8px;
+    background-color: #1a2438;
+    min-width: 0;
+}
+
+.doc-item-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    flex: 1 1 260px;
+    min-width: 0;
+}
+
+.doc-link {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+}
+
+.doc-link-title {
+    color: #fff;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+a.doc-link-title {
+    color: #6ea8ff;
+}
+
+a.doc-link-title:hover,
+a.doc-link-title:focus-visible {
+    text-decoration: underline;
+}
+
+.doc-link-host {
+    color: #8a9bb5;
+    font-size: 0.8em;
+    overflow-wrap: anywhere;
+}
+
+.doc-link-raw {
+    font-family: monospace;
+}
+
+.doc-jenis {
+    flex-shrink: 0;
+    font-size: 0.8em;
+}
+
+.doc-jenis-foto {
+    border-color: #1a56db;
+}
+
+.doc-jenis-video {
+    border-color: #ffca00;
+}
+
+.doc-item-actions {
+    margin-top: 0;
+}
+
+.doc-item-actions button.doc-delete {
+    background-color: #555;
+}
+
+.doc-item > .doc-form {
+    flex: 1 1 100%;
+}
+
+.doc-form .form-row .form-group.doc-form-jenis {
+    flex: 0 1 160px;
+}
+
+.docs-page .event-actions button.primary-action {
+    background-color: #1a56db;
+    border-color: #1a56db;
+    color: #fff;
+}
+
+.docs-page button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.docs-page .page-header {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.profile-aksi {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 480px) {
+    .doc-item {
+        padding: 0.6rem;
+    }
+    .doc-item-actions {
+        width: 100%;
+    }
+    .doc-form .form-row .form-group.doc-form-jenis {
+        flex: 1 1 100%;
+    }
+}

@@ -21,6 +21,7 @@ import PlayerManagementPage from "./PlayerManagementPage";
 import EventManagementPage from "./EventManagementPage";
 import EventTeamsPage from "./EventTeamsPage";
 import EventMatchesPage from "./EventMatchesPage";
+import EventDocsPage from "./EventDocsPage";
 import UserManagementPage from "./UserManagementPage";
 import ProfilePage from "./ProfilePage";
 import LeaderboardPage from "./LeaderboardPage";
@@ -253,6 +254,14 @@ function App() {
         element={
           <ProtectedRoute>
             <EventMatchesPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/events/:id/dokumentasi"
+        element={
+          <ProtectedRoute>
+            <EventDocsPage />
           </ProtectedRoute>
         }
       />
