@@ -234,12 +234,12 @@ describe("saveTeamAssignments: success", () => {
       {
         teamNumber: 1,
         teamColor: "Merah",
-        players: { GK: [{ id: 1, nama: "Pemain 1", skillPot: 2 }], DEF: [{ id: 2, nama: "Pemain 2", skillPot: 3 }], MID: [], FW: [] },
+        players: { GK: [{ id: 1, nama: "Pemain 1", skillPot: 2, pot: 2 }], DEF: [{ id: 2, nama: "Pemain 2", skillPot: 3, pot: 3 }], MID: [], FW: [] },
       },
       {
         teamNumber: 2,
         teamColor: "Hitam",
-        players: { GK: [{ id: 3, nama: "Pemain 3", skillPot: 1 }], DEF: [], MID: [{ id: 4, nama: "Pemain 4", skillPot: 2 }], FW: [] },
+        players: { GK: [{ id: 3, nama: "Pemain 3", skillPot: 1, pot: 1 }], DEF: [], MID: [{ id: 4, nama: "Pemain 4", skillPot: 2, pot: 2 }], FW: [] },
       },
     ]);
   });
@@ -306,5 +306,53 @@ describe("formatTeams: unknown positions are kept in their own bucket", () => {
     expect(Object.hasOwn(out[0].players, "__proto__")).toBe(true);
     expect(out[0].players["__proto__"]).toEqual([{ id: 3, nama: "Pemain 3", skillPot: 3 }]);
     expect({}.GK).toBeUndefined();
+  });
+});
+
+describe("saveTeamAssignments: effective pot in the (admin) response (B9)", () => {
+  it("pot = potUntukEvent when set, else skillPot; skillPot unchanged; potUntukEvent selected in tx", async () => {
+    f = makeDb({
+      participants: [
+        { playerId: 1, potUntukEvent: 5, player: { id: 1, nama: "Pemain 1", skillPot: 2 } },
+        { playerId: 2, potUntukEvent: null, player: { id: 2, nama: "Pemain 2", skillPot: 3 } },
+        { playerId: 3, player: { id: 3, nama: "Pemain 3", skillPot: 1 } },
+        { playerId: 4, potUntukEvent: 1, player: { id: 4, nama: "Pemain 4", skillPot: 4 } },
+      ],
+    });
+    randomizerService.db = f.db;
+    const result = await randomizerService.saveTeamAssignments(1, validTeams());
+    expect(result[0].players.GK).toEqual([{ id: 1, nama: "Pemain 1", skillPot: 2, pot: 5 }]);
+    expect(result[0].players.DEF).toEqual([{ id: 2, nama: "Pemain 2", skillPot: 3, pot: 3 }]);
+    expect(result[1].players.GK).toEqual([{ id: 3, nama: "Pemain 3", skillPot: 1, pot: 1 }]);
+    expect(result[1].players.MID).toEqual([{ id: 4, nama: "Pemain 4", skillPot: 4, pot: 1 }]);
+    const select = f.tx.eventParticipant.findMany.mock.calls[0][0].select;
+    expect(select.potUntukEvent).toBe(true);
+    // Assignments never carry a pot (team_assignments has no pot column).
+    for (const a of f.tx.teamAssignment.createMany.mock.calls[0][0].data) {
+      expect(Object.keys(a).sort()).toEqual(["eventId", "playerId", "posisi", "teamColor", "teamNumber"]);
+    }
+  });
+
+  it("formatTeams without withPot keeps the member shape (no pot)", () => {
+    const out = randomizerService.formatTeams(
+      [{ playerId: 1, teamNumber: 1, teamColor: "Merah", posisi: "GK" }],
+      new Map([[1, { id: 1, nama: "Pemain 1", skillPot: 2, pot: 5 }]]),
+    );
+    expect(out[0].players.GK).toEqual([{ id: 1, nama: "Pemain 1", skillPot: 2 }]);
+    const admin = randomizerService.formatTeams(
+      [{ playerId: 1, teamNumber: 1, teamColor: "Merah", posisi: "GK" }],
+      new Map([[1, { id: 1, nama: "Pemain 1", skillPot: 2, pot: 5 }]]),
+      { withPot: true },
+    );
+    expect(admin[0].players.GK).toEqual([{ id: 1, nama: "Pemain 1", skillPot: 2, pot: 5 }]);
+  });
+
+  it("save-teams validation is unchanged: a pot field in the body is ignored", async () => {
+    const t = validTeams();
+    t[0].players.GK = [{ id: 1, pot: 5, skillPot: 5 }];
+    await randomizerService.saveTeamAssignments(1, t);
+    expect(f.tx.teamAssignment.createMany.mock.calls[0][0].data[0]).toEqual({
+      eventId: 1, playerId: 1, teamNumber: 1, teamColor: "Merah", posisi: "GK",
+    });
   });
 });

@@ -267,6 +267,10 @@ const ROUTES = [
   // HTM + status bayar (A7): admin only. The fake has no participant row, so
   // admin gets a 404 from the service (never 401/403) and nothing is written.
   { method: "put", path: "/api/events/1/participants/1/pembayaran", access: "admin", body: { sudahBayar: true } },
+  // Pot per event (B6): admin only. The fake has no participant rows in the
+  // transaction, so admin gets a 4xx from the service (never 401/403) and
+  // nothing is written.
+  { method: "put", path: "/api/events/1/pot", access: "admin", body: { pot: [{ participantId: 1, pot: 2 }] } },
   { method: "post", path: "/api/events/1/randomize", access: "admin" },
   // F5a: a well-formed body; the dummy event has no participants in the
   // transaction, so admin gets a 400 (not 401/403), never a write.
@@ -1700,7 +1704,7 @@ describe("F5a: event drawing routes", () => {
     expect(res.body).toEqual({
       success: true,
       data: [
-        { teamNumber: 1, teamColor: "Merah", players: { GK: [{ id: 1, nama: "Pemain 1", skillPot: 1 }], DEF: [], MID: [], FW: [] } },
+        { teamNumber: 1, teamColor: "Merah", players: { GK: [{ id: 1, nama: "Pemain 1", skillPot: 1, pot: 1 }], DEF: [], MID: [], FW: [] } },
       ],
     });
     expect(fakePrisma.event.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { status: "closed" } });
@@ -2216,5 +2220,130 @@ describe("Pembayaran peserta: route and old endpoints", () => {
     expect(res.status).toBe(409);
     expect(res.body).toEqual({ error: "Your payment is already recorded; contact the admin to cancel." });
     expect(fakePrisma.eventParticipant.delete).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Pot per event + warna (bagian B): PUT /api/events/:id/pot,
+// POST /api/events/:id/randomize { warna }, pot in team responses (B9).
+// ROUTES row is above. Dummy data only.
+// ---------------------------------------------------------------------------
+describe("Pot per event and randomize warna: routes", () => {
+  const as = (t) => (req) => req.set("Authorization", `Bearer ${TOKENS[t]()}`);
+  const PATH = "/api/events/1/pot";
+  const reset = () => {
+    for (const fn of ["findMany", "update", "updateMany"]) fakePrisma.eventParticipant[fn].mockClear();
+    fakePrisma.player.update.mockClear();
+    fakePrisma.player.updateMany.mockClear();
+  };
+
+  it("ROUTES contains the pot route as admin only", () => {
+    const rows = ROUTES.filter((r) => /\/pot$/.test(r.path)).map((r) => [r.method, r.path, r.access]);
+    expect(rows).toEqual([["put", PATH, "admin"]]);
+  });
+
+  it("without token -> 401; member and linked member -> 403; nothing read or written", async () => {
+    reset();
+    const body = { pot: [{ participantId: 1, pot: 2 }] };
+    const a = await request(app).put(PATH).send(body);
+    const b = await as("member")(request(app).put(PATH)).send(body);
+    const c = await as("linkedMember")(request(app).put(PATH)).send(body);
+    expect([a.status, b.status, c.status]).toEqual([401, 403, 403]);
+    expect(fakePrisma.eventParticipant.findMany).not.toHaveBeenCalled();
+    expect(fakePrisma.eventParticipant.update).not.toHaveBeenCalled();
+    expect(fakePrisma.eventParticipant.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("admin -> 200 { success, data }; only potUntukEvent written, players.skill_pot untouched", async () => {
+    reset();
+    fakePrisma.eventParticipant.findMany
+      .mockResolvedValueOnce([{ id: 1, eventId: 1, potUntukEvent: null }])
+      .mockResolvedValueOnce([{ id: 1, eventId: 1, playerId: 1, potUntukEvent: 4, player: { skillPot: 1 } }]);
+    fakePrisma.eventParticipant.updateMany.mockResolvedValueOnce({ count: 1 });
+    const res = await as("admin")(request(app).put(PATH)).send({ pot: [{ participantId: 1, pot: 4, skillPot: 5 }] });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      success: true,
+      data: [{ participantId: 1, playerId: 1, potUntukEvent: 4, potEfektif: 4 }],
+    });
+    expect(fakePrisma.eventParticipant.update).not.toHaveBeenCalled();
+    expect(fakePrisma.eventParticipant.updateMany).toHaveBeenCalledTimes(1);
+    expect(fakePrisma.eventParticipant.updateMany.mock.calls[0][0]).toEqual({
+      where: { id: { in: [1] }, eventId: 1 },
+      data: { potUntukEvent: 4 },
+    });
+    expect(fakePrisma.player.update).not.toHaveBeenCalled();
+    expect(fakePrisma.player.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ pot: [] }, 400],
+    [[{ participantId: 1, pot: 1 }], 400],
+    [{ pot: [{ participantId: 1, pot: 6 }] }, 400],
+    [{ pot: [{ participantId: "1", pot: 1 }] }, 400],
+    [{ pot: [{ participantId: 1, pot: 1 }, { participantId: 1, pot: 2 }] }, 400],
+  ])("PUT /pot %j -> %i { error }, nothing written", async (body, status) => {
+    reset();
+    const res = await as("admin")(request(app).put(PATH)).send(body);
+    expect(res.status).toBe(status);
+    expect(Object.keys(res.body)).toEqual(["error"]);
+    expect(fakePrisma.eventParticipant.update).not.toHaveBeenCalled();
+    expect(fakePrisma.eventParticipant.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("PUT /api/events/abc/pot -> 404 Event not found", async () => {
+    const res = await as("admin")(request(app).put("/api/events/abc/pot")).send({ pot: [{ participantId: 1, pot: 1 }] });
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Event not found" });
+  });
+
+  it("POST /randomize with warna: colors in order, stored names; invalid -> 400", async () => {
+    fakePrisma.teamColor.findMany.mockResolvedValueOnce([{ colorName: "Merah" }, { colorName: "Hitam" }, { colorName: "Putih" }]);
+    const ok = await as("admin")(request(app).post("/api/events/1/randomize")).send({ warna: ["putih", " HITAM "] });
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.teams.map((t) => t.teamColor)).toEqual(["Putih", "Hitam"]);
+    const pemain = ok.body.data.teams.flatMap((t) => Object.values(t.players).flat());
+    expect(pemain).toHaveLength(1);
+    expect(pemain[0]).toMatchObject({ id: 1, skillPot: 1, pot: 1 });
+    expect(JSON.stringify(ok.body)).not.toContain("noHp");
+
+    const bad = await as("admin")(request(app).post("/api/events/1/randomize")).send({ warna: ["Merah"] });
+    expect(bad.status).toBe(400);
+    expect(bad.body).toEqual({ error: "warna must have exactly one color per team (2)." });
+  });
+
+  it("GET /teams: admin gets the effective pot, member does not (B9)", async () => {
+    const row = () => ({
+      ...EVENT,
+      participants: [
+        { id: 1, eventId: 1, playerId: 1, posisiUntukEvent: "GK", potUntukEvent: 3, player: PLAYERS[0] },
+        { id: 2, eventId: 1, playerId: 2, posisiUntukEvent: "DEF", potUntukEvent: null, player: PLAYERS[1] },
+      ],
+      assignments: [
+        { teamNumber: 1, teamColor: "Merah", posisi: "GK", player: PLAYERS[0] },
+        { teamNumber: 2, teamColor: "Hitam", posisi: "DEF", player: PLAYERS[1] },
+      ],
+    });
+    fakePrisma.event.findUnique.mockResolvedValueOnce(row());
+    const a = await as("admin")(request(app).get("/api/events/1/teams"));
+    expect(a.status).toBe(200);
+    expect(a.body.data[0].players.GK[0]).toEqual({ id: 1, nama: "Pemain 1", skillPot: 1, pot: 3 });
+    expect(a.body.data[1].players.DEF[0]).toEqual({ id: 2, nama: "Pemain 2", skillPot: 2, pot: 2 });
+
+    fakePrisma.event.findUnique.mockResolvedValueOnce(row());
+    const m = await as("member")(request(app).get("/api/events/1/teams"));
+    expect(m.status).toBe(200);
+    expect(m.body.data[0].players.GK[0]).toEqual({ id: 1, nama: "Pemain 1", skillPot: 1 });
+    expect(JSON.stringify(m.body)).not.toMatch(/"pot"|potUntukEvent/);
+
+    fakePrisma.event.findUnique.mockResolvedValueOnce(row());
+    const e = await as("member")(request(app).get("/api/events/1"));
+    expect(e.status).toBe(200);
+    expect(JSON.stringify(e.body)).not.toMatch(/"pot"|potUntukEvent/);
+    expect(e.body.data.participants[0]).not.toHaveProperty("potUntukEvent");
+
+    fakePrisma.event.findUnique.mockResolvedValueOnce(row());
+    const p = await as("member")(request(app).get("/api/events/1/participants"));
+    expect(JSON.stringify(p.body)).not.toContain("potUntukEvent");
   });
 });

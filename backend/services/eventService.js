@@ -412,6 +412,14 @@ class EventService {
     // Format teams from assignments
     if (event.assignments && event.assignments.length > 0) {
       const teamsMap = {};
+      // B9: the effective pot for this event (potUntukEvent ?? skillPot) is
+      // added for admins only; members get id, nama, skillPot as before.
+      const withPot = isAdmin(viewer);
+      const potUntukEventByPlayer = new Map(
+        (event.participants || [])
+          .filter(p => p && Number.isInteger(p.potUntukEvent))
+          .map(p => [p.playerId, p.potUntukEvent])
+      );
 
       event.assignments.forEach(assignment => {
         if (!teamsMap[assignment.teamNumber]) {
@@ -429,11 +437,17 @@ class EventService {
 
         const bucket = teamsMap[assignment.teamNumber].players;
         if (!bucket[assignment.posisi]) bucket[assignment.posisi] = [];
-        bucket[assignment.posisi].push({
+        const entry = {
           id: assignment.player.id,
           nama: assignment.player.nama,
           skillPot: assignment.player.skillPot
-        });
+        };
+        if (withPot) {
+          entry.pot = potUntukEventByPlayer.has(assignment.player.id)
+            ? potUntukEventByPlayer.get(assignment.player.id)
+            : (assignment.player.skillPot ?? null);
+        }
+        bucket[assignment.posisi].push(entry);
       });
 
       event.teams = Object.values(teamsMap);

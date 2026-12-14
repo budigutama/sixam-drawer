@@ -396,6 +396,20 @@ const ERROR_MESSAGES = {
     "Catatan maksimal 200 karakter, berupa teks biasa (boleh beberapa baris).",
   "Your payment is already recorded; contact the admin to cancel.":
     "Pembayaran Anda sudah tercatat; hubungi admin untuk membatalkan pendaftaran.",
+  // Pot per event (potEventService.MSG); "Event not found"/"Participant not found" sudah ada di atas.
+  "Send pot as a non-empty list of { participantId, pot }.": "Data pot kosong atau tidak valid.",
+  "Each item needs a whole number participantId and a pot from 1 to 5 (or null to use the player's skill pot).":
+    "Setiap pot harus bilangan bulat 1 sampai 5 (atau ikut skill pot master pemain).",
+  "Each participant may appear only once.": "Peserta yang sama tercantum lebih dari sekali.",
+  "The list has too many items (at most 500).":
+    "Data pot terlalu banyak (maksimal 500). Muat ulang halaman lalu coba lagi.",
+  "Event pots are only available for football events.":
+    "Pot per event hanya tersedia untuk event fun football.",
+  // Warna jersey saat drawing event (randomizerService.WARNA_MSG); duplikat warna sudah ada di atas.
+  "warna must be a list of team colors.": "Data warna jersey tidak valid.",
+  "Each color in warna must be text of 1 to 30 characters.": "Setiap warna jersey harus 1-30 karakter.",
+  "Each color in warna must be an active team color.":
+    "Setiap warna jersey harus warna aktif di Configuration. Muat ulang halaman lalu coba lagi.",
   // Rate limit login
   "Too many login attempts. Please try again later.": TOO_MANY_REQUESTS_MESSAGE,
 };
@@ -435,6 +449,10 @@ const ERROR_PATTERNS = [
     (m) => `Pemain ${m[1]} bukan peserta event ini.`,
   ],
   [/^Player (\S+) appears more than once\.$/, (m) => `Pemain ${m[1]} tercantum lebih dari sekali.`],
+  [
+    /^warna must have exactly one color per team \((\d+)\)\.$/,
+    (m) => `Pilih tepat satu warna jersey untuk setiap tim (${m[1]} tim).`,
+  ],
   [
     /^tahun must be a year between (\d+) and (\d+)$/,
     (m) => `Tahun harus antara ${m[1]} dan ${m[2]}.`,
@@ -584,11 +602,36 @@ export async function getTeamColors() {
 
 /**
  * POST /events/:id/randomize (admin): pratinjau acak, BELUM disimpan.
+ * options.warna (opsional): nama warna aktif, satu per tim, diberikan berurutan ke tim 1..n.
+ * Tanpa warna: warna aktif diacak server (perilaku lama).
+ * Tiap pemain membawa `pot` (efektif untuk event ini) dan `skillPot` (master).
  * @returns {Promise<{teams: Array, cadangan: Array}>}
  */
-export async function randomizeEventTeams(eventId) {
-  const res = await apiJson(`/events/${eventId}/randomize`, { method: "POST" });
+export async function randomizeEventTeams(eventId, { warna } = {}) {
+  const init = { method: "POST" };
+  if (Array.isArray(warna)) init.body = { warna };
+  const res = await apiJson(`/events/${eventId}/randomize`, init);
   return { teams: res?.data?.teams || [], cadangan: res?.data?.cadangan || [] };
+}
+
+/**
+ * PUT /events/:id/pot (admin). pot: [{ participantId, pot: 1..5 | null }] (null = ikut skillPot master).
+ * Tidak mengubah skillPot master pemain.
+ * @returns {Promise<Array<{participantId, playerId, potUntukEvent, potEfektif}>>} semua peserta event
+ */
+export async function simpanPotEvent(eventId, pot) {
+  const res = await apiJson(`/events/${eventId}/pot`, { method: "PUT", body: { pot } });
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+/**
+ * PUT /events/:id (admin) hanya untuk jumlah tim (2..10). Ditolak 409 bila kapasitas
+ * turun di bawah jumlah peserta atau event sudah punya pertandingan.
+ * @returns {Promise<object|null>} event terbaru
+ */
+export async function ubahJumlahTimEvent(eventId, jumlahTim) {
+  const res = await apiJson(`/events/${eventId}`, { method: "PUT", body: { jumlahTim } });
+  return res?.data || null;
 }
 
 /**

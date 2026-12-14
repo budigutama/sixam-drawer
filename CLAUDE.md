@@ -16,13 +16,13 @@ saat ini adalah pengacakan pemain ke tim secara adil berdasarkan posisi dan skil
 
 Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[rencana]** belum dibuat.
 
-1. **Manajemen user dan login** [sebagian]
+1. **Manajemen user dan login** [ada]
    1. Login dengan username dan password; password disimpan sebagai hash. [ada]
    2. Hak akses per peran (admin / member) yang dicek di server, bukan hanya di frontend. [ada: JWT di header Authorization, `middleware/auth.js`]
    3. Admin dapat menambah, menonaktifkan, dan me-reset password user. [ada: halaman Kelola User, `/api/users`]
    4. Logout, ganti password, dan reset password mencabut semua sesi di server. [ada: `tokenVersion` di DB, klaim `tv` di JWT]
    5. Wajib ganti password saat login pertama dan setelah di-reset admin. [ada: `mustChangePassword`]
-   6. Rate limit percobaan login. [rencana]
+   6. Rate limit percobaan login. [ada: `services/loginRateLimitService.js`, tabel `login_attempts`; verifikasi prod tertunda]
 2. **Manajemen member** [sebagian]
    1. Registrasi member: nama, no. HP, tanggal bergabung, posisi favorit, skill pot. [ada: data pemain; akun login dibuat admin per pemain]
    2. Setiap member memiliki akun user untuk login dengan tampilan member, termasuk halaman Profil Saya (data diri + riwayat event). [ada: `User.playerId`, `/profile`]
@@ -35,16 +35,17 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
       1. Data event: tanggal, nama event, jumlah tim, formasi tim, nilai poin, status, batas daftar. [ada; poin diberikan setelah kehadiran dikonfirmasi, lihat 3.3]
       2. Kuota peserta per posisi dihitung dari formasi x jumlah tim. [ada: `services/registrationService.js`]
       3. Member mendaftar dengan memilih posisi yang diinginkan; pendaftaran posisi yang sudah penuh ditolak. [ada]
-      4. Setelah kuota terpenuhi, admin melakukan drawing tim: menentukan pot pemain dan warna jersey. [ada: halaman `/events/:id/tim` (pratinjau, acak ulang, simpan), `save-teams` tervalidasi]
-      5. Menentukan jumlah pertandingan dan jadwalnya (misalnya Tim Merah vs Tim Hitam). [rencana]
-      6. Input statistik saat event berlangsung: skor, pencetak gol, assist, kartu kuning, kartu merah, dan MOTM. [rencana]
-      7. Menyimpan link dokumentasi event (foto/video). [rencana]
+      4. Setelah kuota terpenuhi, admin melakukan drawing tim: menentukan pot pemain dan warna jersey. [ada: halaman `/events/:id/tim` (pratinjau, acak ulang, simpan), `save-teams` tervalidasi; jumlah tim, warna per tim, dan pot per event (`potUntukEvent`, `services/potEventService.js`) diatur di halaman itu, `skillPot` master tidak berubah]
+      5. Menentukan jumlah pertandingan dan jadwalnya (misalnya Tim Merah vs Tim Hitam). [ada: `services/pertandinganService.js`]
+      6. Input statistik saat event berlangsung: skor, pencetak gol, assist, kartu kuning, kartu merah, dan MOTM. [ada: `services/pertandinganService.js`]
+      7. Menyimpan link dokumentasi event (foto/video). [ada: `services/dokumentasiService.js`]
       8. Riwayat event dapat dicari dan dilihat kembali: peserta, tim, jadwal, skor, dan statistik. [sebagian: event dan hasil drawing tersimpan]
    2. **Event non-football** (misalnya touring motor atau jalan-jalan)
       1. Data event: tanggal, nama event, jenis kegiatan, nilai poin, dan kuota peserta (opsional). [ada: `jenis = non_football`]
       2. Member dapat mendaftar. [ada]
-      3. Menyimpan link dokumentasi event. [rencana]
+      3. Menyimpan link dokumentasi event. [ada: `services/dokumentasiService.js`]
    3. Setelah event selesai, admin menandai kehadiran peserta, lalu poin diberikan otomatis. [ada: `/api/events/:id/attendance`, poin diberikan saat admin konfirmasi]
+   4. HTM (harga tiket masuk) per event, serta status bayar dan catatan per peserta. [ada: `Event.htm`, `services/pembayaranService.js`; verifikasi prod tertunda]
 4. **Pengacakan tim generik** [ada]
    Mengacak pemain ke tim secara adil berdasarkan posisi dan skill pot, tanpa harus membuat event.
 5. **Pre-order merchandise** [rencana]
@@ -123,6 +124,15 @@ Migrasi database saat deploy:
     `DELETE /api/events/:id/pertandingan/:pertandinganId/kejadian/:kejadianId`, `PUT /api/events/:id/motm`.
   - Admin, dokumentasi (`services/dokumentasiService.js`): `POST /api/events/:id/dokumentasi`,
     `PUT/DELETE /api/events/:id/dokumentasi/:dokumentasiId`.
+  - Admin, pembayaran dan pot: `PUT /api/events/:id/participants/:participantId/pembayaran` (`sudahBayar`, `catatan`),
+    `PUT /api/events/:id/pot` (pot per event), dan `warna` opsional di `POST /api/events/:id/randomize`.
+  - Member melihat status bayar MILIKNYA SENDIRI saja: `terdaftarSaya.sudahBayar` di `/quota`, serta `htm` dan `sudahBayar`
+    di `/api/me/profile`. Batal daftar setelah ditandai bayar ditolak 409.
+- Privasi peserta: `sudahBayar`, `catatan`, `bayarDitandai*`, `potUntukEvent` (dan `hadirDitandai*`) hanya untuk admin
+  (`ADMIN_ONLY_PARTICIPANT_FIELDS` di `services/attendancePrivacy.js`). Setiap kolom baru di `EventParticipant` wajib
+  digolongkan terlihat-member atau admin-only, kalau tidak `tests/participantPrivacyGuard.test.js` gagal.
+- Login: rate limit per username+IP, per IP, dan per username (`services/loginRateLimitService.js`), dihitung sebelum
+  lookup user dan bcrypt; terkunci -> 429 dengan `Retry-After`. Reset password oleh admin membuka kunci username itu.
 - Pendaftaran event: hanya bila status `open`, sebelum `batasDaftar ?? tglEvent`, dan sebelum tim diacak/disimpan.
   Kuota dicek di dalam transaksi dengan `SELECT ... FOR UPDATE` pada baris event; admin juga tidak boleh melebihi kuota.
   Status event: `draft` -> `open` -> `closed` -> `completed`. Event `non_football` tidak bisa diacak.

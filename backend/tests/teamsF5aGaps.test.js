@@ -791,7 +791,7 @@ describe("F5a GET teams for members (eventService.getEventById + forViewer)", ()
     expect(forViewer(MEMBER, ev.teams || [])).toEqual([]);
   });
 
-  it("save response has the same shape as GET teams", async () => {
+  it("save response has the same shape as GET teams (admin: with pot; member: without pot, B9)", async () => {
     const { db } = makeStore({ participants: PARTICIPANTS, players: PLAYERS });
     randomizerService.db = db;
     const saved = await randomizerService.saveTeamAssignments(1, teamsBody());
@@ -802,8 +802,16 @@ describe("F5a GET teams for members (eventService.getEventById + forViewer)", ()
       ),
     );
     eventService.db = { event: { findUnique: vi.fn(async () => ({ ...eventRow({ status: "closed" }), assignments })) } };
+    const evAdmin = await eventService.getEventById("1", ADMIN);
+    expect(evAdmin.teams).toEqual(saved);
     const ev = await eventService.getEventById("1", MEMBER);
-    expect(forViewer(MEMBER, ev.teams)).toEqual(saved);
+    const tanpaPot = saved.map((t) => ({
+      ...t,
+      players: Object.fromEntries(
+        Object.entries(t.players).map(([pos, ps]) => [pos, ps.map(({ pot, ...rest }) => rest)]),
+      ),
+    }));
+    expect(forViewer(MEMBER, ev.teams)).toEqual(tanpaPot);
   });
 });
 

@@ -207,3 +207,30 @@ describe("payment fields (A13)", () => {
     expect(e.participants[0].sudahBayar).toBe(true);
   });
 });
+
+describe("pot per event (bagian B, B9): potUntukEvent is admin only", () => {
+  const row = (over = {}) => ({ id: 201, eventId: 1, playerId: 11, posisiUntukEvent: "DEF", potUntukEvent: 4, ...over });
+  const ev = () => ({ id: 1, status: "open", kehadiranDikonfirmasiPada: null, participants: [row(), row({ id: 202, playerId: 12, potUntukEvent: null })] });
+
+  it("is in ADMIN_ONLY_PARTICIPANT_FIELDS", () => {
+    expect(attendancePrivacy.ADMIN_ONLY_PARTICIPANT_FIELDS).toContain("potUntukEvent");
+  });
+
+  it("members never get it from any viewer helper (also when null)", () => {
+    const checks = [
+      participantForMember(row(), true),
+      participantForMember(row({ potUntukEvent: null }), false),
+      ...eventForViewer(MEMBER, ev()).participants,
+      ...participantsForViewer(MEMBER, ev()),
+      ...eventListForViewer(MEMBER, { events: [ev()] }).events[0].participants,
+      newParticipantForViewer(MEMBER, row()),
+    ];
+    for (const p of checks) expect(p).not.toHaveProperty("potUntukEvent");
+  });
+
+  it("admins still get it", () => {
+    expect(eventForViewer(ADMIN, ev()).participants.map((p) => p.potUntukEvent)).toEqual([4, null]);
+    expect(participantsForViewer(ADMIN, ev())[0].potUntukEvent).toBe(4);
+    expect(newParticipantForViewer(ADMIN, row()).potUntukEvent).toBe(4);
+  });
+});

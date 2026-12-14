@@ -102,6 +102,10 @@ model EventParticipant {
   bayarDitandaiPada   DateTime? @map("bayar_ditandai_pada")
   bayarDitandaiOleh   Int?      @map("bayar_ditandai_oleh") // users.id (no FK)
 
+  // Pot for THIS event only (admin only, see attendancePrivacy).
+  // null = use players.skill_pot. CHECK 1..5 is added by hand in the migration.
+  potUntukEvent       Int?      @map("pot_untuk_event")
+
   event               Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
   player              Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
