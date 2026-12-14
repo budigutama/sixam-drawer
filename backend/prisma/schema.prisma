@@ -23,6 +23,10 @@ model Player {
   assignments     TeamAssignment[]
   user            User?     // login account linked to this player (F2)
   pointTransactions PointTransaction[] // F4: point ledger
+  // F5b: match statistics (relations only, no new columns on players)
+  kejadianPencetak  KejadianPertandingan[] @relation("pencetak")
+  kejadianAssist    KejadianPertandingan[] @relation("assist")
+  motm              MotmEvent[]            @relation("motm")
 
   @@index([posisiDefault])
   @@index([isActive])
@@ -63,6 +67,9 @@ model Event {
   participants    EventParticipant[]
   assignments     TeamAssignment[]
   pointTransactions PointTransaction[]
+  // F5b: matches and MOTM (separate tables, no new columns on events)
+  pertandingan    Pertandingan[]
+  motm            MotmEvent?
 
   @@index([tglEvent])
   @@index([status])
@@ -172,4 +179,68 @@ model PointTransaction {
   @@index([playerId])
   @@index([eventId, playerId, jenis])
   @@map("point_transactions")
+}
+
+// F5b: matches between teams of a drawn event. A team is identified by
+// (event_id, team_number) in team_assignments, so tim_a / tim_b are team
+// numbers, not FKs. The score is not stored: it is counted from the 'gol'
+// rows in kejadian_pertandingan. CHECK constraints are added by hand in the
+// migration (tim_a <> tim_b, tim >= 1, urutan >= 1, status).
+model Pertandingan {
+  id              Int       @id @default(autoincrement())
+  eventId         Int       @map("event_id")
+  urutan          Int       // 1, 2, 3, ... per event
+  timA            Int       @map("tim_a") // team_number
+  timB            Int       @map("tim_b") // team_number
+  waktuMulai      DateTime? @map("waktu_mulai")
+  status          String    @default("terjadwal") // 'terjadwal' | 'selesai'
+  dibuatOleh      Int?      @map("dibuat_oleh") // users.id (no FK)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  event           Event     @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  kejadian        KejadianPertandingan[]
+
+  @@unique([eventId, urutan])
+  @@map("pertandingan")
+}
+
+// F5b: one row per goal or card. `tim` is the team the row counts for: for a
+// goal the team that gets the goal (for an own goal the player is from the
+// other team), for a card the player's team. CHECK constraints (jenis, menit,
+// assist/own-goal consistency) are added by hand in the migration.
+model KejadianPertandingan {
+  id              Int       @id @default(autoincrement())
+  pertandinganId  Int       @map("pertandingan_id")
+  jenis           String    // 'gol' | 'kartu_kuning' | 'kartu_merah'
+  tim             Int       // team_number
+  playerId        Int?      @map("player_id") // scorer / card receiver; null = unknown scorer
+  assistPlayerId  Int?      @map("assist_player_id")
+  bunuhDiri       Boolean   @default(false) @map("bunuh_diri")
+  menit           Int?      // 0..200
+  dibuatOleh      Int?      @map("dibuat_oleh") // users.id (no FK)
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  pertandingan    Pertandingan @relation(fields: [pertandinganId], references: [id], onDelete: Restrict)
+  player          Player?   @relation("pencetak", fields: [playerId], references: [id], onDelete: Restrict)
+  assistPlayer    Player?   @relation("assist", fields: [assistPlayerId], references: [id], onDelete: Restrict)
+
+  @@index([pertandinganId])
+  @@index([playerId])
+  @@index([assistPlayerId])
+  @@map("kejadian_pertandingan")
+}
+
+// F5b: one MOTM per event (Q7).
+model MotmEvent {
+  eventId         Int       @id @map("event_id")
+  playerId        Int       @map("player_id")
+  ditetapkanOleh  Int?      @map("ditetapkan_oleh") // users.id (no FK)
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  event           Event     @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  player          Player    @relation("motm", fields: [playerId], references: [id], onDelete: Restrict)
+
+  @@index([playerId])
+  @@map("motm_event")
 }

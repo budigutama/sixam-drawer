@@ -275,6 +275,83 @@ const ERROR_MESSAGES = {
   "At least one player must be assigned to a team.": "Minimal satu pemain harus masuk ke tim.",
   "Player or event no longer exists. Reload and try again.":
     "Pemain atau event sudah tidak ada. Muat ulang halaman lalu coba lagi.",
+  // Galat umum server
+  "Server error.": "Terjadi kesalahan di server. Silakan coba lagi.",
+  "Invalid request data.": "Data permintaan tidak valid.",
+  "Data not found.": "Data tidak ditemukan.",
+  // Jadwal pertandingan, statistik & MOTM (F5b, pertandinganService.MSG)
+  "Teams must be a list of at least 2 different positive whole team numbers.":
+    "Minimal harus ada 2 tim yang berbeda.",
+  "putaran must be one of: 1, 2": "Putaran harus 1 atau 2.",
+  "Event data must be an object.": "Data yang dikirim tidak valid.",
+  "jenis must be one of: gol, kartu_kuning, kartu_merah":
+    "Jenis kejadian harus gol, kartu kuning, atau kartu merah.",
+  "tim must be a positive whole team number.": "Tim tidak valid.",
+  "tim must be one of the two teams of this match.":
+    "Tim harus salah satu dari dua tim di pertandingan ini.",
+  "playerId must be a positive whole number or empty.": "Pemain tidak valid.",
+  "assistPlayerId must be a positive whole number or empty.": "Pemain assist tidak valid.",
+  "bunuhDiri must be true or false.": "Nilai gol bunuh diri tidak valid.",
+  "menit must be a whole number between 0 and 200 or empty.":
+    "Menit harus bilangan bulat 0 sampai 200, atau dikosongkan.",
+  "A card must name the player.": "Kartu wajib mencantumkan pemain.",
+  "Assist can only be recorded for a goal.": "Assist hanya bisa dicatat untuk gol.",
+  "Own goal can only be recorded for a goal.": "Gol bunuh diri hanya bisa dicatat untuk gol.",
+  "An own goal must name the player.": "Gol bunuh diri wajib mencantumkan pemain.",
+  "An own goal cannot have an assist.": "Gol bunuh diri tidak boleh punya assist.",
+  "An assist needs a known scorer.": "Assist hanya bisa dicatat bila pencetak gol diketahui.",
+  "The assist player cannot be the scorer.": "Pemberi assist tidak boleh sama dengan pencetak gol.",
+  "The player is not on a team in this event.": "Pemain tidak ada di tim mana pun di event ini.",
+  "The player is not on the team given in tim.": "Pemain bukan anggota tim yang dipilih.",
+  "For an own goal the player must be on the other team of this match.":
+    "Untuk gol bunuh diri, pemain harus dari tim lawan di pertandingan ini.",
+  "The assist player is not on a team in this event.":
+    "Pemberi assist tidak ada di tim mana pun di event ini.",
+  "The assist player is not on the team given in tim.": "Pemberi assist bukan anggota tim yang dipilih.",
+  "The player was marked absent for this event.": "Pemain ditandai tidak hadir di event ini.",
+  "The assist player was marked absent for this event.":
+    "Pemberi assist ditandai tidak hadir di event ini.",
+  "An event may have at most 50 matches.": "Satu event maksimal punya 50 pertandingan.",
+  "A match may have at most 100 goals and cards.":
+    "Satu pertandingan maksimal punya 100 gol dan kartu.",
+  "Match not found": "Pertandingan tidak ditemukan.",
+  "Goal or card not found": "Gol atau kartu tidak ditemukan.",
+  "Matches are only available for football events.":
+    "Pertandingan hanya tersedia untuk event fun football.",
+  "Matches can only be scheduled for events with status closed or completed.":
+    "Jadwal pertandingan hanya bisa dibuat untuk event berstatus Ditutup atau Selesai.",
+  "Teams for this event have not been saved yet.": "Tim untuk event ini belum disimpan.",
+  "timA and timB must be team numbers of this event.":
+    "Tim A dan Tim B harus tim yang ada di event ini.",
+  "timA and timB must be different teams.": "Tim A dan Tim B harus berbeda.",
+  "timA must be a positive whole team number.": "Tim A tidak valid.",
+  "timB must be a positive whole team number.": "Tim B tidak valid.",
+  "waktuMulai must be a valid date or empty.": "Waktu mulai tidak valid.",
+  "status must be one of: terjadwal, selesai": "Status pertandingan harus Terjadwal atau Selesai.",
+  "Nothing to update. Send timA, timB, waktuMulai or status.": "Tidak ada perubahan yang dikirim.",
+  "This event already has matches; delete them before creating a round robin schedule.":
+    "Event ini sudah punya pertandingan; hapus semua pertandingan sebelum membuat jadwal round robin.",
+  "This match already has goals or cards; delete them first.":
+    "Pertandingan ini sudah punya gol atau kartu; hapus dulu gol dan kartunya.",
+  "Goals, cards, finished matches and MOTM can only be recorded for events with status closed or completed, on or after the event date.":
+    "Gol, kartu, pertandingan selesai, dan MOTM hanya bisa dicatat untuk event berstatus Ditutup atau Selesai, pada atau setelah tanggal event.",
+  "playerId must be a positive whole number, or null to remove the MOTM.": "Pemain MOTM tidak valid.",
+  "The MOTM must be a player on a team in this event.": "MOTM harus pemain yang masuk tim di event ini.",
+  "The MOTM was marked absent for this event.": "Pemain MOTM ditandai tidak hadir di event ini.",
+  "Player or match no longer exists. Reload and try again.":
+    "Pemain atau pertandingan sudah tidak ada. Muat ulang halaman lalu coba lagi.",
+  "The data was changed at the same time. Reload and try again.":
+    "Data diubah oleh pengguna lain pada saat yang sama. Muat ulang halaman lalu coba lagi.",
+  "Teams cannot be saved again because this event already has matches.":
+    "Tim tidak bisa disimpan ulang karena event ini sudah punya pertandingan. Hapus semua pertandingan terlebih dahulu.",
+  "This event has matches; the number of teams, formation, type and status draft/open cannot be changed.":
+    "Event ini sudah punya pertandingan; jumlah tim, formasi, jenis, dan status Draft/Dibuka tidak bisa diubah.",
+  "This event has a MOTM; the number of teams, formation, type and status draft/open cannot be changed.":
+    "Event ini sudah punya MOTM; jumlah tim, formasi, jenis, dan status Draft/Dibuka tidak bisa diubah.",
+  "This event has matches or a MOTM; it cannot be deleted.":
+    "Event ini sudah punya pertandingan atau MOTM; event tidak bisa dihapus.",
+  "This event has matches or the player is its MOTM; the participant cannot be removed.":
+    "Event ini sudah punya pertandingan atau pemain ini MOTM event; peserta tidak bisa dihapus.",
 };
 
 // Pesan dengan bagian dinamis: [regex, fungsi pembuat pesan Indonesia].
@@ -475,6 +552,80 @@ export async function saveEventTeams(eventId, teams) {
 export async function getEventTeams(eventId) {
   const res = await apiJson(`/events/${eventId}/teams`);
   return Array.isArray(res?.data) ? res.data : [];
+}
+
+// --- Jadwal pertandingan, statistik & MOTM (F5b) ---
+// Semua tulis (admin) membalas ringkasan terbaru dengan bentuk yang sama seperti GET.
+
+/**
+ * GET /events/:id/pertandingan -> ringkasan:
+ * { eventId, jenis, status, bolehDicatat, tim: [{teamNumber, teamColor}],
+ *   pertandingan: [{id, urutan, timA, timB, warnaA, warnaB, waktuMulai, status, skorA, skorB, kejadian}],
+ *   rekapPemain: [{playerId, nama, teamNumber, gol, assist, golBunuhDiri, kartuKuning, kartuMerah}],
+ *   motm: {id, nama} | null }
+ */
+export async function getEventPertandingan(eventId) {
+  const res = await apiJson(`/events/${eventId}/pertandingan`);
+  return res?.data || null;
+}
+
+/** POST /events/:id/pertandingan (admin). waktuMulai: ISO 8601 lengkap dengan offset, atau null. */
+export async function createPertandingan(eventId, { timA, timB, waktuMulai = null }) {
+  const res = await apiJson(`/events/${eventId}/pertandingan`, {
+    method: "POST",
+    body: { timA, timB, waktuMulai },
+  });
+  return res?.data || null;
+}
+
+/** POST /events/:id/pertandingan/round-robin (admin). putaran 1 atau 2. */
+export async function createRoundRobin(eventId, putaran = 1) {
+  const res = await apiJson(`/events/${eventId}/pertandingan/round-robin`, {
+    method: "POST",
+    body: { putaran },
+  });
+  return res?.data || null;
+}
+
+/** PUT /events/:id/pertandingan/:pertandinganId (admin). changes: sebagian dari {timA, timB, waktuMulai, status}. */
+export async function updatePertandingan(eventId, pertandinganId, changes) {
+  const res = await apiJson(`/events/${eventId}/pertandingan/${pertandinganId}`, {
+    method: "PUT",
+    body: changes,
+  });
+  return res?.data || null;
+}
+
+/** DELETE /events/:id/pertandingan/:pertandinganId (admin). Ditolak 409 bila sudah ada gol/kartu. */
+export async function deletePertandingan(eventId, pertandinganId) {
+  const res = await apiJson(`/events/${eventId}/pertandingan/${pertandinganId}`, { method: "DELETE" });
+  return res?.data || null;
+}
+
+/** POST .../kejadian (admin). kejadian: {jenis, tim, playerId?, assistPlayerId?, bunuhDiri?, menit?}. */
+export async function addKejadian(eventId, pertandinganId, kejadian) {
+  const res = await apiJson(`/events/${eventId}/pertandingan/${pertandinganId}/kejadian`, {
+    method: "POST",
+    body: kejadian,
+  });
+  return res?.data || null;
+}
+
+/** DELETE .../kejadian/:kejadianId (admin). */
+export async function deleteKejadian(eventId, pertandinganId, kejadianId) {
+  const res = await apiJson(`/events/${eventId}/pertandingan/${pertandinganId}/kejadian/${kejadianId}`, {
+    method: "DELETE",
+  });
+  return res?.data || null;
+}
+
+/** PUT /events/:id/motm (admin). playerId angka untuk menetapkan, null untuk menghapus. */
+export async function setEventMotm(eventId, playerId) {
+  const res = await apiJson(`/events/${eventId}/motm`, {
+    method: "PUT",
+    body: { playerId: playerId ?? null },
+  });
+  return res?.data || null;
 }
 
 // --- Aksi sesi ---

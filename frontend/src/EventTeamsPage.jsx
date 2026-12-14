@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   apiJson,
+  getEventPertandingan,
   getEventTeams,
   getTeamColors,
   randomizeEventTeams,
@@ -117,6 +118,8 @@ function EventTeamsPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [notFound, setNotFound] = useState(false);
+  // Jumlah pertandingan (F5b); null bila belum diketahui. Bila > 0, tim tidak bisa diacak/disimpan ulang (A15).
+  const [jumlahPertandingan, setJumlahPertandingan] = useState(null);
 
   const [preview, setPreview] = useState(null); // {teams, cadangan}
   const [randomizing, setRandomizing] = useState(false);
@@ -125,6 +128,7 @@ function EventTeamsPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
+  const adaPertandingan = (jumlahPertandingan ?? 0) > 0;
   const busy = loading || randomizing || saving;
 
   const load = useCallback(async () => {
@@ -132,9 +136,15 @@ function EventTeamsPage() {
     setLoadError("");
     setNotFound(false);
     try {
-      const [eventRes, teams] = await Promise.all([apiJson(`/events/${id}`), getEventTeams(id)]);
+      const [eventRes, teams, ringkasan] = await Promise.all([
+        apiJson(`/events/${id}`),
+        getEventTeams(id),
+        // Gagal memuat pertandingan tidak menggagalkan halaman tim; server tetap menolak simpan (409).
+        getEventPertandingan(id).catch(() => null),
+      ]);
       setEvent(eventRes?.data || null);
       setSaved(teams);
+      setJumlahPertandingan(Array.isArray(ringkasan?.pertandingan) ? ringkasan.pertandingan.length : null);
     } catch (err) {
       if (err.status === 404) setNotFound(true);
       else setLoadError(err.message);
@@ -221,8 +231,11 @@ function EventTeamsPage() {
   };
 
   const header = (
-    <p style={{ marginTop: 0 }}>
+    <p style={{ marginTop: 0 }} className="match-nav">
       <Link to="/events">&larr; Kembali ke daftar event</Link>
+      {isFootball(event) && saved.length > 0 && (
+        <Link to={`/events/${id}/pertandingan`}>Jadwal &amp; skor pertandingan</Link>
+      )}
     </p>
   );
 
@@ -284,7 +297,12 @@ function EventTeamsPage() {
         <h2>Tim - {event?.judul}</h2>
         {isAdmin && football && (
           <div className="header-actions">
-            <button type="button" onClick={handleRandomize} disabled={busy}>
+            <button
+              type="button"
+              onClick={handleRandomize}
+              disabled={busy || adaPertandingan}
+              title={adaPertandingan ? "Event ini sudah punya pertandingan" : undefined}
+            >
               {randomizing ? "Mengacak..." : preview ? "Acak ulang" : "Acak"}
             </button>
             {preview && (
@@ -292,8 +310,14 @@ function EventTeamsPage() {
                 type="button"
                 className="primary-action"
                 onClick={handleSave}
-                disabled={busy || previewKosong}
-                title={previewKosong ? "Belum ada pemain di tim" : undefined}
+                disabled={busy || previewKosong || adaPertandingan}
+                title={
+                  adaPertandingan
+                    ? "Event ini sudah punya pertandingan"
+                    : previewKosong
+                      ? "Belum ada pemain di tim"
+                      : undefined
+                }
               >
                 {saving ? "Menyimpan..." : "Simpan hasil"}
               </button>
@@ -319,6 +343,13 @@ function EventTeamsPage() {
         </div>
       )}
 
+      {isAdmin && football && adaPertandingan && (
+        <p className="form-hint">
+          Event ini sudah punya {jumlahPertandingan} pertandingan, jadi tim tidak bisa diacak ulang atau disimpan
+          ulang (nomor tim dipakai di jadwal dan statistik). Untuk mengubah tim, hapus dulu semua pertandingan di
+          halaman <Link to={`/events/${id}/pertandingan`}>Pertandingan</Link>.
+        </p>
+      )}
       {message && <p className="registration-info">{message}</p>}
       {error && <p className="login-error">{error}</p>}
 

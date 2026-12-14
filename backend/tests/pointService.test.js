@@ -145,6 +145,10 @@ function makeDb({ event = eventDummy(), participants = [], ledger = [], players 
       }),
     },
     teamAssignment: { count: vi.fn(async () => 0), deleteMany: vi.fn(async () => ({ count: 0 })) },
+    // F5b: no matches / goals / MOTM in these tests
+    pertandingan: { count: vi.fn(async () => 0) },
+    kejadianPertandingan: { findMany: vi.fn(async () => []) },
+    motmEvent: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
     pointTransaction: {
       groupBy: vi.fn(async ({ by, where }) => {
         const key = by[0];

@@ -3,8 +3,8 @@
 | Atribut | Nilai |
 | --- | --- |
 | Tanggal | 2026-12-13 |
-| Status | diusulkan (diterapkan di kode sebagai default aman; menunggu konfirmasi pemilik) |
-| Pengambil keputusan | Claude (agen utama / api-dev / web-dev) atas temuan penguji dan reviewer F4; belum dikonfirmasi pemilik |
+| Status | diusulkan (diterapkan di kode sebagai default aman; menunggu konfirmasi pemilik). **Update 2026-12-13: diterima** oleh pemilik (K2 rencana F5b); no. 7 dibatasi A15 |
+| Pengambil keputusan | Claude (agen utama / api-dev / web-dev) atas temuan penguji dan reviewer F4; belum dikonfirmasi pemilik. Update 2026-12-13: dikonfirmasi pemilik |
 | Rujukan | BR-07, BR-18; FR-51, FR-52, FR-53; [rencana/2026-12-13-kehadiran-poin.md](../rencana/2026-12-13-kehadiran-poin.md); commit `1de4ca6`, `85f2202`, `7dd3306`, `168668f` |
 
 ## Konteks
@@ -38,3 +38,17 @@
 2. Event yang salah tanggal setelah konfirmasi tidak bisa diperbaiki dari aplikasi; perlu keputusan pemilik bila kasus ini terjadi.
 3. Event yang sudah dikonfirmasi tidak bisa dihapus; smoke test sebaiknya di DB dev, bukan produksi.
 4. Pertanyaan untuk pemilik: setujui atau koreksi aturan no. 1-7 (terutama no. 1 kunci `tglEvent`, no. 6 hapus peserta, no. 7 drawing ulang). Bila dikoreksi, buat file keputusan baru dan tandai file ini "digantikan oleh".
+
+## Catatan penerimaan (2026-12-13)
+
+1. Pemilik mengonfirmasi aturan no. 1-7 saat menyetujui [rencana F5b](../rencana/2026-12-13-pertandingan-f5b.md) (konfirmasi K2).
+2. No. 7 (drawing ulang dibiarkan) berlaku dengan pembatasan A15: `POST /api/events/:id/save-teams` membalas 409 bila event sudah punya pertandingan, baik sebelum maupun sesudah konfirmasi kehadiran. Acak (pratinjau) tanpa simpan tidak dibatasi. Pembatasan ini baru berlaku setelah F5b T2 selesai.
+3. No. 6 (hapus peserta setelah konfirmasi) juga dibatasi A14: 409 bila event punya pertandingan.
+4. Pertanyaan di Konsekuensi no. 4 terjawab; file ini tidak digantikan.
+
+## Riwayat perubahan
+
+| Tanggal | Perubahan | Oleh |
+| --- | --- | --- |
+| 2026-12-13 | Dicatat sebagai diusulkan (default aman F4) | dokumentator |
+| 2026-12-13 | Status menjadi diterima (K2 rencana F5b); catatan pembatasan A14/A15 ditambah | pemilik (dicatat dokumentator) |

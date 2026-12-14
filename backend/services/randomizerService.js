@@ -6,6 +6,7 @@
 const prisma = require('./database');
 const { validationError, notFoundError, TX_OPTIONS } = require('./errors');
 const { lockEvent, footballLayout } = require('./registrationService');
+const pertandinganService = require('./pertandinganService');
 
 const NOT_FOOTBALL_MSG = 'Team drawing is only available for football events.';
 
@@ -199,7 +200,9 @@ class RandomizerService {
    * (registrationService.lockEvent, same lock as registration). Everything is
    * validated against the locked event and its current participants before
    * anything is written. Status: draft/open -> closed; others unchanged.
-   * Attendance confirmation (F4) does not block saving.
+   * Attendance confirmation (F4) does not block saving, but an event that
+   * already has matches (F5b, A15) cannot be saved again (409): matches refer
+   * to the saved team numbers.
    * @returns {Promise<Array>} teams in the GET /api/events/:id/teams format
    */
   async saveTeamAssignments(eventId, teams) {
@@ -226,6 +229,12 @@ class RandomizerService {
             player: { select: { id: true, nama: true, skillPot: true } }
           }
         });
+        // F5b (A15): matches refer to the saved team numbers.
+        await pertandinganService.assertTanpaPertandingan(
+          tx,
+          eventId,
+          pertandinganService.MSG.SAVE_TEAMS_HAS_MATCHES
+        );
         const playersById = new Map(
           participants.map(p => [p.playerId, p.player || { id: p.playerId }])
         );

@@ -20,6 +20,7 @@ import LoginPage from "./LoginPage";
 import PlayerManagementPage from "./PlayerManagementPage";
 import EventManagementPage from "./EventManagementPage";
 import EventTeamsPage from "./EventTeamsPage";
+import EventMatchesPage from "./EventMatchesPage";
 import UserManagementPage from "./UserManagementPage";
 import ProfilePage from "./ProfilePage";
 import LeaderboardPage from "./LeaderboardPage";
@@ -244,6 +245,14 @@ function App() {
         element={
           <ProtectedRoute>
             <EventTeamsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/events/:id/pertandingan"
+        element={
+          <ProtectedRoute>
+            <EventMatchesPage />
           </ProtectedRoute>
         }
       />

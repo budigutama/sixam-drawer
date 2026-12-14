@@ -25,6 +25,7 @@ const userService = require("./services/userService");
 const memberService = require("./services/memberService");
 const registrationService = require("./services/registrationService");
 const pointService = require("./services/pointService");
+const pertandinganService = require("./services/pertandinganService");
 const { toHttpError } = require("./services/errors");
 
 // Access levels (see CLAUDE.md, F1):
@@ -493,6 +494,112 @@ app.get("/api/events/:id/teams", memberOnly, async (req, res) => {
     res.json({ data: forViewer(req.user, event.teams || []) });
   } catch (error) {
     sendServiceError(res, error, "Error fetching teams:");
+  }
+});
+
+// ============================================
+// MATCHES, GOALS/CARDS AND MOTM (F5b)
+// Members read only; every write is admin. Ids in the URL must be whole
+// numbers (404 otherwise); a match / kejadian of another event is 404.
+// Every write answers with the same overview as the GET.
+// ============================================
+
+// Overview: matches + goals/cards + score + per-player stats + MOTM
+app.get("/api/events/:id/pertandingan", memberOnly, async (req, res) => {
+  try {
+    const data = await pertandinganService.ambilPertandinganEvent(req.user, req.params.id);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error fetching matches:");
+  }
+});
+
+// Create one match: body { timA, timB, waktuMulai? }
+app.post("/api/events/:id/pertandingan", adminOnly, async (req, res) => {
+  try {
+    const data = await pertandinganService.buatPertandingan(req.user, req.params.id, req.body || {});
+    res.status(201).json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error creating match:");
+  }
+});
+
+// Round robin for all saved teams: body { putaran: 1 | 2 }
+app.post("/api/events/:id/pertandingan/round-robin", adminOnly, async (req, res) => {
+  try {
+    const data = await pertandinganService.buatRoundRobin(req.user, req.params.id, req.body || {});
+    res.status(201).json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error creating round robin schedule:");
+  }
+});
+
+// Update a match: body any of { timA, timB, waktuMulai, status }
+app.put("/api/events/:id/pertandingan/:pertandinganId", adminOnly, async (req, res) => {
+  try {
+    const data = await pertandinganService.ubahPertandingan(
+      req.user,
+      req.params.id,
+      req.params.pertandinganId,
+      req.body || {},
+    );
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error updating match:");
+  }
+});
+
+// Delete a match (only without goals/cards)
+app.delete("/api/events/:id/pertandingan/:pertandinganId", adminOnly, async (req, res) => {
+  try {
+    const data = await pertandinganService.hapusPertandingan(req.user, req.params.id, req.params.pertandinganId);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error deleting match:");
+  }
+});
+
+// Add a goal or card: body { jenis, tim, playerId?, assistPlayerId?, bunuhDiri?, menit? }
+app.post("/api/events/:id/pertandingan/:pertandinganId/kejadian", adminOnly, async (req, res) => {
+  try {
+    const data = await pertandinganService.tambahKejadian(
+      req.user,
+      req.params.id,
+      req.params.pertandinganId,
+      req.body || {},
+    );
+    res.status(201).json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error adding goal/card:");
+  }
+});
+
+// Delete a goal or card
+app.delete(
+  "/api/events/:id/pertandingan/:pertandinganId/kejadian/:kejadianId",
+  adminOnly,
+  async (req, res) => {
+    try {
+      const data = await pertandinganService.hapusKejadian(
+        req.user,
+        req.params.id,
+        req.params.pertandinganId,
+        req.params.kejadianId,
+      );
+      res.json({ data });
+    } catch (error) {
+      sendServiceError(res, error, "Error deleting goal/card:");
+    }
+  },
+);
+
+// Set / remove the MOTM: body { playerId } or { playerId: null }
+app.put("/api/events/:id/motm", adminOnly, async (req, res) => {
+  try {
+    const data = await pertandinganService.setMotm(req.user, req.params.id, req.body || {});
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error saving MOTM:");
   }
 });
 

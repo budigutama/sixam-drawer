@@ -53,6 +53,8 @@ describe("getMyProfile", () => {
   it("loads only req.user.playerId and includes noHp and event history", async () => {
     const prisma = {
       player: { findUnique: vi.fn(async () => playerRow) },
+      kejadianPertandingan: { findMany: vi.fn(async () => []) },
+      motmEvent: { findMany: vi.fn(async () => []) },
       pointTransaction: { groupBy: vi.fn(async () => []) },
     };
     const profile = await getMyProfile({ id: 9, playerId: 4 }, { prisma });
@@ -65,9 +67,12 @@ describe("getMyProfile", () => {
         eventId: 1, judul: "Event A", tglEvent: d("2026-01-01"), status: "completed", jenis: "football",
         posisiUntukEvent: "MID", pendaftaranTerbuka: false, kehadiranDikonfirmasi: false, hadir: null, poin: 0,
         tim: { teamNumber: 1, teamColor: "Merah", posisi: "MID" },
+        // F5b
+        statistik: { gol: 0, assist: 0, golBunuhDiri: 0, kartuKuning: 0, kartuMerah: 0, motm: false },
       },
     ]);
     expect(profile.totalPoin).toBe(0);
+    expect(profile.statistikTotal).toEqual({ gol: 0, assist: 0, golBunuhDiri: 0, kartuKuning: 0, kartuMerah: 0, motm: 0 });
   });
 
   it("returns null when the linked player row no longer exists", async () => {
@@ -126,6 +131,8 @@ describe("F4: points and attendance in the profile", () => {
   it("adds totalPoin (all ledger rows) and poin/hadir per event", async () => {
     const prisma = {
       player: { findUnique: vi.fn(async () => playerRow) },
+      kejadianPertandingan: { findMany: vi.fn(async () => []) },
+      motmEvent: { findMany: vi.fn(async () => []) },
       pointTransaction: {
         groupBy: vi.fn(async () => [
           { eventId: 1, _sum: { poin: 10 } },

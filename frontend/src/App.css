@@ -1065,3 +1065,251 @@
 .data-table th.num {
     text-align: right;
 }
+
+/* --- Pertandingan, skor, statistik & MOTM (F5b) --- */
+.match-nav {
+    display: flex;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+}
+
+.matches-page .page-header {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.match-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+    gap: 1rem;
+}
+
+.match-card {
+    background-color: #1a2438;
+    border: 1px solid #243044;
+    border-radius: 10px;
+    padding: 0.85rem;
+    min-width: 0;
+    color: #c8d4e0;
+}
+
+.match-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    color: #fff;
+}
+
+.match-waktu {
+    margin: 0.35rem 0 0;
+    color: #8a9bb5;
+    font-size: 0.9em;
+}
+
+.match-score {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.75rem 0;
+    padding: 0.6rem 0.5rem;
+    border-radius: 7px;
+    background-color: #111827;
+}
+
+.match-team {
+    display: flex;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.match-team-b {
+    justify-content: flex-end;
+    text-align: right;
+}
+
+.match-team-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+}
+
+.match-team-label .profile-color-dot {
+    flex-shrink: 0;
+}
+
+.match-score-value {
+    font-size: 1.6em;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+}
+
+.kejadian-list {
+    list-style: none;
+    padding: 0;
+    margin: 0.5rem 0;
+}
+
+.kejadian-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.5rem;
+    margin-bottom: 4px;
+    border-radius: 5px;
+    background-color: #151d2b;
+    font-size: 0.92em;
+}
+
+.kejadian-isi {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.kejadian-isi .profile-color-dot {
+    flex-shrink: 0;
+}
+
+.kejadian-menit {
+    margin-right: 0.35rem;
+    color: #fff;
+}
+
+.kejadian-jenis {
+    margin-right: 0.35rem;
+    color: #8a9bb5;
+}
+
+.kejadian-list button {
+    flex-shrink: 0;
+    padding: 0.2rem 0.55rem;
+    font-size: 0.85em;
+    border-radius: 5px;
+    border: 1px solid #243044;
+    background-color: #1a2438;
+    color: #c8d4e0;
+    cursor: pointer;
+}
+
+.card-icon {
+    display: inline-block;
+    width: 0.6rem;
+    height: 0.85rem;
+    margin-right: 0.35rem;
+    border-radius: 2px;
+    vertical-align: middle;
+}
+
+.card-kuning {
+    background-color: #ffca00;
+}
+
+.card-merah {
+    background-color: #ff4d4d;
+}
+
+.match-subform {
+    margin-top: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid #243044;
+    border-radius: 7px;
+    background-color: #111827;
+}
+
+.match-subform h4 {
+    margin: 0 0 0.6rem;
+    color: #fff;
+}
+
+.match-subform .form-group {
+    margin-bottom: 0.6rem;
+}
+
+.match-subform .form-row .form-group.match-menit {
+    flex: 0 1 140px;
+}
+
+.match-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.6rem;
+    color: #c8d4e0;
+    cursor: pointer;
+}
+
+.matches-page .registration-actions select,
+.matches-page .registration-actions button {
+    padding: 0.4rem 0.75rem;
+    font-size: 0.9em;
+    border-radius: 5px;
+    border: 1px solid #243044;
+    background-color: #1a2438;
+    color: #c8d4e0;
+    max-width: 100%;
+}
+
+.matches-page .registration-actions button.primary-action,
+.match-card .event-actions button.primary-action,
+.match-subform .event-actions button.primary-action {
+    background-color: #1a56db;
+    border-color: #1a56db;
+    color: #fff;
+}
+
+.matches-page button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.match-motm {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    font-size: 1.1em;
+    color: #fff;
+}
+
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 0.6rem;
+}
+
+.stat-item {
+    padding: 0.5rem 0.6rem;
+    border-radius: 7px;
+    border: 1px solid #243044;
+    background-color: #1a2438;
+    text-align: center;
+}
+
+.stat-item-value {
+    display: block;
+    font-size: 1.4em;
+    font-weight: 700;
+    color: #ffca00;
+}
+
+.stat-item-label {
+    font-size: 0.85em;
+    color: #8a9bb5;
+}
+
+@media (max-width: 480px) {
+    .match-score-value {
+        font-size: 1.3em;
+    }
+    .match-card {
+        padding: 0.65rem;
+    }
+}
