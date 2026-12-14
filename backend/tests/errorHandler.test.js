@@ -21,6 +21,9 @@ const fakePrisma = new Proxy(
     get(target, prop) {
       if (typeof prop !== "string" || prop === "then") return undefined;
       if (prop === "$transaction") return async (fn) => (Array.isArray(fn) ? Promise.all(fn) : fn(fakePrisma));
+      // Login rate limit: upsert returns no locked row, deletes touch 0 rows.
+      if (prop === "$queryRaw") return async () => [];
+      if (prop === "$executeRaw") return async () => 0;
       if (prop.startsWith("$")) return async () => [];
       if (!target[prop]) {
         target[prop] = new Proxy(

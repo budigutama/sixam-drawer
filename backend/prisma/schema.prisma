@@ -268,3 +268,24 @@ model DokumentasiEvent {
   @@index([eventId, urutan])
   @@map("dokumentasi_event")
 }
+
+// Login rate limit (peta fitur 1.6). One row per limiter key: kunci is the
+// hex HMAC-SHA256 of [jenis, username?, ip?], so no raw IP or username is
+// stored. jenis 'ui' = username+IP, 'ip' = IP, 'u' = username. No relation
+// to users: unknown usernames are counted too. Rows are written with raw SQL
+// (INSERT ... ON CONFLICT), so diperbaruiPada is set in SQL. CHECK
+// constraints (kunci length, jenis, jumlah_gagal >= 0, username_hash length)
+// are added by hand in the migration.
+model LoginAttempt {
+  kunci           String    @id @db.VarChar(64)
+  jenis           String    @db.VarChar(8) // 'ui' | 'ip' | 'u'
+  usernameHash    String?   @map("username_hash") @db.VarChar(64) // null for 'ip'
+  jumlahGagal     Int       @map("jumlah_gagal")
+  jendelaMulai    DateTime  @map("jendela_mulai") @db.Timestamp(3)
+  terkunciSampai  DateTime? @map("terkunci_sampai") @db.Timestamp(3)
+  diperbaruiPada  DateTime  @default(now()) @map("diperbarui_pada") @db.Timestamp(3)
+
+  @@index([usernameHash])
+  @@index([diperbaruiPada])
+  @@map("login_attempts")
+}

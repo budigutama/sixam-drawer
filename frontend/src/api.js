@@ -84,12 +84,32 @@ export function useIsAdmin() {
 // --- Klien HTTP ---
 
 export class ApiError extends Error {
-  constructor(message, status, data) {
+  constructor(message, status, data, retryAfter = null) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.data = data;
+    // Detik tunggu dari 429 (body retryAfter / header Retry-After), atau null.
+    this.retryAfter = retryAfter;
   }
+}
+
+export const TOO_MANY_REQUESTS_MESSAGE = "Terlalu banyak percobaan login. Silakan coba lagi nanti.";
+
+/**
+ * Detik tunggu dari respons 429: body `retryAfter` dulu, lalu header `Retry-After`
+ * (hanya bentuk detik/integer). Mengembalikan bilangan bulat > 0, atau null.
+ */
+export function getRetryAfterSeconds(data, headers) {
+  const candidates = [data?.retryAfter, headers?.get?.("Retry-After")];
+  for (const value of candidates) {
+    if (value === undefined || value === null) continue;
+    const text = String(value).trim();
+    if (!/^\d+$/.test(text)) continue;
+    const seconds = Number(text);
+    if (Number.isSafeInteger(seconds) && seconds > 0) return seconds;
+  }
+  return null;
 }
 
 // API_URL tanpa "/" di akhir, untuk perbandingan prefix yang aman.
@@ -183,14 +203,17 @@ export async function apiJson(input, { body, headers, ...options } = {}) {
     const fallback =
       res.status === 403
         ? "Anda tidak punya izin untuk melakukan aksi ini."
-        : res.status === 503
-          ? "Server sedang sibuk, silakan coba lagi."
-          : `Permintaan gagal (status ${res.status}).`;
+        : res.status === 429
+          ? TOO_MANY_REQUESTS_MESSAGE
+          : res.status === 503
+            ? "Server sedang sibuk, silakan coba lagi."
+            : `Permintaan gagal (status ${res.status}).`;
     const message =
       data?.code === MUST_CHANGE_PASSWORD_CODE
         ? "Anda wajib mengganti password terlebih dahulu."
         : translateError(data?.error) || fallback;
-    throw new ApiError(message, res.status, data);
+    const retryAfter = res.status === 429 ? getRetryAfterSeconds(data, res.headers) : null;
+    throw new ApiError(message, res.status, data, retryAfter);
   }
   return data;
 }
@@ -366,6 +389,8 @@ const ERROR_MESSAGES = {
   "An event can have at most 20 documentation links.": "Satu event maksimal 20 link dokumentasi.",
   "This link is already saved for this event.": "Link ini sudah tersimpan di event ini.",
   "Request body must be an object.": "Data yang dikirim tidak valid.",
+  // Rate limit login
+  "Too many login attempts. Please try again later.": TOO_MANY_REQUESTS_MESSAGE,
 };
 
 // Pesan dengan bagian dinamis: [regex, fungsi pembuat pesan Indonesia].

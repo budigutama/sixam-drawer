@@ -18,6 +18,8 @@ function makeDb({ players = [], users = [] } = {}) {
           : u.playerId === where.playerId,
     ) || null;
   return {
+    // Login rate limit unlock after resetPassword (A12): 0 rows deleted.
+    $executeRaw: vi.fn(async () => 0),
     player: {
       findUnique: vi.fn(async ({ where }) => players.find((p) => p.id === where.id) || null),
     },
@@ -199,6 +201,37 @@ describe("resetPassword (admin)", () => {
       status: 400,
       message: "Use your profile to change your own password.",
     });
+  });
+
+  it("unlocks the user's login rate limit rows by username hash (A12)", async () => {
+    const { buatKunci } = await import("../services/loginRateLimitService");
+    const db = makeDb({ users: USERS });
+    await resetPassword(admin, "11", "password-dummy-9", { ...deps(db), secret: "dummy-secret" });
+    expect(db.$executeRaw).toHaveBeenCalledTimes(1);
+    const q = db.$executeRaw.mock.calls[0][0];
+    expect(q.sql).toMatch(/DELETE FROM "login_attempts" WHERE "username_hash" = \?/);
+    expect(q.values).toEqual([buatKunci("u", "member_dummy", null, "dummy-secret")]);
+    // after the user update
+    expect(db.user.update.mock.invocationCallOrder[0]).toBeLessThan(db.$executeRaw.mock.invocationCallOrder[0]);
+  });
+
+  it("reset still succeeds when the unlock fails (e.g. table not migrated)", async () => {
+    const db = makeDb({ users: USERS });
+    db.$executeRaw.mockRejectedValueOnce(Object.assign(new Error("missing"), { code: "P2021" }));
+    const logger = { error: vi.fn(), warn: vi.fn() };
+    await expect(
+      resetPassword(admin, "11", "password-dummy-9", { ...deps(db), secret: "dummy-secret", logger }),
+    ).resolves.toBeUndefined();
+    expect(db.user.update).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith("login rate limit: unlock failed", { galat: "P2021" });
+  });
+
+  it("no unlock when the reset itself fails", async () => {
+    const db = makeDb({ users: USERS });
+    await expect(
+      resetPassword(admin, "999", "password-dummy-9", { ...deps(db), secret: "dummy-secret" }),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(db.$executeRaw).not.toHaveBeenCalled();
   });
 
   it("another admin's password can still be reset", async () => {

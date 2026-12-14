@@ -1,15 +1,36 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { apiFetch, homeFor, setSession } from "./api";
+import {
+  apiFetch,
+  getRetryAfterSeconds,
+  homeFor,
+  setSession,
+  TOO_MANY_REQUESTS_MESSAGE,
+  translateError,
+} from "./api";
+
+/** Pesan 429: "sekitar N menit" bila detik tunggu diketahui, selain itu pesan umum. */
+function tooManyAttemptsMessage(data, headers) {
+  const seconds = getRetryAfterSeconds(data, headers);
+  if (!seconds) return translateError(data?.error) || TOO_MANY_REQUESTS_MESSAGE;
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  return `Terlalu banyak percobaan login. Silakan coba lagi dalam sekitar ${minutes} menit.`;
+}
 
 function LoginPage() {
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  // Penjaga sinkron: state belum ter-update bila tombol/Enter ditekan dua kali sangat cepat.
+  const inFlight = useRef(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSubmitting(true);
     setError("");
 
     try {
@@ -18,16 +39,26 @@ function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
       });
-      const data = await res.json();
+      let data = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
 
-      if (data.success && data.token && data.user) {
+      if (res.ok && data?.success && data.token && data.user) {
         setSession(data.token, data.user);
         // Akun baru / password di-reset admin: wajib ganti password dulu.
         navigate(data.user.mustChangePassword ? "/change-password" : homeFor(data.user), {
           replace: true,
         });
+        return;
+      }
+      // 429 dicek sebelum cabang "password salah".
+      if (res.status === 429) {
+        setError(tooManyAttemptsMessage(data, res.headers));
       } else if (res.status >= 500) {
-        setError(data.error || "Terjadi kesalahan pada server.");
+        setError(translateError(data?.error) || "Terjadi kesalahan pada server.");
       } else {
         setError("Username atau password salah!");
       }
@@ -35,6 +66,8 @@ function LoginPage() {
       console.error("Login error:", err);
       setError("Gagal menghubungi server.");
     }
+    inFlight.current = false;
+    setSubmitting(false);
   };
 
   return (
@@ -63,8 +96,8 @@ function LoginPage() {
             placeholder="Password"
           />
           {error && <p className="login-error">{error}</p>}
-          <button type="submit" className="primary-action">
-            Masuk
+          <button type="submit" className="primary-action" disabled={submitting}>
+            {submitting ? "Memproses..." : "Masuk"}
           </button>
         </form>
       </div>

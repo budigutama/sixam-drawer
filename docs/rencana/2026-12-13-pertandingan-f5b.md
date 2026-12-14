@@ -7,7 +7,7 @@
 | Rujukan | Peta fitur 3.1.5, 3.1.6, dampak ke 3.1.8; BR-13, BR-14, BR-16; FR-27, FR-28, FR-29 |
 | Induk | [2026-12-13-drawing-jadwal-statistik.md](2026-12-13-drawing-jadwal-statistik.md) (baris F5b) |
 | Status persetujuan | ~~**menunggu** (usulan, 2026-12-13; belum disetujui pemilik)~~ **disetujui** (2026-12-13, pemilik) dengan semua default Q1-Q13 dan konfirmasi K1-K2 |
-| Branch | `feat/pertandingan-f5b` (dibuat setelah disetujui). Update 2026-12-13: dibuat dari `docs/rencana-f5b` (`8339f6a`); T1 sedang dikerjakan api-dev. Update 2026-12-13: T1 selesai (belum di-commit); migrasi menunggu diterapkan ke DB dev. Update 2026-12-13: T1 di-commit `a8f01bb`, T2 di-commit `faeeffa` (lokal, belum di-push). Update 2026-12-14: T3-T6 + perbaikan review di-commit `4e70968`; push gagal (github.com tidak terjangkau), branch belum ada di GitHub |
+| Branch | `feat/pertandingan-f5b` (dibuat setelah disetujui). Update 2026-12-13: dibuat dari `docs/rencana-f5b` (`8339f6a`); T1 sedang dikerjakan api-dev. Update 2026-12-13: T1 selesai (belum di-commit); migrasi menunggu diterapkan ke DB dev. Update 2026-12-13: T1 di-commit `a8f01bb`, T2 di-commit `faeeffa` (lokal, belum di-push). Update 2026-12-14: T3-T6 + perbaikan review di-commit `4e70968`; push gagal (github.com tidak terjangkau), branch belum ada di GitHub. **Update 2026-12-14: branch di-push, PR #21 dibuat dan di-merge pemilik ke `main` (merge `61721d9`, 2026-12-14 10:16 +0700). Syarat merge yang belum terbukti tetap terbuka (lihat "Status merge dan deploy")** |
 | Migrasi | Ya, aditif: `pertandingan_statistik` (3 tabel baru, tanpa kolom baru di tabel lama) |
 | Keputusan terkait | [aturan simpan tim](../keputusan/2026-12-13-aturan-simpan-tim.md) (diusulkan), [kunci setelah konfirmasi](../keputusan/2026-12-13-kunci-setelah-konfirmasi.md) no. 7 (diusulkan; dibatasi A15). Update 2026-12-13: keduanya **diterima** (K1, K2); keputusan Q1-Q13 di [statistik pertandingan](../keputusan/2026-12-13-statistik-pertandingan.md) (diterima) |
 
@@ -359,6 +359,25 @@ Commit dan push:
 7. Update status DB dev (2026-12-13, setelah T3): koneksi ke endpoint Neon branch dev berhasil, host masih `-pooler`; 5 migrasi lama ada, `20261215090000_pertandingan_statistik` belum diterapkan. Pemilik memilih opsi A (branch Neon `dev`). SQL Server lokal ditolak (tidak kompatibel dengan skema PostgreSQL); opsi B (PostgreSQL lokal) dibatalkan. Masih menunggu konfirmasi (a) dan (b) di no. 6.
 8. Update DB dev (2026-12-13, setelah perbaikan T3): pemilik mengonfirmasi endpoint (yang berganti dari catatan sebelumnya) adalah branch Neon `dev`. Migrasi `20261215090000_pertandingan_statistik` diterapkan dengan `npx prisma migrate dev`: berhasil, "Database schema is up to date", Prisma tidak meminta migrasi tambahan (SQL offline cocok dengan skema), 13 CHECK terpasang (8 di `kejadian_pertandingan`, 5 di `pertandingan`), tabel baru kosong. Host masih lewat pooler, tetapi migrasi tetap berhasil; (b) di no. 6 tidak lagi memblokir.
 
+## Status merge dan deploy (2026-12-14)
+
+Pemilik me-merge PR #21 (`feat/pertandingan-f5b`, ujung `f8d28b1`) ke `main` sebagai `61721d9` (2026-12-14 10:16 +0700). Sumber: `git log`, ringkasan sesi utama.
+
+| No | Syarat / bukti | Status 2026-12-14 |
+| --- | --- | --- |
+| 1 | Snapshot Neon prod sebelum merge | Belum terbukti (tidak ada laporan) |
+| 2 | Migrasi diuji di DB dev dan di branch Neon dari snapshot prod | DB dev: diterapkan 2026-12-13 (Persetujuan no. 8). Branch dari snapshot prod: belum terbukti |
+| 3 | Log build Production memuat `vercel-build: migrate deploy (sumber: ...)` dan menerapkan `20261215090000_pertandingan_statistik` | Belum terbukti |
+| 4 | DB Preview/dev dimigrasi manual | DB dev: ya (2026-12-13). DB Preview: belum diketahui |
+| 5 | Status Render dicek | Belum diketahui |
+| 6 | Rollback tanpa drop tabel | Berlaku (aturan, tidak perlu bukti) |
+| 7 | Migrasi ada di DB tujuan sebelum kode melayani trafik | Sebagian: prod menyajikan build terbaru (`index-Cbv1H4ue.js`, setelah PR #22) dan `GET /api/events/:id/pertandingan` membalas 401 tanpa token (kode ter-deploy, dicek sesi utama). Keberadaan tabel F5b di DB prod belum dibuktikan (401 terjadi sebelum query DB) |
+| - | Uji browser T4/T5 admin + member | Belum |
+| - | Uji S2 di DB dev dengan timeout 10 s | Belum (Neon `dev` P1001) |
+| - | Keputusan pemilik: `tglEvent` setelah ada statistik/MOTM (sisa S3) dan statistik pemain absen (P1) | Masih terbuka |
+
+Catatan: commit CLAUDE.md `1ca0848` (endpoint F5b + dokumentasi di "Level akses") tidak ikut PR #22 karena di-push setelah merge; dipindah ke branch `docs/claude-md-akses-f5b` (`6a32926`, dari `main`), push gagal karena jaringan (lihat LOG 2026-12-14).
+
 ## Checklist progres
 
 - [x] Persetujuan pemilik (disetujui 2026-12-13; semua default Q1-Q13, K1-K2)
@@ -390,9 +409,10 @@ Commit dan push:
   - [ ] Tindak lanjut P2 (rekap hanya pemain di `team_assignments`)
   - [ ] S1: ditangani lewat syarat merge no. 4 dan 7 (termasuk DB Preview, cek T0)
   - [x] R2 diterima tanpa perbaikan
-- [ ] T7 dokumentasi (dokumentator)
-- [ ] Push branch `feat/pertandingan-f5b` dan PR (2026-12-14: push gagal, github.com tidak terjangkau)
-- [ ] Syarat merge deploy no. 1-5
+- [ ] T7 dokumentasi (dokumentator) (2026-12-14: status merge dicatat di rencana, README, FSD, BRD, PER-FITUR v5; ditutup setelah syarat merge terbukti)
+- [x] Push branch `feat/pertandingan-f5b` dan PR (2026-12-14: push sempat gagal, github.com tidak terjangkau; kemudian berhasil, PR #21)
+- [x] Merge ke `main` oleh pemilik (PR #21, `61721d9`, 2026-12-14)
+- [ ] Syarat merge deploy no. 1-5 (2026-12-14: PR sudah di-merge; bukti no. 1, 3, 5 dan snapshot belum ada; lihat "Status merge dan deploy")
 
 ## Riwayat perubahan
 
@@ -408,3 +428,4 @@ Commit dan push:
 | 2026-12-13 | Uji service di DB dev 19/19 lulus + temuan U1/U2 (timeout transaksi dari laptop); T4/T5 selesai (bagian "Hasil T4/T5", celah W1-W2); checklist dicentang; T6 berjalan | sesi utama + web-dev, dicatat dokumentator |
 | 2026-12-14 | Tabel uji DB dev disesuaikan dengan daftar persis 19 skenario dari sesi utama (catatan "satu baris memuat dua cek" dihapus) | sesi utama, dicatat dokumentator |
 | 2026-12-14 | T6 selesai: bagian "Hasil T6" (S1-S3, R1-R4, P1-P2), perbaikan S2/S3/R1/R3/R4, tes 2082 lulus, uji DB dev gagal P1001, commit `4e70968`, push gagal; checklist T6 dicentang dengan sub-tugas | reviewer + api-dev + web-dev + sesi utama, dicatat dokumentator |
+| 2026-12-14 | PR #21 di-merge pemilik ke `main` (`61721d9`): atribut Branch, bagian baru "Status merge dan deploy" (syarat merge yang belum terbukti tetap terbuka), checklist push/PR/merge dicentang; catatan CLAUDE.md `1ca0848` -> `docs/claude-md-akses-f5b` | sesi utama + pemilik, dicatat dokumentator |

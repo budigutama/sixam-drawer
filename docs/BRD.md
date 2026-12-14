@@ -2,7 +2,7 @@
 
 | Atribut | Nilai |
 | --- | --- |
-| Versi | 0.6.2 |
+| Versi | 0.6.3 |
 | Tanggal | 2026-12-14 |
 | Sumber | `CLAUDE.md` (Tentang aplikasi, Peran pengguna, Peta fitur), kode di branch `main`; v0.2: branch `feat/auth-f1`; v0.3: branch `feat/member-f2`; v0.4: branch `feat/event-f3` s.d. `01f49fc`; v0.6: branch `feat/points-f4` s.d. `168668f` |
 | Penyusun | dokumentator |
@@ -54,7 +54,7 @@ Status mengikuti Peta fitur di `CLAUDE.md`: **[ada]**, **[sebagian]**, **[rencan
 
 | ID | Kebutuhan bisnis | Peta fitur | Status |
 | --- | --- | --- | --- |
-| BR-01 | Pengguna login dengan username dan password; password disimpan sebagai hash. | 1.1 | [ada] |
+| BR-01 | Pengguna login dengan username dan password; password disimpan sebagai hash. | 1.1 | [ada]. Update 2026-12-14: perlindungan tambahan rate limit percobaan login (Peta fitur 1.6, usulan FR-08) [rencana], disetujui pemilik ([rencana](rencana/2026-12-14-rate-limit-login.md), [keputusan](keputusan/2026-12-14-rate-limit-login.md)) |
 | BR-02 | Hak akses per peran (admin / member) dicek di server, bukan hanya di frontend. | 1.2 | [ada] (branch `feat/auth-f1`) |
 | BR-03 | Admin dapat menambah, menonaktifkan, dan me-reset password user. | 1.3 | [ada] (branch `feat/auth-f1`) |
 | BR-04 | Admin dapat meregistrasi member: nama, no. HP, tanggal bergabung, posisi favorit, skill pot. | 2.1 | [ada] (branch `feat/member-f2`: data pemain terhubung ke akun login; sebelumnya [sebagian]) |
@@ -66,10 +66,10 @@ Status mengikuti Peta fitur di `CLAUDE.md`: **[ada]**, **[sebagian]**, **[rencan
 | BR-10 | Kuota peserta per posisi dihitung dari formasi x jumlah tim. | 3.1.2 | [ada] |
 | BR-11 | Member mendaftar dengan memilih posisi; pendaftaran ke posisi yang penuh ditolak. | 3.1.3 | [ada] (branch `feat/event-f3`; admin juga tidak boleh melebihi kuota). Riwayat: [rencana] v0.3 |
 | BR-12 | Setelah kuota terpenuhi, admin melakukan drawing tim (pot pemain dan warna jersey). | 3.1.4 | [ada] |
-| BR-13 | Admin menentukan jumlah pertandingan dan jadwalnya (misalnya Tim Merah vs Tim Hitam). | 3.1.5 | [rencana] |
-| BR-14 | Admin menginput statistik saat event: skor, pencetak gol, assist, kartu kuning, kartu merah, MOTM. | 3.1.6 | [rencana] |
-| BR-15 | Link dokumentasi (foto/video) event dapat disimpan, untuk event football dan non-football. | 3.1.7, 3.2.3 | [rencana]. Update 2026-12-14: rencana [rencana/2026-12-14-link-dokumentasi-event.md](rencana/2026-12-14-link-dokumentasi-event.md) disetujui pemilik ([keputusan](keputusan/2026-12-14-link-dokumentasi-event.md)); hanya link `https`, tanpa upload, maks. 20 per event, admin menulis, member melihat |
-| BR-16 | Riwayat event dapat dicari dan dilihat: peserta, tim, jadwal, skor, statistik. | 3.1.8 | [sebagian] |
+| BR-13 | Admin menentukan jumlah pertandingan dan jadwalnya (misalnya Tim Merah vs Tim Hitam). | 3.1.5 | **[ada]** (2026-12-14: di `main` lewat PR #21; verifikasi prod tertunda). Riwayat: [rencana] |
+| BR-14 | Admin menginput statistik saat event: skor, pencetak gol, assist, kartu kuning, kartu merah, MOTM. | 3.1.6 | **[ada]** (2026-12-14: di `main` lewat PR #21; verifikasi prod tertunda; statistik/MOTM tanpa poin, [keputusan](keputusan/2026-12-13-statistik-pertandingan.md)). Riwayat: [rencana] |
+| BR-15 | Link dokumentasi (foto/video) event dapat disimpan, untuk event football dan non-football. | 3.1.7, 3.2.3 | **[ada]** (2026-12-14: di `main` lewat PR #22; verifikasi prod tertunda). Riwayat: [rencana]. Update 2026-12-14: rencana [rencana/2026-12-14-link-dokumentasi-event.md](rencana/2026-12-14-link-dokumentasi-event.md) disetujui pemilik ([keputusan](keputusan/2026-12-14-link-dokumentasi-event.md)); hanya link `https`, tanpa upload, maks. 20 per event, admin menulis, member melihat |
+| BR-16 | Riwayat event dapat dicari dan dilihat: peserta, tim, jadwal, skor, statistik. | 3.1.8 | [sebagian]. Update 2026-12-14: jadwal, skor, statistik, dan link dokumentasi kini bisa dilihat per event; pencarian riwayat dan halaman detail event belum |
 | BR-17 | Admin membuat event non-football: tanggal, nama, jenis kegiatan, nilai poin, kuota (opsional); member dapat mendaftar. | 3.2.1, 3.2.2 | [ada] (branch `feat/event-f3`, `jenis = non_football`). Riwayat: [rencana] v0.3 |
 | BR-18 | Setelah event selesai, admin menandai kehadiran dan poin diberikan otomatis. | 3.3 | [rencana] (rencana F4 disetujui 2026-12-13; pemicu poin = konfirmasi kehadiran oleh admin). **Update 2026-12-13: [ada] di branch `feat/points-f4`, belum di `main`** |
 | BR-19 | Pengacakan tim secara adil berdasarkan posisi dan skill pot tanpa harus membuat event. | 4 | [ada] |
@@ -115,3 +115,4 @@ Status mengikuti Peta fitur di `CLAUDE.md`: **[ada]**, **[sebagian]**, **[rencan
 | 2026-12-13 | 0.6 | F4 selesai di branch `feat/points-f4` (s.d. `168668f`, belum di-merge): BR-07, BR-08, BR-18 menjadi [ada] di branch; batasan no. 9 ditambah (kunci setelah konfirmasi, diusulkan) | dokumentator |
 | 2026-12-13 | 0.6.1 | Catatan status: BR-07, BR-08, BR-18 [ada] di `main` (PR #11, `8dab262`); keterangan "belum di `main`" pada BR-07, BR-08, BR-18 sudah usang. Isi kebutuhan tidak berubah | dokumentator |
 | 2026-12-14 | 0.6.2 | BR-15: rujukan rencana link dokumentasi event (disetujui pemilik, semua default Q1-Q11) dan keputusan `keputusan/2026-12-14-link-dokumentasi-event.md`. Status tetap [rencana]; isi kebutuhan tidak berubah | dokumentator |
+| 2026-12-14 | 0.6.3 | F5b (PR #21) dan link dokumentasi (PR #22) di `main`: BR-13, BR-14, BR-15 menjadi [ada] dengan catatan verifikasi prod tertunda; BR-16 diberi update. BR-01: rujukan rencana rate limit login (disetujui, [rencana]). Tidak ada kebutuhan bisnis baru | dokumentator |

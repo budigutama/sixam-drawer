@@ -27,6 +27,7 @@ const registrationService = require("./services/registrationService");
 const pointService = require("./services/pointService");
 const pertandinganService = require("./services/pertandinganService");
 const dokumentasiService = require("./services/dokumentasiService");
+const loginRateLimit = require("./services/loginRateLimitService");
 const { toHttpError } = require("./services/errors");
 
 // Access levels (see CLAUDE.md, F1):
@@ -55,6 +56,7 @@ app.use(
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
+    exposedHeaders: ["Retry-After"],
   }),
 );
 app.use(express.json());
@@ -81,10 +83,28 @@ async function getConfig() {
 app.use(express.static(path.join(__dirname, "public")));
 
 // Endpoint for login (public). Response: { success, user, token }
+// Rate limited (services/loginRateLimitService.js): every attempt is counted
+// before the user lookup and bcrypt; when locked -> 429 + Retry-After.
 app.post("/api/login", async (req, res) => {
   try {
     const { username, password } = req.body || {};
+    const keys = loginRateLimit.kunciUntukLogin(
+      username,
+      loginRateLimit.clientIp(req),
+      process.env.JWT_SECRET,
+    );
+    const batas = await loginRateLimit.catatPercobaan(keys);
+    if (batas.terkunci) {
+      res.set("Retry-After", String(batas.retryAfter));
+      return res.status(429).json({
+        success: false,
+        error: loginRateLimit.MSG.TOO_MANY_ATTEMPTS,
+        retryAfter: batas.retryAfter,
+      });
+    }
     const result = await authService.login(username, password);
+    if (result) await loginRateLimit.catatSukses(keys);
+    await loginRateLimit.bersihkan();
     if (!result) {
       return res.json({ success: false });
     }
