@@ -262,6 +262,37 @@ describe("validasiJudul", () => {
     expectError(() => validasiJudul("Album\u0000"), MSG.JUDUL_INVALID);
     expectError(() => validasiJudul("Album‮evil"), MSG.JUDUL_INVALID);
   });
+
+  it("karakter zero-width di mana pun ditolak (R1)", () => {
+    const zeroWidth = [
+      "​", "‌", "‍", "‎", "‏",
+      "⁠", "⁡", "⁢", "⁣", "⁤",
+      "⁦", "⁩", "⁯", "﻿",
+    ];
+    for (const z of zeroWidth) {
+      expectError(() => validasiJudul(`Album${z}Uji`), MSG.JUDUL_INVALID);
+      expectError(() => validasiJudul(`${z}Album Uji`), MSG.JUDUL_INVALID);
+      expectError(() => validasiJudul(`Album Uji${z}`), MSG.JUDUL_INVALID);
+      expectError(() => validasiJudul(`  ${z}  Album Uji`), MSG.JUDUL_INVALID);
+    }
+  });
+
+  it("judul yang hanya berisi karakter tak terlihat ditolak, bukan jadi null (R1)", () => {
+    // U+FEFF dibuang oleh String#trim, jadi harus dicek sebelum trim.
+    expectError(() => validasiJudul("﻿"), MSG.JUDUL_INVALID);
+    expectError(() => validasiJudul("  ﻿  "), MSG.JUDUL_INVALID);
+    expectError(() => validasiJudul("​​​"), MSG.JUDUL_INVALID);
+    expectError(() => validasiJudul(" ⁠ "), MSG.JUDUL_INVALID);
+    // Pengisi kosong lain yang tidak cocok dengan \s.
+    for (const v of ["­", "͏", "ᅟ", "ᅠ", "᠎", "⠀", "ㅤ", "ﾠ", " ㅤ­ "]) {
+      expectError(() => validasiJudul(v), MSG.JUDUL_INVALID);
+    }
+  });
+
+  it("karakter tak terlihat di tengah teks yang terlihat tidak memicu cek 'hanya tak terlihat'", () => {
+    expect(validasiJudul("Album­Uji")).toBe("Album­Uji");
+    expect(validasiJudul("Album ㅤ Uji")).toBe("Album ㅤ Uji");
+  });
 });
 
 describe("validasiJenis", () => {

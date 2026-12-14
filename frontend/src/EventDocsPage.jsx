@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   apiJson,
@@ -55,8 +55,10 @@ function parseHttpsUrl(url) {
 function cekForm({ url, judul }) {
   const u = url.trim();
   if (!u) return "Link wajib diisi.";
-  if (u.length > MAKS_URL) return `Link maksimal ${MAKS_URL} karakter.`;
-  if (!u.startsWith("https://") || !parseHttpsUrl(u)) return "Link harus berupa alamat https yang valid.";
+  const parsed = u.startsWith("https://") ? parseHttpsUrl(u) : null;
+  // Panjang dihitung dari bentuk ternormalisasi (new URL().href), sama seperti yang disimpan server.
+  if ((parsed ? parsed.href : u).length > MAKS_URL) return `Link maksimal ${MAKS_URL} karakter.`;
+  if (!parsed) return "Link harus berupa alamat https yang valid.";
   if (judul.trim().length > MAKS_JUDUL) return `Judul maksimal ${MAKS_JUDUL} karakter.`;
   return "";
 }
@@ -93,7 +95,6 @@ function DokumentasiForm({ initial, submitLabel, busy, onSubmit, onCancel, idPre
           spellCheck={false}
           placeholder="https://..."
           value={url}
-          maxLength={MAKS_URL}
           onChange={(e) => setUrl(e.target.value)}
           disabled={busy}
           required
@@ -157,7 +158,7 @@ function DokumentasiLink({ item }) {
   }
   return (
     <div className="doc-link">
-      <a className="doc-link-title" href={item.url} target="_blank" rel="noopener noreferrer">
+      <a className="doc-link-title" href={parsed.href} target="_blank" rel="noopener noreferrer">
         {item.judul || parsed.hostname}
       </a>
       <span className="doc-link-host">{parsed.hostname}</span>
@@ -258,8 +259,17 @@ function EventDocsPage() {
     load();
   }, [load]);
 
-  /** Jalankan aksi admin; daftar dari server menggantikan data. Mengembalikan true bila berhasil. */
-  const run = async (fn, successMessage) => {
+  // Penjaga sinkron agar klik beruntun tidak menjalankan dua aksi sekaligus.
+  const runningRef = useRef(false);
+
+  /**
+   * Jalankan aksi admin; daftar dari server menggantikan data. Mengembalikan true bila berhasil.
+   * Bila gagal karena 404/409/5xx/jaringan (atau `muatUlangSaatGagal`), daftar dimuat ulang
+   * tepat sekali agar sesuai server.
+   */
+  const run = async (fn, successMessage, { muatUlangSaatGagal = false } = {}) => {
+    if (runningRef.current) return false;
+    runningRef.current = true;
     setBusy(true);
     setError("");
     setMessage("");
@@ -269,13 +279,20 @@ function EventDocsPage() {
       setMessage(successMessage);
       return true;
     } catch (err) {
-      setError(err.message);
-      if (err.status === 404) {
-        // Link atau event sudah tidak ada: muat ulang agar daftar sesuai server.
+      const status = typeof err?.status === "number" ? err.status : 0;
+      const galatServer = status >= 500;
+      const galatJaringan = status === 0;
+      let pesan = galatJaringan
+        ? "Tidak dapat terhubung ke server. Periksa koneksi internet Anda."
+        : err?.message || "Terjadi kesalahan.";
+      if (galatServer || galatJaringan) pesan += " Data mungkin sudah tersimpan; daftar dimuat ulang.";
+      setError(pesan);
+      if (muatUlangSaatGagal || galatServer || galatJaringan || status === 404 || status === 409) {
         load();
       }
       return false;
     } finally {
+      runningRef.current = false;
       setBusy(false);
     }
   };
@@ -296,31 +313,30 @@ function EventDocsPage() {
   };
 
   /**
-   * Naik/turun: tukar nilai urutan dua link (2 PUT). Bila urutan sama
-   * (tidak unik di server), seluruh daftar dinomori ulang 1..n.
+   * Naik/turun: selalu menomori ulang 1..n dari urutan tampil sekarang (aman walau ada
+   * urutan kembar), lalu PUT berurutan hanya untuk link yang nilai urutannya berubah.
+   * Gagal di tengah (sebagian PUT sudah tersimpan): run() memuat ulang sekali.
    */
-  const handleMove = async (index, arah) => {
+  const handleMove = (index, arah) => {
     const target = index + arah;
     if (!items || target < 0 || target >= items.length) return;
-    const a = items[index];
-    const b = items[target];
-    const ok = await run(async () => {
-      if (a.urutan !== b.urutan) {
-        await ubahDokumentasi(id, a.id, { urutan: b.urutan });
-        return ubahDokumentasi(id, b.id, { urutan: a.urutan });
-      }
-      const baru = [...items];
-      [baru[index], baru[target]] = [baru[target], baru[index]];
-      let list = items;
-      for (let i = 0; i < baru.length; i += 1) {
-        if (baru[i].urutan !== i + 1) {
-          list = await ubahDokumentasi(id, baru[i].id, { urutan: i + 1 });
+    const baru = [...items];
+    [baru[index], baru[target]] = [baru[target], baru[index]];
+    const perubahan = baru
+      .map((item, i) => ({ id: item.id, urutan: i + 1, lama: item.urutan }))
+      .filter((p) => p.lama !== p.urutan);
+    if (!perubahan.length) return;
+    run(
+      async () => {
+        let list = items;
+        for (const p of perubahan) {
+          list = await ubahDokumentasi(id, p.id, { urutan: p.urutan });
         }
-      }
-      return list;
-    }, "Urutan diperbarui.");
-    // Gagal di tengah (sebagian PUT sudah tersimpan): muat ulang agar urutan sesuai server.
-    if (!ok) load();
+        return list;
+      },
+      "Urutan diperbarui.",
+      { muatUlangSaatGagal: true }
+    );
   };
 
   const header = (

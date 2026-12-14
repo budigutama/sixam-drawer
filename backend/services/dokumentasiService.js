@@ -13,7 +13,9 @@
  *   lowercase "https://" and may not contain whitespace or control
  *   characters anywhere (the WHATWG parser would otherwise silently strip
  *   leading spaces, tabs and newlines, e.g. "java\tscript:").
- * - judul is optional plain text (A4); jenis is foto / video / lainnya (A5).
+ * - judul is optional plain text (A4) without control or zero-width
+ *   characters, and not made only of invisible characters (R1);
+ *   jenis is foto / video / lainnya (A5).
  * - Members never get dibuatOleh (A12).
  */
 
@@ -60,6 +62,19 @@ const KARAKTER_TERLARANG_URL = /[\s\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-�
 // Control characters (including newline and tab) are not allowed in judul.
 // eslint-disable-next-line no-control-regex
 const KARAKTER_KONTROL = /[\u0000-\u001f\u007f-\u009f‪-‮⁦-⁩]/;
+
+// Zero-width / invisible format characters (R1), same set as validasiUrl:
+// U+200B-U+200F (ZWSP, ZWNJ, ZWJ, LRM, RLM), U+2060-U+2064 (word joiner,
+// invisible operators), U+2066-U+206F (bidi isolates, deprecated formats) and
+// U+FEFF (BOM). Checked on the UNtrimmed value, because String#trim removes
+// U+FEFF and would otherwise turn "﻿" into an empty judul silently.
+const KARAKTER_TAK_TERLIHAT = /[​-‏⁠-⁤⁦-⁯﻿]/;
+
+// Characters that render as blank but are not matched by \s or the sets
+// above (soft hyphen, combining grapheme joiner, Hangul fillers, Mongolian
+// vowel separator, Braille blank). A judul made only of these and
+// whitespace looks empty and is rejected.
+const HANYA_TAK_TERLIHAT = /^[\s­͏ᅟᅠ᠎⠀ㅤﾠ]+$/;
 
 /** Number of Unicode code points (what Postgres char_length counts). */
 function panjangKarakter(s) {
@@ -113,9 +128,12 @@ function validasiUrl(value) {
 function validasiJudul(value) {
   if (value === undefined || value === null) return null;
   if (typeof value !== "string") throw validationError(MSG.JUDUL_INVALID);
+  // Before trim: trim strips U+FEFF, so "﻿" must not become null.
+  if (KARAKTER_TAK_TERLIHAT.test(value)) throw validationError(MSG.JUDUL_INVALID);
   const judul = value.trim();
   if (judul === "") return null;
   if (KARAKTER_KONTROL.test(judul)) throw validationError(MSG.JUDUL_INVALID);
+  if (HANYA_TAK_TERLIHAT.test(judul)) throw validationError(MSG.JUDUL_INVALID);
   if (panjangKarakter(judul) > MAKS_JUDUL) throw validationError(MSG.JUDUL_INVALID);
   return judul;
 }

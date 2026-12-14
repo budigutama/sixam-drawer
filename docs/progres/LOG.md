@@ -2,6 +2,32 @@
 
 Entri terbaru di paling atas. Entri lama tidak dihapus; koreksi ditambahkan sebagai entri baru.
 
+### 2026-12-14 — api-dev + reviewer + web-dev + sesi utama + dokumentator — Link dokumentasi: commit `4e1f0b5`, handler galat global, review T5 dan perbaikan
+- Rencana: rencana/2026-12-14-link-dokumentasi-event.md (perbaikan T3 (a)/(b), tugas T5; bagian "Hasil T5")
+- Yang dikerjakan:
+  1. Sudah di-commit dan di-push sebelumnya: `4e1f0b5` di `feat/dokumentasi-event` (terverifikasi `git branch -vv`: melacak `origin/feat/dokumentasi-event`), berisi T1-T4 + perbaikan T3. PR belum dibuat (bertumpuk di F5b).
+  2. Perbaikan T3 (b): `urutan` POST = min(maks + 1, 1000).
+  3. Perbaikan T3 (a): middleware galat global `mapUnhandledError` di `server.js`: JSON rusak 400 "Invalid JSON body.", body terlalu besar 413 "Request body too large.", parameter rusak 400 "Invalid request data.", 404 "Not found.", 4xx lain dari body-parser/router mempertahankan status dengan "Invalid request data.", selain itu 500 "Server error."; tanpa stack/`err.message`. Tes `errorHandler.test.js` 26 tes. Terjemahan dua pesan baru di `api.js` (sesi utama).
+  4. Reviewer T5: tidak ada temuan kritis/tinggi, tidak ada pemblokir merge dari sisi kode; `migrate diff` offline cocok dengan `migration.sql`. Temuan: S1 daftar admin basi setelah galat server -> 409 membingungkan; S2 naik/turun dengan tukar 2 PUT salah posisi saat `urutan` kembar dan setengah jadi bila gagal; R1 `judul` menerima zero-width; R2 host internal diterima (dicatat, bukan SSRF karena server tidak mengambil URL); R3 `href` mentah; R4 cek panjang klien beda dengan server; R5 `ServiceError` di luar try/catch route kehilangan pesan di handler global (catatan untuk middleware async); R6 CLAUDE.md belum memuat F5b dan dokumentasi (menunggu izin pemilik); R7 asset build sudah ikut `4e1f0b5`.
+  5. Perbaikan (belum di-commit): web-dev S1 (`load()` pada 404/409/5xx/galat jaringan + catatan "Data mungkin sudah tersimpan; daftar dimuat ulang."), S2 (renumber 1..n, PUT hanya item berubah, `load()` sekali bila gagal), R3 (`href={parsed.href}`), R4 (panjang dari `new URL(u).href`, `maxLength` input URL dihapus), cegah klik ganda (`runningRef`). api-dev R1: `judul` menolak U+200B-U+200F, U+2060-U+2064, U+2066-U+206F, U+FEFF (sebelum trim) dan `judul` hanya karakter kosong tak terlihat; akibatnya emoji gabungan ZWJ ditolak di `judul` (emoji tunggal boleh).
+  6. Sesi utama: lint dan build lulus; build disalin ke `backend/public/` (`index-Cbv1H4ue.js`, `index-DLEz2EPk.css`).
+- File berubah (kode, sudah di `4e1f0b5`; sumber `git show --stat`): migrasi `20261216090000_dokumentasi_event`, `schema.prisma`, `server.js`, `services/dokumentasiService.js`, `tests/accessControl.test.js`, `tests/dokumentasiDb.test.js`, `tests/dokumentasiGaps.test.js`, `tests/dokumentasiService.test.js`, `tests/errorHandler.test.js`, `frontend/src/` (`App.css`, `App.jsx`, `EventDocsPage.jsx`, `EventManagementPage.jsx`, `EventMatchesPage.jsx`, `ProfilePage.jsx`, `api.js`), `backend/public/`, serta dokumen `docs/` sebelumnya.
+- File berubah (kode, belum di-commit; sumber `git status`): `backend/services/dokumentasiService.js`, `backend/tests/dokumentasiService.test.js`, `frontend/src/EventDocsPage.jsx`, `backend/public/index.html`, `backend/public/assets/index-Cbv1H4ue.js` (baru, untracked), `backend/public/assets/index-CYczX74S.js` (dihapus, staged)
+- File berubah (docs): `docs/rencana/2026-12-14-link-dokumentasi-event.md`, `docs/rencana/README.md`, `docs/FSD.md` (v0.11.4), `docs/README.md`, `docs/progres/LOG.md`
+- Tes / lint / build: lulus. `npm test` 29 file, 2538 tes; lint dan build frontend lulus (sesi utama). Uji browser: belum. Uji DB dev: belum (Neon `dev` P1001).
+- Perbedaan dokumen vs kode / CLAUDE.md:
+  1. Entri T3/T4 dan FSD 3.12 no. 7 mencatat asset `index-D7gWs13n.js`; yang ikut commit `4e1f0b5` adalah `index-CYczX74S.js` (build ulang). Dikoreksi lewat anotasi di rencana "Hasil T4" no. 8 dan FSD 3.12 no. 7.
+  2. Entri sebelumnya menulis T1-T4 "belum di-commit"; kini sudah di `4e1f0b5`.
+  3. CLAUDE.md "Catatan yang diketahui" belum memuat F5b, endpoint dokumentasi, maupun handler galat global (R6); tidak diubah dokumentator, menunggu izin pemilik.
+  4. Jumlah 26 tes `errorHandler.test.js` dari ringkasan; file memuat 15 blok `it` termasuk 3 `it.each`, konsisten tapi tidak dihitung ulang dokumentator.
+- Status: sebagian (T5 dan perbaikan selesai; perbaikan belum di-commit; uji browser dan DB dev terbuka)
+- Tindak lanjut:
+  1. Commit perbaikan T5 (manusia/sesi utama).
+  2. Uji browser admin + member, termasuk muat ulang setelah galat (S1) dan naik/turun (S2).
+  3. Terapkan migrasi dan uji DB dev saat Neon `dev` terjangkau.
+  4. PR setelah F5b di `main`, lalu syarat merge di rencana.
+  5. Pemilik: putuskan pembaruan CLAUDE.md (R6).
+
 ### 2026-12-14 — penguji + web-dev + sesi utama + dokumentator — Link dokumentasi T3 tes celah dan T4 frontend
 - Rencana: rencana/2026-12-14-link-dokumentasi-event.md (tugas T3, T4; bagian "Hasil T3", "Hasil T4")
 - Yang dikerjakan:

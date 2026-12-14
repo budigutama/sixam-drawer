@@ -205,11 +205,12 @@ Urutan: T1 -> migrasi DB dev -> T2 -> T3 dan T4 paralel -> T5 -> perbaikan -> T6
 - [x] T2 service DB + route + `ROUTES` (api-dev; 2026-12-14, belum di-commit; 68 tes `dokumentasiDb.test.js`, `npm test` 27 file 2256 lulus)
   - [ ] Uji DB dev, data dummy dibersihkan (terblokir: Neon branch `dev` P1001; migrasi belum diterapkan)
 - [x] T3 tes celah (penguji; 2026-12-14, belum di-commit; 251 tes baru `dokumentasiGaps.test.js`, `npm test` 28 file 2507 lulus; tanpa bug fitur dokumentasi)
-  - [ ] Perbaikan temuan T3 (a) error middleware JSON global dan (b) batas `urutan` POST (api-dev; berjalan sejak 2026-12-14)
-- [x] T4 halaman + tautan + `api.js` (web-dev; 2026-12-14, belum di-commit; lint dan build lulus, build disalin ke `backend/public/`)
+  - [x] Perbaikan temuan T3 (a) error middleware JSON global dan (b) batas `urutan` POST (api-dev; selesai 2026-12-14, commit `4e1f0b5`; lihat "Hasil T5" no. 1-2)
+- [x] T4 halaman + tautan + `api.js` (web-dev; 2026-12-14; lint dan build lulus, build disalin ke `backend/public/`; di-commit `4e1f0b5`)
   - [ ] Uji browser admin + member
-- [ ] T5 review + perbaikan
-- [ ] T6 dokumentasi
+- [x] Commit dan push T1-T4 + perbaikan T3 (`4e1f0b5`, branch `feat/dokumentasi-event`, sudah di-push; PR belum dibuat)
+- [x] T5 review + perbaikan (reviewer 2026-12-14: tanpa temuan kritis/tinggi; perbaikan S1, S2, R1, R3, R4 selesai, **belum di-commit**; `npm test` 29 file 2538 lulus; lihat "Hasil T5")
+- [ ] T6 dokumentasi (dokumentator mencatat per tugas; ditutup setelah perbaikan T5 di-commit dan uji browser)
 - [ ] PR (setelah F5b di `main`) dan syarat merge
 
 ## Hasil T1 (2026-12-14, api-dev)
@@ -275,6 +276,50 @@ Temuan:
 | 5 | Lain | Route di `App.jsx`, CSS responsif di `App.css` |
 | 6 | Lint / build | Lulus (sesi utama). Build disalin ke `backend/public/` (`index-D7gWs13n.js`, `index-DLEz2EPk.css`); asset lama `index-CYkvu1mA.js`, `index-DX4cmMFX.css` dihapus dengan `git rm` |
 | 7 | Uji browser | Belum |
+| 8 | Koreksi 2026-12-14 | Asset JS yang ikut commit `4e1f0b5` adalah `index-CYczX74S.js` (build ulang setelah `index-D7gWs13n.js` di baris 6); di working copy kini diganti `index-Cbv1H4ue.js` (lihat "Hasil T5" no. 6) |
+
+## Hasil T5 (2026-12-14, api-dev + reviewer + web-dev + sesi utama)
+
+### Commit dan perbaikan temuan T3 (sudah di-commit)
+
+| No | Hal | Hasil |
+| --- | --- | --- |
+| 1 | Commit | `4e1f0b5` "feat(dokumentasi): link dokumentasi event (T1-T4) dan handler galat JSON global" di `feat/dokumentasi-event`, sudah di-push (`origin/feat/dokumentasi-event`). PR belum dibuat (bertumpuk di F5b) |
+| 2 | Perbaikan T3 (b) | `urutan` POST = min(maks + 1, 1000) |
+| 3 | Perbaikan T3 (a) | Middleware galat global terakhir di `server.js` (`mapUnhandledError`), selalu `{ error }` JSON tanpa stack/`err.message`: JSON rusak -> 400 "Invalid JSON body."; body terlalu besar -> 413 "Request body too large."; parameter rusak (`URIError`) -> 400 "Invalid request data."; status 404 -> 404 "Not found."; 4xx lain dari body-parser/router -> status dipertahankan, "Invalid request data."; selain itu 500 "Server error." (dicatat di log server). Tes `tests/errorHandler.test.js` (26 tes) |
+| 4 | Terjemahan | Dua pesan baru ("Invalid JSON body.", "Request body too large.") diterjemahkan di `frontend/src/api.js` oleh sesi utama |
+
+### Review T5 (reviewer)
+
+Tidak ada temuan kritis/tinggi; tidak ada pemblokir merge dari sisi kode. `prisma migrate diff` offline cocok dengan `migration.sql` (Prisma tidak meminta migrasi tambahan).
+
+| Kode | Temuan | Tindakan |
+| --- | --- | --- |
+| S1 | Setelah galat server, daftar di layar admin basi; aksi berikutnya bisa 409 yang membingungkan | Diperbaiki web-dev (no. 5) |
+| S2 | Naik/turun dengan tukar 2 PUT bisa salah posisi saat `urutan` kembar, dan setengah jadi bila PUT kedua gagal | Diperbaiki web-dev (no. 5) |
+| R1 | `judul` menerima karakter zero-width | Diperbaiki api-dev (no. 6) |
+| R2 | Host internal (`localhost`, `10.x`) diterima | Dicatat saja: bukan SSRF karena server tidak pernah mengambil URL (K5) |
+| R3 | `href` memakai string mentah | Diperbaiki web-dev (no. 5) |
+| R4 | Cek panjang di klien berbeda dengan server | Diperbaiki web-dev (no. 5) |
+| R5 | `ServiceError` yang dilempar di luar try/catch route akan kehilangan pesannya di handler global (jadi 500 "Server error.") | Catatan untuk middleware async ke depan; tidak ada kasus saat ini |
+| R6 | CLAUDE.md belum memuat endpoint F5b dan dokumentasi | Menunggu izin pemilik; tidak diubah agen |
+| R7 | Asset build sudah ikut commit `4e1f0b5` | Dicatat |
+
+### Perbaikan T5 (belum di-commit)
+
+| No | Agen | File | Perubahan |
+| --- | --- | --- | --- |
+| 5 | web-dev | `frontend/src/EventDocsPage.jsx` | S1: `load()` dipanggil ulang pada 404/409/5xx/galat jaringan, dengan catatan "Data mungkin sudah tersimpan; daftar dimuat ulang."; S2: naik/turun selalu menomori ulang 1..n, PUT hanya untuk item yang berubah, `load()` sekali bila gagal; R3: `href={parsed.href}`; R4: panjang dihitung dari `new URL(u).href`, `maxLength` input URL dihapus; pencegahan klik ganda (`runningRef`) |
+| 6 | api-dev | `backend/services/dokumentasiService.js`, `backend/tests/dokumentasiService.test.js` | R1: `judul` menolak U+200B-U+200F, U+2060-U+2064, U+2066-U+206F, U+FEFF (dicek sebelum trim) dan `judul` yang hanya berisi karakter kosong tak terlihat. Konsekuensi: emoji gabungan dengan ZWJ ditolak di `judul` (emoji tunggal tetap boleh) |
+| 7 | sesi utama | `backend/public/` | Lint dan build lulus; build disalin (`index-Cbv1H4ue.js` baru, `index-DLEz2EPk.css`); `index-CYczX74S.js` dihapus (staged) |
+| 8 | sesi utama | - | `npm test`: 29 file, 2538 lulus |
+
+### Masih terbuka
+
+1. Commit perbaikan T5.
+2. Uji browser admin + member.
+3. Migrasi + uji DB dev (Neon `dev` masih P1001).
+4. PR setelah F5b di `main`, lalu syarat merge.
 
 ## Riwayat perubahan
 
@@ -285,3 +330,4 @@ Temuan:
 | 2026-12-14 | T1 selesai (lihat "Hasil T1"); migrasi belum diterapkan ke DB dev; T2 mulai | dokumentator |
 | 2026-12-14 | CHECK `url` dikoreksi ke `~` (peka huruf besar); T2 selesai (lihat "Hasil T2"), uji DB dev terbuka; T3 dan T4 berjalan | dokumentator |
 | 2026-12-14 | T3 selesai (lihat "Hasil T3"; temuan (a), (b) sedang diperbaiki api-dev); T4 selesai (lihat "Hasil T4"), uji browser dan uji DB dev tetap terbuka; berikutnya T5 | dokumentator |
+| 2026-12-14 | T1-T4 + perbaikan T3 (a)/(b) di-commit dan di-push (`4e1f0b5`); T5 review selesai dan perbaikan S1, S2, R1, R3, R4 (belum di-commit); bagian "Hasil T5"; koreksi nama asset di "Hasil T4" no. 8 | dokumentator |
