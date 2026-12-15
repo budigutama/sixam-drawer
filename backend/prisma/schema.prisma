@@ -27,6 +27,8 @@ model Player {
   kejadianPencetak  KejadianPertandingan[] @relation("pencetak")
   kejadianAssist    KejadianPertandingan[] @relation("assist")
   motm              MotmEvent[]            @relation("motm")
+  // Merchandise pre-order (relation only, no new columns on players)
+  pesananMerchandise PesananMerchandise[]
 
   @@index([posisiDefault])
   @@index([isActive])
@@ -302,4 +304,61 @@ model LoginAttempt {
   @@index([usernameHash])
   @@index([diperbaruiPada])
   @@map("login_attempts")
+}
+
+// Merchandise pre-order (peta fitur 5): catalog item. harga is whole rupiah
+// 0..10000000. ukuran is the ordered list of sizes; an empty array means the
+// item has no sizes. batas_pesan is a UTC moment (input and display in WIB).
+// aktif false = not published / hidden from members. CHECK constraints (nama,
+// deskripsi, foto_url https, harga range, ukuran cardinality) are added by
+// hand in the migration.
+model Merchandise {
+  id              Int       @id @default(autoincrement())
+  nama            String    @db.VarChar(100)
+  deskripsi       String?   @db.VarChar(1000)
+  fotoUrl         String?   @map("foto_url") @db.VarChar(2048)
+  harga           Int
+  ukuran          String[]  @default([])
+  batasPesan      DateTime  @map("batas_pesan")
+  aktif           Boolean   @default(false)
+  dibuatOleh      Int?      @map("dibuat_oleh") // users.id (no FK), admin only
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  pesanan         PesananMerchandise[]
+
+  @@index([aktif, batasPesan])
+  @@map("merchandise")
+}
+
+// Merchandise pre-order: one row = one item + one size + jumlah. harga_satuan
+// is a snapshot of merchandise.harga at order time. ukuran is null only for
+// items without sizes. CHECK constraints (ukuran, jumlah, harga_satuan,
+// total_harga = harga_satuan * jumlah, keterangan, status, catatan_admin) are
+// added by hand in the migration.
+model PesananMerchandise {
+  id              Int       @id @default(autoincrement())
+  merchandiseId   Int       @map("merchandise_id")
+  playerId        Int       @map("player_id")
+  ukuran          String?   @db.VarChar(10)
+  jumlah          Int
+  hargaSatuan     Int       @map("harga_satuan")
+  totalHarga      Int       @map("total_harga")
+  keterangan      String?   @db.VarChar(100)
+  // 'dipesan' | 'dibayar' | 'diproduksi' | 'siap_diambil' | 'selesai' | 'dibatalkan'
+  status          String    @default("dipesan") @db.VarChar(16)
+  catatanAdmin    String?   @map("catatan_admin") @db.VarChar(200) // admin only
+  dibuatOleh      Int?      @map("dibuat_oleh") // users.id (no FK), admin only
+  statusDiubahPada DateTime? @map("status_diubah_pada")
+  statusDiubahOleh Int?     @map("status_diubah_oleh") // users.id (no FK), admin only
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  merchandise     Merchandise @relation(fields: [merchandiseId], references: [id], onDelete: Restrict)
+  player          Player    @relation(fields: [playerId], references: [id], onDelete: Restrict)
+
+  @@index([merchandiseId, status])
+  @@index([merchandiseId, ukuran])
+  @@index([playerId, createdAt])
+  @@map("pesanan_merchandise")
 }

@@ -467,12 +467,15 @@ function offsetMenit(teks) {
  * rolling over to March), hour 0-23, minute and second 0-59, and the written
  * year is TAHUN_MIN-TAHUN_MAX (2000-2100). Returns a Date
  * or null when the string is not valid.
+ * `tahunMaks` (optional) widens the upper year bound for other callers
+ * (merchandise batasPesan: 2999); waktuMulai keeps the default 2100.
  */
-function parseTeksWaktu(teks) {
+function parseTeksWaktu(teks, tahunMaks = TAHUN_MAX) {
+  if (typeof teks !== "string") return null;
   const m = POLA_WAKTU.exec(teks);
   if (!m) return null;
   const [tahun, bulan, hari] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  if (tahun < TAHUN_MIN || tahun > TAHUN_MAX) return null;
+  if (tahun < TAHUN_MIN || tahun > tahunMaks) return null;
   if (bulan < 1 || bulan > 12 || hari < 1 || hari > jumlahHari(tahun, bulan)) return null;
   const jam = m[4] === undefined ? 0 : Number(m[4]);
   const menit = m[5] === undefined ? 0 : Number(m[5]);
@@ -971,6 +974,7 @@ module.exports = {
   hitungStatistikPemain,
   cekSudahMain,
   parseWaktuMulai,
+  parseTeksWaktu,
   ubahanEventBerisiko,
   // DB (T2)
   ambilPertandinganEvent,
