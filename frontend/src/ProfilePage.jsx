@@ -338,6 +338,22 @@ function ProfilePage() {
         </fieldset>
       )}
 
+      {profile && (
+        <fieldset className="config-section">
+          <legend>
+            <h3>Pesanan Merchandise</h3>
+          </legend>
+          <p className="form-hint" style={{ marginTop: 0 }}>
+            Lihat status pre-order merchandise Anda atau batalkan pesanan yang masih berstatus Dipesan.
+          </p>
+          <p style={{ margin: 0 }}>
+            <Link to="/merchandise/pesanan-saya">Lihat Pesanan Saya</Link>
+            {" | "}
+            <Link to="/merchandise">Katalog merchandise</Link>
+          </p>
+        </fieldset>
+      )}
+
       <fieldset className="config-section" style={{ maxWidth: "480px" }}>
         <legend>
           <h3>Ganti Password</h3>
