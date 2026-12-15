@@ -27,6 +27,9 @@ import UserManagementPage from "./UserManagementPage";
 import ProfilePage from "./ProfilePage";
 import LeaderboardPage from "./LeaderboardPage";
 import ChangePasswordPage from "./ChangePasswordPage";
+import MerchandisePage from "./MerchandisePage";
+import PesananSayaPage from "./PesananSayaPage";
+import MerchandiseOrdersPage from "./MerchandiseOrdersPage";
 import {
   LOGOUT_EVENT,
   MUST_CHANGE_PASSWORD_EVENT,
@@ -291,6 +294,31 @@ function App() {
         }
       />
       <Route
+        path="/merchandise"
+        element={
+          <ProtectedRoute>
+            <MerchandisePage />
+          </ProtectedRoute>
+        }
+      />
+      {/* Sebelum rute ber-parameter /merchandise/:id/... (halaman pesanan admin, T5). */}
+      <Route
+        path="/merchandise/pesanan-saya"
+        element={
+          <ProtectedRoute>
+            <PesananSayaPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/merchandise/:id/pesanan"
+        element={
+          <ProtectedRoute adminOnly>
+            <MerchandiseOrdersPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/profile"
         element={
           <ProtectedRoute>
@@ -366,6 +394,9 @@ function App() {
               )}
               <NavLink to="/leaderboard" className={navClass} onClick={onNavClick}>
                 Leaderboard
+              </NavLink>
+              <NavLink to="/merchandise" className={navClass} onClick={onNavClick}>
+                Merchandise
               </NavLink>
               {isAdmin && (
                 <NavLink to="/users" className={navClass} onClick={onNavClick}>

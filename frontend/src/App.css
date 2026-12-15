@@ -1771,3 +1771,570 @@ a.doc-link-title:focus-visible {
         text-align: center;
     }
 }
+
+/* --- Merchandise: katalog, form barang, pesanan saya (peta fitur 5) --- */
+.merch-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.merch-card {
+    display: flex;
+    flex-direction: column;
+    background-color: #151d2b;
+    border: 1px solid #243044;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    min-width: 0;
+}
+
+.merch-foto {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    background-color: #1a2438;
+}
+
+.merch-foto-kosong {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #8a9bb5;
+    font-size: 0.9em;
+    border-bottom: 1px solid #243044;
+}
+
+.merch-card-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    padding: 0.9rem 1rem 1rem;
+    gap: 0.35rem;
+}
+
+.merch-nama {
+    margin: 0;
+    color: #fff;
+    overflow-wrap: anywhere;
+}
+
+.merch-harga {
+    margin: 0;
+    font-size: 1.15em;
+    font-weight: 700;
+    color: #ffca00;
+}
+
+.merch-deskripsi {
+    margin: 0;
+    color: #c8d4e0;
+    font-size: 0.92em;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.merch-baris {
+    margin: 0;
+    color: #c8d4e0;
+    font-size: 0.92em;
+}
+
+.merch-label {
+    color: #8a9bb5;
+}
+
+.merch-ukuran-list,
+.merch-ukuran-edit {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    vertical-align: middle;
+}
+
+.merch-ukuran-edit {
+    list-style: none;
+    margin: 0 0 0.6rem;
+    padding: 0;
+}
+
+.merch-ukuran-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 5px;
+    border: 1px solid #243044;
+    background-color: #1a2438;
+    color: #c8d4e0;
+    font-size: 0.85em;
+}
+
+.merch-ukuran-chip-edit button {
+    padding: 0 0.3rem;
+    border: none;
+    background: transparent;
+    color: #8a9bb5;
+    cursor: pointer;
+    font-size: 1em;
+    line-height: 1.4;
+}
+
+.merch-ukuran-chip-edit button:hover:not(:disabled) {
+    color: #fff;
+}
+
+.merch-ukuran-chip-edit button:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.merch-actions {
+    margin-top: auto;
+    padding-top: 0.6rem;
+    align-items: center;
+}
+
+.merch-actions button.merch-pesan {
+    background: linear-gradient(135deg, #9b0041, #7a0034);
+    border-color: transparent;
+    color: #fff;
+    font-weight: 600;
+}
+
+.merch-hapus {
+    border-color: #ff6b6b;
+    color: #ff6b6b;
+}
+
+.event-actions button.merch-hapus,
+.data-table button.merch-hapus {
+    border-color: #7a2f3a;
+    color: #ff8f8f;
+}
+
+.data-table button.merch-hapus {
+    padding: 0.3rem 0.7rem;
+    border-radius: 5px;
+    border-style: solid;
+    border-width: 1px;
+    background-color: #1a2438;
+    cursor: pointer;
+}
+
+.merch-hapus:disabled,
+.merch-actions button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.merch-link-pesanan {
+    font-size: 0.9em;
+}
+
+.merch-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+}
+
+.merch-toolbar .form-group {
+    margin-bottom: 0;
+    min-width: 200px;
+}
+
+.merch-page .header-actions {
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.merch-badge-aktif,
+.merch-badge-buka {
+    border-color: #4ade80;
+    color: #4ade80;
+    background-color: rgba(74, 222, 128, 0.1);
+}
+
+.merch-badge-nonaktif {
+    border-color: #8a9bb5;
+    color: #8a9bb5;
+}
+
+.merch-badge-tutup {
+    border-color: #ffca00;
+    color: #ffca00;
+    background-color: rgba(255, 202, 0, 0.1);
+}
+
+/* Form pesan & form barang */
+.merch-total {
+    margin: 0.5rem 0;
+    color: #c8d4e0;
+    font-size: 1.05em;
+}
+
+.merch-ringkasan {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.3rem 1rem;
+    margin: 0.5rem 0 1rem;
+    color: #c8d4e0;
+}
+
+.merch-ringkasan dt {
+    color: #8a9bb5;
+}
+
+.merch-ringkasan dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.merch-pratinjau {
+    margin-top: 0.6rem;
+}
+
+.merch-pratinjau img {
+    display: block;
+    max-width: 100%;
+    max-height: 200px;
+    border-radius: 6px;
+    border: 1px solid #243044;
+    object-fit: contain;
+    background-color: #1a2438;
+}
+
+.merch-peringatan {
+    margin: 0.4rem 0 0;
+    color: #ffca00;
+    font-size: 0.88em;
+}
+
+.merch-ukuran-field {
+    margin: 0 0 1rem;
+    padding: 0.75rem;
+    border: 1px solid #243044;
+    border-radius: 7px;
+}
+
+.merch-ukuran-field legend {
+    padding: 0 0.3rem;
+    color: #c8d4e0;
+    font-weight: 500;
+}
+
+.merch-preset,
+.merch-ukuran-manual {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.5rem;
+}
+
+.merch-preset button,
+.merch-ukuran-manual button {
+    padding: 0.3rem 0.65rem;
+    border-radius: 5px;
+    border: 1px solid #243044;
+    background-color: #1a2438;
+    color: #c8d4e0;
+    cursor: pointer;
+    font-size: 0.88em;
+}
+
+.merch-preset button:hover,
+.merch-ukuran-manual button:hover {
+    border-color: #1a56db;
+    color: #fff;
+}
+
+.merch-ukuran-manual input {
+    flex: 1 1 140px;
+    min-width: 0;
+    padding: 0.45rem 0.6rem;
+    border-radius: 6px;
+    border: 1px solid #243044;
+    background-color: #1a2438;
+    color: #fff;
+}
+
+.merch-aktif label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.2rem;
+}
+
+.merch-aktif input[type="checkbox"] {
+    width: auto;
+}
+
+.merch-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Badge status pesanan merchandise */
+.badge-pesanan-dipesan {
+    border-color: #8fb3ff;
+    color: #8fb3ff;
+}
+
+.badge-pesanan-dibayar {
+    border-color: #4ade80;
+    color: #4ade80;
+    background-color: rgba(74, 222, 128, 0.1);
+}
+
+.badge-pesanan-diproduksi {
+    border-color: #ffca00;
+    color: #ffca00;
+    background-color: rgba(255, 202, 0, 0.1);
+}
+
+.badge-pesanan-siap_diambil {
+    border-color: #38bdf8;
+    color: #38bdf8;
+    background-color: rgba(56, 189, 248, 0.1);
+}
+
+.badge-pesanan-selesai {
+    border-color: #646cff;
+    color: #a5a9ff;
+}
+
+.badge-pesanan-dibatalkan {
+    border-color: #ff6b6b;
+    color: #ff6b6b;
+    text-decoration: line-through;
+}
+
+.pesanan-keterangan {
+    white-space: normal;
+    max-width: 16rem;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+    .merch-toolbar .form-group {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .merch-actions button {
+        flex: 1 1 auto;
+    }
+
+    .modal .form-row .form-group {
+        flex-basis: 100%;
+    }
+}
+
+/* --- Merchandise: pesanan admin + rekap (peta fitur 5.3-5.4) --- */
+.merch-orders-page button,
+.merch-orders-page select {
+    padding: 0.35rem 0.7rem;
+    font-size: 0.9em;
+    border-radius: 5px;
+    border: 1px solid #243044;
+    background-color: #1a2438;
+    color: #c8d4e0;
+    cursor: pointer;
+}
+
+.merch-orders-page button:hover:not(:disabled) {
+    background-color: rgba(26, 86, 219, 0.2);
+    border-color: #1a56db;
+    color: #fff;
+}
+
+.merch-orders-page button:disabled,
+.merch-orders-page select:disabled,
+.merch-orders-page input:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.merch-orders-page .page-header {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.merch-orders-page .page-header h2 {
+    overflow-wrap: anywhere;
+}
+
+.merch-orders-page h3 {
+    margin: 1.5rem 0 0.5rem;
+    color: #fff;
+    font-size: 1.05em;
+}
+
+.merch-tabs {
+    display: flex;
+    gap: 0.25rem;
+    border-bottom: 1px solid #243044;
+    margin-bottom: 1rem;
+}
+
+.merch-orders-page .merch-tab {
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 6px 6px 0 0;
+    background-color: transparent;
+    padding: 0.5rem 1rem;
+    font-size: 0.95em;
+    color: #8a9bb5;
+}
+
+.merch-orders-page .merch-tab.aktif {
+    background-color: #1a2438;
+    border-color: #243044;
+    color: #fff;
+    font-weight: 600;
+}
+
+.merch-orders-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.merch-orders-toolbar .form-group {
+    margin-bottom: 0;
+    min-width: 180px;
+}
+
+.merch-massal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem;
+    margin-bottom: 0.75rem;
+    border: 1px solid #243044;
+    border-radius: 7px;
+    background-color: #111827;
+    color: #c8d4e0;
+}
+
+.merch-orders-table td {
+    vertical-align: top;
+}
+
+.merch-orders-table tr.merch-baris-dipilih {
+    background-color: rgba(26, 86, 219, 0.12);
+}
+
+.merch-aksi-baris {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    min-width: 10rem;
+}
+
+.merch-catatan {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 14rem;
+}
+
+.merch-catatan-baris {
+    display: flex;
+    gap: 0.35rem;
+}
+
+.merch-catatan input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.3rem 0.5rem;
+    border-radius: 5px;
+    border: 1px solid #243044;
+    background-color: #0f1623;
+    color: #c8d4e0;
+    font-size: 0.9em;
+}
+
+.merch-catatan-galat {
+    color: #ff6b6b;
+    font-size: 0.85em;
+    white-space: normal;
+}
+
+.merch-rekap-table td:not(:first-child),
+.merch-rekap-table th:not(:first-child) {
+    text-align: right;
+}
+
+.merch-rekap-total td {
+    font-weight: 700;
+    color: #fff;
+    border-top: 2px solid #243044;
+}
+
+.merch-rekap-batal td {
+    color: #ff8f8f;
+}
+
+.merch-vendor-mode {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    border: none;
+    padding: 0;
+    margin: 0 0 0.75rem;
+    color: #c8d4e0;
+}
+
+.merch-vendor-mode label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    cursor: pointer;
+}
+
+.merch-rekap-aksi {
+    margin-top: 0.75rem;
+}
+
+.merch-teks-manual {
+    width: 100%;
+    box-sizing: border-box;
+    font-family: ui-monospace, monospace;
+    background-color: #0f1623;
+    color: #c8d4e0;
+    border: 1px solid #243044;
+    border-radius: 5px;
+    padding: 0.5rem;
+}
+
+@media (max-width: 480px) {
+    .merch-orders-toolbar .form-group {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .merch-massal select,
+    .merch-massal button {
+        flex: 1 1 auto;
+    }
+
+    .merch-orders-page .merch-tab {
+        flex: 1 1 0;
+    }
+}
