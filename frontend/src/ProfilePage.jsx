@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import ChangePasswordForm from "./ChangePasswordForm";
-import { apiJson, cancelEventRegistration, useCurrentUser } from "./api";
+import { apiJson, cancelEventRegistration, logout, useCurrentUser } from "./api";
 import BayarBadge from "./BayarBadge";
 import { formatRupiah } from "./format";
 
@@ -98,6 +98,8 @@ function ProfilePage() {
   const [error, setError] = useState("");
   const [eventMessage, setEventMessage] = useState("");
   const [cancellingId, setCancellingId] = useState(null);
+  const [keluar, setKeluar] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     let cancelled = false;
@@ -131,8 +133,15 @@ function ProfilePage() {
     setCancellingId(null);
   };
 
+  // Sama dengan Logout di sidebar: cabut sesi di server (galat diabaikan), hapus sesi lokal.
+  const handleLogout = async () => {
+    setKeluar(true);
+    await logout();
+    navigate("/login", { replace: true });
+  };
+
   return (
-    <div>
+    <div className="profile-page">
       <h2>Profil Saya</h2>
 
       <fieldset className="config-section">
@@ -233,7 +242,8 @@ function ProfilePage() {
           )}
           {profile.events?.length ? (
             <div className="table-wrapper">
-              <table className="data-table">
+              {/* Di layar sempit setiap baris tampil sebagai kartu (label dari data-label). */}
+              <table className="data-table tabel-kartu">
                 <thead>
                   <tr>
                     <th>Event</th>
@@ -253,16 +263,16 @@ function ProfilePage() {
                 <tbody>
                   {profile.events.map((ev) => (
                     <tr key={ev.eventId}>
-                      <td>{ev.judul}</td>
-                      <td>{jenisLabel(ev.jenis)}</td>
-                      <td>{formatDate(ev.tglEvent)}</td>
-                      <td>{statusLabel(ev.status)}</td>
-                      <td>{ev.posisiUntukEvent || "-"}</td>
-                      <td>{formatRupiah(ev.htm)}</td>
-                      <td>
+                      <td data-label="Event">{ev.judul}</td>
+                      <td data-label="Jenis">{jenisLabel(ev.jenis)}</td>
+                      <td data-label="Tanggal">{formatDate(ev.tglEvent)}</td>
+                      <td data-label="Status">{statusLabel(ev.status)}</td>
+                      <td data-label="Posisi">{ev.posisiUntukEvent || "-"}</td>
+                      <td data-label="HTM">{formatRupiah(ev.htm)}</td>
+                      <td data-label="Pembayaran">
                         <BayarBadge sudahBayar={ev.sudahBayar === true} htm={ev.htm} />
                       </td>
-                      <td>
+                      <td data-label="Tim">
                         {ev.jenis === "non_football" ? (
                           "-"
                         ) : (
@@ -277,11 +287,11 @@ function ProfilePage() {
                           </>
                         )}
                       </td>
-                      <td>
+                      <td data-label="Kehadiran">
                         <KehadiranCell ev={ev} />
                       </td>
-                      <td>{ev.kehadiranDikonfirmasi ? ev.poin ?? 0 : "-"}</td>
-                      <td>
+                      <td data-label="Poin">{ev.kehadiranDikonfirmasi ? ev.poin ?? 0 : "-"}</td>
+                      <td data-label="Statistik">
                         {ev.jenis === "non_football" ? (
                           "-"
                         ) : (
@@ -296,7 +306,7 @@ function ProfilePage() {
                           </>
                         )}
                       </td>
-                      <td>
+                      <td data-label="Aksi">
                         <div className="profile-aksi">
                           {ev.pendaftaranTerbuka && !ev.sudahBayar && (
                             <button
@@ -344,6 +354,13 @@ function ProfilePage() {
         </legend>
         <ChangePasswordForm />
       </fieldset>
+
+      <div className="profile-logout">
+        <button type="button" className="logout-button" onClick={handleLogout} disabled={keluar}>
+          {keluar ? "Keluar..." : "Logout"}
+        </button>
+        <p className="form-hint">Logout mengakhiri sesi Anda di semua perangkat (butuh koneksi internet).</p>
+      </div>
     </div>
   );
 }

@@ -27,6 +27,8 @@ import UserManagementPage from "./UserManagementPage";
 import ProfilePage from "./ProfilePage";
 import LeaderboardPage from "./LeaderboardPage";
 import ChangePasswordPage from "./ChangePasswordPage";
+import PembaruanAplikasi from "./PembaruanAplikasi";
+import NavigasiBawah from "./NavigasiBawah";
 import {
   LOGOUT_EVENT,
   MUST_CHANGE_PASSWORD_EVENT,
@@ -43,6 +45,8 @@ const CHANGE_PASSWORD_PATH = "/change-password";
 // --- Sidebar ---
 const SIDEBAR_HIDDEN_KEY = "sidebarHidden";
 const MOBILE_QUERY = "(max-width: 768px)";
+// Aplikasi terpasang (PWA) dibuka dari layar utama.
+const STANDALONE_QUERY = "(display-mode: standalone)";
 
 // Baca preferensi sidebar desktop dari localStorage dengan aman.
 function readSidebarHidden() {
@@ -61,21 +65,34 @@ function writeSidebarHidden(hidden) {
   }
 }
 
-function subscribeMobile(callback) {
+function subscribeQuery(query, callback) {
   if (typeof window === "undefined" || !window.matchMedia) return () => {};
-  const mql = window.matchMedia(MOBILE_QUERY);
+  const mql = window.matchMedia(query);
   mql.addEventListener("change", callback);
   return () => mql.removeEventListener("change", callback);
 }
 
-function getIsMobile() {
+function matchesQuery(query) {
   if (typeof window === "undefined" || !window.matchMedia) return false;
-  return window.matchMedia(MOBILE_QUERY).matches;
+  return window.matchMedia(query).matches;
 }
+
+const subscribeMobile = (callback) => subscribeQuery(MOBILE_QUERY, callback);
+const getIsMobile = () => matchesQuery(MOBILE_QUERY);
+const subscribeStandalone = (callback) => subscribeQuery(STANDALONE_QUERY, callback);
+// iOS lama (Layar Utama) memakai navigator.standalone, bukan display-mode.
+const getIsStandalone = () =>
+  matchesQuery(STANDALONE_QUERY) ||
+  (typeof window !== "undefined" && window.navigator?.standalone === true);
 
 // true bila lebar layar <= 768px.
 function useIsMobile() {
   return useSyncExternalStore(subscribeMobile, getIsMobile, () => false);
+}
+
+// true bila berjalan sebagai aplikasi terpasang (display-mode: standalone).
+function useIsStandalone() {
+  return useSyncExternalStore(subscribeStandalone, getIsStandalone, () => false);
 }
 
 const navClass = ({ isActive }) =>
@@ -112,6 +129,11 @@ function App() {
   const mustChangePassword = Boolean(user?.mustChangePassword);
 
   const isMobile = useIsMobile();
+  const isStandalone = useIsStandalone();
+  // Navigasi bawah: hanya member (bukan admin), di HP atau aplikasi terpasang, dan tidak
+  // selama wajib ganti password (halaman login di-return lebih awal, jadi tidak ada di sana).
+  // Saat tampil, sidebar dan tombol menu tidak dirender; admin tetap memakai sidebar.
+  const navBawah = Boolean(user) && !isAdmin && !mustChangePassword && (isMobile || isStandalone);
   // Desktop: preferensi tersimpan di localStorage.
   const [desktopHidden, setDesktopHidden] = useState(readSidebarHidden);
   // Mobile: overlay sidebar, selalu mulai tertutup.
@@ -129,7 +151,7 @@ function App() {
     setMobileOpen(false);
   }
 
-  const sidebarVisible = isMobile ? mobileOpen : !desktopHidden;
+  const sidebarVisible = !navBawah && (isMobile ? mobileOpen : !desktopHidden);
 
   const closeMobileSidebar = useCallback(() => setMobileOpen(false), []);
 
@@ -318,14 +340,38 @@ function App() {
   );
 
   if (isLoginPage) {
-    return <main className="app-main app-main-login">{routes}</main>;
+    return (
+      <>
+        <main className="app-main app-main-login">{routes}</main>
+        <PembaruanAplikasi />
+      </>
+    );
   }
 
   const layoutClass = [
     "app-layout",
     isMobile ? "is-mobile" : "is-desktop",
     sidebarVisible ? "sidebar-open" : "sidebar-closed",
-  ].join(" ");
+    navBawah && "has-nav-bawah",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  if (navBawah) {
+    return (
+      <div className={layoutClass}>
+        <div className="app-content">
+          <header className="topbar topbar-member">
+            <img src="/Logo sixam.png" alt="" className="topbar-logo" />
+            <span className="topbar-title">6 AM Fun Football</span>
+          </header>
+          <main className="app-main">{routes}</main>
+        </div>
+        <NavigasiBawah />
+        <PembaruanAplikasi />
+      </div>
+    );
+  }
 
   return (
     <div className={layoutClass}>
@@ -415,6 +461,7 @@ function App() {
         </div>
         <main className="app-main">{routes}</main>
       </div>
+      <PembaruanAplikasi />
     </div>
   );
 }

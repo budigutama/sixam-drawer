@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0f1623" />
+    <title>Tidak ada koneksi - Six A.M. Fun Football</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: #0f1623;
+        color: rgba(255, 255, 255, 0.87);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      main {
+        box-sizing: border-box;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 24px max(24px, env(safe-area-inset-right))
+          max(24px, env(safe-area-inset-bottom))
+          max(24px, env(safe-area-inset-left));
+        text-align: center;
+      }
+      .kartu {
+        max-width: 360px;
+        width: 100%;
+        background: #151d2b;
+        border: 1px solid #243044;
+        border-top: 4px solid #9b0041;
+        border-radius: 12px;
+        padding: 24px 20px;
+        box-sizing: border-box;
+      }
+      img {
+        width: 96px;
+        height: 96px;
+      }
+      h1 {
+        font-size: 1.25rem;
+        margin: 8px 0;
+      }
+      p {
+        color: #8a9bb5;
+        margin: 0 0 20px;
+        line-height: 1.5;
+      }
+      button {
+        width: 100%;
+        min-height: 44px;
+        border: none;
+        border-radius: 8px;
+        background: #9b0041;
+        color: #fff;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover,
+      button:focus-visible {
+        background: #b8004e;
+      }
+      button:focus-visible {
+        outline: 2px solid #ffca00;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="kartu" role="alert">
+        <img src="/icons/icon-192.png" alt="" width="96" height="96" />
+        <h1>Tidak ada koneksi internet</h1>
+        <p>Tidak ada koneksi internet. Periksa koneksi lalu coba lagi.</p>
+        <button type="button" onclick="window.location.reload()">
+          Coba lagi
+        </button>
+      </div>
+    </main>
+  </body>
+</html>
