@@ -632,3 +632,25 @@ describe("PWA: perilaku sw.js (sandbox vm)", () => {
     expect(sw.log.skipWaiting).toBe(0);
   });
 });
+
+// Penjaga hasil build setelah merge: konflik backend/public pernah diselesaikan dengan
+// menempelkan dua index.html sehingga dua bundle lama dan baru termuat bersamaan.
+describe("Build frontend di backend/public utuh", () => {
+  const html = fs.readFileSync(path.join(PUBLIC_DIR, "index.html"), "utf8");
+  const assetsDir = path.join(PUBLIC_DIR, "assets");
+  const assetFiles = fs.readdirSync(assetsDir);
+
+  it("index.html hanya satu dokumen dengan satu bundle JS dan satu CSS", () => {
+    expect(html.match(/<!doctype html>/gi) || []).toHaveLength(1);
+    expect(html.match(/<html[\s>]/gi) || []).toHaveLength(1);
+    expect(html.match(/<script\b[^>]*type="module"[^>]*src="\/assets\/[^"]+\.js"/g) || []).toHaveLength(1);
+    expect(html.match(/<link\b[^>]*rel="stylesheet"[^>]*href="\/assets\/[^"]+\.css"/g) || []).toHaveLength(1);
+  });
+
+  it("aset yang dirujuk index.html ada, dan tidak ada bundle index-* yatim", () => {
+    const dirujuk = [...html.matchAll(/\/assets\/([^"]+)"/g)].map((m) => m[1]);
+    for (const f of dirujuk) expect(assetFiles, f).toContain(f);
+    const bundle = assetFiles.filter((f) => /^index-.*\.(js|css)$/.test(f));
+    expect(bundle.sort()).toEqual(dirujuk.filter((f) => /^index-/.test(f)).sort());
+  });
+});

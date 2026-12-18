@@ -1083,6 +1083,9 @@ export async function getPlayers(filter = {}) {
   }
   const qs = params.toString();
   const res = await apiJson(qs ? `/players?${qs}` : "/players");
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
 // --- Merchandise: katalog (peta fitur 5.1) ---
 // item member: { id, nama, deskripsi, fotoUrl, harga, ukuran: string[], batasPesan, dibuka }
 // item admin : + { aktif, jumlahPesananAktif, dibuatOleh, createdAt, updatedAt }
@@ -1175,6 +1178,10 @@ export async function getPesananMerchandiseAdmin(merchandiseId, status) {
  */
 export async function getMyProfile() {
   const res = await apiJson("/me/profile");
+  return res?.data || null;
+}
+
+/**
  * PUT /merchandise/:id/pesanan/:pesananId (admin).
  * changes: { status?, dari? (wajib bila status dikirim), catatanAdmin? (null = hapus) }.
  * @returns {Promise<object|null>} pesanan admin terbaru
