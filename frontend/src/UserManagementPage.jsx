@@ -21,7 +21,61 @@ const formatDateTime = (value) =>
       })
     : "-";
 
-const emptyForm = { username: "", password: "", role: "user" };
+// Ikon garis (SVG inline, warna mengikuti teks tombol). Dekoratif: nama aksi ada di aria-label/title.
+const svgProps = {
+  width: 20,
+  height: 20,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  "aria-hidden": true,
+  focusable: "false",
+};
+
+const IKON = {
+  // Lingkaran dicoret (nonaktifkan)
+  blokir: (
+    <svg {...svgProps}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m5.6 5.6 12.8 12.8" />
+    </svg>
+  ),
+  // Lingkaran dengan centang (aktifkan)
+  centang: (
+    <svg {...svgProps}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m8 12.5 2.8 2.8L16.5 9.5" />
+    </svg>
+  ),
+  // Gembok (reset password)
+  kunci: (
+    <svg {...svgProps}>
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+      <path d="M12 15v2" />
+    </svg>
+  ),
+  // Rantai (hubungkan ke pemain)
+  tautan: (
+    <svg {...svgProps}>
+      <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2" />
+      <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2" />
+    </svg>
+  ),
+  // Rantai putus (lepas pemain)
+  tautanPutus: (
+    <svg {...svgProps}>
+      <path d="m15.5 12.5 3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5" />
+      <path d="m8.5 11.5-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5" />
+      <path d="M4 4l2 2M20 20l-2-2M9 3v2M3 9h2M15 21v-2M21 15h-2" />
+    </svg>
+  ),
+};
+
+const emptyForm ={ username: "", password: "", role: "user" };
 
 function UserManagementPage() {
   const currentUser = useCurrentUser();
@@ -299,80 +353,135 @@ function UserManagementPage() {
       {error && <p className="login-error">{error}</p>}
       {loading && <p>Memuat...</p>}
 
-      <div className="players-grid">
-        {users.map((user) => (
-          <div key={user.id} className="player-card">
-            <h3>
-              {user.username}
-              {isSelf(user) && (
-                <span className="teks-lemah ml-2 label-anda">
-                  (Anda)
-                </span>
-              )}
-            </h3>
-            <p>
-              <strong>Status:</strong>{" "}
-              <span className={user.isActive ? "teks-sukses" : "teks-bahaya"}>
-                {user.isActive ? "Aktif" : "Nonaktif"}
-              </span>
-              {user.mustChangePassword && (
-                <span
-                  className="badge-warning"
-                  title="User harus mengganti password saat login berikutnya"
-                >
-                  Wajib ganti password
-                </span>
-              )}
-            </p>
-            <p>
-              <strong>Pemain:</strong>{" "}
-              {user.player?.nama || (user.playerId ? `#${user.playerId}` : "-")}
-            </p>
-            <div className="form-group mb-2">
-              <label>Peran</label>
-              <select
-                value={user.role}
-                disabled={isSelf(user)}
-                title={isSelf(user) ? "Anda tidak bisa mengubah peran sendiri" : ""}
-                onChange={(e) => handleRoleChange(user, e.target.value)}
-              >
-                {ROLE_OPTIONS.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <p><strong>Dibuat:</strong> {formatDateTime(user.createdAt)}</p>
-            <p><strong>Login terakhir:</strong> {formatDateTime(user.lastLogin)}</p>
-            <div className="player-actions">
-              <button
-                onClick={() => handleToggleActive(user)}
-                disabled={isSelf(user)}
-                title={isSelf(user) ? "Anda tidak bisa menonaktifkan akun sendiri" : ""}
-                className={user.isActive ? "tombol-bahaya" : undefined}
-              >
-                {user.isActive ? "Nonaktifkan" : "Aktifkan"}
-              </button>
-              {!isSelf(user) && (
-                <button onClick={() => openReset(user)}>Reset Password</button>
-              )}
-              {user.playerId ? (
-                <button onClick={() => handleUnlink(user)} className="tombol-bahaya">
-                  Lepas pemain
-                </button>
-              ) : (
-                <button onClick={() => openLink(user)}>Hubungkan ke pemain</button>
-              )}
-            </div>
-            {isSelf(user) && (
-              <p className="form-hint mt-2">
-                Ganti password Anda lewat <Link to="/profile">Profil Saya</Link>.
-              </p>
-            )}
-          </div>
-        ))}
-      </div>
+      {users.length > 0 && (
+        <div className="table-wrapper tabel-gulir">
+          <table className="data-table tabel-pemain tabel-user">
+            <caption className="sr-only">
+              Daftar user. Kolom Aksi berisi tombol ikon untuk mengaktifkan atau menonaktifkan,
+              reset password, dan menghubungkan atau melepas pemain.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col" className="kolom-nama">Username</th>
+                <th scope="col">Peran</th>
+                <th scope="col">Pemain terhubung</th>
+                <th scope="col">Status</th>
+                <th scope="col">Dibuat</th>
+                <th scope="col">Login terakhir</th>
+                <th scope="col">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((user) => {
+                const self = isSelf(user);
+                const toggleLabel = user.isActive
+                  ? `Nonaktifkan ${user.username}${self ? " (tidak bisa untuk akun sendiri)" : ""}`
+                  : `Aktifkan ${user.username}`;
+                return (
+                  <tr key={user.id} className={user.isActive ? undefined : "pemain-nonaktif"}>
+                    <td className="kolom-nama">
+                      {user.username}
+                      {self && <span className="teks-lemah ml-2 label-anda">(Anda)</span>}
+                    </td>
+                    <td>
+                      <select
+                        className="pilih-peran"
+                        aria-label={`Peran ${user.username}`}
+                        value={user.role}
+                        disabled={self}
+                        title={self ? "Anda tidak bisa mengubah peran sendiri" : ""}
+                        onChange={(e) => handleRoleChange(user, e.target.value)}
+                      >
+                        {ROLE_OPTIONS.map((r) => (
+                          <option key={r.value} value={r.value}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>{user.player?.nama || (user.playerId ? `#${user.playerId}` : "-")}</td>
+                    <td>
+                      <span className="akun-sel">
+                        {user.isActive ? (
+                          <span className="badge badge-sukses">Aktif</span>
+                        ) : (
+                          <span className="badge badge-netral">Nonaktif</span>
+                        )}
+                        {user.mustChangePassword && (
+                          <span
+                            className="badge badge-peringatan"
+                            title="User harus mengganti password saat login berikutnya"
+                          >
+                            Wajib ganti password
+                          </span>
+                        )}
+                      </span>
+                    </td>
+                    <td>{formatDateTime(user.createdAt)}</td>
+                    <td>{formatDateTime(user.lastLogin)}</td>
+                    <td>
+                      <div className="aksi-ikon">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleActive(user)}
+                          disabled={self || saving}
+                          aria-label={toggleLabel}
+                          title={toggleLabel}
+                          className={
+                            user.isActive ? "tombol-ikon ikon-aksi ikon-bahaya" : "tombol-ikon ikon-aksi"
+                          }
+                        >
+                          {user.isActive ? IKON.blokir : IKON.centang}
+                        </button>
+                        {!self && (
+                          <button
+                            type="button"
+                            onClick={() => openReset(user)}
+                            disabled={saving}
+                            aria-label={`Reset password ${user.username}`}
+                            title={`Reset password ${user.username}`}
+                            className="tombol-ikon ikon-aksi"
+                          >
+                            {IKON.kunci}
+                          </button>
+                        )}
+                        {user.playerId ? (
+                          <button
+                            type="button"
+                            onClick={() => handleUnlink(user)}
+                            disabled={saving}
+                            aria-label={`Lepas ${user.username} dari pemain`}
+                            title={`Lepas ${user.username} dari pemain`}
+                            className="tombol-ikon ikon-aksi ikon-bahaya"
+                          >
+                            {IKON.tautanPutus}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openLink(user)}
+                            disabled={saving}
+                            aria-label={`Hubungkan ${user.username} ke pemain`}
+                            title={`Hubungkan ${user.username} ke pemain`}
+                            className="tombol-ikon ikon-aksi"
+                          >
+                            {IKON.tautan}
+                          </button>
+                        )}
+                      </div>
+                      {self && (
+                        <p className="form-hint aksi-catatan">
+                          Ganti password Anda lewat <Link to="/profile">Profil Saya</Link>.
+                        </p>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {users.length === 0 && !loading && !error && (
         <p className="pesan-kosong">
