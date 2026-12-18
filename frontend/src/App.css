@@ -3608,6 +3608,46 @@ a.doc-link-title:focus-visible {
     }
 }
 
+/* ============================================================
+   Tabel Kelola User (/users): tombol aksi berupa ikon 44x44
+   ============================================================ */
+.tabel-user .pilih-peran {
+    min-width: 8rem;
+}
+
+.aksi-ikon {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: var(--ruang-2);
+}
+
+.tombol-ikon.ikon-aksi {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: var(--tinggi-sentuh);
+    height: var(--tinggi-sentuh);
+}
+
+/* Ikon bahaya: garis tepi tetap netral, ikon merah (token --warna-bahaya, kontras >= 3:1 di kedua tema). */
+.tombol-ikon.ikon-bahaya {
+    color: var(--warna-bahaya);
+}
+
+.tombol-ikon.ikon-bahaya:hover:not(:disabled) {
+    border-color: var(--warna-bahaya);
+    background-color: var(--badge-bahaya-latar);
+    color: var(--badge-bahaya-teks);
+}
+
+.tabel-user .aksi-catatan {
+    margin: var(--ruang-1) 0 0;
+    font-size: 0.8em;
+    white-space: normal;
+    max-width: 14rem;
+}
+
 .config-section.bagian-rapat {
     margin-bottom: 1rem;
 }
