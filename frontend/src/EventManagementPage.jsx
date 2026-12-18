@@ -873,7 +873,7 @@ const validasiFilter = (filter) => {
  * tombol "Cari" (atau Enter); pilihan Status/Jenis/Waktu/Urutan langsung diterapkan.
  * Komponen di-remount (key) saat URL berubah, jadi isian selalu sama dengan URL.
  */
-function PanelCariEvent({ filter, onTerapkan, onReset }) {
+function PanelCariEvent({ filter, onTerapkan, onReset, terbuka, onToggle }) {
   const [draft, setDraft] = useState(filter);
   // { field, pesan } dari validasiFilter, atau null.
   const [error, setError] = useState(null);
@@ -911,13 +911,29 @@ function PanelCariEvent({ filter, onTerapkan, onReset }) {
   // Atribut aksesibilitas untuk isian yang ditunjuk pesan galat.
   const tandaGalat = (key) =>
     error?.field === key ? { "aria-invalid": true, "aria-describedby": "cari-event-error" } : {};
+  const jumlahAktif = KUNCI_FILTER.filter((key) => key !== "urut" && filter[key]).length;
 
+  // Layar sempit: isi panel bisa dilipat lewat tombol "Filter" (CSS menyembunyikan tombol
+  // dan mengabaikan status lipat di layar lebar). Status lipat disimpan di induk karena
+  // panel di-remount setiap filter diterapkan.
   return (
-    <fieldset className="config-section cari-event">
+    <fieldset className={`config-section cari-event${terbuka ? "" : " terlipat"}`}>
       <legend>
         <h3>Cari & Filter</h3>
       </legend>
-      <form onSubmit={handleSubmit} noValidate>
+      <button
+        type="button"
+        className="cari-event-toggle"
+        aria-expanded={terbuka}
+        aria-controls="cari-event-isi"
+        onClick={onToggle}
+      >
+        <span>
+          Filter{jumlahAktif > 0 ? ` (${jumlahAktif} aktif)` : ""}
+        </span>
+        <span aria-hidden="true">{terbuka ? "\u25B2" : "\u25BC"}</span>
+      </button>
+      <form id="cari-event-isi" className="cari-event-isi" onSubmit={handleSubmit} noValidate>
         <div className="cari-event-grid">
           <div className="form-group">
             <label htmlFor="cari-q">Judul / kegiatan</label>
@@ -1061,6 +1077,8 @@ function EventManagementPage() {
   const [errorDaftar, setErrorDaftar] = useState("");
   // Dinaikkan saat "Reset filter" agar panel pencarian di-remount walau URL sudah kosong.
   const [versiPanel, setVersiPanel] = useState(0);
+  // Panel filter di layar sempit: mulai terlipat agar daftar event langsung terlihat.
+  const [filterTerbuka, setFilterTerbuka] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
   const [showParticipantsModal, setShowParticipantsModal] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -1332,6 +1350,8 @@ function EventManagementPage() {
         filter={filter}
         onTerapkan={handleTerapkanFilter}
         onReset={handleResetFilter}
+        terbuka={filterTerbuka}
+        onToggle={() => setFilterTerbuka((v) => !v)}
       />
 
       <div style={{ marginTop: "1rem", marginBottom: "1rem" }}>

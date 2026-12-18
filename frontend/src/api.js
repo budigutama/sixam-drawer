@@ -14,14 +14,62 @@ export const MIN_PASSWORD = 8;
 /** Halaman awal per peran: admin ke Configuration, member ke daftar event. */
 export const homeFor = (user) => (user?.role === "admin" ? "/" : "/events");
 
-// --- Sesi (sessionStorage) ---
+// --- Sesi (sessionStorage / localStorage) ---
+// "Ingat saya di perangkat ini" (Desain 8): sesi persisten di localStorage (bertahan
+// setelah aplikasi ditutup, sampai token kedaluwarsa 7 hari / dicabut server), sesi biasa
+// di sessionStorage. Pembacaan: sessionStorage dulu, lalu localStorage. Token dan user
+// selalu dibaca dari penyimpanan yang sama.
+
+const PERSIST_KEY = "authPersist";
+const SESSION_KEYS = [TOKEN_KEY, USER_KEY, PERSIST_KEY];
+
+/** Akses penyimpanan yang aman (mode privat / penyimpanan dimatikan bisa melempar error). */
+function storageArea(name) {
+  try {
+    return window[name] || null;
+  } catch {
+    return null;
+  }
+}
+
+function safeGet(store, key) {
+  try {
+    return store ? store.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeRemove(store, key) {
+  try {
+    store?.removeItem(key);
+  } catch {
+    // abaikan
+  }
+}
+
+/** Penyimpanan yang memegang token saat ini: sessionStorage, lalu localStorage, atau null. */
+function activeStore() {
+  const session = storageArea("sessionStorage");
+  if (safeGet(session, TOKEN_KEY)) return session;
+  const local = storageArea("localStorage");
+  if (safeGet(local, TOKEN_KEY)) return local;
+  return null;
+}
+
+/** Penyimpanan tujuan bila belum ada token: ikut penanda authPersist. */
+function fallbackStore() {
+  const local = storageArea("localStorage");
+  return safeGet(local, PERSIST_KEY) === "1" ? local : storageArea("sessionStorage");
+}
 
 const listeners = new Set();
 let cachedUser = readUser();
 
 function readUser() {
+  const store = activeStore() || fallbackStore();
   try {
-    const raw = sessionStorage.getItem(USER_KEY);
+    const raw = safeGet(store, USER_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -34,30 +82,95 @@ function emitChange() {
 }
 
 export function getToken() {
-  return sessionStorage.getItem(TOKEN_KEY);
+  return safeGet(activeStore(), TOKEN_KEY);
 }
 
 export function getUser() {
   return cachedUser;
 }
 
-export function setSession(token, user) {
-  if (token) sessionStorage.setItem(TOKEN_KEY, token);
-  if (user) sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+function writeSession(store, token, user) {
+  if (token) store.setItem(TOKEN_KEY, token);
+  if (user) store.setItem(USER_KEY, JSON.stringify(user));
+}
+
+/**
+ * Simpan token dan/atau user.
+ * - options.persist (boolean, hanya saat login): true -> localStorage + penanda authPersist,
+ *   false -> sessionStorage. Sisa sesi lama di kedua penyimpanan dihapus dulu.
+ * - Tanpa options.persist (ganti password, validasi /me, tandai wajib ganti password):
+ *   ditulis ke penyimpanan yang sama dengan sesi saat ini.
+ */
+export function setSession(token, user, options = {}) {
+  const session = storageArea("sessionStorage");
+  const local = storageArea("localStorage");
+
+  if (typeof options.persist === "boolean") {
+    for (const key of SESSION_KEYS) {
+      safeRemove(session, key);
+      safeRemove(local, key);
+    }
+    let saved = false;
+    if (options.persist && local) {
+      try {
+        writeSession(local, token, user);
+        local.setItem(PERSIST_KEY, "1");
+        saved = true;
+      } catch {
+        // localStorage penuh/ditolak: hapus sisa tulisan parsial, jatuh ke sessionStorage.
+        for (const key of SESSION_KEYS) safeRemove(local, key);
+      }
+    }
+    if (!saved && session) {
+      try {
+        writeSession(session, token, user);
+      } catch (err) {
+        console.error("Gagal menyimpan sesi:", err);
+      }
+    }
+  } else {
+    const store = activeStore() || fallbackStore();
+    try {
+      if (store) writeSession(store, token, user);
+    } catch (err) {
+      console.error("Gagal menyimpan sesi:", err);
+    }
+  }
   emitChange();
 }
 
+/** Hapus sesi di KEDUA penyimpanan (logout, 401, dsb.), termasuk penanda authPersist. */
 export function clearSession() {
-  sessionStorage.removeItem(TOKEN_KEY);
-  sessionStorage.removeItem(USER_KEY);
+  const session = storageArea("sessionStorage");
+  const local = storageArea("localStorage");
+  for (const key of SESSION_KEYS) {
+    safeRemove(session, key);
+    safeRemove(local, key);
+  }
   // bersihkan flag lama dari versi sebelum token
-  sessionStorage.removeItem("authenticated");
+  safeRemove(session, "authenticated");
   emitChange();
 }
 
 function subscribe(listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);
+}
+
+// Sinkronisasi antar tab/jendela: event `storage` hanya datang dari tab lain dan hanya
+// untuk localStorage (sesi persisten). Logout/401 di tab lain menghapus token di sini juga;
+// bila tab ini tadinya login dan kini tidak, kirim LOGOUT_EVENT (App mengarahkan ke /login),
+// sama seperti penanganan 401.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.storageArea && e.storageArea !== storageArea("localStorage")) return;
+    if (e.key !== null && !SESSION_KEYS.includes(e.key)) return;
+    const wasLoggedIn = Boolean(cachedUser);
+    emitChange();
+    if (wasLoggedIn && !getToken()) {
+      window.dispatchEvent(new Event(LOGOUT_EVENT));
+    }
+  });
 }
 
 /**
@@ -96,6 +209,15 @@ export class ApiError extends Error {
 }
 
 export const TOO_MANY_REQUESTS_MESSAGE = "Terlalu banyak percobaan login. Silakan coba lagi nanti.";
+
+// Galat jaringan (offline / server tak terjangkau): ApiError status 0, code NETWORK.
+export const NETWORK_ERROR_CODE = "NETWORK";
+export const NETWORK_ERROR_MESSAGE = "Tidak ada koneksi internet. Periksa koneksi lalu coba lagi.";
+
+/** true bila err adalah galat jaringan dari apiFetch. */
+export function isNetworkError(err) {
+  return err instanceof ApiError && err.code === NETWORK_ERROR_CODE;
+}
 
 /**
  * Detik tunggu dari respons 429: body `retryAfter` dulu, lalu header `Retry-After`
@@ -148,6 +270,8 @@ function resolveUrl(input) {
  *   event MUST_CHANGE_PASSWORD_EVENT dikirim (App mengarahkan ke /change-password).
  *   Response tetap dikembalikan.
  * - 403 lain: Response dikembalikan apa adanya; body berisi {error} yang bisa ditampilkan.
+ * - fetch gagal karena jaringan (TypeError): melempar ApiError status 0, code "NETWORK",
+ *   pesan NETWORK_ERROR_MESSAGE. Sesi TIDAK dihapus. AbortError dilempar apa adanya.
  */
 export async function apiFetch(input, options = {}) {
   // Resolve dulu: URL di luar API_URL melempar error sebelum token dipasang.
@@ -158,7 +282,20 @@ export async function apiFetch(input, options = {}) {
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const res = await fetch(url, { ...options, headers });
+  let res;
+  try {
+    res = await fetch(url, { ...options, headers });
+  } catch (err) {
+    // Pembatalan (AbortController) tetap dilempar apa adanya agar halaman bisa mengabaikannya.
+    if (err?.name === "AbortError" || options.signal?.aborted) throw err;
+    if (err instanceof TypeError) {
+      const networkError = new ApiError(NETWORK_ERROR_MESSAGE, 0, null);
+      networkError.code = NETWORK_ERROR_CODE;
+      networkError.cause = err;
+      throw networkError;
+    }
+    throw err;
+  }
 
   if (res.status === 401 && token) {
     clearSession();
@@ -1031,6 +1168,30 @@ export async function getRekapMerchandise(merchandiseId) {
 // --- Aksi sesi ---
 
 /**
+ * Login: POST /login. Bila berhasil, sesi disimpan di localStorage (persist true,
+ * "Ingat saya di perangkat ini") atau sessionStorage (persist false).
+ * Galat jaringan dilempar sebagai ApiError code "NETWORK" (lihat apiFetch).
+ * @returns {Promise<{ok: boolean, status: number, data: object|null, headers: Headers}>}
+ *   ok true berarti sesi sudah tersimpan dan data.user tersedia.
+ */
+export async function login(username, password, { persist = false } = {}) {
+  const res = await apiFetch("/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+  const ok = Boolean(res.ok && data?.success && data.token && data.user);
+  if (ok) setSession(data.token, data.user, { persist: Boolean(persist) });
+  return { ok, status: res.status, data, headers: res.headers };
+}
+
+/**
  * Logout: minta server mencabut semua sesi user (POST /logout), lalu hapus sesi
  * lokal. Error jaringan/server diabaikan agar user tetap bisa keluar.
  */
@@ -1059,6 +1220,7 @@ export async function changeOwnPassword(currentPassword, newPassword) {
   if (!data?.token || !data?.user) {
     throw new ApiError("Respons server tidak lengkap.", 500, data);
   }
+  // Tanpa options.persist: ditulis ke penyimpanan yang sama dengan sesi saat ini.
   setSession(data.token, data.user);
   return data.user;
 }

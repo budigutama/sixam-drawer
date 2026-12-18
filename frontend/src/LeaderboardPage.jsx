@@ -104,13 +104,14 @@ function LeaderboardPage() {
         )}
         {!loading && !error && peringkat.length > 0 && (
           <div className="table-wrapper">
-            <table className="data-table">
+            <table className="data-table tabel-leaderboard">
               <thead>
                 <tr>
                   <th className="num">Rank</th>
                   <th>Nama</th>
                   <th className="num">Total Poin</th>
-                  <th className="num">Jumlah Hadir</th>
+                  {/* Kolom opsional disembunyikan di layar sempit (peringkat, nama, poin saja). */}
+                  <th className="num kolom-opsional">Jumlah Hadir</th>
                 </tr>
               </thead>
               <tbody>
@@ -124,7 +125,7 @@ function LeaderboardPage() {
                         {me && <span className="badge-success" style={{ marginLeft: "0.5rem" }}>Anda</span>}
                       </td>
                       <td className="num">{row.totalPoin}</td>
-                      <td className="num">{row.jumlahHadir}</td>
+                      <td className="num kolom-opsional">{row.jumlahHadir}</td>
                     </tr>
                   );
                 })}

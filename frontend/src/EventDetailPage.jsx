@@ -1,10 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
+  cancelEventRegistration,
   getEventDetail,
   getEventDokumentasi,
   getEventPertandingan,
+  getEventQuota,
   getTeamColors,
+  registerForEvent,
+  useCurrentUser,
   useIsAdmin,
 } from "./api";
 import BayarBadge from "./BayarBadge";
@@ -288,7 +292,240 @@ function TimEvent({ teams, colorMap, isAdmin, eventId }) {
 }
 
 /**
- * Detail / ringkasan satu event (riwayat event), route /events/:id. Hanya membaca.
+ * Daftar / batal daftar dari halaman detail (member, Q6). Pola sama dengan MemberRegistration
+ * di EventManagementPage: data dari GET /events/:id/quota, posisi hanya untuk fun football.
+ * Panel hanya tampil bila server menyatakan pendaftaran dibuka (statusPendaftaran.terbuka).
+ * Di layar sempit baris tombol menempel di bawah, di atas navigasi bawah (CSS).
+ */
+function PendaftaranDetail({ event, user, onChanged }) {
+  const [quota, setQuota] = useState(null);
+  const [quotaError, setQuotaError] = useState("");
+  const [mengirim, setMengirim] = useState(false);
+  const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
+  const [posisi, setPosisi] = useState("");
+  const inFlight = useRef(false);
+  const pesanRef = useRef(null);
+  const linked = user?.playerId !== null && user?.playerId !== undefined;
+  const football = isFootball(event);
+  const eventId = event.id;
+  const statusOpen = event.status === "open";
+
+  const loadQuota = useCallback(async () => {
+    setQuotaError("");
+    try {
+      setQuota(await getEventQuota(eventId));
+    } catch (err) {
+      setQuota(null);
+      setQuotaError(pesanGalat(err));
+    }
+  }, [eventId]);
+
+  // Pendaftaran hanya mungkin untuk event "open"; event lain tidak memanggil /quota.
+  useEffect(() => {
+    if (linked && statusOpen) loadQuota();
+  }, [linked, statusOpen, loadQuota]);
+
+  // Pesan galat/sukses ada di panel (bukan di baris tombol yang menempel di HP),
+  // jadi gulir ke pesan itu bila berada di luar layar.
+  useEffect(() => {
+    if (!error && !info) return;
+    pesanRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [error, info]);
+
+  if (!statusOpen) return null;
+
+  if (!linked) {
+    return (
+      <div className="registration-panel pendaftaran-detail">
+        <p className="registration-muted">
+          Akun belum terhubung ke data pemain, jadi belum bisa mendaftar. Hubungi admin.
+        </p>
+      </div>
+    );
+  }
+
+  if (quotaError) {
+    return (
+      <div className="registration-panel pendaftaran-detail">
+        {info && (
+          <p className="registration-info pendaftaran-pesan" role="status">
+            {info}
+          </p>
+        )}
+        <p className="login-error" role="alert">
+          Gagal memuat status pendaftaran: {quotaError}
+        </p>
+        <button type="button" onClick={loadQuota}>
+          Coba lagi
+        </button>
+      </div>
+    );
+  }
+
+  if (!quota) {
+    return (
+      <div className="registration-panel pendaftaran-detail">
+        <p className="registration-muted" role="status">
+          Memuat status pendaftaran...
+        </p>
+      </div>
+    );
+  }
+
+  const { statusPendaftaran, terdaftarSaya } = quota;
+  if (!statusPendaftaran?.terbuka) return null;
+
+  const perPosisi = quota.kuota?.perPosisi;
+  const posisiTersedia = (pos) => {
+    const p = perPosisi?.[pos];
+    return Boolean(p && p.kuota !== null && p.sisa > 0);
+  };
+  const posisiDipilih = posisi && posisiTersedia(posisi) ? posisi : POSISI_LIST.find(posisiTersedia) || "";
+  const kuotaTotal = quota.kuota?.total;
+  const nonFootballPenuh =
+    !football && kuotaTotal !== null && kuotaTotal !== undefined && quota.kuota?.sisa <= 0;
+
+  const jalankan = async (aksi, pesanSukses) => {
+    // Penjaga klik ganda (pola inFlight di LoginPage): state `mengirim` baru
+    // menonaktifkan tombol setelah render berikutnya.
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setMengirim(true);
+    setError("");
+    setInfo("");
+    try {
+      await aksi();
+      setInfo(pesanSukses);
+      onChanged?.();
+    } catch (err) {
+      setError(pesanGalat(err));
+    }
+    // Bila muat ulang kuota gagal, panel galat kuota tetap menampilkan pesan sukses di atas.
+    await loadQuota();
+    inFlight.current = false;
+    setMengirim(false);
+  };
+
+  const handleDaftar = () =>
+    jalankan(() => registerForEvent(eventId, football ? posisiDipilih : undefined), "Berhasil mendaftar.");
+
+  const handleBatal = () => {
+    if (inFlight.current) return;
+    if (!confirm(`Batalkan pendaftaran Anda di "${event.judul}"?`)) return;
+    jalankan(() => cancelEventRegistration(eventId), "Pendaftaran dibatalkan.");
+  };
+
+  const sisaTeks = (() => {
+    if (football || !quota.kuota) return null;
+    if (kuotaTotal === null || kuotaTotal === undefined) return `${quota.kuota.terisi} peserta (tanpa batas)`;
+    return `${quota.kuota.terisi}/${kuotaTotal} (sisa ${quota.kuota.sisa})`;
+  })();
+
+  return (
+    <section className="registration-panel pendaftaran-detail" aria-labelledby="pendaftaran-detail-judul">
+      <h3 id="pendaftaran-detail-judul" className="pendaftaran-detail-judul">
+        Pendaftaran <span className="text-open">dibuka</span>
+      </h3>
+      {quota.batasDaftar && (
+        <p>
+          <strong>Batas daftar:</strong> {formatDateTime(quota.batasDaftar)}
+        </p>
+      )}
+      <p>
+        <strong>HTM:</strong> {formatRupiah(event.htm)}
+      </p>
+      {sisaTeks && (
+        <p>
+          <strong>Kuota:</strong> {sisaTeks}
+        </p>
+      )}
+
+      {!terdaftarSaya && football && (
+        <div className="pilih-posisi" role="group" aria-label="Pilih posisi">
+          {POSISI_LIST.map((pos) => {
+            const tersedia = posisiTersedia(pos);
+            const p = perPosisi?.[pos];
+            return (
+              <button
+                key={pos}
+                type="button"
+                className={`pilih-posisi-tombol${posisiDipilih === pos ? " dipilih" : ""}`}
+                aria-pressed={posisiDipilih === pos}
+                disabled={!tersedia || mengirim}
+                onClick={() => setPosisi(pos)}
+              >
+                <span className="pilih-posisi-kode">{pos}</span>
+                <span className="pilih-posisi-sisa">{tersedia ? `sisa ${p.sisa}` : "penuh"}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/*
+        Pesan dan catatan ada di panel, di atas baris tombol. Di HP baris tombol menempel
+        di bawah dengan tinggi tetap (--pendaftaran-aksi-tinggi di App.css), jadi baris itu
+        hanya berisi status singkat dan tombol.
+      */}
+      {(error || info) && (
+        <div ref={pesanRef} className="pendaftaran-pesan-wadah">
+          {error && (
+            <p className="login-error pendaftaran-pesan" role="alert">
+              {error}
+            </p>
+          )}
+          {info && (
+            <p className="registration-info pendaftaran-pesan" role="status">
+              {info}
+            </p>
+          )}
+        </div>
+      )}
+      {terdaftarSaya?.sudahBayar && (
+        <p className="registration-muted">Pembayaran sudah tercatat; hubungi admin untuk membatalkan.</p>
+      )}
+      <div className="pendaftaran-aksi">
+        {terdaftarSaya ? (
+          <>
+            <span className="pendaftaran-aksi-status">
+              <span className="badge-success">
+                Anda terdaftar{terdaftarSaya.posisi ? ` (${terdaftarSaya.posisi})` : ""}
+              </span>{" "}
+              <BayarBadge sudahBayar={terdaftarSaya.sudahBayar === true} htm={event.htm} />
+            </span>
+            {!terdaftarSaya.sudahBayar && (
+              <button type="button" className="tombol-batal" onClick={handleBatal} disabled={mengirim}>
+                {mengirim ? "Membatalkan..." : "Batalkan pendaftaran"}
+              </button>
+            )}
+          </>
+        ) : (
+          <button
+            type="button"
+            className="primary-action"
+            onClick={handleDaftar}
+            disabled={mengirim || (football ? !posisiDipilih : nonFootballPenuh)}
+          >
+            {mengirim
+              ? "Mendaftar..."
+              : football
+                ? posisiDipilih
+                  ? `Daftar sebagai ${posisiDipilih}`
+                  : "Semua posisi penuh"
+                : nonFootballPenuh
+                  ? "Kuota penuh"
+                  : "Daftar"}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Detail / ringkasan satu event (riwayat event), route /events/:id. Hanya membaca
+ * (kecuali daftar/batal daftar diri sendiri untuk member).
  * - Info, Peserta, Dokumentasi untuk semua jenis event.
  * - Football: juga Tim, Jadwal & skor, MOTM, Statistik pemain.
  * - Admin: tautan ke halaman kelola (Drawing tim, Pertandingan, Dokumentasi).
@@ -298,6 +535,7 @@ function EventDetailPage() {
   const { id } = useParams();
   const location = useLocation();
   const isAdmin = useIsAdmin();
+  const user = useCurrentUser();
   const idValid = /^\d+$/.test(String(id ?? ""));
 
   const [event, setEvent] = useState(null);
@@ -438,6 +676,8 @@ function EventDetailPage() {
         </span>
         <span className={`badge badge-status-${event.status}`}>{STATUS_LABEL[event.status] || event.status}</span>
       </div>
+
+      {!isAdmin && <PendaftaranDetail key={event.id} event={event} user={user} onChanged={load} />}
 
       {isAdmin && (
         <div className="detail-admin-actions">

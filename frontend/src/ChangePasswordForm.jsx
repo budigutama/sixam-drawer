@@ -55,7 +55,7 @@ function ChangePasswordForm({ onSuccess, submitLabel = "Simpan Password" }) {
   };
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit} className="form-ganti-password">
       <div className="form-group">
         <label>Password lama *</label>
         <input
