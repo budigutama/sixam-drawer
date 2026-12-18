@@ -154,3 +154,9 @@ Migrasi database saat deploy:
 - Pelajaran dari kesalahan yang berulang ditambahkan di bawah ini.
 
 ## Pelajaran
+
+- 2026-12-18: penyelesaian konflik merge di GitHub merusak produksi: `backend/public/index.html` berisi dua dokumen
+  (bundle lama dan baru termuat bersamaan), dan `api.js`/`App.css` terpotong. Konflik di `backend/public/` jangan dipilih
+  baris per baris: gabungkan sumber `frontend/`, lalu build ulang dan salin `frontend/dist/*` (hapus bundle `index-*` lama).
+  Sesudah merge yang menyentuh frontend, jalankan `npm run build` (tanpa warning CSS) dan `npm test` (tes `pwaStatic` menjaga
+  `index.html` hanya satu dokumen dengan satu bundle yang ada).

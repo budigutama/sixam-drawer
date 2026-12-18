@@ -327,7 +327,7 @@ describe("App.jsx: rute", () => {
 });
 
 describe("NavigasiBawah.jsx: tab member", () => {
-  it("urutan tab Beranda / Event / Leaderboard / Profil, Beranda memakai end", () => {
+  it("urutan tab Beranda / Event / Leaderboard / PO / Profil, Beranda memakai end", () => {
     const m = NAV.match(/const TAB_MEMBER = \[([\s\S]*?)\];/);
     expect(m).not.toBeNull();
     const tabs = [...m[1].matchAll(/to:\s*"([^"]+)",\s*label:\s*"([^"]+)"/g)].map((x) => [x[1], x[2]]);
@@ -335,6 +335,7 @@ describe("NavigasiBawah.jsx: tab member", () => {
       ["/", "Beranda"],
       ["/events", "Event"],
       ["/leaderboard", "Leaderboard"],
+      ["/merchandise", "PO"],
       ["/profile", "Profil"],
     ]);
     expect(m[1]).toMatch(/to:\s*"\/"[^}]*end:\s*true/);
