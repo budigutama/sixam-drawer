@@ -15,6 +15,13 @@ const svgProps = {
 };
 
 const IKON = {
+  // Rumah
+  beranda: (
+    <svg {...svgProps}>
+      <path d="M3 11 12 4l9 7" />
+      <path d="M5 10v10h5v-6h4v6h5V10" />
+    </svg>
+  ),
   // Kalender
   event: (
     <svg {...svgProps}>
@@ -53,6 +60,7 @@ const IKON = {
  * Letakkan di antara Leaderboard dan Profil.
  */
 const TAB_MEMBER = [
+  { to: "/", label: "Beranda", ikon: "beranda", end: true },
   { to: "/events", label: "Event", ikon: "event" },
   { to: "/leaderboard", label: "Leaderboard", ikon: "leaderboard" },
   { to: "/profile", label: "Profil", ikon: "profil" },
@@ -63,6 +71,7 @@ const tabClass = ({ isActive }) => (isActive ? "nav-bawah-tab aktif" : "nav-bawa
 /**
  * Navigasi bawah (HP / aplikasi terpasang). NavLink otomatis memberi aria-current="page"
  * pada tab aktif; /events juga aktif di halaman detail event (/events/:id).
+ * Beranda (/) memakai `end` agar hanya aktif persis di "/".
  */
 export default function NavigasiBawah() {
   return (
@@ -70,7 +79,7 @@ export default function NavigasiBawah() {
       <ul className="nav-bawah-daftar">
         {TAB_MEMBER.map((tab) => (
           <li key={tab.to}>
-            <NavLink to={tab.to} className={tabClass}>
+            <NavLink to={tab.to} end={tab.end} className={tabClass}>
               <span className="nav-bawah-ikon">{IKON[tab.ikon]}</span>
               <span className="nav-bawah-label">{tab.label}</span>
             </NavLink>

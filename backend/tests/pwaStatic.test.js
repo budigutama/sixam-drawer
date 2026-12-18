@@ -122,8 +122,10 @@ describe("PWA: penyajian file statis", () => {
     it("isi wajib sesuai rencana", () => {
       expect(manifest.name).toBe("Six A.M. Fun Football");
       expect(manifest.short_name).toBe("6AM FF");
-      expect(manifest.start_url).toBe("/events");
+      // Rencana 2026-12-18 (drawing tim + dashboard): aplikasi dibuka di Beranda (/).
+      expect(manifest.start_url).toBe("/");
       expect(manifest.scope).toBe("/");
+      expect(manifest.id).toBe("/");
       expect(manifest.display).toBe("standalone");
       expect(manifest.lang).toBe("id");
     });
@@ -172,10 +174,19 @@ describe("PWA: penyajian file statis", () => {
     expect(r.text).toMatch(/<html[^>]*\slang="id"/);
   });
 
-  it("rute SPA (/events) tetap mendapat index.html", async () => {
-    const r = await request(app).get("/events");
+  it.each(["/events", "/drawing", "/results"])("rute SPA (%s) tetap mendapat index.html", async (p) => {
+    const r = await request(app).get(p);
     expect(r.status).toBe(200);
     expect(r.text).toContain('rel="manifest"');
+  });
+
+  it("manifest sumber (frontend/public) sama dengan yang disajikan (backend/public)", () => {
+    const src = JSON.parse(
+      fs.readFileSync(path.join(PUBLIC_DIR, "..", "..", "frontend", "public", "manifest.webmanifest"), "utf8"),
+    );
+    const built = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, "manifest.webmanifest"), "utf8"));
+    expect(built).toEqual(src);
+    expect(src.start_url).toBe("/");
   });
 
   it("/api/tidak-ada-xyz tetap 404 JSON, bukan HTML", async () => {
