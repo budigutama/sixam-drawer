@@ -250,8 +250,8 @@ function UserManagementPage() {
           <h3>Tambah User</h3>
         </legend>
         <form onSubmit={handleCreate}>
-          <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-            <div className="form-group" style={{ flex: "1 1 180px" }}>
+          <div className="baris-isian">
+            <div className="form-group">
               <label>Username *</label>
               <input
                 type="text"
@@ -261,7 +261,7 @@ function UserManagementPage() {
                 required
               />
             </div>
-            <div className="form-group" style={{ flex: "1 1 180px" }}>
+            <div className="form-group">
               <label>Password * (min. {MIN_PASSWORD} karakter)</label>
               <input
                 type="password"
@@ -272,7 +272,7 @@ function UserManagementPage() {
                 required
               />
             </div>
-            <div className="form-group" style={{ flex: "0 1 160px" }}>
+            <div className="form-group isian-sempit">
               <label>Peran *</label>
               <select
                 value={formData.role}
@@ -295,7 +295,7 @@ function UserManagementPage() {
         </form>
       </fieldset>
 
-      {message && <p style={{ color: "#646cff", fontStyle: "italic" }}>{message}</p>}
+      {message && <p className="pesan-status">{message}</p>}
       {error && <p className="login-error">{error}</p>}
       {loading && <p>Memuat...</p>}
 
@@ -305,14 +305,14 @@ function UserManagementPage() {
             <h3>
               {user.username}
               {isSelf(user) && (
-                <span style={{ color: "#8a9bb5", fontSize: "0.7em", marginLeft: "0.5rem" }}>
+                <span className="teks-lemah ml-2 label-anda">
                   (Anda)
                 </span>
               )}
             </h3>
             <p>
               <strong>Status:</strong>{" "}
-              <span style={{ color: user.isActive ? "#4ade80" : "#ff6b6b" }}>
+              <span className={user.isActive ? "teks-sukses" : "teks-bahaya"}>
                 {user.isActive ? "Aktif" : "Nonaktif"}
               </span>
               {user.mustChangePassword && (
@@ -328,7 +328,7 @@ function UserManagementPage() {
               <strong>Pemain:</strong>{" "}
               {user.player?.nama || (user.playerId ? `#${user.playerId}` : "-")}
             </p>
-            <div className="form-group" style={{ marginBottom: "0.5rem" }}>
+            <div className="form-group mb-2">
               <label>Peran</label>
               <select
                 value={user.role}
@@ -350,7 +350,7 @@ function UserManagementPage() {
                 onClick={() => handleToggleActive(user)}
                 disabled={isSelf(user)}
                 title={isSelf(user) ? "Anda tidak bisa menonaktifkan akun sendiri" : ""}
-                style={user.isActive ? { backgroundColor: "#555" } : undefined}
+                className={user.isActive ? "tombol-bahaya" : undefined}
               >
                 {user.isActive ? "Nonaktifkan" : "Aktifkan"}
               </button>
@@ -358,7 +358,7 @@ function UserManagementPage() {
                 <button onClick={() => openReset(user)}>Reset Password</button>
               )}
               {user.playerId ? (
-                <button onClick={() => handleUnlink(user)} style={{ backgroundColor: "#555" }}>
+                <button onClick={() => handleUnlink(user)} className="tombol-bahaya">
                   Lepas pemain
                 </button>
               ) : (
@@ -366,7 +366,7 @@ function UserManagementPage() {
               )}
             </div>
             {isSelf(user) && (
-              <p style={{ color: "#8a9bb5", fontSize: "0.9em", marginTop: "0.5rem" }}>
+              <p className="form-hint mt-2">
                 Ganti password Anda lewat <Link to="/profile">Profil Saya</Link>.
               </p>
             )}
@@ -375,7 +375,7 @@ function UserManagementPage() {
       </div>
 
       {users.length === 0 && !loading && !error && (
-        <p style={{ textAlign: "center", color: "#aaa", marginTop: "2rem" }}>
+        <p className="pesan-kosong">
           Belum ada user.
         </p>
       )}
@@ -405,7 +405,7 @@ function UserManagementPage() {
                 </select>
               </div>
               {availablePlayers.length === 0 && (
-                <p style={{ color: "#8a9bb5", fontSize: "0.9em" }}>
+                <p className="form-hint">
                   Tidak ada pemain aktif yang belum punya akun.
                 </p>
               )}

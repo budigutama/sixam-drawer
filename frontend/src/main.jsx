@@ -4,6 +4,10 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App.jsx";
 import "./index.css";
 import { registerServiceWorker } from "./pwa";
+import { mulaiTema } from "./tema";
+
+// Terapkan tema tersimpan (cadangan skrip awal di index.html) + sinkron antar-tab.
+mulaiTema();
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

@@ -139,7 +139,7 @@ function AttendancePanel({ event, onClose, onChanged }) {
 
   return (
     <div className="modal-overlay" onClick={handleClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "860px" }}>
+      <div className="modal modal-sangat-lebar" onClick={(e) => e.stopPropagation()}>
         <h3>Kehadiran - {event.judul}</h3>
 
         {loading && !data && <p>Memuat kehadiran...</p>}
@@ -152,7 +152,7 @@ function AttendancePanel({ event, onClose, onChanged }) {
                 {dikonfirmasi ? (
                   <span className="badge-success">Kehadiran dikonfirmasi</span>
                 ) : (
-                  <span className="badge-warning" style={{ marginLeft: 0 }}>
+                  <span className="badge-warning ml-0">
                     Belum dikonfirmasi - poin belum diberikan
                   </span>
                 )}
@@ -179,13 +179,13 @@ function AttendancePanel({ event, onClose, onChanged }) {
               </p>
             )}
 
-            <div className="quota-grid" style={{ marginBottom: "0.75rem" }}>
+            <div className="quota-grid mb-3">
               <span className="quota-chip">Total: {ringkasan.total}</span>
               <span className="quota-chip attendance-chip-hadir">Hadir: {ringkasan.hadir}</span>
               <span className="quota-chip attendance-chip-absen">Tidak hadir: {ringkasan.tidakHadir}</span>
               <span className="quota-chip">Belum ditandai: {ringkasan.belumDitandai}</span>
               {perubahan.length > 0 && (
-                <span className="badge-warning" style={{ marginLeft: 0 }}>
+                <span className="badge-warning ml-0">
                   {perubahan.length} perubahan belum disimpan
                 </span>
               )}
@@ -203,7 +203,7 @@ function AttendancePanel({ event, onClose, onChanged }) {
             )}
 
             {peserta.length > 0 ? (
-              <div className="table-wrapper" style={{ maxHeight: "45vh", overflowY: "auto" }}>
+              <div className="table-wrapper gulir-modal-tabel">
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -261,7 +261,7 @@ function AttendancePanel({ event, onClose, onChanged }) {
                 </table>
               </div>
             ) : (
-              <p style={{ textAlign: "center", color: "#aaa", padding: "1.5rem" }}>Event ini belum punya peserta.</p>
+              <p className="pesan-kosong">Event ini belum punya peserta.</p>
             )}
           </>
         )}
@@ -297,7 +297,7 @@ function AttendancePanel({ event, onClose, onChanged }) {
             if (!saving) setShowConfirm(false);
           }}
         >
-          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "480px" }}>
+          <div className="modal modal-sempit" onClick={(e) => e.stopPropagation()}>
             <h3>Konfirmasi kehadiran?</h3>
             <p>
               <strong>{ringkasan.hadir}</strong> peserta hadir akan mendapat{" "}

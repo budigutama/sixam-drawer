@@ -100,7 +100,7 @@ function LeaderboardPage() {
         {loading && <p>Memuat...</p>}
         {error && <p className="login-error">{error}</p>}
         {!loading && !error && peringkat.length === 0 && (
-          <p style={{ color: "#8a9bb5" }}>Belum ada poin pada periode ini.</p>
+          <p className="teks-lemah">Belum ada poin pada periode ini.</p>
         )}
         {!loading && !error && peringkat.length > 0 && (
           <div className="table-wrapper">
@@ -122,7 +122,7 @@ function LeaderboardPage() {
                       <td className="num">{row.rank}</td>
                       <td>
                         {row.nama}
-                        {me && <span className="badge-success" style={{ marginLeft: "0.5rem" }}>Anda</span>}
+                        {me && <span className="badge-success ml-2">Anda</span>}
                       </td>
                       <td className="num">{row.totalPoin}</td>
                       <td className="num kolom-opsional">{row.jumlahHadir}</td>

@@ -6,15 +6,79 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#0f1623" />
+    <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1623" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
     <title>Tidak ada koneksi - Six A.M. Fun Football</title>
+    <!-- Pilihan tema manual (sama logikanya dengan skrip awal di index.html). Statis. -->
+    <script>
+      (function () {
+        try {
+          var t = window.localStorage.getItem("temaTampilan");
+          if (t !== "terang" && t !== "gelap") return;
+          document.documentElement.setAttribute("data-tema", t);
+          var warna = t === "gelap" ? "#0f1623" : "#f6f8fb";
+          var meta = document.querySelectorAll('meta[name="theme-color"]');
+          for (var i = 0; i < meta.length; i++) meta[i].setAttribute("content", warna);
+        } catch (e) {
+          // storage tidak tersedia: tetap ikut tema perangkat.
+        }
+      })();
+    </script>
     <style>
+      /*
+        Warna sama dengan src/index.css. Tanpa atribut data-tema: ikut tema perangkat
+        (prefers-color-scheme). data-tema="terang"/"gelap" (pilihan manual di aplikasi,
+        dipasang skrip di atas) selalu menang.
+      */
+      :root,
+      [data-tema="terang"] {
+        color-scheme: light;
+        --latar: #f6f8fb;
+        --permukaan: #ffffff;
+        --garis: #dde3ec;
+        --teks: #0f1e3d;
+        --teks-lemah: #4a5872;
+        --aksen: #ffc400;
+        --aksen-hover: #ffb300;
+        --aksen-teks: #0f1e3d;
+        --fokus: #1d4ed8;
+        --bayangan: 0 4px 12px rgba(15, 30, 61, 0.08), 0 12px 28px rgba(15, 30, 61, 0.1);
+      }
+      [data-tema="gelap"] {
+        color-scheme: dark;
+        --latar: #0f1623;
+        --permukaan: #151d2b;
+        --garis: #243044;
+        --teks: #e6ebf2;
+        --teks-lemah: #94a3bb;
+        --aksen: #ffca00;
+        --aksen-hover: #ffd633;
+        --aksen-teks: #0f1623;
+        --fokus: #ffca00;
+        --bayangan: 0 4px 12px rgba(0, 0, 0, 0.3), 0 12px 28px rgba(0, 0, 0, 0.3);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-tema="terang"]) {
+          color-scheme: dark;
+          --latar: #0f1623;
+          --permukaan: #151d2b;
+          --garis: #243044;
+          --teks: #e6ebf2;
+          --teks-lemah: #94a3bb;
+          --aksen: #ffca00;
+          --aksen-hover: #ffd633;
+          --aksen-teks: #0f1623;
+          --fokus: #ffca00;
+          --bayangan: 0 4px 12px rgba(0, 0, 0, 0.3), 0 12px 28px rgba(0, 0, 0, 0.3);
+        }
+      }
       html,
       body {
         margin: 0;
         min-height: 100%;
-        background: #0f1623;
-        color: rgba(255, 255, 255, 0.87);
+        background: var(--latar);
+        color: var(--teks);
         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       }
       main {
@@ -33,10 +97,11 @@
       .kartu {
         max-width: 360px;
         width: 100%;
-        background: #151d2b;
-        border: 1px solid #243044;
-        border-top: 4px solid #9b0041;
-        border-radius: 12px;
+        background: var(--permukaan);
+        border: 1px solid var(--garis);
+        border-top: 4px solid var(--aksen);
+        border-radius: 16px;
+        box-shadow: var(--bayangan);
         padding: 24px 20px;
         box-sizing: border-box;
       }
@@ -49,7 +114,7 @@
         margin: 8px 0;
       }
       p {
-        color: #8a9bb5;
+        color: var(--teks-lemah);
         margin: 0 0 20px;
         line-height: 1.5;
       }
@@ -57,19 +122,19 @@
         width: 100%;
         min-height: 44px;
         border: none;
-        border-radius: 8px;
-        background: #9b0041;
-        color: #fff;
+        border-radius: 12px;
+        background: var(--aksen);
+        color: var(--aksen-teks);
         font-size: 1rem;
-        font-weight: 600;
+        font-weight: 700;
         cursor: pointer;
       }
       button:hover,
       button:focus-visible {
-        background: #b8004e;
+        background: var(--aksen-hover);
       }
       button:focus-visible {
-        outline: 2px solid #ffca00;
+        outline: 2px solid var(--fokus);
         outline-offset: 2px;
       }
     </style>

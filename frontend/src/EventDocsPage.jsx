@@ -340,7 +340,7 @@ function EventDocsPage() {
   };
 
   const header = (
-    <p style={{ marginTop: 0 }} className="match-nav">
+    <p className="match-nav mt-0">
       <Link to="/events">&larr; Kembali ke daftar event</Link>
       <Link to={`/events/${id}`}>Ringkasan event</Link>
     </p>
@@ -416,7 +416,7 @@ function EventDocsPage() {
             <p className="form-hint">Satu event maksimal {MAKS_LINK} link dokumentasi. Hapus link lain untuk menambah.</p>
           ) : (
             <>
-              <p className="form-hint" style={{ marginTop: 0 }}>
+              <p className="form-hint mt-0">
                 Hanya link https (mis. album Google Photos, folder Drive, YouTube). Pastikan pengaturan akses album
                 sudah benar: siapa pun yang memegang link bisa membukanya.
               </p>

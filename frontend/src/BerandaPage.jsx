@@ -235,7 +235,7 @@ function DaftarLeaderboard({ peringkat, myPlayerId }) {
             <span className="beranda-nama">
               {row.nama}
               {saya && (
-                <span className="badge-success" style={{ marginLeft: "0.5rem" }}>
+                <span className="badge-success ml-2">
                   Anda
                 </span>
               )}
@@ -330,7 +330,7 @@ function BerandaAdmin({ user }) {
           )}
           {tindakan.data && tindakan.data.events.length > 0 && (
             <>
-              <p className="form-hint" style={{ marginTop: 0 }}>
+              <p className="form-hint mt-0">
                 {tindakan.data.events.length} event sudah lewat, kehadirannya belum dikonfirmasi
                 (poin belum diberikan).
               </p>
@@ -402,7 +402,7 @@ function KartuSapaan({ user, profil, papan }) {
         </p>
       ) : (
         <>
-          <p className="beranda-sapaan" style={{ marginTop: 0 }}>
+          <p className="beranda-sapaan mt-0">
             Halo, {profil.data.nama || user.username}!
           </p>
           <div className="stat-grid">

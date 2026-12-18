@@ -1,20 +1,283 @@
+/* ============================================================
+   Token desain Six A.M. Fun Football (rencana 2026-12-18, bagian A)
+
+   Tema dipilih lewat atribut `data-tema` di <html>:
+     - tanpa atribut       -> Otomatis: ikut `prefers-color-scheme` perangkat
+     - data-tema="terang"  -> selalu terang (navy/kuning, default)
+     - data-tema="gelap"   -> selalu gelap
+   Atribut dipasang oleh skrip awal di index.html dan oleh src/tema.js.
+
+   Aturan pakai:
+     - Teks di atas --warna-aksen (kuning) selalu --warna-aksen-teks (navy).
+     - Warna teks status pakai --warna-sukses/bahaya/peringatan/info/sorot,
+       badge pakai trio --badge-<jenis>-latar/-teks/-garis.
+     - Semua pasangan teks/latar utama >= 4.5:1 (WCAG AA) di kedua tema.
+     - Penanda terpilih/aktif (garis, outline) pakai --warna-aksen-garis: >= 3:1
+       terhadap latar sekitarnya (WCAG 1.4.11). Kuning --warna-aksen saja tidak cukup
+       di tema terang (1,4-1,6:1), jadi selalu disertai garis ini.
+   ============================================================ */
+
+/* --- Bentuk, jarak, ukuran (sama di kedua tema) --- */
 :root {
-    font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+    --radius-kecil: 8px;
+    --radius-sedang: 12px;
+    --radius-besar: 16px;
+    --radius-pil: 999px;
+    --tinggi-sentuh: 44px;
+    --ruang-1: 4px;
+    --ruang-2: 8px;
+    --ruang-3: 12px;
+    --ruang-4: 16px;
+    --ruang-5: 24px;
+    --ruang-6: 32px;
+
+    /* Warna fisik kartu kuning/merah (statistik pertandingan): sama di kedua tema. */
+    --warna-kartu-kuning: #ffca00;
+    --warna-kartu-merah: #e53935;
+}
+
+/* --- Tema terang (default) --- */
+:root,
+[data-tema="terang"] {
+    color-scheme: light;
+
+    --warna-latar: #f6f8fb;
+    --warna-permukaan: #ffffff;
+    --warna-permukaan-2: #eef2f7;
+    --warna-cekung: #f1f4f9;
+    --warna-input: #ffffff;
+    --warna-garis: #dde3ec;
+    --warna-garis-kuat: #7b879b;
+    --warna-teks: #0f1e3d;
+    --warna-teks-kuat: #0f1e3d;
+    --warna-teks-lemah: #4a5872;
+
+    --warna-utama: #0f1e3d;
+    --warna-utama-teks: #ffffff;
+    --warna-aksen: #ffc400;
+    --warna-aksen-hover: #ffb300;
+    --warna-aksen-teks: #0f1e3d;
+    /* Kuning tua: >= 4.5:1 thd putih/#eef2f7/#fff4cc, 3,17:1 thd kuning aksen. */
+    --warna-aksen-garis: #8a6a00;
+    --warna-aksen-lembut: #fff4cc;
+
+    --warna-sukses: #157a3c;
+    --warna-bahaya: #c0262d;
+    --warna-bahaya-hover: #a11f25;
+    --warna-bahaya-teks: #ffffff;
+    --warna-peringatan: #8a5a00;
+    --warna-info: #0b6b99;
+    --warna-tautan: #1d4ed8;
+    --warna-sorot: #8a5a00;
+    --warna-garnet: #9b0041;
+    --warna-fokus: #1d4ed8;
+    --warna-fokus-cincin: rgba(29, 78, 216, 0.25);
+
+    --warna-hover: rgba(15, 30, 61, 0.06);
+    --warna-pilih: #e6eefc;
+    --warna-belang: #f8fafc;
+    --warna-latar-kaca: rgba(246, 248, 251, 0.92);
+    --warna-permukaan-kaca: rgba(255, 255, 255, 0.97);
+    --warna-tirai: rgba(15, 30, 61, 0.45);
+
+    --badge-netral-latar: #eef2f7;
+    --badge-netral-teks: #3d4a61;
+    --badge-netral-garis: #cfd7e3;
+    --badge-sukses-latar: #e3f6ea;
+    --badge-sukses-teks: #14612f;
+    --badge-sukses-garis: #9fd8b3;
+    --badge-peringatan-latar: #fff4d1;
+    --badge-peringatan-teks: #7a4f00;
+    --badge-peringatan-garis: #f0cf6b;
+    --badge-bahaya-latar: #fde8e8;
+    --badge-bahaya-teks: #a61b1b;
+    --badge-bahaya-garis: #f2b0b0;
+    --badge-info-latar: #e6eefc;
+    --badge-info-teks: #1e429f;
+    --badge-info-garis: #a9c1f5;
+    --badge-ungu-latar: #ede9fe;
+    --badge-ungu-teks: #4c3a9e;
+    --badge-ungu-garis: #c4b8f5;
+    --badge-garnet-latar: #fde7ef;
+    --badge-garnet-teks: #9b0041;
+    --badge-garnet-garis: #f3a9c4;
+    --badge-biru-latar: #e0f2fe;
+    --badge-biru-teks: #075985;
+    --badge-biru-garis: #93cdf0;
+
+    --bayangan-1: 0 1px 2px rgba(15, 30, 61, 0.06), 0 2px 8px rgba(15, 30, 61, 0.06);
+    --bayangan-2: 0 4px 12px rgba(15, 30, 61, 0.08), 0 12px 28px rgba(15, 30, 61, 0.1);
+    --bayangan-3: 0 16px 48px rgba(15, 30, 61, 0.22);
+    --bayangan-atas: 0 -4px 16px rgba(15, 30, 61, 0.08);
+}
+
+/* --- Tema gelap: dipakai saat dipilih, atau saat Otomatis di perangkat bermode gelap --- */
+[data-tema="gelap"] {
+    color-scheme: dark;
+
+    --warna-latar: #0f1623;
+    --warna-permukaan: #151d2b;
+    --warna-permukaan-2: #1a2438;
+    --warna-cekung: #111827;
+    --warna-input: #1a2438;
+    --warna-garis: #243044;
+    --warna-garis-kuat: #61718e;
+    --warna-teks: #e6ebf2;
+    --warna-teks-kuat: #ffffff;
+    --warna-teks-lemah: #94a3bb;
+
+    --warna-utama: #dbe4f0;
+    --warna-utama-teks: #0f1623;
+    --warna-aksen: #ffca00;
+    --warna-aksen-hover: #ffd633;
+    --warna-aksen-teks: #0f1623;
+    --warna-aksen-garis: #ffca00;
+    --warna-aksen-lembut: rgba(255, 202, 0, 0.14);
+
+    --warna-sukses: #4ade80;
+    --warna-bahaya: #ff7b7b;
+    --warna-bahaya-hover: #ff9494;
+    --warna-bahaya-teks: #1a0606;
+    --warna-peringatan: #ffca00;
+    --warna-info: #38bdf8;
+    --warna-tautan: #8fb3ff;
+    --warna-sorot: #ffca00;
+    --warna-garnet: #ff8fb8;
+    --warna-fokus: #ffca00;
+    --warna-fokus-cincin: rgba(255, 202, 0, 0.3);
+
+    --warna-hover: rgba(255, 255, 255, 0.06);
+    --warna-pilih: rgba(26, 86, 219, 0.3);
+    --warna-belang: rgba(255, 255, 255, 0.025);
+    --warna-latar-kaca: rgba(15, 22, 35, 0.92);
+    --warna-permukaan-kaca: rgba(21, 29, 43, 0.97);
+    --warna-tirai: rgba(0, 0, 0, 0.72);
+
+    --badge-netral-latar: #1f2a40;
+    --badge-netral-teks: #b7c3d6;
+    --badge-netral-garis: #34425c;
+    --badge-sukses-latar: rgba(74, 222, 128, 0.14);
+    --badge-sukses-teks: #5ee893;
+    --badge-sukses-garis: rgba(74, 222, 128, 0.55);
+    --badge-peringatan-latar: rgba(255, 202, 0, 0.14);
+    --badge-peringatan-teks: #ffd23f;
+    --badge-peringatan-garis: rgba(255, 202, 0, 0.55);
+    --badge-bahaya-latar: rgba(255, 107, 107, 0.14);
+    --badge-bahaya-teks: #ff9b9b;
+    --badge-bahaya-garis: rgba(255, 107, 107, 0.55);
+    --badge-info-latar: rgba(143, 179, 255, 0.14);
+    --badge-info-teks: #a8c4ff;
+    --badge-info-garis: rgba(143, 179, 255, 0.55);
+    --badge-ungu-latar: rgba(165, 169, 255, 0.14);
+    --badge-ungu-teks: #c3c6ff;
+    --badge-ungu-garis: rgba(165, 169, 255, 0.55);
+    --badge-garnet-latar: rgba(255, 143, 184, 0.14);
+    --badge-garnet-teks: #ff9fc4;
+    --badge-garnet-garis: rgba(255, 143, 184, 0.55);
+    --badge-biru-latar: rgba(56, 189, 248, 0.14);
+    --badge-biru-teks: #7dd3fc;
+    --badge-biru-garis: rgba(56, 189, 248, 0.55);
+
+    --bayangan-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.2);
+    --bayangan-2: 0 4px 12px rgba(0, 0, 0, 0.3), 0 12px 28px rgba(0, 0, 0, 0.3);
+    --bayangan-3: 0 16px 48px rgba(0, 0, 0, 0.55);
+    --bayangan-atas: 0 -4px 16px rgba(0, 0, 0, 0.35);
+}
+
+/* Otomatis (tanpa atribut) di perangkat bermode gelap: nilai sama dengan [data-tema="gelap"]. */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-tema="terang"]) {
+        color-scheme: dark;
+
+        --warna-latar: #0f1623;
+        --warna-permukaan: #151d2b;
+        --warna-permukaan-2: #1a2438;
+        --warna-cekung: #111827;
+        --warna-input: #1a2438;
+        --warna-garis: #243044;
+        --warna-garis-kuat: #61718e;
+        --warna-teks: #e6ebf2;
+        --warna-teks-kuat: #ffffff;
+        --warna-teks-lemah: #94a3bb;
+
+        --warna-utama: #dbe4f0;
+        --warna-utama-teks: #0f1623;
+        --warna-aksen: #ffca00;
+        --warna-aksen-hover: #ffd633;
+        --warna-aksen-teks: #0f1623;
+        --warna-aksen-garis: #ffca00;
+        --warna-aksen-lembut: rgba(255, 202, 0, 0.14);
+
+        --warna-sukses: #4ade80;
+        --warna-bahaya: #ff7b7b;
+        --warna-bahaya-hover: #ff9494;
+        --warna-bahaya-teks: #1a0606;
+        --warna-peringatan: #ffca00;
+        --warna-info: #38bdf8;
+        --warna-tautan: #8fb3ff;
+        --warna-sorot: #ffca00;
+        --warna-garnet: #ff8fb8;
+        --warna-fokus: #ffca00;
+        --warna-fokus-cincin: rgba(255, 202, 0, 0.3);
+
+        --warna-hover: rgba(255, 255, 255, 0.06);
+        --warna-pilih: rgba(26, 86, 219, 0.3);
+        --warna-belang: rgba(255, 255, 255, 0.025);
+        --warna-latar-kaca: rgba(15, 22, 35, 0.92);
+        --warna-permukaan-kaca: rgba(21, 29, 43, 0.97);
+        --warna-tirai: rgba(0, 0, 0, 0.72);
+
+        --badge-netral-latar: #1f2a40;
+        --badge-netral-teks: #b7c3d6;
+        --badge-netral-garis: #34425c;
+        --badge-sukses-latar: rgba(74, 222, 128, 0.14);
+        --badge-sukses-teks: #5ee893;
+        --badge-sukses-garis: rgba(74, 222, 128, 0.55);
+        --badge-peringatan-latar: rgba(255, 202, 0, 0.14);
+        --badge-peringatan-teks: #ffd23f;
+        --badge-peringatan-garis: rgba(255, 202, 0, 0.55);
+        --badge-bahaya-latar: rgba(255, 107, 107, 0.14);
+        --badge-bahaya-teks: #ff9b9b;
+        --badge-bahaya-garis: rgba(255, 107, 107, 0.55);
+        --badge-info-latar: rgba(143, 179, 255, 0.14);
+        --badge-info-teks: #a8c4ff;
+        --badge-info-garis: rgba(143, 179, 255, 0.55);
+        --badge-ungu-latar: rgba(165, 169, 255, 0.14);
+        --badge-ungu-teks: #c3c6ff;
+        --badge-ungu-garis: rgba(165, 169, 255, 0.55);
+        --badge-garnet-latar: rgba(255, 143, 184, 0.14);
+        --badge-garnet-teks: #ff9fc4;
+        --badge-garnet-garis: rgba(255, 143, 184, 0.55);
+        --badge-biru-latar: rgba(56, 189, 248, 0.14);
+        --badge-biru-teks: #7dd3fc;
+        --badge-biru-garis: rgba(56, 189, 248, 0.55);
+
+        --bayangan-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.2);
+        --bayangan-2: 0 4px 12px rgba(0, 0, 0, 0.3), 0 12px 28px rgba(0, 0, 0, 0.3);
+        --bayangan-3: 0 16px 48px rgba(0, 0, 0, 0.55);
+        --bayangan-atas: 0 -4px 16px rgba(0, 0, 0, 0.35);
+    }
+}
+
+:root {
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Avenir, Helvetica, Arial, sans-serif;
     line-height: 1.5;
     font-weight: 400;
 
-    color-scheme: dark;
-    color: rgba(255, 255, 255, 0.87);
-    background-color: #0f1623;
+    color: var(--warna-teks);
+    background-color: var(--warna-latar);
 
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
 }
 
 body {
     margin: 0;
     min-width: 320px;
     min-height: 100vh;
+    background-color: var(--warna-latar);
+    color: var(--warna-teks);
 }

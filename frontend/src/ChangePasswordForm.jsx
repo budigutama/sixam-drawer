@@ -89,7 +89,7 @@ function ChangePasswordForm({ onSuccess, submitLabel = "Simpan Password" }) {
         />
       </div>
       {error && <p className="login-error">{error}</p>}
-      {message && <p style={{ color: "#4ade80" }}>{message}</p>}
+      {message && <p className="teks-sukses">{message}</p>}
       <div className="actions">
         <button type="submit" className="primary-action" disabled={saving}>
           {saving ? "Menyimpan..." : submitLabel}

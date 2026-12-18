@@ -262,18 +262,17 @@ function PesanModal({ item, onClose, onBerhasil, onPerluMuatUlang }) {
   return (
     <div className="modal-overlay" onClick={tutup}>
       <div
-        className="modal"
+        className="modal modal-sempit"
         role="dialog"
         aria-modal="true"
         aria-labelledby="pesan-judul"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: "480px" }}
       >
         <h3 id="pesan-judul">Pesan {item.nama}</h3>
         <p className="merch-baris">
           Harga satuan: <strong>{formatRupiah(item.harga)}</strong>
         </p>
-        <p className="form-hint" style={{ marginTop: 0 }}>
+        <p className="form-hint mt-0">
           Pre-order ditutup {formatTanggalWaktuWib(item.batasPesan)}
         </p>
 
@@ -573,12 +572,11 @@ function BarangFormModal({ item, onClose, onSimpan }) {
   return (
     <div className="modal-overlay" onClick={tutup}>
       <div
-        className="modal"
+        className="modal modal-sedang"
         role="dialog"
         aria-modal="true"
         aria-labelledby="barang-judul"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: "640px" }}
       >
         <h3 id="barang-judul">{item ? `Edit ${item.nama}` : "Tambah Barang"}</h3>
         <form onSubmit={submit} noValidate>
@@ -697,13 +695,13 @@ function BarangFormModal({ item, onClose, onSimpan }) {
                 ))}
               </ul>
             ) : (
-              <p className="form-hint" style={{ marginTop: 0 }}>
+              <p className="form-hint mt-0">
                 Belum ada ukuran: barang dipesan tanpa pilihan ukuran.
               </p>
             )}
             {presetTersedia.length > 0 && (
               <div className="merch-preset">
-                <span className="form-hint" style={{ margin: 0 }}>
+                <span className="form-hint m-0">
                   Preset:
                 </span>
                 {presetTersedia.map((p) => (

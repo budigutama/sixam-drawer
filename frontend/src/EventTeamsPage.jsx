@@ -110,7 +110,7 @@ function TeamCard({ team, colorMap, showPot }) {
     <div className="team-card" style={{ borderTop: `5px solid ${warna}` }}>
       <h3>
         Tim {nomor}
-        <span className="badge" style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
+        <span className="badge">
           <span className="profile-color-dot" style={{ backgroundColor: warna }} />
           {team.teamColor || "-"}
         </span>
@@ -127,7 +127,7 @@ function TeamCard({ team, colorMap, showPot }) {
                   <li key={p.id}>
                     {p.nama}
                     {showPot && potPemain(p) != null && (
-                      <span style={{ color: WARNA_NETRAL, fontSize: "0.85em" }}> (Pot {potPemain(p)})</span>
+                      <span className="teks-lemah teks-kecil"> (Pot {potPemain(p)})</span>
                     )}
                   </li>
                 ))}
@@ -513,7 +513,7 @@ function EventTeamsPage() {
   };
 
   const header = (
-    <p style={{ marginTop: 0 }} className="match-nav">
+    <p className="match-nav mt-0">
       <Link to="/events">&larr; Kembali ke daftar event</Link>
       <Link to={`/events/${id}`}>Ringkasan event</Link>
       {isFootball(event) && saved.length > 0 && (
@@ -650,7 +650,7 @@ function EventTeamsPage() {
       )}
       {isAdmin && football && pertandinganTakDiketahui && (
         <div className="login-error">
-          <p style={{ margin: 0 }}>
+          <p className="m-0">
             {memuatPertandingan ? PESAN_PERTANDINGAN_MEMUAT : PESAN_PERTANDINGAN_GAGAL} Pengaturan tim, pot pemain,
             acak, dan simpan dikunci sampai status pertandingan berhasil dimuat.
           </p>
@@ -658,7 +658,7 @@ function EventTeamsPage() {
             type="button"
             onClick={handleMuatUlangPertandingan}
             disabled={memuatPertandingan || loading}
-            style={{ marginTop: "0.5rem" }}
+            className="mt-2"
           >
             {memuatPertandingan ? "Memuat..." : "Coba lagi"}
           </button>
@@ -768,7 +768,7 @@ function EventTeamsPage() {
               {potBelumDisimpan && <span className="badge-warning">Ada perubahan belum disimpan</span>}
             </h3>
           </legend>
-          <p className="form-hint" style={{ marginTop: 0 }}>
+          <p className="form-hint mt-0">
             Pot diisi dari peserta yang mendaftar. Ubah pot hanya untuk event ini; skill pot master pemain tidak
             berubah. "Ikut master" memakai skill pot master pemain.
           </p>
@@ -877,20 +877,20 @@ function EventTeamsPage() {
               Pratinjau <span className="badge-warning">Belum disimpan</span>
             </h3>
           </legend>
-          <p className="form-hint" style={{ marginTop: 0 }}>
+          <p className="form-hint mt-0">
             Hasil ini belum disimpan. Klik "Simpan hasil" untuk mengumumkan tim ke member, atau "Acak ulang"
             untuk mengacak lagi.
             {STATUS_DITUTUP_SAAT_SIMPAN.includes(event?.status) &&
               ' Setelah disimpan, status event menjadi "Ditutup".'}
           </p>
           {previewKedaluwarsa && (
-            <p className="badge-warning" style={{ marginLeft: 0, marginTop: 0, borderRadius: "7px", padding: "0.4rem 0.75rem" }}>
+            <p className="badge-warning badge-blok">
               {PESAN_PRATINJAU_BASI} "Simpan hasil" dinonaktifkan karena pembagian tim ini memakai pengaturan
               lama (jumlah tim, warna jersey, atau pot pemain).
             </p>
           )}
           {warnaKurang && (
-            <p className="badge-warning" style={{ marginLeft: 0, marginTop: 0, borderRadius: "7px", padding: "0.4rem 0.75rem" }}>
+            <p className="badge-warning badge-blok">
               Warna jersey aktif kurang dari jumlah tim. Hubungi pengelola aplikasi untuk menambah warna jersey.
             </p>
           )}
@@ -906,14 +906,14 @@ function EventTeamsPage() {
             <p className="registration-muted">Tidak ada cadangan.</p>
           ) : (
             <>
-              <p className="form-hint" style={{ marginTop: 0 }}>
+              <p className="form-hint mt-0">
                 Cadangan tidak dimasukkan ke tim dan tidak ikut disimpan.
               </p>
               <ul>
                 {preview.cadangan.map((p) => (
                   <li key={p.id}>
                     <strong>{p.nama}</strong>
-                    <span style={{ color: WARNA_NETRAL }}>
+                    <span className="teks-lemah">
                       {" "}
                       (Pot {potPemain(p) ?? "-"}) - {alasanCadangan(p)}
                     </span>
@@ -946,7 +946,7 @@ function EventTeamsPage() {
           {pesertaTanpaTim.length > 0 && (
             <>
               <h4>Peserta tanpa tim ({pesertaTanpaTim.length})</h4>
-              <p className="form-hint" style={{ marginTop: 0 }}>
+              <p className="form-hint mt-0">
                 Peserta ini terdaftar di event tetapi tidak ada di hasil tersimpan. Acak ulang dan simpan untuk
                 memasukkan mereka.
               </p>
@@ -955,7 +955,7 @@ function EventTeamsPage() {
                   <li key={ep.id ?? ep.playerId}>
                     <strong>{ep.player?.nama || `Pemain #${ep.playerId}`}</strong>
                     {ep.posisiUntukEvent && (
-                      <span style={{ color: WARNA_NETRAL }}> ({ep.posisiUntukEvent})</span>
+                      <span className="teks-lemah"> ({ep.posisiUntukEvent})</span>
                     )}
                   </li>
                 ))}
@@ -972,7 +972,7 @@ function EventTeamsPage() {
             if (!saving) setShowConfirm(false);
           }}
         >
-          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "480px" }}>
+          <div className="modal modal-sempit" onClick={(e) => e.stopPropagation()}>
             <h3>Simpan hasil tim?</h3>
             {akanDitutup && (
               <p>

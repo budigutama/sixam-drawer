@@ -32,6 +32,7 @@ import NavigasiBawah from "./NavigasiBawah";
 import MerchandisePage from "./MerchandisePage";
 import PesananSayaPage from "./PesananSayaPage";
 import MerchandiseOrdersPage from "./MerchandiseOrdersPage";
+import { TombolTema } from "./PilihTema";
 import {
   LOGOUT_EVENT,
   MUST_CHANGE_PASSWORD_EVENT,
@@ -433,10 +434,10 @@ function App() {
                 </NavLink>
               )}
               <NavLink to="/players" className={navClass} onClick={onNavClick}>
-                Players
+                Pemain
               </NavLink>
               <NavLink to="/events" className={navClass} onClick={onNavClick}>
-                Events
+                Event
               </NavLink>
               <NavLink to="/leaderboard" className={navClass} onClick={onNavClick}>
                 Leaderboard
@@ -464,8 +465,9 @@ function App() {
               <span className="sidebar-role">{roleLabel}</span>
             </div>
           )}
+          <TombolTema />
           <button onClick={handleLogout} className="logout-button">
-            Logout
+            Keluar
           </button>
         </div>
       </aside>

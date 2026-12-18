@@ -101,7 +101,9 @@ const kuotaRingkas = (event) => {
 function EventFormPage({ editingEvent, onSaved, onCancel }) {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("");
+  // Pesan status: { teks, galat } (bukan menebak dari awalan "Gagal").
+  const [pesan, setPesan] = useState({ teks: "", galat: false });
+  const setMessage = (teks, galat = false) => setPesan({ teks, galat });
 
   const [eventData, setEventData] = useState({
     judul: editingEvent?.judul || "",
@@ -225,7 +227,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
   const handleSaveAndRandomize = async () => {
     const invalid = validateForm();
     if (invalid) {
-      setMessage(`Error: ${invalid}`);
+      setMessage(`Gagal: ${invalid}`, true);
       return;
     }
     if (!setujuPenyesuaianPoin()) return;
@@ -240,7 +242,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
       navigate(`/events/${savedId}/tim`);
       return;
     } catch (err) {
-      setMessage(`Error: ${err.message}`);
+      setMessage(`Gagal: ${err.message}`, true);
     }
     setLoading(false);
   };
@@ -249,7 +251,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     e.preventDefault();
     const invalid = validateForm();
     if (invalid) {
-      setMessage(`Error: ${invalid}`);
+      setMessage(`Gagal: ${invalid}`, true);
       return;
     }
     if (!setujuPenyesuaianPoin()) return;
@@ -259,7 +261,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
       await saveEvent();
       onSaved();
     } catch (err) {
-      setMessage(`Error: ${err.message}`);
+      setMessage(`Gagal: ${err.message}`, true);
     }
     setLoading(false);
   };
@@ -307,7 +309,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
           )}
         </div>
         <div className="form-group">
-          <label>Notes</label>
+          <label>Catatan</label>
           <textarea
             rows="2"
             value={eventData.notes}
@@ -463,17 +465,17 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
         )}
       </fieldset>
 
-      {message && (
-        <p style={{ color: message.startsWith("Error") ? "#f66" : "#646cff", fontStyle: "italic" }}>
-          {message}
+      {pesan.teks && (
+        <p className={pesan.galat ? "pesan-status pesan-galat" : "pesan-status"}>
+          {pesan.teks}
         </p>
       )}
 
       <div className="actions">
-        <button type="button" onClick={onCancel} style={{ marginRight: "1rem" }}>
+        <button type="button" onClick={onCancel}>
           Batal
         </button>
-        <button onClick={handleSave} disabled={loading} style={{ marginRight: "1rem" }}>
+        <button onClick={handleSave} disabled={loading}>
           {loading ? "Menyimpan..." : "Simpan"}
         </button>
         {football && (
@@ -1086,8 +1088,11 @@ function EventManagementPage() {
   const [availablePlayers, setAvailablePlayers] = useState([]);
   const [participants, setParticipants] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("");
-  const [modalMessage, setModalMessage] = useState("");
+  // Pesan status: { teks, galat } (bukan menebak dari awalan "Gagal").
+  const [pesan, setPesan] = useState({ teks: "", galat: false });
+  const [pesanModal, setPesanModal] = useState({ teks: "", galat: false });
+  const setMessage = (teks, galat = false) => setPesan({ teks, galat });
+  const setModalMessage = (teks, galat = false) => setPesanModal({ teks, galat });
   const [attendanceEvent, setAttendanceEvent] = useState(null);
   const [participantFormData, setParticipantFormData] = useState({
     playerId: "",
@@ -1218,7 +1223,7 @@ function EventManagementPage() {
       setMessage("Event berhasil dihapus");
       fetchEvents();
     } catch (err) {
-      setMessage(`Error: ${err.message}`);
+      setMessage(`Gagal: ${err.message}`, true);
     }
     setLoading(false);
   };
@@ -1236,7 +1241,7 @@ function EventManagementPage() {
       );
       fetchEvents();
     } catch (err) {
-      setMessage(`Error: ${err.message}`);
+      setMessage(`Gagal: ${err.message}`, true);
     }
     setLoading(false);
   };
@@ -1259,7 +1264,7 @@ function EventManagementPage() {
       await reloadParticipants(event.id);
       setShowParticipantsModal(true);
     } catch (err) {
-      setMessage(`Error: Gagal memuat peserta. ${err.message}`);
+      setMessage(`Gagal memuat peserta. ${err.message}`, true);
     }
     setLoading(false);
   };
@@ -1273,7 +1278,7 @@ function EventManagementPage() {
   const handleAddParticipant = async (e) => {
     e.preventDefault();
     if (!participantFormData.playerId) {
-      setModalMessage("Error: Pilih player terlebih dahulu");
+      setModalMessage("Gagal: Pilih pemain terlebih dahulu.", true);
       return;
     }
     setLoading(true);
@@ -1286,7 +1291,7 @@ function EventManagementPage() {
       setModalMessage("Peserta ditambahkan.");
       await reloadParticipants(selectedEvent.id);
     } catch (err) {
-      setModalMessage(`Error: ${err.message}`);
+      setModalMessage(`Gagal: ${err.message}`, true);
     }
     setLoading(false);
   };
@@ -1295,7 +1300,7 @@ function EventManagementPage() {
     const participantId = participant.id;
     const pesan = participant.sudahBayar
       ? "Peserta ini sudah bayar. Hapus tetap? Urus pengembalian dana secara manual."
-      : "Hapus participant ini?";
+      : "Hapus peserta ini?";
     if (!confirm(pesan)) return;
     setLoading(true);
     setModalMessage("");
@@ -1305,7 +1310,7 @@ function EventManagementPage() {
       });
       await reloadParticipants(selectedEvent.id);
     } catch (err) {
-      setModalMessage(`Error: ${err.message}`);
+      setModalMessage(`Gagal: ${err.message}`, true);
     }
     setLoading(false);
   };
@@ -1343,7 +1348,7 @@ function EventManagementPage() {
 
   return (
     <div>
-      <h2>{isAdmin ? "Event Management" : "Event"}</h2>
+      <h2>{isAdmin ? "Kelola Event" : "Event"}</h2>
 
       <PanelCariEvent
         key={`${kunciFilter}|${versiPanel}`}
@@ -1354,15 +1359,15 @@ function EventManagementPage() {
         onToggle={() => setFilterTerbuka((v) => !v)}
       />
 
-      <div style={{ marginTop: "1rem", marginBottom: "1rem" }}>
-        {isAdmin && <button onClick={() => { setEditingEvent(null); setView("form"); }} className="primary-action">
+      <div className="aksi-halaman">
+        {isAdmin && <button onClick={() => { setEditingEvent(null); setView("form"); }} className="tombol-utama tombol-penuh-hp">
           + Buat Event Baru
         </button>}
       </div>
 
-      {message && (
-        <p style={{ color: message.startsWith("Error") ? "#f66" : "#646cff", fontStyle: "italic" }}>
-          {message}
+      {pesan.teks && (
+        <p className={pesan.galat ? "pesan-status pesan-galat" : "pesan-status"}>
+          {pesan.teks}
         </p>
       )}
       <div role="status" aria-live="polite">
@@ -1370,7 +1375,7 @@ function EventManagementPage() {
       </div>
       {errorDaftar && (
         <p className="login-error" role="alert">
-          Error: {errorDaftar}
+          {errorDaftar}
         </p>
       )}
 
@@ -1459,7 +1464,7 @@ function EventManagementPage() {
                     Drawing tim
                   </button>
                 )}
-                <button onClick={() => handleDeleteEvent(event.id)} style={{ backgroundColor: "#555" }}>
+                <button onClick={() => handleDeleteEvent(event.id)} className="tombol-bahaya">
                   Hapus
                 </button>
                 </>}
@@ -1470,7 +1475,7 @@ function EventManagementPage() {
       </div>
 
       {events.length === 0 && !memuatDaftar && !errorDaftar && (
-        <p style={{ textAlign: "center", color: "#aaa", marginTop: "2rem" }}>
+        <p className="pesan-kosong">
           {filterAktif
             ? "Tidak ada event yang cocok."
             : isAdmin
@@ -1499,22 +1504,22 @@ function EventManagementPage() {
       {/* Manage Participants Modal */}
       {showParticipantsModal && selectedEvent && (
         <div className="modal-overlay" onClick={closeParticipantsModal}>
-          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "800px" }}>
+          <div className="modal modal-lebar" onClick={(e) => e.stopPropagation()}>
             <h3>{isAdmin ? "Kelola Peserta" : "Peserta"} - {selectedEvent.judul}</h3>
 
-            {isAdmin && <fieldset className="config-section" style={{ marginBottom: "1rem" }}>
+            {isAdmin && <fieldset className="config-section bagian-rapat">
               <legend><h4>Tambah Peserta</h4></legend>
               <form onSubmit={handleAddParticipant}>
-                <div style={{ display: "flex", gap: "1rem", alignItems: "flex-end" }}>
-                  <div className="form-group" style={{ flex: 2, marginBottom: 0 }}>
-                    <label>Player</label>
+                <div className="baris-isian">
+                  <div className="form-group isian-lebar">
+                    <label>Pemain</label>
                     <select
                       value={participantFormData.playerId}
                       onChange={(e) =>
                         setParticipantFormData({ ...participantFormData, playerId: e.target.value })
                       }
                     >
-                      <option value="">Pilih Player</option>
+                      <option value="">Pilih pemain</option>
                       {availablePlayers.map((player) => (
                         <option key={player.id} value={player.id}>
                           {player.nama} ({player.posisiDefault} - Pot {player.skillPot})
@@ -1523,7 +1528,7 @@ function EventManagementPage() {
                     </select>
                   </div>
                   {selectedFootball && (
-                    <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
+                    <div className="form-group">
                       <label>Posisi</label>
                       <select
                         value={participantFormData.posisiUntukEvent}
@@ -1550,9 +1555,9 @@ function EventManagementPage() {
               </form>
             </fieldset>}
 
-            {modalMessage && (
-              <p style={{ color: modalMessage.startsWith("Error") ? "#f66" : "#646cff", fontStyle: "italic" }}>
-                {modalMessage}
+            {pesanModal.teks && (
+              <p className={pesanModal.galat ? "pesan-status pesan-galat" : "pesan-status"}>
+                {pesanModal.teks}
               </p>
             )}
 
@@ -1578,13 +1583,13 @@ function EventManagementPage() {
 
             <div>
               <h4>Peserta ({participants.length})</h4>
-              <div style={{ maxHeight: "420px", overflowY: "auto" }}>
+              <div className="gulir-modal">
                 {participants.map((p) => (
                   <div key={p.id} className="peserta-row">
                   <div className="peserta-row-main">
                     <div>
                       <strong>{p.player.nama}</strong>
-                      <span style={{ marginLeft: "1rem", color: "#aaa" }}>
+                      <span className="teks-lemah peserta-info">
                         {selectedFootball && <>Posisi: {p.posisiUntukEvent} | </>}
                         Pot: {p.player.skillPot}
                       </span>
@@ -1594,7 +1599,7 @@ function EventManagementPage() {
                     </div>
                     {isAdmin && <button
                       onClick={() => handleRemoveParticipant(p)}
-                      style={{ backgroundColor: "#555", padding: "0.3rem 0.6rem" }}
+                      className="tombol-bahaya"
                     >
                       Hapus
                     </button>}
@@ -1613,8 +1618,8 @@ function EventManagementPage() {
                 ))}
               </div>
               {participants.length === 0 && (
-                <p style={{ textAlign: "center", color: "#aaa", padding: "2rem" }}>
-                  {isAdmin ? "Belum ada peserta. Tambahkan player di atas." : "Belum ada peserta."}
+                <p className="pesan-kosong">
+                  {isAdmin ? "Belum ada peserta. Tambahkan pemain di atas." : "Belum ada peserta."}
                 </p>
               )}
             </div>

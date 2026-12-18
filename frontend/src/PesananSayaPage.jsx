@@ -72,7 +72,7 @@ function PesananSayaPage() {
   };
 
   const header = (
-    <p style={{ marginTop: 0 }}>
+    <p className="mt-0">
       <Link to="/merchandise">&larr; Kembali ke katalog merchandise</Link>
     </p>
   );
