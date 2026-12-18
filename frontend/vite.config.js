@@ -12,7 +12,6 @@ const PWA_PRECACHE = [
   '/icons/icon-512.png',
   '/icons/icon-maskable-512.png',
   '/icons/apple-touch-icon-180.png',
-  '/Logo%20sixam.png',
 ]
 
 const SW_TEMPLATE = fileURLToPath(new URL('./src/sw/sw-template.js', import.meta.url))
