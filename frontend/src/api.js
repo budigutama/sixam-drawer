@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { hapusHasilDrawing } from "./penyimpananDrawing";
 
 // Base URL sama seperti sebelumnya: VITE_API_URL, atau "/api" (relatif) bila tidak diset.
 export const API_URL = import.meta.env.VITE_API_URL || "/api";
@@ -10,8 +11,9 @@ export const MUST_CHANGE_PASSWORD_EVENT = "auth:must-change-password";
 export const MUST_CHANGE_PASSWORD_CODE = "MUST_CHANGE_PASSWORD";
 export const MIN_PASSWORD = 8;
 
-/** Halaman awal per peran: admin ke Configuration, member ke daftar event. */
-export const homeFor = (user) => (user?.role === "admin" ? "/" : "/events");
+/** Halaman awal setelah login: Beranda (/) untuk semua peran; isinya berbeda per peran. */
+// Argumen user tetap diterima pemanggil (homeFor(user)) agar mudah dibedakan lagi bila perlu.
+export const homeFor = () => "/";
 
 // --- Sesi (sessionStorage / localStorage) ---
 // "Ingat saya di perangkat ini" (Desain 8): sesi persisten di localStorage (bertahan
@@ -148,6 +150,8 @@ export function clearSession() {
   }
   // bersihkan flag lama dari versi sebelum token
   safeRemove(session, "authenticated");
+  // Hasil Drawing Tim (tanpa event) terakhir milik sesi ini.
+  hapusHasilDrawing();
   emitChange();
 }
 
@@ -546,7 +550,7 @@ const ERROR_MESSAGES = {
   "warna must be a list of team colors.": "Data warna jersey tidak valid.",
   "Each color in warna must be text of 1 to 30 characters.": "Setiap warna jersey harus 1-30 karakter.",
   "Each color in warna must be an active team color.":
-    "Setiap warna jersey harus warna aktif di Configuration. Muat ulang halaman lalu coba lagi.",
+    "Setiap warna jersey harus warna jersey yang aktif. Muat ulang halaman lalu coba lagi.",
   // Rate limit login
   "Too many login attempts. Please try again later.": TOO_MANY_REQUESTS_MESSAGE,
   // Pencarian daftar event (riwayat event)
@@ -950,6 +954,52 @@ export async function cariEvent(filter = {}, options = {}) {
     events: Array.isArray(res?.events) ? res.events : [],
     pagination: res?.pagination || null,
   };
+}
+
+// --- Drawing Tim tanpa event (pengacakan generik, admin) ---
+// Endpoint dan logika sama dengan halaman Configuration/Results lama (kini satu halaman /drawing).
+// Catatan: warna jersey per event berasal dari tabel teamColor (GET /config/colors), bukan dari
+// konfigurasi ini, dan belum punya UI pengelola.
+
+/** GET /config (admin) -> konfigurasi drawing: { jumlah_tim, clr, gk, pots, ... }. */
+export async function getKonfigurasiDrawing() {
+  return apiJson("/config");
+}
+
+/** POST /config (admin): simpan konfigurasi drawing. */
+export async function simpanKonfigurasiDrawing(config) {
+  const data = await apiJson("/config", { method: "POST", body: config });
+  if (!data?.success) {
+    throw new ApiError(translateError(data?.error) || "Gagal menyimpan pengaturan.", 500, data);
+  }
+  return data;
+}
+
+/** POST /randomize (admin): acak tim dari konfigurasi yang TERSIMPAN. -> [{ teamId, players }] */
+export async function acakTimDrawing() {
+  return apiJson("/randomize", { method: "POST" });
+}
+
+// --- Beranda ---
+
+/** GET /players dengan filter opsional ({ isActive: true }, ...). Member menerima data tanpa noHp. */
+export async function getPlayers(filter = {}) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filter || {})) {
+    if (value !== undefined && value !== null && value !== "") params.set(key, String(value));
+  }
+  const qs = params.toString();
+  const res = await apiJson(qs ? `/players?${qs}` : "/players");
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+/**
+ * GET /me/profile -> profil pemain milik akun sendiri (totalPoin, events, ...),
+ * atau null bila akun belum terhubung ke pemain.
+ */
+export async function getMyProfile() {
+  const res = await apiJson("/me/profile");
+  return res?.data || null;
 }
 
 // --- Aksi sesi ---

@@ -720,7 +720,7 @@ function EventTeamsPage() {
           ) : !warnaCukup ? (
             <p className="form-hint">
               Warna jersey aktif ({daftarWarna.length}) kurang dari jumlah tim ({jumlahTim}); warna akan dibagikan
-              otomatis. Tambah warna di Configuration untuk memilih warna per tim.
+              otomatis. Hubungi pengelola aplikasi untuk menambah warna jersey agar bisa memilih warna per tim.
             </p>
           ) : (
             <>
@@ -891,7 +891,7 @@ function EventTeamsPage() {
           )}
           {warnaKurang && (
             <p className="badge-warning" style={{ marginLeft: 0, marginTop: 0, borderRadius: "7px", padding: "0.4rem 0.75rem" }}>
-              Warna jersey aktif kurang dari jumlah tim; tambah warna di Configuration.
+              Warna jersey aktif kurang dari jumlah tim. Hubungi pengelola aplikasi untuk menambah warna jersey.
             </p>
           )}
           <div className="teams-grid">

@@ -205,7 +205,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
 
   /**
    * Buat/ubah event. Form event tidak lagi membaca/menulis config global
-   * (/api/config); config itu hanya untuk pengacakan generik di halaman "/".
+   * (/api/config); config itu hanya untuk Drawing Tim tanpa event (/drawing).
    */
   const saveEvent = async () => {
     const saved = await apiJson(editingEvent ? `/events/${editingEvent.id}` : "/events", {

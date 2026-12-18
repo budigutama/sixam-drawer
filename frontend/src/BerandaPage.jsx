@@ -1,0 +1,607 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  cariEvent,
+  getEventPertandingan,
+  getLeaderboard,
+  getMyProfile,
+  getPlayers,
+  isNetworkError,
+  NETWORK_ERROR_MESSAGE,
+  useCurrentUser,
+} from "./api";
+import { formatRupiah } from "./format";
+
+/**
+ * Beranda (/) untuk semua yang login; isi berbeda untuk admin dan member.
+ * Semua data dari endpoint yang sudah ada (tanpa endpoint admin di beranda member).
+ * Setiap sumber data dimuat sendiri dengan status muat/galat/kosong dan "Coba lagi",
+ * jadi satu kartu yang gagal tidak merusak kartu lain.
+ */
+
+const STATUS_LABEL = { draft: "Draft", open: "Dibuka", closed: "Ditutup", completed: "Selesai" };
+const statusLabel = (status) => STATUS_LABEL[status] || status || "-";
+const isFootball = (event) => (event?.jenis || "football") === "football";
+const MAKS_DAFTAR = 5;
+// Batas server untuk satu halaman GET /events.
+const BATAS_HALAMAN_EVENT = 100;
+// Batas server untuk parameter q di GET /events.
+const MAKS_KATA_KUNCI = 100;
+
+const formatTanggal = (value) => {
+  const d = new Date(value);
+  if (!value || Number.isNaN(d.getTime())) return "-";
+  return `${d.toLocaleString("id-ID", {
+    timeZone: "Asia/Jakarta",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })} WIB`;
+};
+
+/** Tahun berjalan dalam WIB (sama dengan server). */
+const tahunWib = () =>
+  Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jakarta", year: "numeric" }).format(new Date())) ||
+  new Date().getFullYear();
+
+const waktuOf = (value) => {
+  const t = new Date(value).getTime();
+  return Number.isNaN(t) ? null : t;
+};
+
+/** Total kuota peserta: football dari formasi x jumlah tim, non-football dari kuota; null bila tanpa batas/tidak diketahui. */
+const kuotaTotal = (event) => {
+  if (isFootball(event)) {
+    const perTim =
+      (event.jumlahGk || 0) + (event.jumlahDef || 0) + (event.jumlahMid || 0) + (event.jumlahFw || 0);
+    return event.jumlahTim && perTim ? perTim * event.jumlahTim : null;
+  }
+  return event?.kuota || null;
+};
+
+/** Peserta / kuota, sama dengan daftar event. */
+const kuotaRingkas = (event) => {
+  const terisi = event?._count?.participants || 0;
+  const total = kuotaTotal(event);
+  if (isFootball(event)) return total ? `${terisi}/${total}` : `${terisi}`;
+  return total ? `${terisi}/${total}` : `${terisi} (tanpa batas)`;
+};
+
+const SATU_HARI_MS = 24 * 60 * 60 * 1000;
+// WIB = UTC+7 tanpa daylight saving.
+const OFFSET_WIB_MS = 7 * 60 * 60 * 1000;
+
+/** Awal hari ini (00:00 WIB) dalam milidetik epoch. */
+const awalHariWib = (sekarang) =>
+  Math.floor((sekarang + OFFSET_WIB_MS) / SATU_HARI_MS) * SATU_HARI_MS - OFFSET_WIB_MS;
+
+/**
+ * Alasan event tidak bisa didaftar dari data daftar event saja (tanpa panggilan per event),
+ * atau null bila tampaknya masih bisa. Kuota per posisi tidak terlihat di sini; halaman
+ * detail event tetap jadi penentu akhir.
+ */
+const alasanTidakBisaDaftar = (event, sekarang) => {
+  const batas = waktuOf(event.batasDaftar) ?? waktuOf(event.tglEvent);
+  if (batas !== null && batas <= sekarang) return "Pendaftaran ditutup";
+  if ((event._count?.assignments || 0) > 0) return "Tim sudah diacak";
+  const total = kuotaTotal(event);
+  if (total && (event._count?.participants || 0) >= total) return "Kuota penuh";
+  return null;
+};
+
+const pesanGalat = (err) =>
+  isNetworkError(err) ? NETWORK_ERROR_MESSAGE : `Gagal memuat data. ${err?.message || ""}`.trim();
+
+/**
+ * Muat data sekali saat tampil; `cobaLagi` memuat ulang. `muat` harus stabil (fungsi tingkat modul).
+ * Hasil yang datang setelah komponen dilepas (unmount) atau setelah muat ulang diabaikan.
+ */
+function useMuat(muat) {
+  const [state, setState] = useState({ data: null, memuat: true, galat: "" });
+  const [versi, setVersi] = useState(0);
+
+  useEffect(() => {
+    let batal = false;
+    setState((s) => ({ ...s, memuat: true, galat: "" }));
+    muat()
+      .then((data) => {
+        if (!batal) setState({ data, memuat: false, galat: "" });
+      })
+      .catch((err) => {
+        if (batal) return;
+        console.error("Gagal memuat data beranda:", err);
+        setState({ data: null, memuat: false, galat: pesanGalat(err) });
+      });
+    return () => {
+      batal = true;
+    };
+  }, [muat, versi]);
+
+  const cobaLagi = useCallback(() => setVersi((v) => v + 1), []);
+  return { ...state, cobaLagi };
+}
+
+// --- Sumber data (fungsi tingkat modul agar stabil untuk useMuat) ---
+
+async function muatRingkasanAdmin() {
+  const tahun = tahunWib();
+  const [pemainAktif, akan, selesai] = await Promise.all([
+    getPlayers({ isActive: true }),
+    cariEvent({ waktu: "akan", limit: 1 }),
+    cariEvent({ status: "completed", dari: `${tahun}-01-01`, sampai: `${tahun}-12-31`, limit: 1 }),
+  ]);
+  return {
+    tahun,
+    pemainAktif: pemainAktif.length,
+    eventAkan: akan.pagination?.total ?? akan.events.length,
+    selesaiTahunIni: selesai.pagination?.total ?? selesai.events.length,
+  };
+}
+
+async function muatEventMendatang() {
+  const res = await cariEvent({ waktu: "akan", urut: "terlama", limit: MAKS_DAFTAR });
+  return { events: res.events, total: res.pagination?.total ?? res.events.length };
+}
+
+/**
+ * Perlu tindakan: event closed/completed yang tanggalnya sudah lewat, punya peserta,
+ * dan kehadirannya belum dikonfirmasi. Diambil maks. 100 event terbaru per status.
+ */
+async function muatPerluTindakan() {
+  const [closed, completed] = await Promise.all([
+    cariEvent({ waktu: "lalu", status: "closed", limit: BATAS_HALAMAN_EVENT }),
+    cariEvent({ waktu: "lalu", status: "completed", limit: BATAS_HALAMAN_EVENT }),
+  ]);
+  const events = [...closed.events, ...completed.events]
+    .filter((e) => !e.kehadiranDikonfirmasiPada && (e._count?.participants || 0) > 0)
+    .sort((a, b) => (waktuOf(b.tglEvent) ?? 0) - (waktuOf(a.tglEvent) ?? 0));
+  const terpotong = [closed, completed].some(
+    (r) => (r.pagination?.total ?? 0) > r.events.length
+  );
+  return { events, terpotong };
+}
+
+async function muatLeaderboard() {
+  const res = await getLeaderboard("semua");
+  return Array.isArray(res?.peringkat) ? res.peringkat : [];
+}
+
+async function muatEventTerbuka() {
+  const res = await cariEvent({ status: "open", waktu: "akan", urut: "terlama", limit: MAKS_DAFTAR });
+  return { events: res.events, total: res.pagination?.total ?? res.events.length };
+}
+
+async function muatHasilTerakhir() {
+  const res = await cariEvent({ status: "completed", limit: 1 });
+  const event = res.events[0] || null;
+  if (!event || !isFootball(event)) return { event, pertandingan: null };
+  // Ringkasan skor opsional: bila gagal, kartu tetap menampilkan event + tautan.
+  let pertandingan = null;
+  try {
+    pertandingan = await getEventPertandingan(event.id);
+  } catch (err) {
+    console.error("Gagal memuat skor event terakhir:", err);
+  }
+  return { event, pertandingan };
+}
+
+// --- Komponen tampilan ---
+
+/** Kartu beranda: judul, tautan opsional, lalu status muat/galat atau isi. */
+function Kartu({ judul, tautan, sumber, className, children }) {
+  return (
+    <section className={`beranda-kartu${className ? ` ${className}` : ""}`}>
+      <div className="beranda-kartu-header">
+        <h3>{judul}</h3>
+        {tautan}
+      </div>
+      {sumber?.memuat ? (
+        <p className="registration-muted" role="status">
+          Memuat...
+        </p>
+      ) : sumber?.galat ? (
+        <div className="beranda-galat" role="alert">
+          <p className="login-error">{sumber.galat}</p>
+          <button type="button" onClick={sumber.cobaLagi}>
+            Coba lagi
+          </button>
+        </div>
+      ) : (
+        children
+      )}
+    </section>
+  );
+}
+
+function BadgeStatus({ status }) {
+  return <span className={`badge badge-status-${status}`}>{statusLabel(status)}</span>;
+}
+
+function DaftarLeaderboard({ peringkat, myPlayerId }) {
+  const top = peringkat.slice(0, MAKS_DAFTAR);
+  if (top.length === 0) {
+    return <p className="registration-muted">Belum ada poin.</p>;
+  }
+  return (
+    <ol className="beranda-daftar beranda-leaderboard">
+      {top.map((row) => {
+        const saya = myPlayerId !== null && row.playerId === myPlayerId;
+        return (
+          <li key={row.playerId} className={saya ? "beranda-saya" : undefined}>
+            <span className="beranda-rank">#{row.rank}</span>
+            <span className="beranda-nama">
+              {row.nama}
+              {saya && (
+                <span className="badge-success" style={{ marginLeft: "0.5rem" }}>
+                  Anda
+                </span>
+              )}
+            </span>
+            <span className="beranda-poin">{row.totalPoin} poin</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function KartuLeaderboard({ sumber, myPlayerId = null }) {
+  return (
+    <Kartu
+      judul="Top 5 Leaderboard"
+      tautan={<Link to="/leaderboard">Lihat semua</Link>}
+      sumber={sumber}
+    >
+      <DaftarLeaderboard peringkat={sumber.data || []} myPlayerId={myPlayerId} />
+    </Kartu>
+  );
+}
+
+// --- Beranda admin ---
+
+function BerandaAdmin({ user }) {
+  const ringkasan = useMuat(muatRingkasanAdmin);
+  const mendatang = useMuat(muatEventMendatang);
+  const tindakan = useMuat(muatPerluTindakan);
+  const papan = useMuat(muatLeaderboard);
+
+  return (
+    <>
+      <h2>Beranda</h2>
+      <p className="beranda-sapaan">Halo, {user.username}. Ringkasan komunitas hari ini.</p>
+
+      <div className="beranda-grid">
+        <Kartu judul="Ringkasan" sumber={ringkasan} className="beranda-kartu-lebar">
+          {ringkasan.data && (
+            <div className="stat-grid">
+              <div className="stat-item">
+                <span className="stat-item-value">{ringkasan.data.pemainAktif}</span>
+                <span className="stat-item-label">Pemain aktif</span>
+              </div>
+              <div className="stat-item">
+                <span className="stat-item-value">{ringkasan.data.eventAkan}</span>
+                <span className="stat-item-label">Event akan datang</span>
+              </div>
+              <div className="stat-item">
+                <span className="stat-item-value">{ringkasan.data.selesaiTahunIni}</span>
+                <span className="stat-item-label">Event selesai {ringkasan.data.tahun}</span>
+              </div>
+            </div>
+          )}
+        </Kartu>
+
+        <Kartu
+          judul="Event mendatang"
+          tautan={<Link to="/events?waktu=akan&urut=terlama">Lihat semua</Link>}
+          sumber={mendatang}
+        >
+          {mendatang.data && mendatang.data.events.length === 0 && (
+            <p className="registration-muted">Belum ada event yang akan datang.</p>
+          )}
+          {mendatang.data && mendatang.data.events.length > 0 && (
+            <ul className="beranda-daftar">
+              {mendatang.data.events.map((event) => (
+                <li key={event.id}>
+                  <div className="beranda-item-judul">
+                    <strong>{event.judul}</strong>
+                    <BadgeStatus status={event.status} />
+                  </div>
+                  <span className="beranda-item-info">
+                    {formatTanggal(event.tglEvent)} - Peserta {kuotaRingkas(event)}
+                  </span>
+                  <div className="beranda-aksi">
+                    <Link to={`/events/${event.id}`}>Detail</Link>
+                    {isFootball(event) && <Link to={`/events/${event.id}/tim`}>Drawing Tim</Link>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Kartu>
+
+        <Kartu judul="Perlu tindakan" sumber={tindakan}>
+          {tindakan.data && tindakan.data.events.length === 0 && (
+            <p className="registration-muted">
+              Tidak ada event lewat yang kehadirannya belum dikonfirmasi.
+            </p>
+          )}
+          {tindakan.data && tindakan.data.events.length > 0 && (
+            <>
+              <p className="form-hint" style={{ marginTop: 0 }}>
+                {tindakan.data.events.length} event sudah lewat, kehadirannya belum dikonfirmasi
+                (poin belum diberikan).
+              </p>
+              <ul className="beranda-daftar">
+                {tindakan.data.events.slice(0, MAKS_DAFTAR).map((event) => {
+                  const q = Array.from(String(event.judul || "")).slice(0, MAKS_KATA_KUNCI).join("").trim();
+                  const params = new URLSearchParams({ status: event.status });
+                  if (q) params.set("q", q);
+                  return (
+                    <li key={event.id}>
+                      <div className="beranda-item-judul">
+                        <strong>{event.judul}</strong>
+                        <BadgeStatus status={event.status} />
+                      </div>
+                      <span className="beranda-item-info">
+                        {formatTanggal(event.tglEvent)} - {event._count?.participants || 0} peserta
+                      </span>
+                      <div className="beranda-aksi">
+                        <Link to={`/events/${event.id}`}>Detail</Link>
+                        <Link to={`/events?${params}`}>Tandai kehadiran</Link>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              {(tindakan.data.events.length > MAKS_DAFTAR || tindakan.data.terpotong) && (
+                <p className="form-hint">
+                  Menampilkan {Math.min(MAKS_DAFTAR, tindakan.data.events.length)} event terbaru.
+                  Event lain ada di halaman <Link to="/events?waktu=lalu">Event</Link>.
+                </p>
+              )}
+            </>
+          )}
+        </Kartu>
+
+        <KartuLeaderboard sumber={papan} />
+
+        <section className="beranda-kartu">
+          <div className="beranda-kartu-header">
+            <h3>Pintasan</h3>
+          </div>
+          <div className="beranda-pintasan">
+            <Link to="/events">Buat event</Link>
+            <Link to="/drawing">Drawing Tim</Link>
+            <Link to="/players">Kelola pemain</Link>
+            <Link to="/users">Kelola user</Link>
+          </div>
+          <p className="form-hint">&quot;Buat event&quot; membuka halaman Event; klik &quot;+ Buat Event Baru&quot;.</p>
+        </section>
+      </div>
+    </>
+  );
+}
+
+// --- Beranda member ---
+
+function KartuSapaan({ user, profil, papan }) {
+  const myPlayerId = user.playerId ?? null;
+  const baris =
+    myPlayerId !== null && Array.isArray(papan.data)
+      ? papan.data.find((r) => r.playerId === myPlayerId)
+      : null;
+
+  return (
+    <Kartu judul="Poin saya" sumber={profil} className="beranda-kartu-lebar">
+      {!profil.data ? (
+        <p className="registration-muted">
+          Halo, {user.username}. Akun Anda belum terhubung ke data pemain; hubungi admin.
+        </p>
+      ) : (
+        <>
+          <p className="beranda-sapaan" style={{ marginTop: 0 }}>
+            Halo, {profil.data.nama || user.username}!
+          </p>
+          <div className="stat-grid">
+            <div className="stat-item">
+              <span className="stat-item-value">{profil.data.totalPoin ?? 0}</span>
+              <span className="stat-item-label">Total poin</span>
+            </div>
+            <div className="stat-item">
+              <span className="stat-item-value">
+                {papan.memuat ? "..." : baris ? `#${baris.rank}` : "-"}
+              </span>
+              <span className="stat-item-label">Peringkat</span>
+            </div>
+          </div>
+          {papan.galat && (
+            <p className="form-hint">
+              Peringkat belum bisa dimuat.{" "}
+              <button type="button" className="beranda-tombol-teks" onClick={papan.cobaLagi}>
+                Coba lagi
+              </button>
+            </p>
+          )}
+          {!papan.memuat && !papan.galat && !baris && (
+            <p className="form-hint">Anda belum punya poin. Ikuti event untuk mendapatkan poin.</p>
+          )}
+        </>
+      )}
+    </Kartu>
+  );
+}
+
+/** Event mendatang yang sudah saya daftar, dari riwayat event di /me/profile. */
+function KartuEventSaya({ profil }) {
+  // Event hari ini tetap tampil sampai akhir hari WIB walau jam mulainya sudah lewat.
+  const awalHari = awalHariWib(Date.now());
+  const mendatang = (profil.data?.events || [])
+    .filter((e) => {
+      const t = waktuOf(e.tglEvent);
+      return t !== null && t >= awalHari && e.status !== "completed" && e.status !== "draft";
+    })
+    .sort((a, b) => waktuOf(a.tglEvent) - waktuOf(b.tglEvent));
+  const berikut = mendatang[0];
+
+  // Akun tanpa data pemain: sudah dijelaskan di kartu Poin saya.
+  if (!profil.memuat && !profil.galat && !profil.data) return null;
+
+  return (
+    <Kartu judul="Event saya berikutnya" sumber={profil}>
+      {!berikut ? (
+        <p className="registration-muted">
+          Anda belum terdaftar di event mendatang. Lihat event yang dibuka di bawah atau di halaman{" "}
+          <Link to="/events">Event</Link>.
+        </p>
+      ) : (
+        <div className="beranda-event-saya">
+          <div className="beranda-item-judul">
+            <strong>{berikut.judul}</strong>
+            <BadgeStatus status={berikut.status} />
+          </div>
+          <p className="beranda-item-info">{formatTanggal(berikut.tglEvent)}</p>
+          {berikut.posisiUntukEvent && <p className="beranda-item-info">Posisi: {berikut.posisiUntukEvent}</p>}
+          {berikut.tim && (
+            <p className="beranda-item-info">
+              Tim {berikut.tim.teamNumber}
+              {berikut.tim.teamColor ? ` (${berikut.tim.teamColor})` : ""}
+            </p>
+          )}
+          {Number(berikut.htm) > 0 && (
+            <p className="beranda-item-info">
+              HTM {formatRupiah(berikut.htm)} -{" "}
+              {berikut.sudahBayar ? (
+                <span className="text-open">Sudah bayar</span>
+              ) : (
+                <span className="text-closed">Belum bayar</span>
+              )}
+            </p>
+          )}
+          <div className="beranda-aksi">
+            <Link to={`/events/${berikut.eventId}`}>Lihat detail</Link>
+          </div>
+          {mendatang.length > 1 && (
+            <p className="form-hint">
+              Dan {mendatang.length - 1} event lain yang sudah Anda daftar. Lihat di{" "}
+              <Link to="/profile">Profil Saya</Link>.
+            </p>
+          )}
+        </div>
+      )}
+    </Kartu>
+  );
+}
+
+function KartuEventTerbuka({ sumber, profil }) {
+  const terdaftar = new Set((profil.data?.events || []).map((e) => e.eventId));
+  const sekarang = Date.now();
+  return (
+    <Kartu
+      judul="Event yang bisa didaftar"
+      tautan={<Link to="/events?status=open&waktu=akan&urut=terlama">Lihat semua</Link>}
+      sumber={sumber}
+    >
+      {sumber.data && sumber.data.events.length === 0 && (
+        <p className="registration-muted">Belum ada event yang membuka pendaftaran.</p>
+      )}
+      {sumber.data && sumber.data.events.length > 0 && (
+        <ul className="beranda-daftar">
+          {sumber.data.events.map((event) => {
+            const sudahDaftar = terdaftar.has(event.id);
+            const alasan = sudahDaftar ? null : alasanTidakBisaDaftar(event, sekarang);
+            return (
+              <li key={event.id}>
+                <div className="beranda-item-judul">
+                  <strong>{event.judul}</strong>
+                  {sudahDaftar && <span className="badge-success">Terdaftar</span>}
+                  {alasan && <span className="badge-warning">{alasan}</span>}
+                </div>
+                <span className="beranda-item-info">
+                  {formatTanggal(event.tglEvent)} - Peserta {kuotaRingkas(event)}
+                </span>
+                <div className="beranda-aksi">
+                  <Link to={`/events/${event.id}`}>{sudahDaftar || alasan ? "Lihat" : "Lihat / Daftar"}</Link>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Kartu>
+  );
+}
+
+function KartuHasilTerakhir({ sumber }) {
+  const event = sumber.data?.event;
+  const ringkasan = sumber.data?.pertandingan;
+  const selesai = (ringkasan?.pertandingan || []).filter((m) => m.status === "selesai");
+  const namaTim = (nomor, warna) => `Tim ${nomor}${warna ? ` (${warna})` : ""}`;
+
+  return (
+    <Kartu judul="Hasil event terakhir" sumber={sumber}>
+      {sumber.data && !event && <p className="registration-muted">Belum ada event yang selesai.</p>}
+      {event && (
+        <>
+          <div className="beranda-item-judul">
+            <strong>{event.judul}</strong>
+          </div>
+          <p className="beranda-item-info">{formatTanggal(event.tglEvent)}</p>
+          {selesai.length > 0 && (
+            <ul className="beranda-daftar beranda-skor">
+              {selesai.slice(0, 4).map((m) => (
+                <li key={m.id}>
+                  {namaTim(m.timA, m.warnaA)} <strong>{m.skorA ?? 0} - {m.skorB ?? 0}</strong>{" "}
+                  {namaTim(m.timB, m.warnaB)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {selesai.length > 4 && <p className="form-hint">Dan {selesai.length - 4} pertandingan lain.</p>}
+          {ringkasan?.motm?.nama && (
+            <p className="beranda-item-info">
+              MOTM: <strong>{ringkasan.motm.nama}</strong>
+            </p>
+          )}
+          <div className="beranda-aksi">
+            <Link to={`/events/${event.id}`}>Lihat detail</Link>
+          </div>
+        </>
+      )}
+    </Kartu>
+  );
+}
+
+function BerandaMember({ user }) {
+  const profil = useMuat(getMyProfile);
+  const papan = useMuat(muatLeaderboard);
+  const terbuka = useMuat(muatEventTerbuka);
+  const hasil = useMuat(muatHasilTerakhir);
+
+  return (
+    <>
+      <h2>Beranda</h2>
+      <div className="beranda-grid">
+        <KartuSapaan user={user} profil={profil} papan={papan} />
+        <KartuEventSaya profil={profil} />
+        <KartuEventTerbuka sumber={terbuka} profil={profil} />
+        <KartuHasilTerakhir sumber={hasil} />
+        <KartuLeaderboard sumber={papan} myPlayerId={user.playerId ?? null} />
+      </div>
+    </>
+  );
+}
+
+function BerandaPage() {
+  const user = useCurrentUser();
+  if (!user) return null;
+  return (
+    <div className="beranda-page">
+      {user.role === "admin" ? <BerandaAdmin user={user} /> : <BerandaMember user={user} />}
+    </div>
+  );
+}
+
+export default BerandaPage;

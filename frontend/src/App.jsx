@@ -14,8 +14,8 @@ import {
   useNavigate,
 } from "react-router-dom";
 import "./App.css";
-import ConfigPage from "./ConfigPage";
-import ResultsPage from "./ResultsPage";
+import BerandaPage from "./BerandaPage";
+import DrawingTimPage from "./DrawingTimPage";
 import LoginPage from "./LoginPage";
 import PlayerManagementPage from "./PlayerManagementPage";
 import EventManagementPage from "./EventManagementPage";
@@ -98,7 +98,7 @@ function useIsStandalone() {
 const navClass = ({ isActive }) =>
   isActive ? "sidebar-link active" : "sidebar-link";
 
-// Setelah login: ke halaman ganti password bila wajib, selain itu halaman awal per peran.
+// Setelah login: ke halaman ganti password bila wajib, selain itu Beranda (homeFor -> "/").
 const landingFor = (user) =>
   user?.mustChangePassword ? CHANGE_PASSWORD_PATH : homeFor(user);
 
@@ -243,8 +243,16 @@ function App() {
       <Route
         path="/"
         element={
+          <ProtectedRoute>
+            <BerandaPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/drawing"
+        element={
           <ProtectedRoute adminOnly>
-            <ConfigPage />
+            <DrawingTimPage />
           </ProtectedRoute>
         }
       />
@@ -296,14 +304,8 @@ function App() {
           </ProtectedRoute>
         }
       />
-      <Route
-        path="/results"
-        element={
-          <ProtectedRoute adminOnly>
-            <ResultsPage />
-          </ProtectedRoute>
-        }
-      />
+      {/* Bookmark lama: Results kini bagian dari Drawing Tim. */}
+      <Route path="/results" element={<Navigate to="/drawing" replace />} />
       <Route
         path="/leaderboard"
         element={
@@ -393,9 +395,13 @@ function App() {
           {/* Selama wajib ganti password, menu lain disembunyikan. */}
           {!mustChangePassword && (
             <>
+              <NavLink to="/" end className={navClass} onClick={onNavClick}>
+                Beranda
+              </NavLink>
+              {/* Drawing Tim tanpa event (admin); drawing tim per event ada di /events/:id/tim. */}
               {isAdmin && (
-                <NavLink to="/" end className={navClass} onClick={onNavClick}>
-                  Configuration
+                <NavLink to="/drawing" className={navClass} onClick={onNavClick}>
+                  Drawing Tim
                 </NavLink>
               )}
               <NavLink to="/players" className={navClass} onClick={onNavClick}>
@@ -404,12 +410,6 @@ function App() {
               <NavLink to="/events" className={navClass} onClick={onNavClick}>
                 Events
               </NavLink>
-              {/* Results hanya berisi pengacakan generik (admin); hasil event ada di /events/:id/tim. */}
-              {isAdmin && (
-                <NavLink to="/results" className={navClass} onClick={onNavClick}>
-                  Results
-                </NavLink>
-              )}
               <NavLink to="/leaderboard" className={navClass} onClick={onNavClick}>
                 Leaderboard
               </NavLink>

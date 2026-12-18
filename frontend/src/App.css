@@ -2347,3 +2347,348 @@ a.doc-link-title:focus-visible {
         transform: none;
     }
 }
+
+/* --- Drawing Tim tanpa event (/drawing): pengaturan + hasil satu halaman --- */
+.drawing-intro {
+    margin: -0.25rem 0 1rem;
+}
+
+.drawing-bagian {
+    margin-bottom: 1.5rem;
+}
+
+/* fieldset default min-width: min-content; 0 agar daftar pot tetap di-scroll di layar 360px. */
+.drawing-page .config-section {
+    min-width: 0;
+}
+
+.drawing-bagian-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.drawing-bagian-header h3 {
+    margin: 0;
+    color: #fff;
+}
+
+/* Tombol lipat hanya di layar sempit (lihat media query di bawah). */
+.drawing-lipat-toggle {
+    display: none;
+}
+
+.drawing-kolom-tim {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    margin-top: 1rem;
+}
+
+.drawing-kolom {
+    flex: 1 1 220px;
+    min-width: 0;
+}
+
+.drawing-kolom h4 {
+    margin: 0 0 0.5rem;
+    color: #8a9bb5;
+}
+
+.drawing-warna-baris {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.drawing-warna-baris select {
+    flex: 1;
+    min-width: 0;
+    padding: 0.5rem;
+    box-sizing: border-box;
+}
+
+.drawing-warna-contoh {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    border: 1px solid #555;
+}
+
+.drawing-input-kiper {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 0.5rem;
+    padding: 0.5rem;
+    height: 33px;
+}
+
+.drawing-aksi {
+    flex-wrap: wrap;
+}
+
+.actions .drawing-tombol-simpan {
+    padding: 0.6rem 1.4rem;
+    border-radius: 6px;
+    border: 1px solid #243044;
+    background-color: #1a2438;
+    color: #c8d4e0;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.actions .drawing-tombol-simpan:hover:not(:disabled) {
+    border-color: #1a56db;
+    color: #fff;
+}
+
+.drawing-aksi button:disabled,
+.drawing-hasil-header button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.drawing-hasil-header {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.drawing-hasil-header .primary-action {
+    background: linear-gradient(135deg, #9b0041, #7a0034);
+    color: #fff;
+    border: none;
+    padding: 0.6rem 1.4rem;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* --- Beranda (/) --- */
+.beranda-sapaan {
+    color: #c8d4e0;
+    margin: -0.25rem 0 1rem;
+}
+
+.beranda-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+    gap: 1rem;
+    align-items: start;
+}
+
+.beranda-kartu {
+    min-width: 0;
+    background-color: #151d2b;
+    border: 1px solid #243044;
+    border-radius: 10px;
+    padding: 1rem;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.beranda-kartu-lebar {
+    grid-column: 1 / -1;
+}
+
+.beranda-kartu-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.beranda-kartu-header h3 {
+    margin: 0;
+    color: #fff;
+    font-size: 1.05em;
+}
+
+.beranda-kartu-header a {
+    font-size: 0.9em;
+    white-space: nowrap;
+}
+
+.beranda-galat .login-error {
+    margin-top: 0;
+}
+
+.beranda-galat button,
+.beranda-aksi a,
+.beranda-pintasan a {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.4rem 0.8rem;
+    font-size: 0.9em;
+    background-color: #1a2438;
+    color: #c8d4e0;
+    border: 1px solid #243044;
+    border-radius: 5px;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+        background-color 0.2s,
+        border-color 0.2s;
+}
+
+.beranda-galat button:hover,
+.beranda-aksi a:hover,
+.beranda-aksi a:focus-visible,
+.beranda-pintasan a:hover,
+.beranda-pintasan a:focus-visible {
+    background-color: rgba(26, 86, 219, 0.2);
+    border-color: #1a56db;
+    color: #fff;
+}
+
+.beranda-tombol-teks {
+    padding: 0;
+    border: none;
+    background: none;
+    color: #8fb3ff;
+    text-decoration: underline;
+    cursor: pointer;
+    font-size: inherit;
+}
+
+.beranda-daftar {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.beranda-daftar > li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid #243044;
+}
+
+.beranda-daftar > li:first-child {
+    padding-top: 0;
+}
+
+.beranda-daftar > li:last-child {
+    border-bottom: none;
+}
+
+.beranda-item-judul {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    color: #fff;
+    overflow-wrap: anywhere;
+}
+
+.beranda-item-info {
+    margin: 0.2rem 0;
+    color: #8a9bb5;
+    font-size: 0.9em;
+}
+
+.beranda-aksi {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.3rem;
+}
+
+.beranda-pintasan {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+
+.beranda-pintasan a {
+    justify-content: center;
+    text-align: center;
+}
+
+.beranda-leaderboard > li {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.beranda-rank {
+    flex: 0 0 2.5rem;
+    color: #ffca00;
+    font-weight: 700;
+}
+
+.beranda-nama {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: #c8d4e0;
+    overflow-wrap: anywhere;
+}
+
+.beranda-poin {
+    flex: 0 0 auto;
+    color: #fff;
+    font-weight: 600;
+}
+
+.beranda-leaderboard > li.beranda-saya {
+    background-color: rgba(74, 222, 128, 0.06);
+}
+
+.beranda-skor {
+    margin: 0.5rem 0;
+}
+
+.beranda-skor > li {
+    display: block;
+    color: #c8d4e0;
+    font-size: 0.95em;
+}
+
+.beranda-skor strong {
+    color: #ffca00;
+}
+
+@media (max-width: 768px) {
+    .drawing-lipat-toggle {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 1rem;
+        border-radius: 8px;
+        border: 1px solid #243044;
+        background-color: #1a2438;
+        color: #fff;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .drawing-lipat-toggle:focus-visible {
+        outline: 2px solid #ffca00;
+        outline-offset: 2px;
+    }
+    .drawing-isi-terlipat {
+        display: none;
+    }
+    .drawing-aksi button,
+    .drawing-hasil-header button {
+        min-height: 44px;
+    }
+    .drawing-bagian {
+        scroll-margin-top: 0.5rem;
+    }
+    .beranda-galat button,
+    .beranda-aksi a,
+    .beranda-pintasan a {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 400px) {
+    .drawing-aksi button {
+        flex: 1 1 auto;
+    }
+}
