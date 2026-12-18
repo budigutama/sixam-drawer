@@ -1,6 +1,7 @@
-import { useState, useEffect, useLayoutEffect, useCallback, useId, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useId, useMemo } from "react";
 import { MIN_PASSWORD, apiFetch, apiJson, translateError, useIsAdmin } from "./api";
 import { hariIniWib, isoKeTanggalWib } from "./format";
+import { IkonAksi } from "./ikonAksi";
 import { saringDanUrutPemain } from "./tabelPemain";
 
 const USERNAME_MIN = 3;
@@ -53,165 +54,6 @@ function HeaderUrut({ kolom, urut, onUrut, className }) {
         </span>
       </button>
     </th>
-  );
-}
-
-const MENU_JARAK = 4;
-const MENU_TEPI = 8;
-
-/**
- * Posisi menu fixed dari kotak tombol dan ukuran menu: di bawah tombol, atau di atas
- * bila tidak muat di bawah; selalu dijaga di dalam layar (kiri/kanan/atas/bawah).
- */
-function hitungPosisiMenu(r, lebar, tinggi) {
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const left = Math.max(MENU_TEPI, Math.min(r.right - lebar, vw - lebar - MENU_TEPI));
-  const bawah = r.bottom + MENU_JARAK;
-  const atas = r.top - MENU_JARAK - tinggi;
-  let top = bawah;
-  if (bawah + tinggi > vh - MENU_TEPI) {
-    top = atas >= MENU_TEPI ? atas : Math.max(MENU_TEPI, vh - tinggi - MENU_TEPI);
-  }
-  return { top, left };
-}
-
-/**
- * Menu aksi "⋯" untuk HP. Menu memakai position: fixed (dihitung dari tombol) agar
- * tidak terpotong wadah tabel yang bisa digulir; dibalik ke atas tombol bila tidak
- * muat di bawah. Tutup dengan Escape atau klik di luar; fokus kembali ke tombol.
- */
-function MenuAksiPemain({ player, onEdit, onBuatAkun, onHapus }) {
-  const [buka, setBuka] = useState(false);
-  const [posisi, setPosisi] = useState({ top: 0, left: 0 });
-  const tombolRef = useRef(null);
-  const menuRef = useRef(null);
-  const menuId = useId();
-
-  const tutup = useCallback((kembalikanFokus = true) => {
-    setBuka(false);
-    if (kembalikanFokus) tombolRef.current?.focus({ preventScroll: true });
-  }, []);
-
-  const toggle = () => {
-    if (buka) {
-      tutup();
-      return;
-    }
-    // Perkiraan awal (ukuran menu belum diketahui); diukur ulang sebelum digambar.
-    const r = tombolRef.current?.getBoundingClientRect();
-    if (r) setPosisi(hitungPosisiMenu(r, 190, 140));
-    setBuka(true);
-  };
-
-  // Ukur menu setelah dirender (sebelum digambar) lalu balik/geser bila perlu.
-  useLayoutEffect(() => {
-    if (!buka) return;
-    const r = tombolRef.current?.getBoundingClientRect();
-    const m = menuRef.current?.getBoundingClientRect();
-    if (!r || !m) return;
-    const baru = hitungPosisiMenu(r, m.width, m.height);
-    setPosisi((lama) => (lama.top === baru.top && lama.left === baru.left ? lama : baru));
-  }, [buka]);
-
-  useEffect(() => {
-    if (!buka) return undefined;
-    const itemMenu = () => Array.from(menuRef.current?.querySelectorAll('[role="menuitem"]') || []);
-    itemMenu()[0]?.focus({ preventScroll: true });
-
-    const onKey = (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        tutup();
-        return;
-      }
-      if (e.key === "Tab") {
-        tutup(false);
-        return;
-      }
-      const items = itemMenu();
-      if (items.length === 0) return;
-      const i = items.indexOf(document.activeElement);
-      let berikut = null;
-      if (e.key === "ArrowDown") berikut = items[(i + 1) % items.length];
-      else if (e.key === "ArrowUp") berikut = items[(i - 1 + items.length) % items.length];
-      else if (e.key === "Home") berikut = items[0];
-      else if (e.key === "End") berikut = items[items.length - 1];
-      if (berikut) {
-        e.preventDefault();
-        berikut.focus({ preventScroll: true });
-      }
-    };
-    const onPointer = (e) => {
-      if (menuRef.current?.contains(e.target) || tombolRef.current?.contains(e.target)) return;
-      tutup();
-    };
-    // Menu fixed tidak ikut bergeser saat digulir; tutup saja.
-    const onGulir = (e) => {
-      if (menuRef.current?.contains(e.target)) return;
-      tutup(false);
-    };
-
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("scroll", onGulir, true);
-    window.addEventListener("resize", onGulir);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("scroll", onGulir, true);
-      window.removeEventListener("resize", onGulir);
-    };
-  }, [buka, tutup]);
-
-  const pilih = (aksi) => {
-    tutup();
-    aksi(player);
-  };
-
-  return (
-    <div className="aksi-menu">
-      <button
-        ref={tombolRef}
-        type="button"
-        className="tombol-ikon"
-        aria-haspopup="menu"
-        aria-expanded={buka}
-        aria-controls={buka ? menuId : undefined}
-        aria-label={`Aksi untuk ${player.nama}`}
-        onClick={toggle}
-      >
-        <span aria-hidden="true">⋯</span>
-      </button>
-      {buka && (
-        <div
-          ref={menuRef}
-          id={menuId}
-          role="menu"
-          aria-label={`Aksi untuk ${player.nama}`}
-          className="menu-aksi"
-          style={{ top: posisi.top, left: posisi.left }}
-        >
-          <button type="button" role="menuitem" tabIndex={-1} onClick={() => pilih(onEdit)}>
-            Edit
-          </button>
-          {player.isActive && !player.account && (
-            <button type="button" role="menuitem" tabIndex={-1} onClick={() => pilih(onBuatAkun)}>
-              Buat akun
-            </button>
-          )}
-          <button
-            type="button"
-            role="menuitem"
-            tabIndex={-1}
-            className="menu-aksi-bahaya"
-            onClick={() => pilih(onHapus)}
-          >
-            Hapus
-          </button>
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -567,25 +409,37 @@ function PlayerManagementPage() {
                   )}
                   {isAdmin && (
                     <td>
-                      <div className="aksi-langsung">
-                        <button type="button" onClick={() => handleEditClick(player)}>
-                          Edit
+                      <div className="aksi-ikon">
+                        <button
+                          type="button"
+                          onClick={() => handleEditClick(player)}
+                          aria-label={`Edit ${player.nama}`}
+                          title={`Edit ${player.nama}`}
+                          className="tombol-ikon ikon-aksi"
+                        >
+                          <IkonAksi nama="pensil" />
                         </button>
                         {player.isActive && !player.account && (
-                          <button type="button" onClick={() => openAccountModal(player)}>
-                            Buat akun
+                          <button
+                            type="button"
+                            onClick={() => openAccountModal(player)}
+                            aria-label={`Buat akun untuk ${player.nama}`}
+                            title={`Buat akun untuk ${player.nama}`}
+                            className="tombol-ikon ikon-aksi"
+                          >
+                            <IkonAksi nama="tambahOrang" />
                           </button>
                         )}
-                        <button type="button" className="tombol-bahaya" onClick={() => handleDelete(player)}>
-                          Hapus
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(player)}
+                          aria-label={`Hapus ${player.nama}`}
+                          title={`Hapus ${player.nama}`}
+                          className="tombol-ikon ikon-aksi ikon-bahaya"
+                        >
+                          <IkonAksi nama="sampah" />
                         </button>
                       </div>
-                      <MenuAksiPemain
-                        player={player}
-                        onEdit={handleEditClick}
-                        onBuatAkun={openAccountModal}
-                        onHapus={handleDelete}
-                      />
                     </td>
                   )}
                 </tr>
