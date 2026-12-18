@@ -1,6 +1,8 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useId, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { MIN_PASSWORD, apiJson, useCurrentUser } from "./api";
+import { IkonAksi } from "./ikonAksi";
+import { saringUser } from "./saringUser";
 
 const ROLE_OPTIONS = [
   { value: "admin", label: "Admin" },
@@ -21,60 +23,6 @@ const formatDateTime = (value) =>
       })
     : "-";
 
-// Ikon garis (SVG inline, warna mengikuti teks tombol). Dekoratif: nama aksi ada di aria-label/title.
-const svgProps = {
-  width: 20,
-  height: 20,
-  viewBox: "0 0 24 24",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 2,
-  strokeLinecap: "round",
-  strokeLinejoin: "round",
-  "aria-hidden": true,
-  focusable: "false",
-};
-
-const IKON = {
-  // Lingkaran dicoret (nonaktifkan)
-  blokir: (
-    <svg {...svgProps}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="m5.6 5.6 12.8 12.8" />
-    </svg>
-  ),
-  // Lingkaran dengan centang (aktifkan)
-  centang: (
-    <svg {...svgProps}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="m8 12.5 2.8 2.8L16.5 9.5" />
-    </svg>
-  ),
-  // Gembok (reset password)
-  kunci: (
-    <svg {...svgProps}>
-      <rect x="4" y="11" width="16" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-      <path d="M12 15v2" />
-    </svg>
-  ),
-  // Rantai (hubungkan ke pemain)
-  tautan: (
-    <svg {...svgProps}>
-      <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2" />
-      <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2" />
-    </svg>
-  ),
-  // Rantai putus (lepas pemain)
-  tautanPutus: (
-    <svg {...svgProps}>
-      <path d="m15.5 12.5 3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5" />
-      <path d="m8.5 11.5-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5" />
-      <path d="M4 4l2 2M20 20l-2-2M9 3v2M3 9h2M15 21v-2M21 15h-2" />
-    </svg>
-  ),
-};
-
 const emptyForm ={ username: "", password: "", role: "user" };
 
 function UserManagementPage() {
@@ -83,6 +31,9 @@ function UserManagementPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [gagalMuat, setGagalMuat] = useState(false);
+  const [cari, setCari] = useState("");
+  const idCari = useId();
 
   const [formData, setFormData] = useState(emptyForm);
   const [formError, setFormError] = useState("");
@@ -101,11 +52,13 @@ function UserManagementPage() {
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     setError("");
+    setGagalMuat(false);
     try {
       const data = await apiJson("/users");
       setUsers(data?.data || []);
     } catch (err) {
       setError(`Gagal memuat daftar user: ${err.message}`);
+      setGagalMuat(true);
     }
     setLoading(false);
   }, []);
@@ -128,6 +81,9 @@ function UserManagementPage() {
   const availablePlayers = players
     .filter((p) => p.isActive && !p.account)
     .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+
+  /** Cari username atau nama pemain terhubung (abaikan aksen dan huruf besar/kecil), di browser. */
+  const hasil = useMemo(() => saringUser(users, cari), [users, cari]);
 
   const isSelf = (user) => currentUser && String(user.id) === String(currentUser.id);
 
@@ -353,7 +309,31 @@ function UserManagementPage() {
       {error && <p className="login-error">{error}</p>}
       {loading && <p>Memuat...</p>}
 
-      {users.length > 0 && (
+      {/* Cari user (di browser) */}
+      <div className="pemain-alat">
+        <div className="form-group">
+          <label htmlFor={idCari}>Cari user</label>
+          <input
+            id={idCari}
+            type="search"
+            placeholder="Ketik username atau nama pemain..."
+            value={cari}
+            onChange={(e) => setCari(e.target.value)}
+            autoComplete="off"
+          />
+        </div>
+      </div>
+
+      {/* Jumlah hanya bila ada data: tidak bersama "Belum ada user." atau saat gagal memuat. */}
+      {!gagalMuat && users.length > 0 ? (
+        <p className="pemain-jumlah" aria-live="polite">
+          {hasil.length === users.length
+            ? `${users.length} user`
+            : `Menampilkan ${hasil.length} dari ${users.length} user`}
+        </p>
+      ) : null}
+
+      {hasil.length > 0 && (
         <div className="table-wrapper tabel-gulir">
           <table className="data-table tabel-pemain tabel-user">
             <caption className="sr-only">
@@ -372,7 +352,7 @@ function UserManagementPage() {
               </tr>
             </thead>
             <tbody>
-              {users.map((user) => {
+              {hasil.map((user) => {
                 const self = isSelf(user);
                 const toggleLabel = user.isActive
                   ? `Nonaktifkan ${user.username}${self ? " (tidak bisa untuk akun sendiri)" : ""}`
@@ -431,7 +411,7 @@ function UserManagementPage() {
                             user.isActive ? "tombol-ikon ikon-aksi ikon-bahaya" : "tombol-ikon ikon-aksi"
                           }
                         >
-                          {user.isActive ? IKON.blokir : IKON.centang}
+                          <IkonAksi nama={user.isActive ? "blokir" : "centang"} />
                         </button>
                         {!self && (
                           <button
@@ -442,7 +422,7 @@ function UserManagementPage() {
                             title={`Reset password ${user.username}`}
                             className="tombol-ikon ikon-aksi"
                           >
-                            {IKON.kunci}
+                            <IkonAksi nama="kunci" />
                           </button>
                         )}
                         {user.playerId ? (
@@ -454,7 +434,7 @@ function UserManagementPage() {
                             title={`Lepas ${user.username} dari pemain`}
                             className="tombol-ikon ikon-aksi ikon-bahaya"
                           >
-                            {IKON.tautanPutus}
+                            <IkonAksi nama="tautanPutus" />
                           </button>
                         ) : (
                           <button
@@ -465,7 +445,7 @@ function UserManagementPage() {
                             title={`Hubungkan ${user.username} ke pemain`}
                             className="tombol-ikon ikon-aksi"
                           >
-                            {IKON.tautan}
+                            <IkonAksi nama="tautan" />
                           </button>
                         )}
                       </div>
@@ -483,9 +463,9 @@ function UserManagementPage() {
         </div>
       )}
 
-      {users.length === 0 && !loading && !error && (
+      {hasil.length === 0 && !loading && !gagalMuat && (
         <p className="pesan-kosong">
-          Belum ada user.
+          {users.length === 0 ? "Belum ada user." : "Tidak ada user yang cocok dengan pencarian."}
         </p>
       )}
 

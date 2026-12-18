@@ -3524,56 +3524,7 @@ a.doc-link-title:focus-visible {
     gap: var(--ruang-2);
 }
 
-.aksi-langsung {
-    display: flex;
-    gap: var(--ruang-2);
-}
-
-/* Menu "⋯" hanya di HP; di desktop tombol aksi tampil langsung. */
-.aksi-menu {
-    display: none;
-}
-
-.menu-aksi {
-    position: fixed;
-    z-index: 50;
-    display: flex;
-    flex-direction: column;
-    min-width: 180px;
-    padding: var(--ruang-1);
-    border: 1px solid var(--warna-garis);
-    border-radius: var(--radius-sedang);
-    background-color: var(--warna-permukaan);
-    box-shadow: var(--bayangan-3);
-}
-
-.menu-aksi [role="menuitem"] {
-    justify-content: flex-start;
-    width: 100%;
-    border-color: transparent;
-    background-color: transparent;
-    text-align: left;
-}
-
-.menu-aksi [role="menuitem"]:hover:not(:disabled),
-.menu-aksi [role="menuitem"]:focus-visible {
-    border-color: transparent;
-    background-color: var(--warna-hover);
-}
-
-.menu-aksi [role="menuitem"].menu-aksi-bahaya {
-    color: var(--warna-bahaya);
-}
-
 @media (max-width: 768px) {
-    .aksi-langsung {
-        display: none;
-    }
-
-    .aksi-menu {
-        display: inline-block;
-    }
-
     /* Kolom Nama lengket di kiri saat tabel digulir horizontal. */
     .tabel-pemain .kolom-nama {
         position: sticky;
@@ -3609,7 +3560,8 @@ a.doc-link-title:focus-visible {
 }
 
 /* ============================================================
-   Tabel Kelola User (/users): tombol aksi berupa ikon 44x44
+   Tabel Kelola User (/users) dan Pemain (/players): tombol aksi berupa ikon 44x44,
+   tampil langsung di semua lebar (tanpa menu titik tiga); sel Aksi tidak terlipat.
    ============================================================ */
 .tabel-user .pilih-peran {
     min-width: 8rem;

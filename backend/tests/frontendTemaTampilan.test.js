@@ -724,7 +724,7 @@ describe("PlayerManagementPage.jsx: kolom/aksi admin hanya di cabang isAdmin", (
     ["tombol edit", /handleEditClick/],
     ["tombol hapus", /handleDelete/],
     ["tombol/modal buat akun", /openAccountModal|handleCreateAccount|Buat akun|Buat Akun/],
-    ["menu aksi HP", /<MenuAksiPemain\b/],
+    ["tombol ikon aksi", /className="aksi-ikon"/],
     ["modal tambah/ubah", /showModal\s*&&/],
     ["modal akun", /accountTarget\s*&&/],
   ])("%s hanya muncul di dalam {isAdmin && ...}", (_n, re) => {
@@ -749,10 +749,14 @@ describe("PlayerManagementPage.jsx: kolom/aksi admin hanya di cabang isAdmin", (
     expect(d).toEqual(h);
   });
 
-  it("MenuAksiPemain (Edit/Buat akun/Hapus) hanya dirender di halaman lewat cabang admin", () => {
-    const pemakaian = [...SRC_PM.matchAll(/<MenuAksiPemain\b/g)];
-    expect(pemakaian).toHaveLength(1);
-    expect(diAdmin(pemakaian[0].index - awalReturn)).toBe(true);
+  it("tombol ikon Edit/Buat akun/Hapus ada tepat sekali dan hanya di cabang admin", () => {
+    for (const re of [/aria-label=\{`Edit \$\{player\.nama\}`\}/g, /aria-label=\{`Buat akun untuk \$\{player\.nama\}`\}/g, /aria-label=\{`Hapus \$\{player\.nama\}`\}/g]) {
+      const pemakaian = [...SRC_PM.matchAll(re)];
+      expect(pemakaian, re.source).toHaveLength(1);
+      expect(diAdmin(pemakaian[0].index - awalReturn), re.source).toBe(true);
+    }
+    // Menu "⋯" lama sudah dihapus; tidak boleh muncul lagi di luar cabang admin.
+    expect(SRC_PM).not.toMatch(/MenuAksiPemain/);
   });
 
   it("backend: GET /api/players mengirim account hanya untuk admin dan noHp lewat forViewer", () => {

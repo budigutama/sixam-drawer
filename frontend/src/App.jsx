@@ -393,7 +393,7 @@ function App() {
       <div className={layoutClass}>
         <div className="app-content">
           <header className="topbar topbar-member">
-            <img src="/Logo sixam.png" alt="" className="topbar-logo" />
+            <img src="/icons/icon-192.png" alt="" className="topbar-logo" />
             <span className="topbar-title">6 AM Fun Football</span>
           </header>
           <main className="app-main">{routes}</main>
@@ -414,7 +414,7 @@ function App() {
       >
         <div className="sidebar-brand">
           <img
-            src="/Logo sixam.png"
+            src="/icons/icon-192.png"
             alt="6AM Fun Football"
             className="sidebar-logo"
           />
