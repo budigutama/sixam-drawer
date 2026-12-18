@@ -654,3 +654,16 @@ describe("Build frontend di backend/public utuh", () => {
     expect(bundle.sort()).toEqual(dirujuk.filter((f) => /^index-/.test(f)).sort());
   });
 });
+
+// Precache diunduh setiap HP saat aplikasi dipasang/diperbarui: jaga tetap kecil.
+describe("PWA: ukuran file precache", () => {
+  it("setiap file precache ada di backend/public dan < 512 KB", () => {
+    const urls = JSON.parse(SW_CODE.match(/const PRECACHE_URLS = (\[[^\n]*\]);/)[1]);
+    expect(urls.length).toBeGreaterThan(0);
+    for (const u of urls) {
+      const file = path.join(PUBLIC_DIR, decodeURIComponent(u));
+      expect(fs.existsSync(file), u).toBe(true);
+      expect(fs.statSync(file).size, u).toBeLessThan(512 * 1024);
+    }
+  });
+});
