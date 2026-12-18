@@ -234,3 +234,64 @@ describe("pot per event (bagian B, B9): potUntukEvent is admin only", () => {
     expect(newParticipantForViewer(ADMIN, row()).potUntukEvent).toBe(4);
   });
 });
+
+describe("player fields inside event participants (member whitelist)", () => {
+  const fullPlayer = {
+    id: 11,
+    nama: "Pemain 11",
+    noHp: "080000000011",
+    tglBergabung: "2025-01-01T00:00:00.000Z",
+    posisiDefault: "MID",
+    skillPot: 3,
+    isActive: true,
+    createdAt: "2025-01-01T00:00:00.000Z",
+    updatedAt: "2025-06-01T00:00:00.000Z",
+  };
+  const MEMBER_PLAYER = { id: 11, nama: "Pemain 11", posisiDefault: "MID", skillPot: 3 };
+  const assignment = { id: 9, eventId: 1, playerId: 11, teamNumber: 1, teamColor: "Merah", posisi: "MID", player: fullPlayer };
+  const ev = () =>
+    event({
+      participants: [peserta({ player: { ...fullPlayer } })],
+      assignments: [assignment],
+      teams: [{ teamNumber: 1, teamColor: "Merah", players: { GK: [], DEF: [], MID: [{ id: 11, nama: "Pemain 11", skillPot: 3 }], FW: [] } }],
+    });
+
+  it("participantForMember keeps only id, nama, posisiDefault, skillPot", () => {
+    expect(participantForMember(peserta({ player: { ...fullPlayer } }), true).player).toEqual(MEMBER_PLAYER);
+  });
+
+  it("eventForViewer (GET /api/events/:id): member gets whitelisted players and no raw assignments", () => {
+    const out = eventForViewer(MEMBER, ev());
+    expect(out.participants[0].player).toEqual(MEMBER_PLAYER);
+    expect(out).not.toHaveProperty("assignments");
+    expect(out.teams).toEqual(ev().teams);
+    expect(JSON.stringify(out)).not.toMatch(/tglBergabung|isActive|noHp|"createdAt"|"updatedAt"/);
+  });
+
+  it("participantsForViewer and newParticipantForViewer: member gets whitelisted players", () => {
+    expect(participantsForViewer(MEMBER, ev())[0].player).toEqual(MEMBER_PLAYER);
+    expect(newParticipantForViewer(MEMBER, peserta({ player: { ...fullPlayer } })).player).toEqual(MEMBER_PLAYER);
+  });
+
+  it("a participant without player, or with player null, is left as is", () => {
+    const tanpa = peserta();
+    delete tanpa.player;
+    expect(participantForMember(tanpa, false)).not.toHaveProperty("player");
+    expect(participantForMember(peserta({ player: null }), false).player).toBeNull();
+  });
+
+  it("admins still get full player rows and the assignments table", () => {
+    const out = eventForViewer(ADMIN, ev());
+    expect(out.participants[0].player).toEqual(fullPlayer);
+    expect(out.assignments).toEqual([assignment]);
+    expect(participantsForViewer(ADMIN, ev())[0].player).toEqual(fullPlayer);
+  });
+
+  it("does not mutate the input", () => {
+    const input = ev();
+    const before = JSON.stringify(input);
+    eventForViewer(MEMBER, input);
+    participantsForViewer(MEMBER, input);
+    expect(JSON.stringify(input)).toBe(before);
+  });
+});

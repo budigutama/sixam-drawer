@@ -251,6 +251,15 @@ const ROUTES = [
   { method: "get", path: "/api/events/1/pertandingan", access: "member" },
   // Dokumentasi: links per event (member read)
   { method: "get", path: "/api/events/1/dokumentasi", access: "member" },
+  // Merchandise katalog (member read; inactive items are 404 for members)
+  { method: "get", path: "/api/merchandise", access: "member" },
+  { method: "get", path: "/api/merchandise?status=buka", access: "member" },
+  { method: "get", path: "/api/merchandise/1", access: "member" },
+  // Merchandise pesanan (member, own orders only; playerId from the account).
+  // The dummy member has no player, so the service answers 400 NOT_LINKED.
+  { method: "post", path: "/api/merchandise/1/pesanan", access: "member", body: { ukuran: "M", jumlah: 1 } },
+  { method: "get", path: "/api/me/pesanan-merchandise", access: "member" },
+  { method: "post", path: "/api/me/pesanan-merchandise/1/batal", access: "member" },
 
   // admin only
   { method: "get", path: "/api/config", access: "admin" },
@@ -295,6 +304,17 @@ const ROUTES = [
   { method: "post", path: "/api/events/1/dokumentasi", access: "admin", body: { url: "https://photos.example.com/album" } },
   { method: "put", path: "/api/events/1/dokumentasi/1", access: "admin", body: { judul: "Album Dummy" } },
   { method: "delete", path: "/api/events/1/dokumentasi/1", access: "admin" },
+  // Merchandise katalog (admin). The fake has no merchandise row, so admin
+  // gets a 4xx from the service (never 401/403) and nothing is written.
+  { method: "post", path: "/api/merchandise", access: "admin", body: { nama: "Kaos Dummy", harga: 100000, ukuran: ["M"], batasPesan: "2999-01-01" } },
+  { method: "put", path: "/api/merchandise/1", access: "admin", body: { nama: "Kaos Dummy" } },
+  { method: "delete", path: "/api/merchandise/1", access: "admin" },
+  // Merchandise pesanan (admin): list, per-order change, bulk status, rekap.
+  { method: "get", path: "/api/merchandise/1/pesanan", access: "admin" },
+  { method: "get", path: "/api/merchandise/1/pesanan?status=dibayar", access: "admin" },
+  { method: "put", path: "/api/merchandise/1/pesanan/1", access: "admin", body: { status: "dibayar", dari: "dipesan" } },
+  { method: "post", path: "/api/merchandise/1/pesanan/status", access: "admin", body: { pesananIds: [1], dari: "dipesan", ke: "dibayar" } },
+  { method: "get", path: "/api/merchandise/1/rekap", access: "admin" },
   { method: "get", path: "/api/users", access: "admin" },
   { method: "post", path: "/api/users", access: "admin", body: { username: "baru_dummy", password: "password-dummy-1" } },
   { method: "patch", path: "/api/users/2", access: "admin", body: { role: "user" } },

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { hapusHasilDrawing } from "./penyimpananDrawing";
+import { labelStatusPesanan } from "./format";
 
 // Base URL sama seperti sebelumnya: VITE_API_URL, atau "/api" (relatif) bila tidak diset.
 export const API_URL = import.meta.env.VITE_API_URL || "/api";
@@ -560,6 +561,33 @@ const ERROR_MESSAGES = {
   "dari must be on or before sampai.": 'Tanggal "dari" harus sebelum atau sama dengan "sampai".',
   "waktu must be one of: lalu, akan": "Pilihan waktu tidak valid.",
   "urut must be one of: terbaru, terlama": "Pilihan urutan tidak valid.",
+  // Merchandise: katalog (merchandiseService.MSG). "Request body must be an object." dan
+  // "Nothing to update." sudah ada di atas.
+  "Merchandise not found": "Barang merchandise tidak ditemukan.",
+  "fotoUrl must be a valid https link (or empty).":
+    "URL foto harus berupa alamat https yang valid (atau dikosongkan).",
+  "ukuran must not contain the same size twice.": "Ukuran yang sama tidak boleh dicantumkan dua kali.",
+  "aktif must be true or false.": "Status aktif tidak valid.",
+  "status must be one of: buka, tutup": "Filter status tidak valid. Pilih Dibuka atau Ditutup.",
+  "Sizes that still have active orders cannot be removed or renamed.":
+    "Ukuran yang masih punya pesanan aktif tidak bisa dihapus atau diganti namanya.",
+  "Cannot switch between sized and unsized while the item has active orders.":
+    "Barang yang sudah punya pesanan aktif tidak bisa diubah dari berukuran ke tanpa ukuran (atau sebaliknya).",
+  "Merchandise with orders cannot be deleted; deactivate it instead.":
+    "Barang yang sudah punya pesanan tidak bisa dihapus; nonaktifkan saja.",
+  // Merchandise: pesanan (pesananMerchandiseService.MSG). NOT_LINKED sudah ada di atas.
+  "Your player is not active.": "Data pemain Anda tidak aktif. Hubungi admin.",
+  "Order not found": "Pesanan tidak ditemukan.",
+  "ukuran must be one of the sizes of this item.": "Pilih salah satu ukuran yang tersedia untuk barang ini.",
+  "This item has no sizes; ukuran must be empty.": "Barang ini tidak punya pilihan ukuran.",
+  "Pre-order for this item is closed.": "Pre-order barang ini sudah ditutup.",
+  "Only orders with status dipesan can be cancelled.":
+    "Hanya pesanan berstatus Dipesan yang bisa dibatalkan.",
+  "dari (the current status) is required when changing status.":
+    "Status asal wajib dikirim saat mengubah status. Muat ulang halaman lalu coba lagi.",
+  "Order status has changed; reload.":
+    "Status pesanan sudah berubah. Muat ulang halaman lalu coba lagi.",
+  "pesananIds must not contain the same id twice.": "Pesanan yang sama terpilih lebih dari sekali.",
 };
 
 // Pesan dengan bagian dinamis: [regex, fungsi pembuat pesan Indonesia].
@@ -605,7 +633,72 @@ const ERROR_PATTERNS = [
     /^tahun must be a year between (\d+) and (\d+)$/,
     (m) => `Tahun harus antara ${m[1]} dan ${m[2]}.`,
   ],
+  // Merchandise: katalog (merchandiseService.MSG, batas angka diambil dari pesan server)
+  [
+    /^nama is required and must be plain text of at most (\d+) characters\.$/,
+    (m) => `Nama barang wajib diisi, berupa teks biasa maksimal ${m[1]} karakter.`,
+  ],
+  [
+    /^deskripsi must be text of at most (\d+) characters\.$/,
+    (m) => `Deskripsi maksimal ${m[1]} karakter.`,
+  ],
+  [/^fotoUrl must be at most (\d+) characters\.$/, (m) => `URL foto maksimal ${m[1]} karakter.`],
+  [
+    /^harga must be a whole number from (\d+) to (\d+)\.$/,
+    (m) => `Harga harus bilangan bulat ${formatAngkaId(m[1])} sampai ${formatAngkaId(m[2])} rupiah.`,
+  ],
+  [
+    /^ukuran must be a list of at most (\d+) sizes, each 1 to (\d+) characters \(letters, digits, space, - or \/\)\.$/,
+    (m) =>
+      `Maksimal ${m[1]} ukuran, masing-masing 1-${m[2]} karakter (huruf, angka, spasi, - atau /).`,
+  ],
+  [
+    /^batasPesan must be a valid date and time \(year (\d+)-(\d+)\)\.$/,
+    (m) => `Batas pesan harus tanggal dan jam yang valid (tahun ${m[1]}-${m[2]}).`,
+  ],
+  // Merchandise: pesanan & status (pesananMerchandiseService.MSG)
+  [
+    /^jumlah must be a whole number from (\d+) to (\d+)\.$/,
+    (m) => `Jumlah harus bilangan bulat ${m[1]} sampai ${m[2]}.`,
+  ],
+  [
+    /^keterangan must be plain text of at most (\d+) characters\.$/,
+    (m) => `Keterangan berupa teks biasa satu baris, maksimal ${m[1]} karakter.`,
+  ],
+  [
+    /^catatanAdmin must be plain text of at most (\d+) characters\.$/,
+    (m) => `Catatan admin berupa teks biasa satu baris, maksimal ${m[1]} karakter.`,
+  ],
+  [
+    /^You can have at most (\d+) active orders for this item\.$/,
+    (m) => `Anda maksimal boleh punya ${m[1]} pesanan aktif untuk barang ini.`,
+  ],
+  [/^status must be one of: dipesan, /, () => "Status pesanan tidak valid."],
+  [/^dari must be one of: /, () => "Status asal pesanan tidak valid."],
+  [/^ke must be one of: /, () => "Status tujuan pesanan tidak valid."],
+  [
+    /^Cannot change order status from (\w+) to (\w+)\.$/,
+    (m) =>
+      `Status pesanan tidak bisa diubah dari ${labelStatusPesanan(m[1])} ke ${labelStatusPesanan(m[2])}. ` +
+      "Status hanya bisa maju atau mundur satu langkah, dan pembatalan hanya dari Dipesan atau Dibayar.",
+  ],
+  [
+    /^pesananIds must be a list of 1 to (\d+) order ids\.$/,
+    (m) => `Pilih 1 sampai ${m[1]} pesanan.`,
+  ],
+  [
+    /^Order status has changed; reload\. (\d+) of (\d+) orders are missing or no longer have the expected status; nothing was changed\.$/,
+    (m) =>
+      `Status pesanan sudah berubah: ${m[1]} dari ${m[2]} pesanan tidak ditemukan atau statusnya sudah berbeda. ` +
+      "Tidak ada yang diubah. Muat ulang halaman lalu coba lagi.",
+  ],
 ];
+
+/** "10000000" -> "10.000.000" (untuk pesan galat). */
+function formatAngkaId(text) {
+  const n = Number(text);
+  return Number.isFinite(n) ? n.toLocaleString("id-ID") : text;
+}
 
 // Pesan validasi event: server menggabungkan beberapa pesan dengan ", ",
 // jadi tiap frasa diganti di dalam string.
@@ -990,6 +1083,89 @@ export async function getPlayers(filter = {}) {
   }
   const qs = params.toString();
   const res = await apiJson(qs ? `/players?${qs}` : "/players");
+// --- Merchandise: katalog (peta fitur 5.1) ---
+// item member: { id, nama, deskripsi, fotoUrl, harga, ukuran: string[], batasPesan, dibuka }
+// item admin : + { aktif, jumlahPesananAktif, dibuatOleh, createdAt, updatedAt }
+
+const idUrl = (id) => encodeURIComponent(String(id));
+
+/**
+ * GET /merchandise. status opsional: "buka" | "tutup".
+ * Member hanya menerima barang aktif; admin menerima semua.
+ * @returns {Promise<Array>}
+ */
+export async function getDaftarMerchandise(status, options = {}) {
+  const qs = status ? `?${new URLSearchParams({ status })}` : "";
+  const res = await apiJson(`/merchandise${qs}`, options);
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+/** GET /merchandise/:id. Barang nonaktif 404 untuk member. */
+export async function getMerchandise(merchandiseId) {
+  const res = await apiJson(`/merchandise/${idUrl(merchandiseId)}`);
+  return res?.data || null;
+}
+
+/**
+ * POST /merchandise (admin).
+ * body: { nama, deskripsi?, fotoUrl?, harga, ukuran: string[] ([] = tanpa ukuran),
+ *         batasPesan: ISO (tanpa offset = WIB), aktif?: boolean }
+ * @returns {Promise<object|null>} item admin
+ */
+export async function buatMerchandise(body) {
+  const res = await apiJson("/merchandise", { method: "POST", body });
+  return res?.data || null;
+}
+
+/** PUT /merchandise/:id (admin), parsial. Ditolak 409 bila ukuran yang masih dipesan dihapus. */
+export async function ubahMerchandise(merchandiseId, changes) {
+  const res = await apiJson(`/merchandise/${idUrl(merchandiseId)}`, { method: "PUT", body: changes });
+  return res?.data || null;
+}
+
+/** DELETE /merchandise/:id (admin). Ditolak 409 bila sudah ada pesanan. */
+export async function hapusMerchandise(merchandiseId) {
+  const res = await apiJson(`/merchandise/${idUrl(merchandiseId)}`, { method: "DELETE" });
+  return res?.data || null;
+}
+
+// --- Merchandise: pesanan (peta fitur 5.2-5.4) ---
+// pesanan member: { id, merchandiseId, ukuran, jumlah, hargaSatuan, totalHarga, keterangan,
+//                   status, createdAt, bisaDibatalkan, merchandise: { id, nama, fotoUrl } }
+
+/**
+ * POST /merchandise/:id/pesanan. Pemesan selalu akun yang login (playerId dari server).
+ * ukuran null/"" untuk barang tanpa ukuran; keterangan opsional (maks. 100).
+ * @returns {Promise<object|null>} pesanan member
+ */
+export async function pesanMerchandise(merchandiseId, { ukuran, jumlah, keterangan }) {
+  const body = { ukuran: ukuran || null, jumlah };
+  if (keterangan) body.keterangan = keterangan;
+  const res = await apiJson(`/merchandise/${idUrl(merchandiseId)}/pesanan`, { method: "POST", body });
+  return res?.data || null;
+}
+
+/** GET /me/pesanan-merchandise -> pesanan milik sendiri (terbaru dulu). */
+export async function getPesananSaya() {
+  const res = await apiJson("/me/pesanan-merchandise");
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+/** POST /me/pesanan-merchandise/:pesananId/batal. Hanya status dipesan dan sebelum batas pesan. */
+export async function batalkanPesananSaya(pesananId) {
+  const res = await apiJson(`/me/pesanan-merchandise/${idUrl(pesananId)}/batal`, { method: "POST" });
+  return res?.data || null;
+}
+
+/**
+ * GET /merchandise/:id/pesanan (admin). status opsional (dipesan, dibayar, ...).
+ * Item admin: kolom pesanan + { playerId, catatanAdmin, dibuatOleh, statusDiubahPada,
+ * statusDiubahOleh, updatedAt, pemain: { id, nama, noHp } }.
+ * @returns {Promise<Array>}
+ */
+export async function getPesananMerchandiseAdmin(merchandiseId, status) {
+  const qs = status ? `?${new URLSearchParams({ status })}` : "";
+  const res = await apiJson(`/merchandise/${idUrl(merchandiseId)}/pesanan${qs}`);
   return Array.isArray(res?.data) ? res.data : [];
 }
 
@@ -999,6 +1175,36 @@ export async function getPlayers(filter = {}) {
  */
 export async function getMyProfile() {
   const res = await apiJson("/me/profile");
+ * PUT /merchandise/:id/pesanan/:pesananId (admin).
+ * changes: { status?, dari? (wajib bila status dikirim), catatanAdmin? (null = hapus) }.
+ * @returns {Promise<object|null>} pesanan admin terbaru
+ */
+export async function ubahPesananMerchandise(merchandiseId, pesananId, changes) {
+  const res = await apiJson(`/merchandise/${idUrl(merchandiseId)}/pesanan/${idUrl(pesananId)}`, {
+    method: "PUT",
+    body: changes,
+  });
+  return res?.data || null;
+}
+
+/**
+ * POST /merchandise/:id/pesanan/status (admin): ubah massal, semua atau tidak sama sekali.
+ * @returns {Promise<{diubah: number}>}
+ */
+export async function ubahStatusPesananMassal(merchandiseId, { pesananIds, dari, ke }) {
+  const res = await apiJson(`/merchandise/${idUrl(merchandiseId)}/pesanan/status`, {
+    method: "POST",
+    body: { pesananIds, dari, ke },
+  });
+  return res?.data || { diubah: 0 };
+}
+
+/**
+ * GET /merchandise/:id/rekap (admin).
+ * @returns {Promise<{merchandise, ukuran, perUkuran, total, daftarPemesan}|null>}
+ */
+export async function getRekapMerchandise(merchandiseId) {
+  const res = await apiJson(`/merchandise/${idUrl(merchandiseId)}/rekap`);
   return res?.data || null;
 }
 

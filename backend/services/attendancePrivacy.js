@@ -10,6 +10,8 @@
  *   sudahBayar only through explicit selects (profile, quota). event.htm is
  *   public to logged-in viewers and is not hidden.
  * - potUntukEvent (pot for this event only, B9) is never sent here.
+ * - participant.player is reduced to id, nama, posisiDefault, skillPot, and
+ *   the raw event.assignments table is not sent (members use event.teams).
  * Admins get the data unchanged. noHp is stripped by playerPrivacy.forViewer.
  */
 
@@ -25,7 +27,21 @@ const ADMIN_ONLY_PARTICIPANT_FIELDS = Object.freeze([
   "bayarDitandaiOleh",
   "potUntukEvent",
 ]);
-const ADMIN_ONLY_EVENT_FIELDS = Object.freeze(["kehadiranDikonfirmasiOleh"]);
+// `assignments` is the raw team table with full player rows; members read the
+// formatted `teams` instead.
+const ADMIN_ONLY_EVENT_FIELDS = Object.freeze(["kehadiranDikonfirmasiOleh", "assignments"]);
+// Whitelist of player fields a member gets inside event participants (the
+// fields the event pages use). Other players' tglBergabung, isActive,
+// createdAt and updatedAt are not sent; noHp never is.
+const MEMBER_PARTICIPANT_PLAYER_FIELDS = Object.freeze(["id", "nama", "posisiDefault", "skillPot"]);
+
+function pick(obj, keys) {
+  const out = {};
+  for (const key of keys) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) out[key] = obj[key];
+  }
+  return out;
+}
 
 function omit(obj, keys) {
   const out = {};
@@ -39,6 +55,9 @@ function omit(obj, keys) {
 function participantForMember(participant, confirmed) {
   if (!participant || typeof participant !== "object") return participant;
   const out = omit(participant, ADMIN_ONLY_PARTICIPANT_FIELDS);
+  if (participant.player && typeof participant.player === "object") {
+    out.player = pick(participant.player, MEMBER_PARTICIPANT_PLAYER_FIELDS);
+  }
   if (Object.prototype.hasOwnProperty.call(participant, "hadir")) {
     out.hadir = confirmed && typeof participant.hadir === "boolean" ? participant.hadir : null;
   }

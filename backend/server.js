@@ -29,6 +29,8 @@ const pertandinganService = require("./services/pertandinganService");
 const dokumentasiService = require("./services/dokumentasiService");
 const pembayaranService = require("./services/pembayaranService");
 const potEventService = require("./services/potEventService");
+const merchandiseService = require("./services/merchandiseService");
+const pesananMerchandiseService = require("./services/pesananMerchandiseService");
 const loginRateLimit = require("./services/loginRateLimitService");
 const { toHttpError } = require("./services/errors");
 
@@ -701,6 +703,138 @@ app.delete("/api/events/:id/dokumentasi/:dokumentasiId", adminOnly, async (req, 
     res.json({ data });
   } catch (error) {
     sendServiceError(res, error, "Error deleting documentation link:");
+  }
+});
+
+// ============================================
+// MERCHANDISE (pre-order, peta fitur 5): katalog
+// Members read only active items (inactive -> 404); every write is admin.
+// ============================================
+
+// ?status=buka|tutup
+app.get("/api/merchandise", memberOnly, async (req, res) => {
+  try {
+    const data = await merchandiseService.daftarMerchandise(req.user, req.query || {});
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error listing merchandise:");
+  }
+});
+
+app.get("/api/merchandise/:id", memberOnly, async (req, res) => {
+  try {
+    const data = await merchandiseService.ambilMerchandise(req.user, req.params.id);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error fetching merchandise:");
+  }
+});
+
+// Body { nama, deskripsi?, fotoUrl?, harga, ukuran, batasPesan, aktif? }
+app.post("/api/merchandise", adminOnly, async (req, res) => {
+  try {
+    const data = await merchandiseService.buatMerchandise(req.user, req.body);
+    res.status(201).json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error creating merchandise:");
+  }
+});
+
+// Partial body: any of the POST fields
+app.put("/api/merchandise/:id", adminOnly, async (req, res) => {
+  try {
+    const data = await merchandiseService.ubahMerchandise(req.user, req.params.id, req.body);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error updating merchandise:");
+  }
+});
+
+app.delete("/api/merchandise/:id", adminOnly, async (req, res) => {
+  try {
+    const data = await merchandiseService.hapusMerchandise(req.user, req.params.id);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error deleting merchandise:");
+  }
+});
+
+// ============================================
+// MERCHANDISE: pesanan (pre-order, peta fitur 5.2-5.4)
+// The ordering member is always req.user.playerId (never from the body or
+// URL). Own orders live under /api/me/...; everything else on orders is admin.
+// ============================================
+
+// Body { ukuran, jumlah, keterangan? }
+app.post("/api/merchandise/:id/pesanan", memberOnly, async (req, res) => {
+  try {
+    const data = await pesananMerchandiseService.pesan(req.user, req.params.id, req.body);
+    res.status(201).json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error creating merchandise order:");
+  }
+});
+
+app.get("/api/me/pesanan-merchandise", memberOnly, async (req, res) => {
+  try {
+    const data = await pesananMerchandiseService.pesananSaya(req.user);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error listing own merchandise orders:");
+  }
+});
+
+app.post("/api/me/pesanan-merchandise/:pesananId/batal", memberOnly, async (req, res) => {
+  try {
+    const data = await pesananMerchandiseService.batalOlehMember(req.user, req.params.pesananId);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error cancelling merchandise order:");
+  }
+});
+
+// ?status=dipesan|dibayar|diproduksi|siap_diambil|selesai|dibatalkan
+app.get("/api/merchandise/:id/pesanan", adminOnly, async (req, res) => {
+  try {
+    const data = await pesananMerchandiseService.daftarPesananAdmin(req.params.id, req.query || {});
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error listing merchandise orders:");
+  }
+});
+
+// Bulk status change. Body { pesananIds, dari, ke }. Registered before the
+// /:pesananId route (different method too, so they can never collide).
+app.post("/api/merchandise/:id/pesanan/status", adminOnly, async (req, res) => {
+  try {
+    const data = await pesananMerchandiseService.ubahStatusMassal(req.user, req.params.id, req.body);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error changing merchandise order status:");
+  }
+});
+
+// Body { status?, dari?, catatanAdmin? } (dari required with status)
+app.put("/api/merchandise/:id/pesanan/:pesananId", adminOnly, async (req, res) => {
+  try {
+    const data = await pesananMerchandiseService.ubahPesananAdmin(
+      req.user,
+      req.params.id,
+      req.params.pesananId,
+      req.body,
+    );
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error updating merchandise order:");
+  }
+});
+
+app.get("/api/merchandise/:id/rekap", adminOnly, async (req, res) => {
+  try {
+    const data = await pesananMerchandiseService.rekapPesanan(req.params.id);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error building merchandise recap:");
   }
 });
 
