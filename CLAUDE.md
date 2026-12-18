@@ -2,9 +2,9 @@
 
 ## Tentang aplikasi
 
-Aplikasi web (dan nantinya mobile) untuk komunitas, terutama komunitas sepak bola. Fungsinya mengelola
-member, event komunitas, poin keaktifan member, dan pre-order merchandise. Fitur yang sudah berjalan
-saat ini adalah pengacakan pemain ke tim secara adil berdasarkan posisi dan skill pot.
+Aplikasi web untuk komunitas, terutama komunitas sepak bola, yang juga bisa dipasang di Android sebagai PWA.
+Fungsinya mengelola member, event komunitas, poin keaktifan member, pre-order merchandise, dan pengacakan
+pemain ke tim secara adil berdasarkan posisi dan skill pot. Setelah login semua peran mendarat di Beranda (`/`).
 
 ## Peran pengguna
 
@@ -46,19 +46,28 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
       3. Menyimpan link dokumentasi event. [ada: `services/dokumentasiService.js`]
    3. Setelah event selesai, admin menandai kehadiran peserta, lalu poin diberikan otomatis. [ada: `/api/events/:id/attendance`, poin diberikan saat admin konfirmasi]
    4. HTM (harga tiket masuk) per event, serta status bayar dan catatan per peserta. [ada: `Event.htm`, `services/pembayaranService.js`; verifikasi prod tertunda]
-4. **Pengacakan tim generik** [ada]
+4. **Pengacakan tim generik** [ada: halaman `/drawing` "Drawing Tim (tanpa event)", admin; `/api/config` + `/api/randomize`]
    Mengacak pemain ke tim secara adil berdasarkan posisi dan skill pot, tanpa harus membuat event.
-5. **Pre-order merchandise** [rencana]
-   1. Admin membuat katalog merchandise: nama, foto, harga, pilihan ukuran, dan batas waktu pre-order.
-   2. Member memesan barang beserta ukuran dan jumlahnya.
-   3. Status pesanan: dipesan, dibayar, diproduksi, siap diambil, selesai.
-   4. Rekap pesanan per barang dan per ukuran untuk dikirim ke vendor.
+5. **Pre-order merchandise** [ada: `services/merchandiseService.js`, `services/pesananMerchandiseService.js`; migrasi `20261220090000_merchandise_preorder`, verifikasi prod tertunda]
+   1. Admin membuat katalog merchandise: nama, foto, harga, pilihan ukuran, dan batas waktu pre-order. [ada: `/merchandise`]
+   2. Member memesan barang beserta ukuran dan jumlahnya. [ada: `/merchandise`, `/merchandise/pesanan-saya`, tab PO di navigasi bawah]
+   3. Status pesanan: dipesan, dibayar, diproduksi, siap diambil, selesai (plus dibatalkan). [ada]
+   4. Rekap pesanan per barang dan per ukuran untuk dikirim ke vendor. [ada: `/merchandise/:id/pesanan`, rekap + CSV]
+6. **Beranda dan aplikasi member** [ada]
+   1. Beranda (`/`) berupa dashboard: admin (ringkasan, event mendatang, perlu tindakan, top 5, pintasan) dan
+      member (poin dan peringkat, event saya berikutnya, event yang bisa didaftar, hasil event terakhir, top 5).
+      Hanya memakai endpoint yang sudah ada. [ada: `frontend/src/BerandaPage.jsx`]
+   2. PWA Android: manifest, ikon, `offline.html`, service worker, navigasi bawah member
+      (Beranda / Event / Leaderboard / PO / Profil), "Ingat saya" saat login. [ada; uji di HP tertunda]
+   3. Tema terang (default) dan gelap: Otomatis / Terang / Gelap di Profil Saya dan sidebar. [ada: `frontend/src/tema.js`]
 
 ## Struktur
 
 - `backend/`: API Express 5 + Prisma (PostgreSQL/Neon). Entry `server.js`; logika di `services/`.
   Juga melayani hasil build frontend dari `backend/public/`.
-- `frontend/`: React 18 + Vite + react-router. Halaman di `src/*Page.jsx`.
+- `frontend/`: React 18 + Vite + react-router. Halaman di `src/*Page.jsx`. Warna lewat token CSS di
+  `src/index.css` (`--warna-…`); jangan menulis warna hex di `style={{}}` JSX kecuali warna data tim/jersey.
+  Service worker ditulis tangan: `src/sw/sw-template.js`, diisi plugin di `vite.config.js` (BUILD_ID + daftar precache).
 - `main.go`, `go.mod`: versi CLI lama (Go). Jangan diubah kecuali diminta.
 - Deploy: `vercel.json` (root) dan `render.yaml`. Jangan diubah tanpa izin.
 
@@ -71,6 +80,10 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
 | Lint frontend | `cd frontend && npm run lint` |
 | Build frontend | `cd frontend && npm run build` lalu salin `frontend/dist/*` ke `backend/public/` |
 | Dev frontend | `cd frontend && npm run dev` (port 5173) |
+
+Frontend tidak punya runner tes sendiri. Tes untuk modul frontend murni dan cek statis JSX/build ada di
+`backend/tests/frontend*.test.js` dan `backend/tests/pwaStatic.test.js` (ikut `npm test` backend). Tes itu membaca
+`backend/public/`, jadi jalankan setelah build disalin.
 
 Install dependency backend dengan `npm install` (`postinstall` hanya menjalankan `prisma generate`).
 Migrasi database saat deploy:
@@ -147,6 +160,25 @@ Migrasi database saat deploy:
   ditolak 409, hapus event dan batal daftar member 409, ubah `nilaiPoin` menulis baris selisih; admin hanya boleh hapus
   peserta yang `hadir !== true` dan tanpa baris ledger. Non-admin tidak melihat `hadir` sebelum konfirmasi
   (`services/attendancePrivacy.js`). Rincian: `docs/keputusan/2026-12-13-kunci-setelah-konfirmasi.md`.
+- Merchandise (rincian: `docs/rencana/2026-12-14-preorder-merchandise.md`):
+  - Member: `GET /api/merchandise` dan `/api/merchandise/:id` (hanya barang aktif; `dibuka` = aktif dan sebelum `batasPesan`,
+    dihitung server), `POST /api/merchandise/:id/pesanan`, `GET /api/me/pesanan-merchandise`,
+    `POST /api/me/pesanan-merchandise/:pesananId/batal`. `playerId` selalu dari akun.
+  - Admin: `POST/PUT/DELETE /api/merchandise/:id`, `GET /api/merchandise/:id/pesanan`,
+    `POST /api/merchandise/:id/pesanan/status` (ubah massal, semua atau tidak sama sekali),
+    `PUT /api/merchandise/:id/pesanan/:pesananId`, `GET /api/merchandise/:id/rekap`.
+  - Privasi: kolom pesanan `playerId`, `catatanAdmin`, `dibuatOleh`, `statusDiubahPada/Oleh`, `updatedAt` hanya admin
+    (`KOLOM_PESANAN_ADMIN_SAJA`); barang: `aktif`, `jumlahPesananAktif`, `dibuatOleh` hanya admin. `noHp` pemesan hanya
+    di daftar pesanan dan rekap admin. Kolom baru wajib digolongkan, kalau tidak `tests/merchandisePrivacyGuard.test.js` gagal.
+  - Aturan: jumlah 1..20, maks. 10 pesanan aktif per member per barang, `hargaSatuan` disalin saat pesan. Member hanya boleh
+    batal saat `dipesan` dan sebelum `batasPesan` (baris barang dikunci `lockMerchandise`). Status maju/mundur satu langkah;
+    admin boleh `dibatalkan` dari `dipesan`/`dibayar`; `dibatalkan` final. Barang yang sudah punya pesanan tidak bisa dihapus
+    (nonaktifkan saja); ukuran yang masih dipakai pesanan aktif tidak bisa dihapus.
+- PWA: service worker TIDAK pernah menangani `/api`, request ber-`Authorization`, non-GET, atau origin lain; navigasi
+  network-first tanpa cache (fallback `offline.html`); hanya `/assets/*` yang di-cache. Tidak ada `skipWaiting` otomatis
+  (hanya lewat banner "Versi baru tersedia"). Logout menghapus sesi di `localStorage` dan `sessionStorage`.
+- Daftar pemain `/players`: tabel; cari dan urut di browser (`frontend/src/tabelPemain.js`). Kolom No. HP, Akun, Aksi
+  hanya di cabang `isAdmin` (dikunci tes statis `backend/tests/frontendTemaTampilan.test.js`).
 - Menonaktifkan pemain ikut menonaktifkan akun terkait; admin tidak bisa menonaktifkan pemain miliknya sendiri.
 - Setiap route baru wajib diberi middleware akses dan ditambahkan ke tabel `ROUTES` di `backend/tests/accessControl.test.js`.
 - `noHp` pemain tidak boleh dikirim ke non-admin (`services/playerPrivacy.js`), kecuali milik sendiri lewat `/api/me/profile`.
