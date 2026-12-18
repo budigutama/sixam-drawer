@@ -451,7 +451,7 @@ describe("HTTP: payment fields never reach a member (A13, Risiko 2)", () => {
   it("GET /quota of an event the member IS in: exactly one sudahBayar (own), nothing else", async () => {
     const res = await send("get", "/api/events/1/quota", "linkedMember");
     expect(res.status).toBe(200);
-    expect(res.body.data.terdaftarSaya).toEqual({ posisi: "MID", didaftarkanOleh: "self", sudahBayar: true });
+    expect(res.body.data.terdaftarSaya).toEqual({ posisi: "MID", didaftarkanOleh: "self", sudahBayar: true, htmSaya: 50000 });
     expectNoPaymentLeak(res.body, { allowSudahBayar: true });
     expect(JSON.stringify(res.body).match(/sudahBayar/g)).toHaveLength(1);
   });

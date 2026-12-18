@@ -525,6 +525,17 @@ async function assertBolehHapusPeserta(tx, event, participant) {
   if (n > 0) throw conflictError(message);
 }
 
+/**
+ * Total points of one player: SUM(poin) of all their ledger rows, all time
+ * (same number as totalPoin in /api/me/profile and the "semua" leaderboard).
+ * `client` is a Prisma client or a transaction client. 0 when no rows.
+ */
+async function totalPoinPemain(client, playerId) {
+  const r = await client.pointTransaction.aggregate({ where: { playerId }, _sum: { poin: true } });
+  const sum = r && r._sum ? r._sum.poin : null;
+  return Number.isInteger(sum) ? sum : 0;
+}
+
 /** GET /api/points/leaderboard?periode=semua|tahun&tahun=YYYY */
 async function getLeaderboard(query = {}, deps = {}) {
   const now = nowOf(deps);
@@ -592,5 +603,6 @@ module.exports = {
   konfirmasiKehadiran,
   assertTanpaPoin,
   assertBolehHapusPeserta,
+  totalPoinPemain,
   getLeaderboard,
 };

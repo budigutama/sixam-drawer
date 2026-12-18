@@ -3626,3 +3626,107 @@ a.doc-link-title:focus-visible {
 .mb-3 {
     margin-bottom: var(--ruang-3);
 }
+
+/* ============================================================
+   Form buat/edit event (ringkas): label rata kiri di atas isian, grid responsif.
+   ============================================================ */
+.form-event {
+    text-align: left;
+}
+
+.form-event h2 {
+    text-align: center;
+}
+
+.config-section.form-event-kartu {
+    padding: 0.75rem 1rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.form-event-grid {
+    display: grid;
+    gap: 0.6rem 0.9rem;
+    margin-bottom: 0.6rem;
+    align-items: start;
+}
+
+.form-event-grid.form-event-judul {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.form-event-grid.kolom-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.form-event-grid.kolom-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.form-event-grid.kolom-htm {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 560px;
+}
+
+.form-event .form-group {
+    margin-bottom: 0;
+    min-width: 0;
+}
+
+.form-event-baris {
+    margin-bottom: 0.6rem;
+}
+
+.form-event .form-group label {
+    margin: 0 0 0.25rem;
+    font-size: 0.9em;
+}
+
+.form-event .form-hint {
+    margin-top: 0.2rem;
+    font-size: 0.8em;
+}
+
+.form-event-subjudul {
+    margin: 0.9rem 0 0.4rem;
+    font-size: 0.8em;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--warna-teks-lemah);
+}
+
+.form-event-catatan {
+    margin-top: 0.4rem;
+}
+
+.form-event-aksi {
+    margin-top: 0.75rem;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+@media (max-width: 768px) {
+    .form-event-grid.form-event-judul {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .form-event-grid.kolom-4,
+    .form-event-grid.kolom-3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .form-event-grid .isian-penuh-hp {
+        grid-column: 1 / -1;
+    }
+
+    .form-event-grid.kolom-htm {
+        max-width: none;
+    }
+}
+
+@media (max-width: 360px) {
+    .form-event-grid.kolom-4,
+    .form-event-grid.kolom-3,
+    .form-event-grid.kolom-htm {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

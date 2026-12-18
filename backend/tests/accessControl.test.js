@@ -903,7 +903,7 @@ describe("F3 event registration routes", () => {
     expect(res.status).toBe(200);
     expect(res.body.data.kuota.perPosisi.GK).toEqual({ kuota: 2, terisi: 1, sisa: 1 });
     expect(res.body.data.statusPendaftaran).toEqual({ terbuka: true });
-    expect(res.body.data.terdaftarSaya).toEqual({ posisi: "GK", didaftarkanOleh: "admin", sudahBayar: false });
+    expect(res.body.data.terdaftarSaya).toEqual({ posisi: "GK", didaftarkanOleh: "admin", sudahBayar: false, htmSaya: null });
   });
 
   it.each([
@@ -1097,7 +1097,7 @@ describe("F3 (T4) registration access control", () => {
       });
       const res = await as("linkedMember")(request(app).get("/api/events/1/quota?playerId=2"));
       expect(res.status).toBe(200);
-      expect(res.body.data.terdaftarSaya).toEqual({ posisi: "GK", didaftarkanOleh: "self", sudahBayar: false });
+      expect(res.body.data.terdaftarSaya).toEqual({ posisi: "GK", didaftarkanOleh: "self", sudahBayar: false, htmSaya: null });
       expect(JSON.stringify(res.body)).not.toContain("noHp");
     });
 
@@ -1169,7 +1169,7 @@ describe("F3 (T4) registration access control", () => {
       });
       const res = await as("linkedAdmin")(request(app).get("/api/events/1/quota"));
       expect(res.status).toBe(200);
-      expect(res.body.data.terdaftarSaya).toEqual({ posisi: "MID", didaftarkanOleh: "self", sudahBayar: false });
+      expect(res.body.data.terdaftarSaya).toEqual({ posisi: "MID", didaftarkanOleh: "self", sudahBayar: false, htmSaya: null });
     });
   });
 
@@ -2229,7 +2229,7 @@ describe("Pembayaran peserta: route and old endpoints", () => {
     });
     const res = await as("linkedMember")(request(app).get("/api/events/1/quota"));
     expect(res.status).toBe(200);
-    expect(res.body.data.terdaftarSaya).toEqual({ posisi: "GK", didaftarkanOleh: "self", sudahBayar: true });
+    expect(res.body.data.terdaftarSaya).toEqual({ posisi: "GK", didaftarkanOleh: "self", sudahBayar: true, htmSaya: null });
     expect(res.body.data).not.toHaveProperty("participants");
     expect(JSON.stringify(res.body)).not.toContain("catatan");
   });

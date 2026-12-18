@@ -38,6 +38,98 @@ function formatAngka(n) {
   return rupiahFormatter.format(n);
 }
 
+// Batas minimum poin sama dengan validasi server (eventService: 0..100.000).
+export const MAX_MIN_POIN = 100000;
+
+/**
+ * Validasi input minimum poin di form (sama dengan server): kosong = null (tanpa syarat),
+ * atau bilangan bulat 0..MAX_MIN_POIN berupa digit saja. Mengembalikan { value } atau { error }.
+ */
+export function parseMinPoinInput(raw) {
+  const text = raw === null || raw === undefined ? "" : String(raw).trim();
+  if (text === "") return { value: null };
+  const n = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(n) || n > MAX_MIN_POIN) {
+    return {
+      error: `Min. poin harus bilangan bulat 0 sampai ${formatAngka(MAX_MIN_POIN)} (kosongkan bila tanpa syarat).`,
+    };
+  }
+  return { value: n };
+}
+
+const bulatAtauNull = (v) => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isInteger(n) ? n : null;
+};
+
+/**
+ * Nilai HTM event sebagai teks (tanpa awalan "HTM:"). Untuk fun football dengan htmGk
+ * yang terisi dan berbeda dari htm: "Rp 65.000 · GK: Rp 40.000" (htmGk 0 -> "GK: Gratis").
+ * Bila htm belum ditentukan: "Pemain: belum ditentukan · GK: Rp 40.000".
+ * Selain itu sama dengan formatRupiah(htm). htmGk null = kiper bayar sama dengan htm.
+ */
+export function teksHtmEvent(event) {
+  const htm = bulatAtauNull(event?.htm);
+  const utama = formatRupiah(htm);
+  if (!htmGkBerbeda(event)) return utama;
+  const teksGk = `GK: ${formatRupiah(bulatAtauNull(event.htmGk))}`;
+  if (htm === null) return `Pemain: belum ditentukan · ${teksGk}`;
+  return `${utama} · ${teksGk}`;
+}
+
+/**
+ * HTM yang berlaku untuk satu peserta (admin): `p.htmPeserta` dari server bila berupa angka,
+ * selain itu dihitung dengan aturan server (pembayaranService.htmUntukPeserta): fun football
+ * + posisiUntukEvent "GK" -> htmGk bila bilangan bulat, selain itu htm. null = belum ditentukan.
+ */
+export function htmPesertaDari(p, event) {
+  if (typeof p?.htmPeserta === "number" && Number.isFinite(p.htmPeserta)) return p.htmPeserta;
+  const htm = bulatAtauNull(event?.htm);
+  const football = (event?.jenis || "football") === "football";
+  const htmGk = bulatAtauNull(event?.htmGk);
+  if (football && p?.posisiUntukEvent === "GK" && htmGk !== null) return htmGk;
+  return htm;
+}
+
+/**
+ * Ringkasan HTM peserta (admin, perkiraan): jumlah HTM peserta yang sudah bayar
+ * (`sudahBayar === true`) dan yang belum. `adaHtm` true bila totalnya > 0.
+ */
+export function ringkasanHtm(participants, event) {
+  const list = Array.isArray(participants) ? participants : [];
+  let terkumpul = 0;
+  let belumTerkumpul = 0;
+  for (const p of list) {
+    const nilai = htmPesertaDari(p, event) || 0;
+    if (p?.sudahBayar === true) terkumpul += nilai;
+    else belumTerkumpul += nilai;
+  }
+  return { terkumpul, belumTerkumpul, adaHtm: terkumpul + belumTerkumpul > 0 };
+}
+
+/** True bila event fun football punya HTM GK yang terisi dan berbeda dari HTM pemain. */
+export function htmGkBerbeda(event) {
+  const htmGk = bulatAtauNull(event?.htmGk);
+  const football = (event?.jenis || "football") === "football";
+  return football && htmGk !== null && htmGk !== bulatAtauNull(event?.htm);
+}
+
+/**
+ * HTM yang berlaku untuk pendaftaran member sendiri: `htmSaya` dari server (sesuai posisi)
+ * bila field itu dikirim, selain itu `htm` (fallback data lama).
+ */
+export function htmBerlaku(row) {
+  if (row && row.htmSaya !== undefined) return bulatAtauNull(row.htmSaya);
+  return bulatAtauNull(row?.htm);
+}
+
+/** Minimum poin event bila > 0, selain itu null (tanpa syarat). */
+export function minPoinEvent(event) {
+  const n = bulatAtauNull(event?.minPoin);
+  return n !== null && n > 0 ? n : null;
+}
+
 // --- Tanggal & waktu WIB (Asia/Jakarta), tidak bergantung zona waktu browser ---
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;

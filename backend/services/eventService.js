@@ -8,6 +8,7 @@ const formationService = require('./formationService');
 const registrationService = require('./registrationService');
 const pointService = require('./pointService');
 const pertandinganService = require('./pertandinganService');
+const { htmUntukPeserta } = require('./pembayaranService');
 const { validationError, notFoundError, conflictError, TX_OPTIONS } = require('./errors');
 const { isAdmin } = require('./roles');
 
@@ -30,6 +31,11 @@ const MAX_KUOTA = 10000;
 const MIN_HTM = 0;
 const MAX_HTM = 10000000;
 const MSG_HTM = `htm must be a whole number from ${MIN_HTM} to ${MAX_HTM} (or empty).`;
+const MSG_HTM_GK = `htmGk must be a whole number from ${MIN_HTM} to ${MAX_HTM} (or empty).`;
+const MSG_HTM_GK_NON_FOOTBALL = 'htmGk is only used for football events (leave it empty).';
+const MIN_MIN_POIN = 0;
+const MAX_MIN_POIN = 100000;
+const MSG_MIN_POIN = `minPoin must be a whole number from ${MIN_MIN_POIN} to ${MAX_MIN_POIN} (or empty).`;
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
 const MSG_BATAS_DAFTAR = 'batasDaftar must be on or before tglEvent';
@@ -225,10 +231,11 @@ function toInt(value) {
 const isBlank = (v) => v === null || (typeof v === 'string' && v.trim() === '');
 
 /**
- * HTM: empty (null / blank string) or a whole number 0..MAX_HTM, given as a
- * number or a string of digits only (no sign, decimals or exponent).
+ * Empty (null / blank string) or a whole number min..max, given as a number
+ * or a string of digits only (no sign, decimals or exponent). Used for htm,
+ * htmGk (0..MAX_HTM) and minPoin (0..MAX_MIN_POIN).
  */
-function isValidHtm(value) {
+function isValidWholeOrBlank(value, min, max) {
   if (isBlank(value)) return true;
   let n;
   if (typeof value === 'number') {
@@ -238,7 +245,11 @@ function isValidHtm(value) {
   } else {
     return false;
   }
-  return Number.isInteger(n) && n >= MIN_HTM && n <= MAX_HTM;
+  return Number.isInteger(n) && n >= min && n <= max;
+}
+
+function isValidHtm(value) {
+  return isValidWholeOrBlank(value, MIN_HTM, MAX_HTM);
 }
 
 // A date string must start with YYYY-MM-DD (ISO, as sent by the frontend).
@@ -328,6 +339,17 @@ function buildEventUpdateData(data) {
     updateData.htm = isBlank(data.htm) ? null : toInt(data.htm);
   }
 
+  // HTM GK (football only; null = same as htm, 0 = free). Per-type rule in
+  // normalizeEventInput.
+  if (data.htmGk !== undefined) {
+    updateData.htmGk = isBlank(data.htmGk) ? null : toInt(data.htmGk);
+  }
+
+  // Minimum points to self-register (both types); null/0 = no requirement.
+  if (data.minPoin !== undefined) {
+    updateData.minPoin = isBlank(data.minPoin) ? null : toInt(data.minPoin);
+  }
+
   return updateData;
 }
 
@@ -340,6 +362,8 @@ const FOOTBALL_ONLY_FIELDS = Object.freeze(['jumlahTim', 'formasi', 'jumlahDef',
  *   kuota and jenisKegiatan are not used (null).
  * - non_football: jenisKegiatan required; kuota optional (>= 1, null = no
  *   limit); formasi/jumlahTim in the body are ignored and stored as null.
+ *   htmGk must be empty (400 otherwise); it is cleared (null) on create and
+ *   when the type changes to non_football.
  * @returns {{ data: object, effective: object }}
  */
 function normalizeEventInput(input, existing = null) {
@@ -375,6 +399,12 @@ function normalizeEventInput(input, existing = null) {
       data.jenisKegiatan !== undefined ? data.jenisKegiatan : existing && existing.jenisKegiatan;
     if (!jenisKegiatan) errors.push('jenisKegiatan is required for non-football events');
     for (const f of FOOTBALL_ONLY_FIELDS) data[f] = null;
+    if (data.htmGk !== undefined && data.htmGk !== null) {
+      errors.push(MSG_HTM_GK_NON_FOOTBALL);
+    }
+    if (isCreate || (existing && (existing.jenis || JENIS.FOOTBALL) !== JENIS.NON_FOOTBALL)) {
+      data.htmGk = null;
+    }
   }
 
   if (errors.length > 0) {
@@ -467,6 +497,14 @@ function eventServiceValidate(data, { isCreate = false } = {}) {
 
   if (data.htm !== undefined && !isValidHtm(data.htm)) {
     errors.push(MSG_HTM);
+  }
+
+  if (data.htmGk !== undefined && !isValidHtm(data.htmGk)) {
+    errors.push(MSG_HTM_GK);
+  }
+
+  if (data.minPoin !== undefined && !isValidWholeOrBlank(data.minPoin, MIN_MIN_POIN, MAX_MIN_POIN)) {
+    errors.push(MSG_MIN_POIN);
   }
 
   if (data.batasDaftar !== undefined && !isBlank(data.batasDaftar) && !isValidDate(data.batasDaftar)) {
@@ -562,6 +600,15 @@ class EventService {
 
     if (!event || isHiddenFor(viewer, event)) {
       throw notFoundError('Event not found');
+    }
+
+    // Admins: HTM that applies to each participant (htmUntukPeserta, by the
+    // registration position), for the participant modal's totals.
+    if (isAdmin(viewer) && Array.isArray(event.participants)) {
+      event.participants = event.participants.map(p => ({
+        ...p,
+        htmPeserta: htmUntukPeserta(event, p && p.posisiUntukEvent)
+      }));
     }
 
     // Format teams from assignments
@@ -763,5 +810,9 @@ eventService.escapeLike = escapeLike;
 eventService.SEARCH_MSG = SEARCH_MSG;
 eventService.MAX_Q = MAX_Q;
 eventService.MAX_PEMAIN = MAX_PEMAIN;
+eventService.MAX_MIN_POIN = MAX_MIN_POIN;
+eventService.MSG_HTM_GK = MSG_HTM_GK;
+eventService.MSG_HTM_GK_NON_FOOTBALL = MSG_HTM_GK_NON_FOOTBALL;
+eventService.MSG_MIN_POIN = MSG_MIN_POIN;
 
 module.exports = eventService;

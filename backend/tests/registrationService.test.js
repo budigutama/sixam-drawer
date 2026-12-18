@@ -533,6 +533,7 @@ describe("getQuota", () => {
       event: {
         findUnique: vi.fn(async () => ({ ...event, participants, _count: { assignments } })),
       },
+      pointTransaction: { aggregate: vi.fn(async () => ({ _sum: { poin: null } })) },
     },
     now: NOW,
   });
@@ -548,7 +549,7 @@ describe("getQuota", () => {
     expect(q.kuota.total).toBe(12);
     expect(q.kuota.perPosisi.DEF).toEqual({ kuota: 4, terisi: 1, sisa: 3 });
     expect(q.statusPendaftaran).toEqual({ terbuka: true });
-    expect(q.terdaftarSaya).toEqual({ posisi: "DEF", didaftarkanOleh: "self", sudahBayar: false });
+    expect(q.terdaftarSaya).toEqual({ posisi: "DEF", didaftarkanOleh: "self", sudahBayar: false, htmSaya: null });
     expect(q.batasDaftar).toEqual(FUTURE);
   });
 
@@ -559,7 +560,7 @@ describe("getQuota", () => {
     ];
     const deps = withParticipants(footballEvent(), participants);
     const q = await getQuota(MEMBER, 1, deps);
-    expect(q.terdaftarSaya).toEqual({ posisi: "DEF", didaftarkanOleh: "self", sudahBayar: true });
+    expect(q.terdaftarSaya).toEqual({ posisi: "DEF", didaftarkanOleh: "self", sudahBayar: true, htmSaya: null });
     expect(q).not.toHaveProperty("participants");
     expect(JSON.stringify(q)).not.toContain("catatan");
     // Another member (playerId 11) sees their own false, not player 10's true.

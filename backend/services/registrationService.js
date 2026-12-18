@@ -47,7 +47,26 @@ const MSG = Object.freeze({
   ALREADY_PARTICIPANT: "Player is already a participant in this event",
   // A14 (Q7): a member cannot cancel once the admin recorded the payment.
   ALREADY_PAID: "Your payment is already recorded; contact the admin to cancel.",
+  // Minimum points (plan 2026-12-18, Bagian C): self-registration only.
+  MIN_POIN_KURANG: (minPoin, poin) =>
+    `Poin Anda belum memenuhi minimum untuk event ini (minimal ${minPoin}, poin Anda ${poin}).`,
 });
+
+/** minPoin of the event as a number; null/0/invalid = no requirement (0). */
+function minPoinEvent(event) {
+  const n = event && event.minPoin;
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
+
+/** Lazy require: pointService depends on this module. */
+function totalPoinPemain(client, playerId) {
+  return require("./pointService").totalPoinPemain(client, playerId);
+}
+
+/** Lazy require: pembayaranService depends on this module. */
+function htmUntukPeserta(event, posisi) {
+  return require("./pembayaranService").htmUntukPeserta(event, posisi);
+}
 
 function isFootball(event) {
   return ((event && event.jenis) || JENIS.FOOTBALL) === JENIS.FOOTBALL;
@@ -360,6 +379,15 @@ async function registerSelf(user, eventIdParam, body = {}, deps = {}) {
     if (participants.some((p) => p.playerId === playerId)) {
       throw conflictError(MSG.ALREADY_REGISTERED);
     }
+    // Minimum points (Q3: all-time ledger total), read in the same tx after
+    // lockEvent. Admins adding a participant are not bound by it (Q4).
+    const minPoin = minPoinEvent(event);
+    if (minPoin > 0) {
+      const poin = await totalPoinPemain(tx, playerId);
+      if (poin < minPoin) {
+        throw conflictError(MSG.MIN_POIN_KURANG(minPoin, poin));
+      }
+    }
     const posisi = resolvePosisi(event, requested, player);
     assertKuotaTersedia(event, participants, posisi);
     return tx.eventParticipant.create({
@@ -406,6 +434,10 @@ async function cancelSelf(user, eventIdParam, deps = {}) {
  * GET /api/events/:id/quota. Draft events: 404 for non-admins.
  * terdaftarSaya.sudahBayar is the caller's own payment status (A13); catatan
  * and the other participants' payment status are never returned.
+ * minPoin (event requirement, null = not set), poinSaya (caller's own all-time
+ * total) and memenuhiMinPoin (true when there is no requirement) - the last
+ * two are null when the account has no linked player. terdaftarSaya.htmSaya
+ * is the HTM for the caller's own registration position (htmUntukPeserta).
  */
 async function getQuota(user, eventIdParam, deps = {}) {
   const eventId = parseIntId(eventIdParam, "Event not found");
@@ -427,7 +459,11 @@ async function getQuota(user, eventIdParam, deps = {}) {
   const participants = event.participants || [];
   const hasAssignments = Boolean(event._count && event._count.assignments > 0);
   const playerId = user && user.playerId;
-  const mine = Number.isInteger(playerId) ? participants.find((p) => p.playerId === playerId) : undefined;
+  const linked = Number.isInteger(playerId);
+  const mine = linked ? participants.find((p) => p.playerId === playerId) : undefined;
+  const minPoin = Number.isInteger(event.minPoin) ? event.minPoin : null;
+  const poinSaya = linked ? await totalPoinPemain(prisma, playerId) : null;
+  const syarat = minPoinEvent(event);
 
   return {
     eventId: event.id,
@@ -436,15 +472,24 @@ async function getQuota(user, eventIdParam, deps = {}) {
     batasDaftar: event.batasDaftar !== undefined && event.batasDaftar !== null ? event.batasDaftar : event.tglEvent,
     kuota: hitungKuota(event, participants),
     statusPendaftaran: cekPendaftaranTerbuka(event, now, hasAssignments),
+    minPoin,
+    poinSaya,
+    memenuhiMinPoin: linked ? syarat === 0 || poinSaya >= syarat : null,
     terdaftarSaya: mine
-      ? { posisi: mine.posisiUntukEvent, didaftarkanOleh: mine.didaftarkanOleh, sudahBayar: mine.sudahBayar === true }
+      ? {
+          posisi: mine.posisiUntukEvent,
+          didaftarkanOleh: mine.didaftarkanOleh,
+          sudahBayar: mine.sudahBayar === true,
+          htmSaya: htmUntukPeserta(event, mine.posisiUntukEvent),
+        }
       : null,
   };
 }
 
 /**
- * Admin: add a participant. Not bound to the open/deadline rule, but bound
- * to the quota, and inactive players are refused.
+ * Admin: add a participant. Not bound to the open/deadline rule nor to the
+ * event's minPoin (Q4: the admin may make an exception), but bound to the
+ * quota, and inactive players are refused.
  */
 async function adminAddParticipant(eventIdParam, playerIdParam, posisiParam, deps = {}) {
   const eventId = parseIntId(eventIdParam, "Event not found");
@@ -570,6 +615,7 @@ module.exports = {
   assertPenguranganKuota,
   isHiddenFor,
   lockEvent,
+  minPoinEvent,
   TX_OPTIONS,
   registerSelf,
   cancelSelf,

@@ -14,7 +14,7 @@ import {
 import BayarBadge from "./BayarBadge";
 import { DokumentasiList } from "./EventDocsPage";
 import RingkasanPertandingan from "./RingkasanPertandingan";
-import { formatRupiah } from "./format";
+import { formatRupiah, htmBerlaku, htmGkBerbeda, minPoinEvent, teksHtmEvent } from "./format";
 
 const STATUS_LABEL = {
   draft: "Draft",
@@ -105,8 +105,9 @@ function InfoEvent({ event, jumlahPeserta }) {
     ["Jenis", JENIS_LABEL[event.jenis || "football"] || event.jenis],
     !football && ["Jenis kegiatan", event.jenisKegiatan || "-"],
     ["Status", STATUS_LABEL[event.status] || event.status || "-"],
-    ["HTM", formatRupiah(event.htm)],
+    ["HTM", teksHtmEvent(event)],
     ["Nilai poin", String(event.nilaiPoin ?? 0)],
+    minPoinEvent(event) && ["Min. poin", String(minPoinEvent(event))],
     football && ["Jumlah tim", event.jumlahTim ? String(event.jumlahTim) : "-"],
     football && ["Formasi", event.formasi || "-"],
     [
@@ -206,7 +207,10 @@ function PesertaEvent({ event, isAdmin }) {
                     )}
                     {isAdmin && (
                       <td>
-                        <BayarBadge sudahBayar={p.sudahBayar === true} htm={event.htm} />
+                        <BayarBadge
+                          sudahBayar={p.sudahBayar === true}
+                          htm={p.htmPeserta !== undefined ? p.htmPeserta : event.htm}
+                        />
                       </td>
                     )}
                   </tr>
@@ -375,6 +379,10 @@ function PendaftaranDetail({ event, user, onChanged }) {
 
   const { statusPendaftaran, terdaftarSaya } = quota;
   if (!statusPendaftaran?.terbuka) return null;
+  // Syarat minimum poin dari /quota (server tetap penentu akhir saat mendaftar).
+  const poinKurang = quota.memenuhiMinPoin === false;
+  // HTM sesuai posisi pendaftaran saya (htmSaya), fallback HTM event.
+  const htmSaya = htmBerlaku({ htm: event.htm, htmSaya: terdaftarSaya?.htmSaya });
 
   const perPosisi = quota.kuota?.perPosisi;
   const posisiTersedia = (pos) => {
@@ -433,8 +441,19 @@ function PendaftaranDetail({ event, user, onChanged }) {
         </p>
       )}
       <p>
-        <strong>HTM:</strong> {formatRupiah(event.htm)}
+        <strong>HTM:</strong> {teksHtmEvent(event)}
       </p>
+      {terdaftarSaya && htmGkBerbeda(event) && (
+        <p>
+          <strong>HTM Anda:</strong> {formatRupiah(htmSaya)}
+        </p>
+      )}
+      {minPoinEvent(quota) && (
+        <p>
+          <strong>Min. poin:</strong> {quota.minPoin}
+          {quota.poinSaya !== null && quota.poinSaya !== undefined && ` (poin Anda ${quota.poinSaya})`}
+        </p>
+      )}
       {sisaTeks && (
         <p>
           <strong>Kuota:</strong> {sisaTeks}
@@ -485,6 +504,11 @@ function PendaftaranDetail({ event, user, onChanged }) {
       {terdaftarSaya?.sudahBayar && (
         <p className="registration-muted">Pembayaran sudah tercatat; hubungi admin untuk membatalkan.</p>
       )}
+      {!terdaftarSaya && poinKurang && (
+        <p className="teks-peringatan">
+          Butuh minimal {quota.minPoin} poin (poin Anda {quota.poinSaya ?? 0}).
+        </p>
+      )}
       <div className="pendaftaran-aksi">
         {terdaftarSaya ? (
           <>
@@ -492,7 +516,7 @@ function PendaftaranDetail({ event, user, onChanged }) {
               <span className="badge-success">
                 Anda terdaftar{terdaftarSaya.posisi ? ` (${terdaftarSaya.posisi})` : ""}
               </span>{" "}
-              <BayarBadge sudahBayar={terdaftarSaya.sudahBayar === true} htm={event.htm} />
+              <BayarBadge sudahBayar={terdaftarSaya.sudahBayar === true} htm={htmSaya} />
             </span>
             {!terdaftarSaya.sudahBayar && (
               <button type="button" className="tombol-batal" onClick={handleBatal} disabled={mengirim}>
@@ -505,11 +529,13 @@ function PendaftaranDetail({ event, user, onChanged }) {
             type="button"
             className="primary-action"
             onClick={handleDaftar}
-            disabled={mengirim || (football ? !posisiDipilih : nonFootballPenuh)}
+            disabled={mengirim || poinKurang || (football ? !posisiDipilih : nonFootballPenuh)}
           >
             {mengirim
               ? "Mendaftar..."
-              : football
+              : poinKurang
+                ? "Poin belum cukup"
+                : football
                 ? posisiDipilih
                   ? `Daftar sebagai ${posisiDipilih}`
                   : "Semua posisi penuh"

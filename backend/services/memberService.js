@@ -17,10 +17,15 @@
  * HTM + status bayar (A13, Q10): per event in the history, htm (event price,
  * null = not set) and sudahBayar (the member's OWN payment status). catatan
  * and bayarDitandai* are admin-only and are not selected here.
+ *
+ * htmSaya (plan 2026-12-18): the HTM for the member's own registration
+ * position in that event (htmUntukPeserta: htmGk ?? htm for GK at a football
+ * event, else htm). htm is kept as the event's player price.
  */
 
 const { cekPendaftaranTerbuka } = require("./registrationService");
 const { hitungStatistikPemain } = require("./pertandinganService");
+const { htmUntukPeserta } = require("./pembayaranService");
 
 const STATISTIK_KOSONG = Object.freeze({ gol: 0, assist: 0, golBunuhDiri: 0, kartuKuning: 0, kartuMerah: 0, motm: false });
 
@@ -48,6 +53,7 @@ const PROFILE_SELECT = Object.freeze({
           batasDaftar: true,
           kehadiranDikonfirmasiPada: true,
           htm: true,
+          htmGk: true,
           _count: { select: { assignments: true } },
         },
       },
@@ -71,7 +77,7 @@ function timeOf(value) {
  * points from the event, from `poinPerEvent`: Map eventId -> sum).
  * htm (event price, null when not set) and sudahBayar (own payment status).
  * @returns {Array<{eventId, judul, tglEvent, status, jenis, posisiUntukEvent,
- *   pendaftaranTerbuka, kehadiranDikonfirmasi, hadir, poin, htm, sudahBayar,
+ *   pendaftaranTerbuka, kehadiranDikonfirmasi, hadir, poin, htm, htmSaya, sudahBayar,
  *   tim: {teamNumber, teamColor, posisi} | null}>} newest event first
  */
 function buildEventHistory(participants = [], assignments = [], now = new Date(), poinPerEvent = new Map()) {
@@ -101,6 +107,7 @@ function buildEventHistory(participants = [], assignments = [], now = new Date()
       hadir: p.event.kehadiranDikonfirmasiPada && typeof p.hadir === "boolean" ? p.hadir : null,
       poin: (poinPerEvent && poinPerEvent.get(p.event.id)) || 0,
       htm: Number.isInteger(p.event.htm) ? p.event.htm : null,
+      htmSaya: htmUntukPeserta(p.event, p.posisiUntukEvent),
       sudahBayar: p.sudahBayar === true,
       tim: teamByEvent.get(p.event.id) || null,
     }))

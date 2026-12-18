@@ -295,3 +295,24 @@ describe("player fields inside event participants (member whitelist)", () => {
     expect(JSON.stringify(input)).toBe(before);
   });
 });
+
+describe("htmPeserta (harga per peserta, field hitungan khusus admin)", () => {
+  it("terdaftar sebagai field hitungan admin-only dan dibuang untuk member", () => {
+    expect(attendancePrivacy.ADMIN_ONLY_COMPUTED_PARTICIPANT_FIELDS).toContain("htmPeserta");
+    const out = attendancePrivacy.participantForMember(
+      { id: 1, playerId: 2, posisiUntukEvent: "GK", htmPeserta: 40000, sudahBayar: true },
+      true,
+    );
+    expect(out).not.toHaveProperty("htmPeserta");
+    expect(out).not.toHaveProperty("sudahBayar");
+    expect(out).toMatchObject({ id: 1, playerId: 2, posisiUntukEvent: "GK" });
+  });
+
+  it("member yang melihat event dengan peserta ber-htmPeserta tidak menerimanya", () => {
+    const event = { id: 1, kehadiranDikonfirmasiPada: null, participants: [{ id: 1, htmPeserta: 65000 }] };
+    const member = { id: 9, role: "user", playerId: 3 };
+    const peserta = attendancePrivacy.participantsForViewer(member, event);
+    expect(peserta[0]).not.toHaveProperty("htmPeserta");
+    expect(attendancePrivacy.participantsForViewer({ id: 1, role: "admin" }, event)[0].htmPeserta).toBe(65000);
+  });
+});

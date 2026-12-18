@@ -4,7 +4,7 @@ import ChangePasswordForm from "./ChangePasswordForm";
 import { apiJson, cancelEventRegistration, logout, useCurrentUser } from "./api";
 import BayarBadge from "./BayarBadge";
 import { PilihTema } from "./PilihTema";
-import { formatRupiah } from "./format";
+import { formatRupiah, htmBerlaku } from "./format";
 
 const POSITION_LABELS = {
   GK: "Goalkeeper (GK)",
@@ -271,9 +271,9 @@ function ProfilePage() {
                       <td data-label="Tanggal">{formatDate(ev.tglEvent)}</td>
                       <td data-label="Status">{statusLabel(ev.status)}</td>
                       <td data-label="Posisi">{ev.posisiUntukEvent || "-"}</td>
-                      <td data-label="HTM">{formatRupiah(ev.htm)}</td>
+                      <td data-label="HTM">{formatRupiah(htmBerlaku(ev))}</td>
                       <td data-label="Pembayaran">
-                        <BayarBadge sudahBayar={ev.sudahBayar === true} htm={ev.htm} />
+                        <BayarBadge sudahBayar={ev.sudahBayar === true} htm={htmBerlaku(ev)} />
                       </td>
                       <td data-label="Tim">
                         {ev.jenis === "non_football" ? (

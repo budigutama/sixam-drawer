@@ -10,7 +10,7 @@ import {
   NETWORK_ERROR_MESSAGE,
   useCurrentUser,
 } from "./api";
-import { formatRupiah } from "./format";
+import { formatRupiah, htmBerlaku, minPoinEvent } from "./format";
 
 /**
  * Beranda (/) untuk semua yang login; isi berbeda untuk admin dan member.
@@ -470,9 +470,9 @@ function KartuEventSaya({ profil }) {
               {berikut.tim.teamColor ? ` (${berikut.tim.teamColor})` : ""}
             </p>
           )}
-          {Number(berikut.htm) > 0 && (
+          {Number(htmBerlaku(berikut)) > 0 && (
             <p className="beranda-item-info">
-              HTM {formatRupiah(berikut.htm)} -{" "}
+              HTM {formatRupiah(htmBerlaku(berikut))} -{" "}
               {berikut.sudahBayar ? (
                 <span className="text-open">Sudah bayar</span>
               ) : (
@@ -498,6 +498,8 @@ function KartuEventSaya({ profil }) {
 function KartuEventTerbuka({ sumber, profil }) {
   const terdaftar = new Set((profil.data?.events || []).map((e) => e.eventId));
   const sekarang = Date.now();
+  // Poin saya dari profil yang sudah dimuat (tanpa /quota per event); null bila belum ada.
+  const poinSaya = profil.data ? Number(profil.data.totalPoin ?? 0) : null;
   return (
     <Kartu
       judul="Event yang bisa didaftar"
@@ -511,7 +513,11 @@ function KartuEventTerbuka({ sumber, profil }) {
         <ul className="beranda-daftar">
           {sumber.data.events.map((event) => {
             const sudahDaftar = terdaftar.has(event.id);
-            const alasan = sudahDaftar ? null : alasanTidakBisaDaftar(event, sekarang);
+            const minPoin = minPoinEvent(event);
+            const poinKurang = !sudahDaftar && minPoin !== null && poinSaya !== null && poinSaya < minPoin;
+            const alasan = sudahDaftar
+              ? null
+              : alasanTidakBisaDaftar(event, sekarang) || (poinKurang ? `Butuh ${minPoin} poin` : null);
             return (
               <li key={event.id}>
                 <div className="beranda-item-judul">
