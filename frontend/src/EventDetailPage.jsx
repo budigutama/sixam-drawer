@@ -92,7 +92,7 @@ const namaPeserta = (p) => p?.player?.nama || `Pemain #${p?.playerId ?? "?"}`;
 
 function KehadiranCell({ hadir }) {
   if (hadir === true) return <span className="text-open">Hadir</span>;
-  if (hadir === false) return <span style={{ color: "#ff6b6b" }}>Tidak hadir</span>;
+  if (hadir === false) return <span className="teks-bahaya">Tidak hadir</span>;
   return <span className="registration-muted">-</span>;
 }
 
@@ -233,7 +233,7 @@ function TimCard({ team, colorMap, showPot }) {
     <div className="team-card" style={{ borderTop: `5px solid ${warna}` }}>
       <h3>
         Tim {team.teamNumber}
-        <span className="badge" style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
+        <span className="badge">
           <span className="profile-color-dot" style={{ backgroundColor: warna }} />
           {team.teamColor || "-"}
         </span>
@@ -250,7 +250,7 @@ function TimCard({ team, colorMap, showPot }) {
                   <li key={p.id}>
                     {p.nama || `Pemain #${p.id}`}
                     {showPot && p.pot != null && (
-                      <span style={{ color: WARNA_NETRAL, fontSize: "0.85em" }}> (Pot {p.pot})</span>
+                      <span className="teks-lemah teks-kecil"> (Pot {p.pot})</span>
                     )}
                   </li>
                 ))}
@@ -616,7 +616,7 @@ function EventDetailPage() {
 
   const kembali = tujuanKembali(location.state);
   const header = (
-    <p style={{ marginTop: 0 }} className="match-nav">
+    <p className="match-nav mt-0">
       <Link to={kembali.to}>&larr; {kembali.label}</Link>
     </p>
   );

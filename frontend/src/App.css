@@ -1,20 +1,351 @@
 /* ============================================================
-   Team Drawer — Blaugrana Theme (inspired by FC Barcelona)
-   Palette:
-     Navy      #0f1623   (deep background)
-     Card BG   #151d2b   (card surfaces)
-     Card BG2  #1a2438   (slightly lighter cards / inputs)
-     Garnet    #9b0041   (primary accent — buttons, highlights)
-     Garnet Lt #b8004e   (hover state)
-     Blue      #1a56db   (secondary accent)
-     Gold      #FFCA00   (badge / highlight strip)
-     Border    #243044   (subtle borders)
-     Text Mute #8a9bb5   (muted / secondary text)
+   Six A.M. Fun Football - gaya aplikasi
+   Semua warna memakai token dari src/index.css (tema terang default, tema gelap,
+   Otomatis = ikut perangkat). Jangan menulis warna hex langsung di sini, kecuali
+   warna data (mis. warna jersey) yang memang sama di kedua tema.
+
+   Tombol (bagian "Dasar"): <button> polos = sekunder. Kelas jenis:
+     .tombol-utama / .primary-action  kuning, teks navy (aksi utama)
+     .tombol-sekunder                  garis, latar permukaan
+     .tombol-bahaya                    merah (hapus/batal)
+     .tombol-teks                      seperti tautan, tetap 44 px
+   Ukuran: semua tombol dan isian minimal --tinggi-sentuh (44 px).
    ============================================================ */
 
 #root {
     min-height: 100vh;
     text-align: left;
+}
+
+/* ============================================================
+   Dasar: tautan, judul, tombol, isian, fokus, utilitas.
+   Selektor elemen polos memakai :where() (spesifisitas 0), jadi aturan
+   halaman di bawah tetap menang; kelas .tombol-* menang atas <button> polos.
+   ============================================================ */
+:where(a) {
+    color: var(--warna-tautan);
+    text-underline-offset: 0.15em;
+}
+
+:where(h1, h2, h3, h4) {
+    color: var(--warna-teks-kuat);
+}
+
+:where(h2) {
+    letter-spacing: -0.3px;
+}
+
+/* --- Tombol: <button> polos = sekunder --- */
+:where(button),
+.tombol-sekunder,
+.tombol-utama,
+.tombol-bahaya,
+.tombol-teks,
+.detail-admin-actions .event-actions a,
+.beranda-aksi a,
+.beranda-pintasan a {
+    min-height: var(--tinggi-sentuh);
+    box-sizing: border-box;
+    padding: 0 1rem;
+    border: 1px solid var(--warna-garis-kuat);
+    border-radius: var(--radius-sedang);
+    background-color: var(--warna-permukaan);
+    color: var(--warna-teks-kuat);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+        background-color 0.15s,
+        border-color 0.15s,
+        color 0.15s,
+        box-shadow 0.15s;
+}
+
+/* Kelas tombol dan tautan-tombol: ikon + teks sejajar. (<button> polos tetap display bawaan.) */
+.tombol-sekunder,
+.tombol-utama,
+.tombol-bahaya,
+.tombol-teks,
+.detail-admin-actions .event-actions a,
+.beranda-aksi a,
+.beranda-pintasan a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ruang-2);
+}
+
+:where(button):hover:not(:disabled),
+.tombol-sekunder:hover:not(:disabled),
+.detail-admin-actions .event-actions a:hover,
+.beranda-aksi a:hover,
+.beranda-pintasan a:hover {
+    background-color: var(--warna-permukaan-2);
+    border-color: var(--warna-teks-lemah);
+    color: var(--warna-teks-kuat);
+    text-decoration: none;
+}
+
+/* Utama: kuning dengan teks navy. .primary-action = nama lama, tetap didukung. */
+.primary-action,
+.tombol-utama,
+.merch-actions button.merch-pesan {
+    background-color: var(--warna-aksen);
+    border-color: var(--warna-aksen-garis);
+    color: var(--warna-aksen-teks);
+    font-weight: 700;
+}
+
+.primary-action:hover:not(:disabled),
+.tombol-utama:hover:not(:disabled),
+.merch-actions button.merch-pesan:hover:not(:disabled) {
+    background-color: var(--warna-aksen-hover);
+    border-color: var(--warna-aksen-garis);
+    color: var(--warna-aksen-teks);
+}
+
+/* Bahaya: merah padat (hapus/batalkan). */
+.tombol-bahaya {
+    background-color: var(--warna-bahaya);
+    border-color: var(--warna-bahaya);
+    color: var(--warna-bahaya-teks);
+}
+
+.tombol-bahaya:hover:not(:disabled) {
+    background-color: var(--warna-bahaya-hover);
+    border-color: var(--warna-bahaya-hover);
+    color: var(--warna-bahaya-teks);
+}
+
+/* Teks: seperti tautan, target sentuh tetap 44 px. */
+.tombol-teks {
+    padding: 0 0.5rem;
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--warna-tautan);
+    text-decoration: underline;
+}
+
+.tombol-teks:hover:not(:disabled) {
+    border-color: transparent;
+    background-color: var(--warna-hover);
+    color: var(--warna-tautan);
+}
+
+/* Nonaktif: pudar dan kursor dilarang, untuk semua jenis. */
+:where(button):disabled,
+.tombol-sekunder:disabled,
+.tombol-utama:disabled,
+.tombol-bahaya:disabled,
+.tombol-teks:disabled,
+.primary-action:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+.tombol-penuh {
+    width: 100%;
+}
+
+.tombol-ikon {
+    min-width: var(--tinggi-sentuh);
+    padding: 0;
+}
+
+/* --- Isian --- */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
+    min-height: var(--tinggi-sentuh);
+    box-sizing: border-box;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--warna-garis-kuat);
+    border-radius: var(--radius-kecil);
+    background-color: var(--warna-input);
+    color: var(--warna-teks-kuat);
+    font: inherit;
+    font-size: 0.95rem;
+    transition:
+        border-color 0.15s,
+        box-shadow 0.15s;
+}
+
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea):focus {
+    outline: none;
+    border-color: var(--warna-fokus);
+    box-shadow: 0 0 0 3px var(--warna-fokus-cincin);
+}
+
+:where(input, select, textarea):disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+:where(input, textarea)::placeholder {
+    color: var(--warna-teks-lemah);
+    opacity: 1;
+}
+
+:where(input[type="checkbox"], input[type="radio"]) {
+    width: 1.15rem;
+    height: 1.15rem;
+    accent-color: var(--warna-tautan);
+    cursor: pointer;
+}
+
+/* --- Fokus keyboard: cincin jelas di kedua tema --- */
+:where(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--warna-fokus);
+    outline-offset: 2px;
+}
+
+/* --- Utilitas teks (untuk menggantikan warna inline di JSX) --- */
+.teks-lemah {
+    color: var(--warna-teks-lemah);
+}
+
+.teks-sukses {
+    color: var(--warna-sukses);
+}
+
+.teks-bahaya {
+    color: var(--warna-bahaya);
+}
+
+.teks-peringatan {
+    color: var(--warna-peringatan);
+}
+
+.teks-info {
+    color: var(--warna-info);
+}
+
+.teks-sorot {
+    color: var(--warna-sorot);
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Wadah tabel yang bisa digulir dua arah: header lengket ikut terlihat saat digulir. */
+.table-wrapper.tabel-gulir {
+    max-height: min(70vh, 720px);
+    overflow: auto;
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-sedang);
+}
+
+/* HP/tablet: tanpa batas tinggi agar tidak ada gulir bersarang (halaman yang digulir);
+   gulir horizontal tetap ada, kolom Nama tetap lengket di kiri (.tabel-pemain). */
+@media (max-width: 768px) {
+    .table-wrapper.tabel-gulir {
+        max-height: none;
+    }
+}
+
+/* --- Pilihan tema (Profil Saya) dan tombol tema (sidebar) --- */
+.pilih-tema {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ruang-2);
+    text-align: left;
+}
+
+.pilih-tema-judul {
+    font-weight: 600;
+    color: var(--warna-teks-kuat);
+}
+
+.pilih-tema-opsi {
+    display: inline-flex;
+    gap: var(--ruang-1);
+    width: fit-content;
+    max-width: 100%;
+    padding: var(--ruang-1);
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-sedang);
+    background-color: var(--warna-permukaan-2);
+    box-sizing: border-box;
+}
+
+.pilih-tema-segmen,
+.config-section .pilih-tema-segmen {
+    position: relative;
+    flex: 1 1 0;
+    margin: 0;
+}
+
+/* Radio asli tetap fokus/terbaca, hanya disembunyikan secara visual. */
+.pilih-tema-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.pilih-tema-segmen span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tinggi-sentuh);
+    padding: 0 1rem;
+    border-radius: var(--radius-kecil);
+    color: var(--warna-teks-lemah);
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+        background-color 0.15s,
+        color 0.15s;
+}
+
+.pilih-tema-input:hover + span {
+    color: var(--warna-teks-kuat);
+}
+
+.pilih-tema-input:checked + span {
+    background-color: var(--warna-aksen);
+    color: var(--warna-aksen-teks);
+    /* Garis kuning tua: penanda terpilih >= 3:1 di tema terang (kuning saja 1,42:1). */
+    box-shadow:
+        inset 0 0 0 2px var(--warna-aksen-garis),
+        var(--bayangan-1);
+}
+
+.pilih-tema-input:focus-visible + span {
+    outline: 2px solid var(--warna-fokus);
+    outline-offset: 2px;
+}
+
+.pilih-tema .form-hint {
+    margin: 0;
+}
+
+.tombol-tema {
+    display: flex;
+    align-items: center;
+    gap: var(--ruang-2);
+    width: 100%;
+    justify-content: flex-start;
+    font-weight: 500;
+}
+
+.tombol-tema-ikon {
+    width: 1.25rem;
+    text-align: center;
 }
 
 /* --- Layout: sidebar + konten --- */
@@ -34,8 +365,8 @@
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    background: linear-gradient(180deg, #151d2b 0%, #0f1623 100%);
-    border-right: 1px solid #243044;
+    background: var(--warna-permukaan);
+    border-right: 1px solid var(--warna-garis);
     overflow-y: auto;
     z-index: 30;
     transition:
@@ -56,7 +387,7 @@
     left: 0;
     top: 0;
     bottom: 0;
-    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--bayangan-3);
 }
 .app-layout.is-mobile.sidebar-closed .sidebar {
     transform: translateX(-100%);
@@ -66,7 +397,7 @@
 .sidebar-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(5, 9, 16, 0.6);
+    background: var(--warna-tirai);
     z-index: 20;
     animation: sidebar-fade-in 0.2s ease;
 }
@@ -84,23 +415,18 @@
     align-items: center;
     gap: 0.6rem;
     padding: 1rem 1rem 0.9rem;
-    border-bottom: 2px solid transparent;
-    border-image: linear-gradient(90deg, #9b0041, #1a56db, #ffca00) 1;
+    border-bottom: 1px solid var(--warna-garis);
 }
 .sidebar-logo {
     width: 44px;
     height: 44px;
     object-fit: contain;
-    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
 }
 .sidebar-title {
     font-weight: 700;
     font-size: 1.05rem;
     line-height: 1.2;
-    background: linear-gradient(135deg, #ffffff 40%, #ffca00 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    color: var(--warna-teks-kuat);
     letter-spacing: -0.3px;
 }
 
@@ -112,33 +438,39 @@
     padding: 0.9rem 0.6rem;
 }
 .sidebar-link {
-    display: block;
+    display: flex;
+    align-items: center;
+    min-height: var(--tinggi-sentuh);
+    box-sizing: border-box;
     text-decoration: none;
     font-weight: 500;
-    font-size: 0.92em;
-    letter-spacing: 0.3px;
-    padding: 0.55rem 0.85rem;
-    border-radius: 6px;
+    font-size: 0.95em;
+    letter-spacing: 0.2px;
+    padding: 0.5rem 0.85rem;
+    border-radius: var(--radius-kecil);
     border-left: 3px solid transparent;
-    color: rgba(255, 255, 255, 0.85);
+    color: var(--warna-teks);
     transition:
         background-color 0.2s,
         color 0.2s,
         border-color 0.2s;
 }
 .sidebar-link:hover {
-    background-color: rgba(26, 86, 219, 0.18);
-    color: #fff;
+    background-color: var(--warna-hover);
+    text-decoration: none;
+    color: var(--warna-teks-kuat);
 }
 .sidebar-link.active {
-    background-color: rgba(155, 0, 65, 0.25);
-    border-left-color: #ffca00;
-    color: #fff;
+    background-color: var(--warna-aksen-lembut);
+    /* --warna-aksen-garis terang (#8a6a00) = 4,60:1 thd #fff4cc, 5,07:1 thd putih. */
+    border-left-color: var(--warna-aksen-garis);
+    color: var(--warna-teks-kuat);
+    font-weight: 700;
 }
 
 .sidebar-footer {
     padding: 0.9rem 1rem 1.1rem;
-    border-top: 1px solid #243044;
+    border-top: 1px solid var(--warna-garis);
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
@@ -149,7 +481,7 @@
     min-width: 0;
 }
 .sidebar-username {
-    color: #fff;
+    color: var(--warna-teks-kuat);
     font-weight: 600;
     font-size: 0.92em;
     overflow: hidden;
@@ -157,26 +489,17 @@
     white-space: nowrap;
 }
 .sidebar-role {
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
     font-size: 0.8em;
 }
 .sidebar-footer .logout-button {
-    background: linear-gradient(135deg, #9b0041, #7a0034);
-    color: white;
-    border: none;
-    padding: 0.5rem 1rem;
-    border-radius: 6px;
-    font-weight: 500;
-    cursor: pointer;
-    transition:
-        filter 0.2s,
-        transform 0.15s;
-    font-size: 0.92em;
-    letter-spacing: 0.3px;
+    width: 100%;
+    color: var(--warna-bahaya);
+    border-color: var(--badge-bahaya-garis);
 }
-.sidebar-footer .logout-button:hover {
-    filter: brightness(1.15);
-    transform: translateY(-1px);
+.sidebar-footer .logout-button:hover:not(:disabled) {
+    background-color: var(--badge-bahaya-latar);
+    color: var(--warna-bahaya);
 }
 
 .app-content {
@@ -193,31 +516,33 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    height: 44px;
+    height: 52px;
     padding: 0 1rem;
-    background: rgba(15, 22, 35, 0.92);
-    border-bottom: 1px solid #243044;
+    background: var(--warna-latar-kaca);
+    border-bottom: 1px solid var(--warna-garis);
     backdrop-filter: blur(6px);
 }
 .sidebar-toggle {
+    min-width: var(--tinggi-sentuh);
+    min-height: var(--tinggi-sentuh);
     background: transparent;
-    border: 1px solid #243044;
-    color: rgba(255, 255, 255, 0.87);
+    border: 1px solid var(--warna-garis);
+    color: var(--warna-teks);
     font-size: 1.1rem;
     line-height: 1;
-    padding: 0.35rem 0.6rem;
-    border-radius: 6px;
+    padding: 0 0.6rem;
+    border-radius: var(--radius-kecil);
     cursor: pointer;
     transition:
         background-color 0.2s,
         border-color 0.2s;
 }
 .sidebar-toggle:hover {
-    background-color: rgba(26, 86, 219, 0.18);
-    border-color: #1a56db;
+    background-color: var(--warna-hover);
+    border-color: var(--warna-garis-kuat);
 }
 .sidebar-toggle:focus-visible {
-    outline: 2px solid #ffca00;
+    outline: 2px solid var(--warna-fokus);
     outline-offset: 2px;
 }
 
@@ -261,7 +586,7 @@
 }
 .page-header h2 {
     margin: 0;
-    color: #fff;
+    color: var(--warna-teks-kuat);
 }
 .header-actions {
     display: flex;
@@ -271,23 +596,23 @@
 
 /* --- Config Page --- */
 .config-section {
-    border: 1px solid #243044;
-    padding: 1rem;
-    border-radius: 10px;
+    border: 1px solid var(--warna-garis);
+    padding: 1rem 1.25rem 1.25rem;
+    border-radius: var(--radius-besar);
     margin-bottom: 1.5rem;
-    background-color: #151d2b;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    background-color: var(--warna-permukaan);
+    box-shadow: var(--bayangan-1);
 }
 .config-section legend {
     padding: 0 0.6rem;
     font-size: 1.15em;
     font-weight: bold;
-    color: #fff;
+    color: var(--warna-teks-kuat);
 }
 .config-section label {
     margin-right: 0.5rem;
     font-weight: 500;
-    color: #c8d4e0;
+    color: var(--warna-teks);
 }
 .config-section input[type="number"] {
     width: 80px;
@@ -300,7 +625,7 @@
     padding-bottom: 1rem;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
-    scrollbar-color: #9b0041 #151d2b;
+    scrollbar-color: var(--warna-garis-kuat) transparent;
 }
 .pots-container::-webkit-scrollbar,
 .teams-grid::-webkit-scrollbar {
@@ -308,41 +633,41 @@
 }
 .pots-container::-webkit-scrollbar-track,
 .teams-grid::-webkit-scrollbar-track {
-    background: #151d2b;
+    background: var(--warna-permukaan);
     border-radius: 4px;
 }
 .pots-container::-webkit-scrollbar-thumb,
 .teams-grid::-webkit-scrollbar-thumb {
-    background: linear-gradient(90deg, #9b0041, #1a56db);
+    background: var(--warna-garis-kuat);
     border-radius: 4px;
 }
 
 .pot-card {
     flex: 0 0 180px;
-    border: 1px solid #243044;
+    border: 1px solid var(--warna-garis);
     padding: 0.75rem;
-    border-radius: 10px;
-    background-color: #151d2b;
+    border-radius: var(--radius-sedang);
+    background-color: var(--warna-permukaan);
     margin-right: 0.75rem;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    box-shadow: var(--bayangan-1);
     transition:
         transform 0.2s,
         box-shadow 0.2s;
 }
 .pot-card:hover {
     transform: translateY(-3px);
-    box-shadow: 0 4px 14px rgba(155, 0, 65, 0.25);
+    box-shadow: var(--bayangan-2);
 }
 .pot-card h3 {
     margin-top: 0;
-    border-bottom: 2px solid #9b0041;
+    border-bottom: 2px solid var(--warna-aksen);
     padding-bottom: 0.5rem;
-    color: #fff;
+    color: var(--warna-teks-kuat);
 }
 
 .role-section h4 {
     margin-bottom: 0.4rem;
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
     font-size: 0.82em;
     text-transform: uppercase;
     letter-spacing: 0.6px;
@@ -352,17 +677,8 @@
     width: 100%;
     box-sizing: border-box;
     margin-bottom: 0.4rem;
-    padding: 0.4rem 0.55rem;
-    font-size: 0.9em;
-    background-color: #1a2438;
-    border: 1px solid #243044;
-    border-radius: 5px;
-    color: #e0e6ed;
-    transition: border-color 0.2s;
-}
-.role-section input:focus {
-    outline: none;
-    border-color: #1a56db;
+    padding: 0.4rem 0.6rem;
+    font-size: 0.95em;
 }
 
 .actions {
@@ -374,26 +690,9 @@
 .actions button {
     font-size: 1em;
 }
-.actions .primary-action {
-    background: linear-gradient(135deg, #9b0041, #7a0034);
-    color: white;
-    border: none;
-    padding: 0.6rem 1.4rem;
-    border-radius: 6px;
-    cursor: pointer;
-    font-weight: 600;
-    letter-spacing: 0.3px;
-    transition:
-        filter 0.2s,
-        transform 0.15s;
-}
-.actions .primary-action:hover {
-    filter: brightness(1.15);
-    transform: translateY(-1px);
-}
 
 .status-message {
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
     font-size: 0.9em;
     margin: 0;
 }
@@ -402,25 +701,30 @@
 .centered-message {
     text-align: center;
     margin-top: 4rem;
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
 }
 
 .team-card {
     flex: 0 0 230px;
-    background-color: #151d2b;
-    border: 1px solid #243044;
-    border-radius: 10px;
+    background-color: var(--warna-permukaan);
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-sedang);
     padding: 0.75rem;
     transition:
         transform 0.2s,
         box-shadow 0.2s;
     margin-right: 0.75rem;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-    border-top: 3px solid #9b0041;
+    /* Garis tipis di atas dan di bawah strip warna tim (border-top dari data), agar
+       jersey putih tetap terlihat di kartu terang dan jersey hitam di kartu gelap. */
+    --team-card-pemisah:
+        inset 0 1px 0 var(--warna-garis-kuat),
+        0 -1px 0 var(--warna-garis-kuat);
+    box-shadow: var(--team-card-pemisah), var(--bayangan-1);
+    border-top: 3px solid var(--warna-aksen);
 }
 .team-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 6px 20px rgba(155, 0, 65, 0.3);
+    transform: translateY(-3px);
+    box-shadow: var(--team-card-pemisah), var(--bayangan-2);
 }
 
 .team-card h3 {
@@ -429,15 +733,18 @@
     justify-content: space-between;
     align-items: center;
     padding-bottom: 0.5rem;
-    border-bottom: 1px solid #243044;
-    color: #fff;
+    border-bottom: 1px solid var(--warna-garis);
+    color: var(--warna-teks-kuat);
 }
 
 .team-color-badge {
     font-size: 0.7rem;
     padding: 4px 8px;
     border-radius: 12px;
+    /* Latar = warna jersey (data, inline); teks gelap tetap di kedua tema. Garis tipis
+       agar badge putih/hitam tetap terlihat di kartu terang/gelap. */
     color: #1a1a1a;
+    border: 1px solid var(--warna-garis-kuat);
     font-weight: bold;
     text-transform: uppercase;
     letter-spacing: 0.4px;
@@ -449,13 +756,13 @@
     margin: 0;
 }
 .player-list li {
-    background-color: #1a2438;
+    background-color: var(--warna-permukaan-2);
     padding: 6px 10px;
-    border-radius: 5px;
+    border-radius: 6px;
     margin-bottom: 5px;
     font-size: 0.95em;
-    color: #c8d4e0;
-    border-left: 3px solid #1a56db;
+    color: var(--warna-teks);
+    border-left: 3px solid var(--warna-info);
 }
 
 /* --- Login Page --- */
@@ -467,15 +774,15 @@
 }
 
 .login-card {
-    background: linear-gradient(160deg, #151d2b 0%, #0f1623 100%);
-    border: 1px solid #243044;
-    border-radius: 14px;
+    background: var(--warna-permukaan);
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-besar);
     padding: 2.8rem 2.5rem;
     width: 100%;
     max-width: 380px;
     box-sizing: border-box;
     text-align: center;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    box-shadow: var(--bayangan-2);
     position: relative;
     overflow: hidden;
 }
@@ -486,18 +793,18 @@
     left: 0;
     right: 0;
     height: 4px;
-    background: linear-gradient(90deg, #9b0041, #1a56db, #ffca00);
+    background: var(--warna-aksen);
 }
 
 .login-card h2 {
     margin-top: 0;
     margin-bottom: 0.4rem;
-    color: #fff;
+    color: var(--warna-teks-kuat);
     font-size: 1.6em;
 }
 
 .login-card p {
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
     margin-bottom: 1.6rem;
     font-size: 0.93em;
 }
@@ -512,51 +819,17 @@
 .login-card input[type="text"] {
     padding: 0.75rem 1rem;
     font-size: 1em;
-    border-radius: 7px;
-    border: 1px solid #243044;
-    background-color: #1a2438;
-    color: #fff;
     text-align: center;
-    transition:
-        border-color 0.2s,
-        box-shadow 0.2s;
-}
-.login-card input[type="password"]:focus,
-.login-card input[type="text"]:focus {
-    outline: none;
-    border-color: #1a56db;
-    box-shadow: 0 0 0 3px rgba(26, 86, 219, 0.2);
 }
 
 .login-card .primary-action {
+    min-height: 48px;
     padding: 0.75rem;
     font-size: 1em;
-    background: linear-gradient(135deg, #9b0041, #7a0034);
-    color: white;
-    border: none;
-    border-radius: 7px;
-    cursor: pointer;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    transition:
-        filter 0.2s,
-        transform 0.15s;
-}
-
-.login-card .primary-action:hover {
-    filter: brightness(1.15);
-    transform: translateY(-1px);
-}
-
-.login-card .primary-action:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-    filter: none;
-    transform: none;
 }
 
 .login-error {
-    color: #ff6b6b;
+    color: var(--warna-bahaya);
     margin: 0;
     font-size: 0.9em;
 }
@@ -572,43 +845,43 @@
 
 .player-card,
 .event-card {
-    background-color: #151d2b;
-    border: 1px solid #243044;
-    border-radius: 10px;
-    padding: 1rem;
+    background-color: var(--warna-permukaan);
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-sedang);
+    padding: 1rem 1.1rem;
     transition:
         transform 0.2s,
         box-shadow 0.2s;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    box-shadow: var(--bayangan-1);
 }
 
 .player-card:hover,
 .event-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 6px 18px rgba(155, 0, 65, 0.25);
+    transform: translateY(-2px);
+    box-shadow: var(--bayangan-2);
 }
 
 .player-card h3,
 .event-card h3 {
     margin-top: 0;
     margin-bottom: 0.75rem;
-    color: #fff;
+    color: var(--warna-teks-kuat);
 }
 
 .player-card p,
 .event-card p {
     margin: 0.5rem 0;
     font-size: 0.95em;
-    color: #c8d4e0;
+    color: var(--warna-teks);
 }
 
 .stats-summary {
-    background-color: #151d2b;
+    background-color: var(--warna-permukaan);
     padding: 0.75rem 1rem;
-    border-radius: 7px;
+    border-radius: var(--radius-sedang);
     margin: 1rem 0;
-    border-left: 4px solid #ffca00;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    border-left: 4px solid var(--warna-aksen);
+    box-shadow: var(--bayangan-1);
 }
 
 .player-actions,
@@ -619,25 +892,6 @@
     flex-wrap: wrap;
 }
 
-.player-actions button,
-.event-actions button {
-    padding: 0.4rem 0.8rem;
-    font-size: 0.9em;
-    background-color: #1a2438;
-    color: #c8d4e0;
-    border: 1px solid #243044;
-    border-radius: 5px;
-    cursor: pointer;
-    transition:
-        background-color 0.2s,
-        border-color 0.2s;
-}
-.player-actions button:hover,
-.event-actions button:hover {
-    background-color: rgba(26, 86, 219, 0.2);
-    border-color: #1a56db;
-    color: #fff;
-}
 
 /* --- Modal Styles --- */
 .modal-overlay {
@@ -646,7 +900,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(0, 0, 0, 0.72);
+    background-color: var(--warna-tirai);
     backdrop-filter: blur(4px);
     display: flex;
     justify-content: center;
@@ -655,15 +909,15 @@
 }
 
 .modal {
-    background: linear-gradient(160deg, #151d2b 0%, #0f1623 100%);
-    border: 1px solid #243044;
-    border-radius: 14px;
+    background: var(--warna-permukaan);
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-besar);
     padding: 2rem;
     max-width: 600px;
     width: 90%;
     max-height: 80vh;
     overflow-y: auto;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--bayangan-3);
     position: relative;
 }
 .modal::before {
@@ -672,47 +926,22 @@
     top: 0;
     left: 0;
     right: 0;
-    height: 3px;
-    background: linear-gradient(90deg, #9b0041, #1a56db);
-    border-radius: 14px 14px 0 0;
+    height: 4px;
+    background: var(--warna-aksen);
+    border-radius: var(--radius-besar) var(--radius-besar) 0 0;
 }
 
 .modal h3 {
     margin-top: 0;
-    color: #fff;
+    color: var(--warna-teks-kuat);
 }
 
 .modal-actions {
     display: flex;
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: 0.75rem;
     justify-content: flex-end;
     margin-top: 1.5rem;
-}
-.modal-actions button {
-    padding: 0.5rem 1.2rem;
-    border-radius: 6px;
-    border: 1px solid #243044;
-    background-color: #1a2438;
-    color: #c8d4e0;
-    cursor: pointer;
-    font-size: 0.95em;
-    transition:
-        background-color 0.2s,
-        border-color 0.2s;
-}
-.modal-actions button:hover {
-    background-color: rgba(26, 86, 219, 0.2);
-    border-color: #1a56db;
-    color: #fff;
-}
-.modal-actions button.primary-action {
-    background: linear-gradient(135deg, #9b0041, #7a0034);
-    border-color: transparent;
-    color: #fff;
-    font-weight: 600;
-}
-.modal-actions button.primary-action:hover {
-    filter: brightness(1.15);
 }
 
 /* --- Form Styles --- */
@@ -724,34 +953,14 @@
     display: block;
     margin-bottom: 0.5rem;
     font-weight: 500;
-    color: #c8d4e0;
+    color: var(--warna-teks);
 }
 
-.form-group input,
+.form-group input:not([type="checkbox"], [type="radio"]),
 .form-group select,
 .form-group textarea {
     width: 100%;
-    padding: 0.55rem 0.7rem;
-    border-radius: 6px;
-    border: 1px solid #243044;
-    background-color: #1a2438;
-    color: #fff;
     box-sizing: border-box;
-    transition:
-        border-color 0.2s,
-        box-shadow 0.2s;
-}
-.form-group input:focus,
-.form-group select:focus,
-.form-group textarea:focus {
-    outline: none;
-    border-color: #1a56db;
-    box-shadow: 0 0 0 3px rgba(26, 86, 219, 0.18);
-}
-
-.form-group input[type="date"],
-.form-group input[type="datetime-local"] {
-    color-scheme: dark;
 }
 
 .form-group textarea {
@@ -760,28 +969,28 @@
 
 /* --- Participant Management --- */
 .participant-item {
-    background-color: #1a2438;
+    background-color: var(--warna-permukaan-2);
     padding: 0.5rem 1rem;
-    border-radius: 5px;
+    border-radius: var(--radius-kecil);
     margin-bottom: 0.5rem;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border: 1px solid #243044;
-    color: #c8d4e0;
+    border: 1px solid var(--warna-garis);
+    color: var(--warna-teks);
     transition: border-color 0.2s;
 }
 .participant-item:hover {
-    border-color: #1a56db;
+    border-color: var(--warna-info);
 }
 
 .participant-summary {
-    background-color: #151d2b;
+    background-color: var(--warna-permukaan);
     padding: 0.75rem;
-    border-radius: 7px;
+    border-radius: var(--radius-sedang);
     margin-bottom: 1rem;
-    border: 1px solid #243044;
-    color: #c8d4e0;
+    border: 1px solid var(--warna-garis);
+    color: var(--warna-teks);
 }
 
 /* --- Profil & Kelola User (F2) --- */
@@ -789,10 +998,10 @@
     display: inline-block;
     margin-left: 0.5rem;
     padding: 0.1rem 0.5rem;
-    border-radius: 999px;
-    background-color: rgba(255, 202, 0, 0.15);
-    border: 1px solid #ffca00;
-    color: #ffca00;
+    border-radius: var(--radius-pil);
+    background-color: var(--badge-peringatan-latar);
+    border: 1px solid var(--badge-peringatan-garis);
+    color: var(--badge-peringatan-teks);
     font-size: 0.8em;
     font-weight: 600;
 }
@@ -804,25 +1013,38 @@
 .data-table {
     width: 100%;
     border-collapse: collapse;
-    color: #c8d4e0;
+    color: var(--warna-teks);
 }
 
 .data-table th,
 .data-table td {
     padding: 0.55rem 0.75rem;
-    border-bottom: 1px solid #243044;
+    border-bottom: 1px solid var(--warna-garis);
     text-align: left;
     white-space: nowrap;
 }
 
+/* Header lengket: menempel di atas wadah gulir terdekat (lihat .tabel-gulir). */
 .data-table th {
-    color: #8a9bb5;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    color: var(--warna-teks-lemah);
     font-weight: 600;
-    background-color: #1a2438;
+    font-size: 0.85em;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    background-color: var(--warna-permukaan-2);
+    box-shadow: inset 0 -1px 0 var(--warna-garis);
+}
+
+/* Baris belang tipis. */
+.data-table tbody tr:nth-child(even) {
+    background-color: var(--warna-belang);
 }
 
 .data-table tbody tr:hover {
-    background-color: #1a2438;
+    background-color: var(--warna-hover);
 }
 
 .profile-color-dot {
@@ -830,7 +1052,7 @@
     width: 0.8rem;
     height: 0.8rem;
     border-radius: 50%;
-    border: 1px solid #8a9bb5;
+    border: 1px solid var(--warna-garis-kuat);
 }
 
 /* --- Event: jenis, status, kuota & pendaftaran (F3) --- */
@@ -847,7 +1069,7 @@
 .form-hint {
     display: block;
     margin-top: 0.3rem;
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
     font-size: 0.85em;
 }
 
@@ -858,56 +1080,100 @@
     margin-bottom: 0.5rem;
 }
 
+/*
+ * Badge: pasangan latar/teks dari token --badge-<jenis>-* (kontras >= 4.5:1 di kedua tema).
+ * Kelas jenis umum untuk kode baru: .badge-netral/-sukses/-peringatan/-bahaya/-info/-ungu.
+ */
 .badge {
-    display: inline-block;
-    padding: 0.1rem 0.55rem;
-    border-radius: 999px;
-    border: 1px solid #243044;
-    background-color: #1a2438;
-    color: #c8d4e0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.15rem 0.6rem;
+    border-radius: var(--radius-pil);
+    border: 1px solid var(--badge-netral-garis);
+    background-color: var(--badge-netral-latar);
+    color: var(--badge-netral-teks);
     font-size: 0.8em;
     font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
 }
 
-.badge-jenis-football {
-    border-color: #1a56db;
-    color: #8fb3ff;
+.badge-netral,
+.badge-status-draft,
+.badge-bayar-belum,
+.merch-badge-nonaktif {
+    border-color: var(--badge-netral-garis);
+    background-color: var(--badge-netral-latar);
+    color: var(--badge-netral-teks);
+}
+
+.badge-sukses,
+.badge-status-open,
+.badge-bayar-sudah,
+.merch-badge-aktif,
+.merch-badge-buka,
+.badge-pesanan-dibayar {
+    border-color: var(--badge-sukses-garis);
+    background-color: var(--badge-sukses-latar);
+    color: var(--badge-sukses-teks);
+}
+
+.badge-peringatan,
+.badge-status-closed,
+.merch-badge-tutup,
+.badge-pesanan-diproduksi {
+    border-color: var(--badge-peringatan-garis);
+    background-color: var(--badge-peringatan-latar);
+    color: var(--badge-peringatan-teks);
+}
+
+.badge-bahaya,
+.badge-pesanan-dibatalkan {
+    border-color: var(--badge-bahaya-garis);
+    background-color: var(--badge-bahaya-latar);
+    color: var(--badge-bahaya-teks);
+}
+
+.badge-info,
+.badge-jenis-football,
+.badge-pesanan-dipesan {
+    border-color: var(--badge-info-garis);
+    background-color: var(--badge-info-latar);
+    color: var(--badge-info-teks);
+}
+
+.badge-ungu,
+.badge-status-completed,
+.badge-pesanan-selesai {
+    border-color: var(--badge-ungu-garis);
+    background-color: var(--badge-ungu-latar);
+    color: var(--badge-ungu-teks);
 }
 
 .badge-jenis-non-football {
-    border-color: #9b0041;
-    color: #ff8fb8;
+    border-color: var(--badge-garnet-garis);
+    background-color: var(--badge-garnet-latar);
+    color: var(--badge-garnet-teks);
 }
 
-.badge-status-draft {
-    border-color: #8a9bb5;
-    color: #8a9bb5;
+.badge-pesanan-siap_diambil {
+    border-color: var(--badge-biru-garis);
+    background-color: var(--badge-biru-latar);
+    color: var(--badge-biru-teks);
 }
 
-.badge-status-open {
-    border-color: #4ade80;
-    color: #4ade80;
-    background-color: rgba(74, 222, 128, 0.1);
-}
-
-.badge-status-closed {
-    border-color: #ffca00;
-    color: #ffca00;
-    background-color: rgba(255, 202, 0, 0.1);
-}
-
-.badge-status-completed {
-    border-color: #646cff;
-    color: #a5a9ff;
+.badge-pesanan-dibatalkan {
+    text-decoration: line-through;
 }
 
 .badge-success {
     display: inline-block;
     padding: 0.1rem 0.5rem;
-    border-radius: 999px;
-    background-color: rgba(74, 222, 128, 0.12);
-    border: 1px solid #4ade80;
-    color: #4ade80;
+    border-radius: var(--radius-pil);
+    background-color: var(--badge-sukses-latar);
+    border: 1px solid var(--badge-sukses-garis);
+    color: var(--badge-sukses-teks);
     font-size: 0.85em;
     font-weight: 600;
 }
@@ -921,50 +1187,29 @@
 
 .quota-chip {
     display: inline-block;
-    padding: 0.1rem 0.45rem;
-    border-radius: 5px;
-    background-color: #1a2438;
-    border: 1px solid #243044;
-    color: #c8d4e0;
+    padding: 0.1rem 0.5rem;
+    border-radius: 6px;
+    background-color: var(--warna-permukaan-2);
+    border: 1px solid var(--warna-garis);
+    color: var(--warna-teks);
     font-size: 0.85em;
 }
 
 .quota-chip.quota-full {
-    border-color: #ff6b6b;
-    color: #ff6b6b;
+    border-color: var(--warna-bahaya);
+    color: var(--warna-bahaya);
 }
 
 .registration-panel {
     margin-top: 0.75rem;
-    padding: 0.6rem 0.75rem;
-    border-radius: 7px;
-    border: 1px solid #243044;
-    background-color: #111827;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-sedang);
+    border: 1px solid var(--warna-garis);
+    background-color: var(--warna-cekung);
 }
 
 .registration-panel p {
     margin: 0.3rem 0;
-}
-
-.registration-panel button,
-.registration-panel select {
-    padding: 0.35rem 0.7rem;
-    font-size: 0.9em;
-    border-radius: 5px;
-    border: 1px solid #243044;
-    background-color: #1a2438;
-    color: #c8d4e0;
-}
-
-.registration-panel button.primary-action {
-    background-color: #1a56db;
-    border-color: #1a56db;
-    color: #fff;
-}
-
-.registration-panel button:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
 }
 
 .registration-actions {
@@ -976,21 +1221,21 @@
 }
 
 .registration-muted {
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
 }
 
 .registration-info {
-    color: #4ade80;
+    color: var(--warna-sukses);
     font-style: italic;
 }
 
 .text-open {
-    color: #4ade80;
+    color: var(--warna-sukses);
     font-weight: 600;
 }
 
 .text-closed {
-    color: #ffca00;
+    color: var(--warna-sorot);
     font-weight: 600;
 }
 
@@ -1010,21 +1255,6 @@
     margin-bottom: 0.75rem;
 }
 
-.attendance-bulk button {
-    padding: 0.35rem 0.7rem;
-    font-size: 0.9em;
-    border-radius: 5px;
-    border: 1px solid #243044;
-    background-color: #1a2438;
-    color: #c8d4e0;
-    cursor: pointer;
-}
-
-.attendance-bulk button:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-}
-
 .attendance-choice {
     display: flex;
     gap: 0.9rem;
@@ -1039,19 +1269,19 @@
 }
 
 .quota-chip.attendance-chip-hadir {
-    border-color: #4ade80;
-    color: #4ade80;
+    border-color: var(--badge-sukses-garis);
+    color: var(--warna-sukses);
 }
 
 .quota-chip.attendance-chip-absen {
-    border-color: #ff6b6b;
-    color: #ff6b6b;
+    border-color: var(--warna-bahaya);
+    color: var(--warna-bahaya);
 }
 
 .points-total {
     font-size: 1.6em;
     font-weight: 700;
-    color: #ffca00;
+    color: var(--warna-sorot);
 }
 
 .leaderboard-filter {
@@ -1061,10 +1291,10 @@
     align-items: center;
 }
 
-.data-table tr.leaderboard-me,
+.data-table tbody tr.leaderboard-me,
 .data-table tbody tr.leaderboard-me:hover {
-    background-color: rgba(26, 86, 219, 0.22);
-    color: #fff;
+    background-color: var(--warna-pilih);
+    color: var(--warna-teks-kuat);
     font-weight: 600;
 }
 
@@ -1092,12 +1322,12 @@
 }
 
 .match-card {
-    background-color: #1a2438;
-    border: 1px solid #243044;
-    border-radius: 10px;
+    background-color: var(--warna-permukaan-2);
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-sedang);
     padding: 0.85rem;
     min-width: 0;
-    color: #c8d4e0;
+    color: var(--warna-teks);
 }
 
 .match-card-header {
@@ -1106,12 +1336,12 @@
     align-items: center;
     gap: 0.5rem;
     flex-wrap: wrap;
-    color: #fff;
+    color: var(--warna-teks-kuat);
 }
 
 .match-waktu {
     margin: 0.35rem 0 0;
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
     font-size: 0.9em;
 }
 
@@ -1122,8 +1352,8 @@
     gap: 0.5rem;
     margin: 0.75rem 0;
     padding: 0.6rem 0.5rem;
-    border-radius: 7px;
-    background-color: #111827;
+    border-radius: var(--radius-kecil);
+    background-color: var(--warna-cekung);
 }
 
 .match-team {
@@ -1151,7 +1381,7 @@
 .match-score-value {
     font-size: 1.6em;
     font-weight: 700;
-    color: #fff;
+    color: var(--warna-teks-kuat);
     white-space: nowrap;
 }
 
@@ -1169,7 +1399,7 @@
     padding: 0.35rem 0.5rem;
     margin-bottom: 4px;
     border-radius: 5px;
-    background-color: #151d2b;
+    background-color: var(--warna-permukaan);
     font-size: 0.92em;
 }
 
@@ -1187,23 +1417,17 @@
 
 .kejadian-menit {
     margin-right: 0.35rem;
-    color: #fff;
+    color: var(--warna-teks-kuat);
 }
 
 .kejadian-jenis {
     margin-right: 0.35rem;
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
 }
 
 .kejadian-list button {
     flex-shrink: 0;
-    padding: 0.2rem 0.55rem;
     font-size: 0.85em;
-    border-radius: 5px;
-    border: 1px solid #243044;
-    background-color: #1a2438;
-    color: #c8d4e0;
-    cursor: pointer;
 }
 
 .card-icon {
@@ -1216,24 +1440,24 @@
 }
 
 .card-kuning {
-    background-color: #ffca00;
+    background-color: var(--warna-kartu-kuning);
 }
 
 .card-merah {
-    background-color: #ff4d4d;
+    background-color: var(--warna-kartu-merah);
 }
 
 .match-subform {
     margin-top: 0.75rem;
     padding: 0.75rem;
-    border: 1px solid #243044;
-    border-radius: 7px;
-    background-color: #111827;
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-sedang);
+    background-color: var(--warna-cekung);
 }
 
 .match-subform h4 {
     margin: 0 0 0.6rem;
-    color: #fff;
+    color: var(--warna-teks-kuat);
 }
 
 .match-subform .form-group {
@@ -1249,32 +1473,13 @@
     align-items: center;
     gap: 0.4rem;
     margin-bottom: 0.6rem;
-    color: #c8d4e0;
+    color: var(--warna-teks);
     cursor: pointer;
 }
 
 .matches-page .registration-actions select,
 .matches-page .registration-actions button {
-    padding: 0.4rem 0.75rem;
-    font-size: 0.9em;
-    border-radius: 5px;
-    border: 1px solid #243044;
-    background-color: #1a2438;
-    color: #c8d4e0;
     max-width: 100%;
-}
-
-.matches-page .registration-actions button.primary-action,
-.match-card .event-actions button.primary-action,
-.match-subform .event-actions button.primary-action {
-    background-color: #1a56db;
-    border-color: #1a56db;
-    color: #fff;
-}
-
-.matches-page button:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
 }
 
 .match-motm {
@@ -1283,7 +1488,7 @@
     gap: 0.6rem;
     flex-wrap: wrap;
     font-size: 1.1em;
-    color: #fff;
+    color: var(--warna-teks-kuat);
 }
 
 .stat-grid {
@@ -1294,9 +1499,9 @@
 
 .stat-item {
     padding: 0.5rem 0.6rem;
-    border-radius: 7px;
-    border: 1px solid #243044;
-    background-color: #1a2438;
+    border-radius: var(--radius-kecil);
+    border: 1px solid var(--warna-garis);
+    background-color: var(--warna-permukaan-2);
     text-align: center;
 }
 
@@ -1304,12 +1509,12 @@
     display: block;
     font-size: 1.4em;
     font-weight: 700;
-    color: #ffca00;
+    color: var(--warna-sorot);
 }
 
 .stat-item-label {
     font-size: 0.85em;
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
 }
 
 @media (max-width: 480px) {
@@ -1338,9 +1543,9 @@
     gap: 0.75rem;
     flex-wrap: wrap;
     padding: 0.7rem 0.85rem;
-    border: 1px solid #243044;
-    border-radius: 8px;
-    background-color: #1a2438;
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-sedang);
+    background-color: var(--warna-permukaan-2);
     min-width: 0;
 }
 
@@ -1360,13 +1565,13 @@
 }
 
 .doc-link-title {
-    color: #fff;
+    color: var(--warna-teks-kuat);
     font-weight: 600;
     overflow-wrap: anywhere;
 }
 
 a.doc-link-title {
-    color: #6ea8ff;
+    color: var(--warna-tautan);
 }
 
 a.doc-link-title:hover,
@@ -1375,7 +1580,7 @@ a.doc-link-title:focus-visible {
 }
 
 .doc-link-host {
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
     font-size: 0.8em;
     overflow-wrap: anywhere;
 }
@@ -1390,11 +1595,11 @@ a.doc-link-title:focus-visible {
 }
 
 .doc-jenis-foto {
-    border-color: #1a56db;
+    border-color: var(--warna-info);
 }
 
 .doc-jenis-video {
-    border-color: #ffca00;
+    border-color: var(--warna-aksen);
 }
 
 .doc-item-actions {
@@ -1402,7 +1607,8 @@ a.doc-link-title:focus-visible {
 }
 
 .doc-item-actions button.doc-delete {
-    background-color: #555;
+    color: var(--warna-bahaya);
+    border-color: var(--badge-bahaya-garis);
 }
 
 .doc-item > .doc-form {
@@ -1411,17 +1617,6 @@ a.doc-link-title:focus-visible {
 
 .doc-form .form-row .form-group.doc-form-jenis {
     flex: 0 1 160px;
-}
-
-.docs-page .event-actions button.primary-action {
-    background-color: #1a56db;
-    border-color: #1a56db;
-    color: #fff;
-}
-
-.docs-page button:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
 }
 
 .docs-page .page-header {
@@ -1448,18 +1643,7 @@ a.doc-link-title:focus-visible {
     }
 }
 
-/* --- HTM & status bayar peserta --- */
-.badge-bayar-sudah {
-    border-color: #4ade80;
-    color: #4ade80;
-    background-color: rgba(74, 222, 128, 0.1);
-}
-
-.badge-bayar-belum {
-    border-color: #8a9bb5;
-    color: #8a9bb5;
-}
-
+/* --- HTM & status bayar peserta (warna badge: lihat bagian Badge) --- */
 .pembayaran-ringkasan {
     display: flex;
     gap: 1.25rem;
@@ -1468,10 +1652,10 @@ a.doc-link-title:focus-visible {
 }
 
 .peserta-row {
-    background-color: #1a2438;
-    border: 1px solid #243044;
+    background-color: var(--warna-permukaan-2);
+    border: 1px solid var(--warna-garis);
     padding: 0.5rem 1rem;
-    border-radius: 6px;
+    border-radius: var(--radius-kecil);
     margin-bottom: 0.5rem;
 }
 
@@ -1489,7 +1673,7 @@ a.doc-link-title:focus-visible {
     gap: 0.75rem;
     margin-top: 0.45rem;
     padding-top: 0.45rem;
-    border-top: 1px dashed #243044;
+    border-top: 1px dashed var(--warna-garis);
 }
 
 .pembayaran-check {
@@ -1514,15 +1698,13 @@ a.doc-link-title:focus-visible {
 
 .pembayaran-catatan textarea {
     flex: 1;
-    min-height: 2rem;
+    min-height: var(--tinggi-sentuh);
     resize: vertical;
     font-size: 0.9em;
-    padding: 0.3rem 0.5rem;
 }
 
 .pembayaran-catatan button {
-    padding: 0.3rem 0.6rem;
-    font-size: 0.85em;
+    font-size: 0.9em;
     white-space: nowrap;
 }
 
@@ -1574,12 +1756,7 @@ a.doc-link-title:focus-visible {
 
 .team-color-item select,
 .pot-table select {
-    padding: 0.3rem 0.6rem;
-    font-size: 0.9em;
-    border-radius: 5px;
-    border: 1px solid #243044;
-    background-color: #1a2438;
-    color: #c8d4e0;
+    font-size: 0.95em;
 }
 
 .team-color-item select {
@@ -1587,21 +1764,21 @@ a.doc-link-title:focus-visible {
 }
 
 .team-color-item select.input-invalid {
-    border-color: #ff5c5c;
+    border-color: var(--warna-bahaya);
 }
 
 .pot-table .pot-group-row td {
-    background-color: #1a2438;
-    color: #fff;
+    background-color: var(--warna-permukaan-2);
+    color: var(--warna-teks-kuat);
     font-weight: 600;
 }
 
 .pot-table tr.pot-row-changed td {
-    background-color: rgba(255, 202, 0, 0.08);
+    background-color: var(--warna-aksen-lembut);
 }
 
 .pot-changed-mark {
-    color: #ffca00;
+    color: var(--warna-sorot);
     font-size: 0.8em;
 }
 
@@ -1627,24 +1804,9 @@ a.doc-link-title:focus-visible {
     margin-top: 0;
 }
 
+/* Tautan bergaya tombol sekunder (gaya: bagian "Dasar"). */
 .detail-admin-actions .event-actions a {
-    padding: 0.4rem 0.8rem;
-    font-size: 0.9em;
-    background-color: #1a2438;
-    color: #c8d4e0;
-    border: 1px solid #243044;
-    border-radius: 5px;
-    text-decoration: none;
-    transition:
-        background-color 0.2s,
-        border-color 0.2s;
-}
-
-.detail-admin-actions .event-actions a:hover,
-.detail-admin-actions .event-actions a:focus-visible {
-    background-color: rgba(26, 86, 219, 0.2);
-    border-color: #1a56db;
-    color: #fff;
+    font-size: 0.95em;
 }
 
 .detail-grid {
@@ -1663,7 +1825,7 @@ a.doc-link-title:focus-visible {
     grid-template-columns: minmax(110px, 40%) 1fr;
     gap: 0.75rem;
     padding: 0.35rem 0;
-    border-bottom: 1px solid #243044;
+    border-bottom: 1px solid var(--warna-garis);
 }
 
 .detail-info-row:last-child {
@@ -1671,12 +1833,12 @@ a.doc-link-title:focus-visible {
 }
 
 .detail-info dt {
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
 }
 
 .detail-info dd {
     margin: 0;
-    color: #c8d4e0;
+    color: var(--warna-teks);
     overflow-wrap: anywhere;
 }
 
@@ -1686,7 +1848,7 @@ a.doc-link-title:focus-visible {
 
 .detail-catatan p {
     margin: 0.35rem 0 0;
-    color: #c8d4e0;
+    color: var(--warna-teks);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
@@ -1730,7 +1892,7 @@ a.doc-link-title:focus-visible {
 
 .cari-event-ringkasan {
     margin: 0.5rem 0 1rem;
-    color: #aaa;
+    color: var(--warna-teks-lemah);
 }
 
 .paginasi-event {
@@ -1743,7 +1905,7 @@ a.doc-link-title:focus-visible {
 }
 
 .paginasi-info {
-    color: #c8d4e0;
+    color: var(--warna-teks);
     white-space: nowrap;
 }
 
@@ -1782,7 +1944,7 @@ a.doc-link-title:focus-visible {
     align-items: center;
     gap: 0.6rem;
     min-height: 44px;
-    color: #c9d4e5;
+    color: var(--warna-teks);
     font-size: 0.95em;
     cursor: pointer;
 }
@@ -1792,7 +1954,7 @@ a.doc-link-title:focus-visible {
     height: 1.2rem;
     margin: 0;
     flex: 0 0 auto;
-    accent-color: #1a56db;
+    accent-color: var(--warna-tautan);
     cursor: pointer;
 }
 
@@ -1800,7 +1962,7 @@ a.doc-link-title:focus-visible {
     margin: 0;
     padding-left: 1.8rem;
     font-size: 0.82em;
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
 }
 
 /* --- PWA: banner "Versi baru tersedia." (T2) --- */
@@ -1819,12 +1981,12 @@ a.doc-link-title:focus-visible {
     justify-content: space-between;
     gap: 0.6rem 1rem;
     padding: 0.75rem 1rem;
-    background: #151d2b;
-    border: 1px solid #243044;
-    border-left: 4px solid #ffca00;
-    border-radius: 10px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-    color: rgba(255, 255, 255, 0.87);
+    background: var(--warna-permukaan);
+    border: 1px solid var(--warna-garis);
+    border-left: 4px solid var(--warna-aksen);
+    border-radius: var(--radius-sedang);
+    box-shadow: var(--bayangan-3);
+    color: var(--warna-teks);
 }
 
 .pembaruan-aplikasi-teks {
@@ -1840,31 +2002,14 @@ a.doc-link-title:focus-visible {
     flex: 1 1 100%;
     margin: 0;
     font-size: 0.85em;
-    color: #c8d4e0;
+    color: var(--warna-teks);
 }
 
 .pembaruan-aplikasi-aksi button {
-    min-height: 44px;
     padding: 0 1rem;
-    border-radius: 8px;
-    border: 1px solid #243044;
-    background: #1a2438;
-    color: rgba(255, 255, 255, 0.87);
-    cursor: pointer;
-}
-
-.pembaruan-aplikasi-aksi button.primary-action {
-    background: #9b0041;
-    border-color: #9b0041;
-    color: #fff;
-}
-
-.pembaruan-aplikasi-aksi button.primary-action:hover:not(:disabled) {
-    background: #b8004e;
 }
 
 .pembaruan-aplikasi-aksi button:disabled {
-    opacity: 0.7;
     cursor: wait;
 }
 
@@ -1874,7 +2019,7 @@ a.doc-link-title:focus-visible {
 
 /* --- Navigasi bawah (member, HP / aplikasi terpasang) --- */
 .app-layout.has-nav-bawah {
-    --nav-bawah-tinggi: 60px;
+    --nav-bawah-tinggi: 64px;
 }
 
 /* Ruang bawah agar konten tidak tertutup navigasi bawah. */
@@ -1884,7 +2029,7 @@ a.doc-link-title:focus-visible {
 
 .topbar.topbar-member {
     height: auto;
-    min-height: 44px;
+    min-height: 52px;
     padding-top: env(safe-area-inset-top);
     padding-left: max(1rem, env(safe-area-inset-left));
     padding-right: max(1rem, env(safe-area-inset-right));
@@ -1900,7 +2045,7 @@ a.doc-link-title:focus-visible {
 .topbar-title {
     font-weight: 700;
     font-size: 0.98rem;
-    color: #fff;
+    color: var(--warna-teks-kuat);
     letter-spacing: -0.2px;
     white-space: nowrap;
     overflow: hidden;
@@ -1913,9 +2058,9 @@ a.doc-link-title:focus-visible {
     right: 0;
     bottom: 0;
     z-index: 40;
-    background: rgba(21, 29, 43, 0.97);
-    border-top: 1px solid #243044;
-    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.35);
+    background: var(--warna-permukaan-kaca);
+    border-top: 1px solid var(--warna-garis);
+    box-shadow: var(--bayangan-atas);
     padding-bottom: env(safe-area-inset-bottom);
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
@@ -1939,51 +2084,81 @@ a.doc-link-title:focus-visible {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: 4px;
     min-width: 44px;
-    min-height: var(--nav-bawah-tinggi, 60px);
-    padding: 4px 2px;
+    min-height: var(--nav-bawah-tinggi, 64px);
+    padding: 6px 0 4px;
     box-sizing: border-box;
-    border-top: 3px solid transparent;
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
     text-decoration: none;
-    font-size: 0.75rem;
-    font-weight: 500;
-    transition:
-        color 0.15s,
-        background-color 0.15s;
+    /* 5 tab di layar 360 px: label "Leaderboard" tetap utuh (tanpa elipsis). */
+    font-size: clamp(0.6875rem, 3vw, 0.8125rem);
+    font-weight: 600;
+    letter-spacing: -0.1px;
+    transition: color 0.15s;
 }
 
 .nav-bawah-tab:hover {
-    color: #fff;
+    color: var(--warna-teks-kuat);
+    text-decoration: none;
 }
 
 .nav-bawah-tab.aktif {
-    color: #fff;
+    color: var(--warna-teks-kuat);
     font-weight: 700;
-    border-top-color: #ffca00;
-    background-color: rgba(155, 0, 65, 0.22);
+}
+
+/* Tab aktif: ikon di dalam pil kuning (teks/ikon navy di atas kuning). */
+.nav-bawah-ikon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 30px;
+    border-radius: var(--radius-pil);
+    line-height: 0;
+    transition: background-color 0.15s;
 }
 
 .nav-bawah-tab.aktif .nav-bawah-ikon {
-    color: #ffca00;
+    background-color: var(--warna-aksen);
+    color: var(--warna-aksen-teks);
+    /* Tepi pil kuning tua: >= 3:1 thd latar nav terang (pil kuning saja 1,6:1). */
+    box-shadow: inset 0 0 0 2px var(--warna-aksen-garis);
 }
 
 .nav-bawah-tab:focus-visible {
-    outline: 2px solid #ffca00;
+    outline: 2px solid var(--warna-fokus);
     outline-offset: -3px;
-}
-
-.nav-bawah-ikon {
-    display: flex;
-    line-height: 0;
+    border-radius: var(--radius-sedang);
 }
 
 .nav-bawah-label {
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow: visible;
     white-space: nowrap;
+    line-height: 1.2;
+}
+
+/* Layar sangat sempit (320 px): 5 tab x 64 px. Huruf sedikit lebih kecil dan label
+   dipotong di dalam tabnya sendiri, agar tidak pernah menimpa tab tetangga. Di 360 px
+   aturan ini tidak berlaku sehingga "Leaderboard" tetap utuh. */
+@media (max-width: 340px) {
+    .nav-bawah-tab {
+        font-size: 0.625rem;
+        letter-spacing: -0.2px;
+        padding-left: 2px;
+        padding-right: 2px;
+    }
+
+    .nav-bawah-ikon {
+        width: 48px;
+    }
+
+    .nav-bawah-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
 }
 
 /* Banner "Versi baru tersedia." dinaikkan di atas navigasi bawah. */
@@ -2006,7 +2181,7 @@ a.doc-link-title:focus-visible {
 .pendaftaran-detail-judul {
     margin: 0 0 0.4rem;
     font-size: 1.05em;
-    color: #fff;
+    color: var(--warna-teks-kuat);
 }
 
 .pilih-posisi {
@@ -2024,10 +2199,10 @@ a.doc-link-title:focus-visible {
     justify-content: center;
     min-height: 52px;
     padding: 0.3rem;
-    border-radius: 8px;
-    border: 1px solid #243044;
-    background-color: #1a2438;
-    color: #c8d4e0;
+    border-radius: var(--radius-sedang);
+    border: 1px solid var(--warna-garis);
+    background-color: var(--warna-permukaan-2);
+    color: var(--warna-teks);
     cursor: pointer;
     transition:
         background-color 0.15s,
@@ -2045,11 +2220,11 @@ a.doc-link-title:focus-visible {
 .merch-card {
     display: flex;
     flex-direction: column;
-    background-color: #151d2b;
-    border: 1px solid #243044;
-    border-radius: 10px;
+    background-color: var(--warna-permukaan);
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-besar);
     overflow: hidden;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    box-shadow: var(--bayangan-1);
     min-width: 0;
 }
 
@@ -2058,16 +2233,16 @@ a.doc-link-title:focus-visible {
     width: 100%;
     aspect-ratio: 4 / 3;
     object-fit: cover;
-    background-color: #1a2438;
+    background-color: var(--warna-permukaan-2);
 }
 
 .merch-foto-kosong {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
     font-size: 0.9em;
-    border-bottom: 1px solid #243044;
+    border-bottom: 1px solid var(--warna-garis);
 }
 
 .merch-card-body {
@@ -2080,7 +2255,7 @@ a.doc-link-title:focus-visible {
 
 .merch-nama {
     margin: 0;
-    color: #fff;
+    color: var(--warna-teks-kuat);
     overflow-wrap: anywhere;
 }
 
@@ -2088,12 +2263,12 @@ a.doc-link-title:focus-visible {
     margin: 0;
     font-size: 1.15em;
     font-weight: 700;
-    color: #ffca00;
+    color: var(--warna-sorot);
 }
 
 .merch-deskripsi {
     margin: 0;
-    color: #c8d4e0;
+    color: var(--warna-teks);
     font-size: 0.92em;
     white-space: pre-line;
     overflow-wrap: anywhere;
@@ -2101,12 +2276,12 @@ a.doc-link-title:focus-visible {
 
 .merch-baris {
     margin: 0;
-    color: #c8d4e0;
+    color: var(--warna-teks);
     font-size: 0.92em;
 }
 
 .merch-label {
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
 }
 
 .merch-ukuran-list,
@@ -2129,29 +2304,30 @@ a.doc-link-title:focus-visible {
     gap: 0.2rem;
     padding: 0.1rem 0.5rem;
     border-radius: 5px;
-    border: 1px solid #243044;
-    background-color: #1a2438;
-    color: #c8d4e0;
+    border: 1px solid var(--warna-garis);
+    background-color: var(--warna-permukaan-2);
+    color: var(--warna-teks);
     font-size: 0.85em;
 }
 
+.merch-ukuran-chip-edit {
+    padding-right: 0;
+}
+
+/* Tombol kecil di dalam chip: target sentuh tetap 44 px. */
 .merch-ukuran-chip-edit button {
+    min-width: var(--tinggi-sentuh);
     padding: 0 0.3rem;
     border: none;
     background: transparent;
-    color: #8a9bb5;
-    cursor: pointer;
+    color: var(--warna-teks-lemah);
     font-size: 1em;
     line-height: 1.4;
 }
 
 .merch-ukuran-chip-edit button:hover:not(:disabled) {
-    color: #fff;
-}
-
-.merch-ukuran-chip-edit button:disabled {
-    opacity: 0.35;
-    cursor: default;
+    background: transparent;
+    color: var(--warna-teks-kuat);
 }
 
 .merch-actions {
@@ -2160,37 +2336,11 @@ a.doc-link-title:focus-visible {
     align-items: center;
 }
 
-.merch-actions button.merch-pesan {
-    background: linear-gradient(135deg, #9b0041, #7a0034);
-    border-color: transparent;
-    color: #fff;
-    font-weight: 600;
-}
+/* "Pesan" = aksi utama kartu (gaya .tombol-utama, lihat bagian "Dasar"). */
 
 .merch-hapus {
-    border-color: #ff6b6b;
-    color: #ff6b6b;
-}
-
-.event-actions button.merch-hapus,
-.data-table button.merch-hapus {
-    border-color: #7a2f3a;
-    color: #ff8f8f;
-}
-
-.data-table button.merch-hapus {
-    padding: 0.3rem 0.7rem;
-    border-radius: 5px;
-    border-style: solid;
-    border-width: 1px;
-    background-color: #1a2438;
-    cursor: pointer;
-}
-
-.merch-hapus:disabled,
-.merch-actions button:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
+    border-color: var(--badge-bahaya-garis);
+    color: var(--warna-bahaya);
 }
 
 .merch-link-pesanan {
@@ -2214,28 +2364,10 @@ a.doc-link-title:focus-visible {
     flex-wrap: wrap;
 }
 
-.merch-badge-aktif,
-.merch-badge-buka {
-    border-color: #4ade80;
-    color: #4ade80;
-    background-color: rgba(74, 222, 128, 0.1);
-}
-
-.merch-badge-nonaktif {
-    border-color: #8a9bb5;
-    color: #8a9bb5;
-}
-
-.merch-badge-tutup {
-    border-color: #ffca00;
-    color: #ffca00;
-    background-color: rgba(255, 202, 0, 0.1);
-}
-
 /* Form pesan & form barang */
 .merch-total {
     margin: 0.5rem 0;
-    color: #c8d4e0;
+    color: var(--warna-teks);
     font-size: 1.05em;
 }
 
@@ -2244,11 +2376,11 @@ a.doc-link-title:focus-visible {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0.3rem 1rem;
     margin: 0.5rem 0 1rem;
-    color: #c8d4e0;
+    color: var(--warna-teks);
 }
 
 .merch-ringkasan dt {
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
 }
 
 .merch-ringkasan dd {
@@ -2265,27 +2397,27 @@ a.doc-link-title:focus-visible {
     max-width: 100%;
     max-height: 200px;
     border-radius: 6px;
-    border: 1px solid #243044;
+    border: 1px solid var(--warna-garis);
     object-fit: contain;
-    background-color: #1a2438;
+    background-color: var(--warna-permukaan-2);
 }
 
 .merch-peringatan {
     margin: 0.4rem 0 0;
-    color: #ffca00;
+    color: var(--warna-sorot);
     font-size: 0.88em;
 }
 
 .merch-ukuran-field {
     margin: 0 0 1rem;
     padding: 0.75rem;
-    border: 1px solid #243044;
-    border-radius: 7px;
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-sedang);
 }
 
 .merch-ukuran-field legend {
     padding: 0 0.3rem;
-    color: #c8d4e0;
+    color: var(--warna-teks);
     font-weight: 500;
 }
 
@@ -2300,29 +2432,12 @@ a.doc-link-title:focus-visible {
 
 .merch-preset button,
 .merch-ukuran-manual button {
-    padding: 0.3rem 0.65rem;
-    border-radius: 5px;
-    border: 1px solid #243044;
-    background-color: #1a2438;
-    color: #c8d4e0;
-    cursor: pointer;
-    font-size: 0.88em;
-}
-
-.merch-preset button:hover,
-.merch-ukuran-manual button:hover {
-    border-color: #1a56db;
-    color: #fff;
+    font-size: 0.9em;
 }
 
 .merch-ukuran-manual input {
     flex: 1 1 140px;
     min-width: 0;
-    padding: 0.45rem 0.6rem;
-    border-radius: 6px;
-    border: 1px solid #243044;
-    background-color: #1a2438;
-    color: #fff;
 }
 
 .merch-aktif label {
@@ -2348,40 +2463,7 @@ a.doc-link-title:focus-visible {
     border: 0;
 }
 
-/* Badge status pesanan merchandise */
-.badge-pesanan-dipesan {
-    border-color: #8fb3ff;
-    color: #8fb3ff;
-}
-
-.badge-pesanan-dibayar {
-    border-color: #4ade80;
-    color: #4ade80;
-    background-color: rgba(74, 222, 128, 0.1);
-}
-
-.badge-pesanan-diproduksi {
-    border-color: #ffca00;
-    color: #ffca00;
-    background-color: rgba(255, 202, 0, 0.1);
-}
-
-.badge-pesanan-siap_diambil {
-    border-color: #38bdf8;
-    color: #38bdf8;
-    background-color: rgba(56, 189, 248, 0.1);
-}
-
-.badge-pesanan-selesai {
-    border-color: #646cff;
-    color: #a5a9ff;
-}
-
-.badge-pesanan-dibatalkan {
-    border-color: #ff6b6b;
-    color: #ff6b6b;
-    text-decoration: line-through;
-}
+/* Badge status pesanan merchandise: warna di bagian Badge (.badge-pesanan-*). */
 
 .pesanan-keterangan {
     white-space: normal;
@@ -2407,23 +2489,14 @@ a.doc-link-title:focus-visible {
 /* --- Merchandise: pesanan admin + rekap (peta fitur 5.3-5.4) --- */
 .merch-orders-page button,
 .merch-orders-page select {
-    padding: 0.35rem 0.7rem;
-    font-size: 0.9em;
-    border-radius: 5px;
-    border: 1px solid #243044;
-    background-color: #1a2438;
-    color: #c8d4e0;
-    cursor: pointer;
-    transition:
-        background-color 0.15s,
-        border-color 0.15s;
+    font-size: 0.92em;
 }
 
 .registration-panel .pilih-posisi-tombol.dipilih {
-    border-color: #ffca00;
-    background-color: rgba(26, 86, 219, 0.35);
-    color: #fff;
-    box-shadow: inset 0 0 0 1px #ffca00;
+    border-color: var(--warna-aksen-garis);
+    background-color: var(--warna-aksen-lembut);
+    color: var(--warna-teks-kuat);
+    box-shadow: inset 0 0 0 1px var(--warna-aksen-garis);
 }
 
 .pilih-posisi-kode {
@@ -2433,11 +2506,11 @@ a.doc-link-title:focus-visible {
 
 .pilih-posisi-sisa {
     font-size: 0.75rem;
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
 }
 
 .pilih-posisi-tombol.dipilih .pilih-posisi-sisa {
-    color: #c8d4e0;
+    color: var(--warna-teks);
 }
 
 .pendaftaran-aksi {
@@ -2467,17 +2540,15 @@ a.doc-link-title:focus-visible {
 }
 
 .registration-panel .pendaftaran-aksi button {
-    min-height: 44px;
+    min-height: var(--tinggi-sentuh);
     padding: 0 1.2rem;
-    border-radius: 8px;
     font-size: 0.95rem;
     font-weight: 600;
-    cursor: pointer;
 }
 
 .registration-panel .pendaftaran-aksi button.tombol-batal {
-    border-color: #ff6b6b;
-    color: #ff9b9b;
+    border-color: var(--badge-bahaya-garis);
+    color: var(--warna-bahaya);
 }
 
 /* --- Profil: tombol Logout --- */
@@ -2490,28 +2561,18 @@ a.doc-link-title:focus-visible {
     width: 100%;
     max-width: 480px;
     min-height: 48px;
-    border: none;
-    border-radius: 8px;
-    background: linear-gradient(135deg, #9b0041, #7a0034);
-    color: #fff;
+    border-color: var(--badge-bahaya-garis);
+    color: var(--warna-bahaya);
     font-size: 1rem;
     font-weight: 600;
-    letter-spacing: 0.3px;
-    cursor: pointer;
-    transition: filter 0.2s;
 }
 
 .profile-logout .logout-button:hover:not(:disabled) {
-    filter: brightness(1.15);
-}
-
-.profile-logout .logout-button:focus-visible {
-    outline: 2px solid #ffca00;
-    outline-offset: 2px;
+    background-color: var(--badge-bahaya-latar);
+    color: var(--warna-bahaya);
 }
 
 .profile-logout .logout-button:disabled {
-    opacity: 0.6;
     cursor: wait;
 }
 
@@ -2541,19 +2602,10 @@ a.doc-link-title:focus-visible {
         justify-content: space-between;
         align-items: center;
         width: 100%;
-        min-height: 44px;
+        min-height: var(--tinggi-sentuh);
         padding: 0 1rem;
-        border-radius: 8px;
-        border: 1px solid #243044;
-        background-color: #1a2438;
-        color: #fff;
         font-size: 1rem;
         font-weight: 600;
-        cursor: pointer;
-    }
-    .cari-event-toggle:focus-visible {
-        outline: 2px solid #ffca00;
-        outline-offset: 2px;
     }
     .cari-event:not(.terlipat) .cari-event-toggle {
         margin-bottom: 0.75rem;
@@ -2598,13 +2650,17 @@ a.doc-link-title:focus-visible {
     }
     .tabel-kartu tr {
         margin-bottom: 0.75rem;
-        padding: 0.35rem 0.75rem;
-        border: 1px solid #243044;
-        border-radius: 10px;
-        background-color: #1a2438;
+        padding: 0.35rem 0.85rem;
+        border: 1px solid var(--warna-garis);
+        border-radius: var(--radius-sedang);
+        background-color: var(--warna-permukaan);
+        box-shadow: var(--bayangan-1);
     }
-    .tabel-kartu tbody tr:hover {
-        background-color: #1a2438;
+    /* Kartu tidak memakai warna belang/hover baris tabel. */
+    .data-table.tabel-kartu tbody tr,
+    .data-table.tabel-kartu tbody tr:nth-child(even),
+    .data-table.tabel-kartu tbody tr:hover {
+        background-color: var(--warna-permukaan);
     }
     .data-table.tabel-kartu td {
         position: relative;
@@ -2623,11 +2679,11 @@ a.doc-link-title:focus-visible {
         left: 0;
         top: 0.45rem;
         width: 7rem;
-        color: #8a9bb5;
+        color: var(--warna-teks-lemah);
         font-weight: 600;
     }
     .data-table.tabel-kartu td[data-label="Event"] {
-        color: #fff;
+        color: var(--warna-teks-kuat);
         font-weight: 700;
     }
     .tabel-kartu .profile-aksi a,
@@ -2659,9 +2715,9 @@ a.doc-link-title:focus-visible {
         margin: 0;
         padding: 0.5rem max(1rem, env(safe-area-inset-right)) 0.5rem max(1rem, env(safe-area-inset-left));
         justify-content: space-between;
-        background: rgba(15, 22, 35, 0.97);
-        border-top: 1px solid #243044;
-        box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.3);
+        background: var(--warna-permukaan-kaca);
+        border-top: 1px solid var(--warna-garis);
+        box-shadow: var(--bayangan-atas);
     }
     .pendaftaran-aksi-status {
         flex: 1 1 auto;
@@ -2717,33 +2773,25 @@ a.doc-link-title:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
     .nav-bawah-tab,
+    .nav-bawah-ikon,
     .registration-panel .pilih-posisi-tombol,
     .profile-logout .logout-button,
     .player-card,
     .event-card,
+    .pot-card,
+    .team-card,
     .login-card .primary-action,
     .actions .primary-action {
         transition: none;
     }
     .player-card:hover,
     .event-card:hover,
+    .pot-card:hover,
+    .team-card:hover,
     .login-card .primary-action:hover,
     .actions .primary-action:hover {
         transform: none;
     }
-}
-
-.merch-orders-page button:hover:not(:disabled) {
-    background-color: rgba(26, 86, 219, 0.2);
-    border-color: #1a56db;
-    color: #fff;
-}
-
-.merch-orders-page button:disabled,
-.merch-orders-page select:disabled,
-.merch-orders-page input:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
 }
 
 .merch-orders-page .page-header {
@@ -2757,32 +2805,33 @@ a.doc-link-title:focus-visible {
 
 .merch-orders-page h3 {
     margin: 1.5rem 0 0.5rem;
-    color: #fff;
+    color: var(--warna-teks-kuat);
     font-size: 1.05em;
 }
 
 .merch-tabs {
     display: flex;
     gap: 0.25rem;
-    border-bottom: 1px solid #243044;
+    border-bottom: 1px solid var(--warna-garis);
     margin-bottom: 1rem;
 }
 
 .merch-orders-page .merch-tab {
     border: 1px solid transparent;
     border-bottom: none;
-    border-radius: 6px 6px 0 0;
+    border-radius: var(--radius-kecil) var(--radius-kecil) 0 0;
     background-color: transparent;
     padding: 0.5rem 1rem;
     font-size: 0.95em;
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
 }
 
 .merch-orders-page .merch-tab.aktif {
-    background-color: #1a2438;
-    border-color: #243044;
-    color: #fff;
-    font-weight: 600;
+    background-color: var(--warna-permukaan);
+    border-color: var(--warna-garis);
+    color: var(--warna-teks-kuat);
+    font-weight: 700;
+    box-shadow: inset 0 3px 0 var(--warna-aksen);
 }
 
 .merch-orders-toolbar {
@@ -2805,18 +2854,18 @@ a.doc-link-title:focus-visible {
     gap: 0.5rem;
     padding: 0.6rem 0.75rem;
     margin-bottom: 0.75rem;
-    border: 1px solid #243044;
-    border-radius: 7px;
-    background-color: #111827;
-    color: #c8d4e0;
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-sedang);
+    background-color: var(--warna-cekung);
+    color: var(--warna-teks);
 }
 
 .merch-orders-table td {
     vertical-align: top;
 }
 
-.merch-orders-table tr.merch-baris-dipilih {
-    background-color: rgba(26, 86, 219, 0.12);
+.data-table.merch-orders-table tbody tr.merch-baris-dipilih {
+    background-color: var(--warna-pilih);
 }
 
 .merch-aksi-baris {
@@ -2841,16 +2890,11 @@ a.doc-link-title:focus-visible {
 .merch-catatan input {
     flex: 1 1 auto;
     min-width: 0;
-    padding: 0.3rem 0.5rem;
-    border-radius: 5px;
-    border: 1px solid #243044;
-    background-color: #0f1623;
-    color: #c8d4e0;
     font-size: 0.9em;
 }
 
 .merch-catatan-galat {
-    color: #ff6b6b;
+    color: var(--warna-bahaya);
     font-size: 0.85em;
     white-space: normal;
 }
@@ -2862,12 +2906,12 @@ a.doc-link-title:focus-visible {
 
 .merch-rekap-total td {
     font-weight: 700;
-    color: #fff;
-    border-top: 2px solid #243044;
+    color: var(--warna-teks-kuat);
+    border-top: 2px solid var(--warna-garis);
 }
 
 .merch-rekap-batal td {
-    color: #ff8f8f;
+    color: var(--warna-bahaya);
 }
 
 .merch-vendor-mode {
@@ -2877,7 +2921,7 @@ a.doc-link-title:focus-visible {
     border: none;
     padding: 0;
     margin: 0 0 0.75rem;
-    color: #c8d4e0;
+    color: var(--warna-teks);
 }
 
 .merch-vendor-mode label {
@@ -2895,10 +2939,7 @@ a.doc-link-title:focus-visible {
     width: 100%;
     box-sizing: border-box;
     font-family: ui-monospace, monospace;
-    background-color: #0f1623;
-    color: #c8d4e0;
-    border: 1px solid #243044;
-    border-radius: 5px;
+    background-color: var(--warna-cekung);
     padding: 0.5rem;
 }
 
@@ -2942,7 +2983,7 @@ a.doc-link-title:focus-visible {
 
 .drawing-bagian-header h3 {
     margin: 0;
-    color: #fff;
+    color: var(--warna-teks-kuat);
 }
 
 /* Tombol lipat hanya di layar sempit (lihat media query di bawah). */
@@ -2964,7 +3005,7 @@ a.doc-link-title:focus-visible {
 
 .drawing-kolom h4 {
     margin: 0 0 0.5rem;
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
 }
 
 .drawing-warna-baris {
@@ -2986,7 +3027,8 @@ a.doc-link-title:focus-visible {
     width: 24px;
     height: 24px;
     border-radius: 4px;
-    border: 1px solid #555;
+    border: 1px solid var(--warna-garis-kuat);
+    background-color: var(--warna-permukaan-2);
 }
 
 .drawing-input-kiper {
@@ -2995,7 +3037,6 @@ a.doc-link-title:focus-visible {
     box-sizing: border-box;
     margin-bottom: 0.5rem;
     padding: 0.5rem;
-    height: 33px;
 }
 
 .drawing-aksi {
@@ -3003,24 +3044,8 @@ a.doc-link-title:focus-visible {
 }
 
 .actions .drawing-tombol-simpan {
-    padding: 0.6rem 1.4rem;
-    border-radius: 6px;
-    border: 1px solid #243044;
-    background-color: #1a2438;
-    color: #c8d4e0;
+    padding: 0 1.4rem;
     font-weight: 600;
-    cursor: pointer;
-}
-
-.actions .drawing-tombol-simpan:hover:not(:disabled) {
-    border-color: #1a56db;
-    color: #fff;
-}
-
-.drawing-aksi button:disabled,
-.drawing-hasil-header button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
 }
 
 .drawing-hasil-header {
@@ -3029,18 +3054,12 @@ a.doc-link-title:focus-visible {
 }
 
 .drawing-hasil-header .primary-action {
-    background: linear-gradient(135deg, #9b0041, #7a0034);
-    color: #fff;
-    border: none;
-    padding: 0.6rem 1.4rem;
-    border-radius: 6px;
-    font-weight: 600;
-    cursor: pointer;
+    padding: 0 1.4rem;
 }
 
 /* --- Beranda (/) --- */
 .beranda-sapaan {
-    color: #c8d4e0;
+    color: var(--warna-teks);
     margin: -0.25rem 0 1rem;
 }
 
@@ -3053,11 +3072,11 @@ a.doc-link-title:focus-visible {
 
 .beranda-kartu {
     min-width: 0;
-    background-color: #151d2b;
-    border: 1px solid #243044;
-    border-radius: 10px;
-    padding: 1rem;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    background-color: var(--warna-permukaan);
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-besar);
+    padding: 1rem 1.1rem;
+    box-shadow: var(--bayangan-1);
 }
 
 .beranda-kartu-lebar {
@@ -3074,7 +3093,7 @@ a.doc-link-title:focus-visible {
 
 .beranda-kartu-header h3 {
     margin: 0;
-    color: #fff;
+    color: var(--warna-teks-kuat);
     font-size: 1.05em;
 }
 
@@ -3087,39 +3106,18 @@ a.doc-link-title:focus-visible {
     margin-top: 0;
 }
 
+/* Tautan bergaya tombol sekunder (gaya: bagian "Dasar"). */
 .beranda-galat button,
 .beranda-aksi a,
 .beranda-pintasan a {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.4rem 0.8rem;
-    font-size: 0.9em;
-    background-color: #1a2438;
-    color: #c8d4e0;
-    border: 1px solid #243044;
-    border-radius: 5px;
-    text-decoration: none;
-    cursor: pointer;
-    transition:
-        background-color 0.2s,
-        border-color 0.2s;
-}
-
-.beranda-galat button:hover,
-.beranda-aksi a:hover,
-.beranda-aksi a:focus-visible,
-.beranda-pintasan a:hover,
-.beranda-pintasan a:focus-visible {
-    background-color: rgba(26, 86, 219, 0.2);
-    border-color: #1a56db;
-    color: #fff;
+    font-size: 0.92em;
 }
 
 .beranda-tombol-teks {
     padding: 0;
     border: none;
     background: none;
-    color: #8fb3ff;
+    color: var(--warna-tautan);
     text-decoration: underline;
     cursor: pointer;
     font-size: inherit;
@@ -3136,7 +3134,7 @@ a.doc-link-title:focus-visible {
     flex-direction: column;
     gap: 0.3rem;
     padding: 0.6rem 0;
-    border-bottom: 1px solid #243044;
+    border-bottom: 1px solid var(--warna-garis);
 }
 
 .beranda-daftar > li:first-child {
@@ -3152,13 +3150,13 @@ a.doc-link-title:focus-visible {
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem;
-    color: #fff;
+    color: var(--warna-teks-kuat);
     overflow-wrap: anywhere;
 }
 
 .beranda-item-info {
     margin: 0.2rem 0;
-    color: #8a9bb5;
+    color: var(--warna-teks-lemah);
     font-size: 0.9em;
 }
 
@@ -3188,25 +3186,25 @@ a.doc-link-title:focus-visible {
 
 .beranda-rank {
     flex: 0 0 2.5rem;
-    color: #ffca00;
+    color: var(--warna-sorot);
     font-weight: 700;
 }
 
 .beranda-nama {
     flex: 1 1 auto;
     min-width: 0;
-    color: #c8d4e0;
+    color: var(--warna-teks);
     overflow-wrap: anywhere;
 }
 
 .beranda-poin {
     flex: 0 0 auto;
-    color: #fff;
+    color: var(--warna-teks-kuat);
     font-weight: 600;
 }
 
 .beranda-leaderboard > li.beranda-saya {
-    background-color: rgba(74, 222, 128, 0.06);
+    background-color: var(--badge-sukses-latar);
 }
 
 .beranda-skor {
@@ -3215,30 +3213,21 @@ a.doc-link-title:focus-visible {
 
 .beranda-skor > li {
     display: block;
-    color: #c8d4e0;
+    color: var(--warna-teks);
     font-size: 0.95em;
 }
 
 .beranda-skor strong {
-    color: #ffca00;
+    color: var(--warna-sorot);
 }
 
 @media (max-width: 768px) {
     .drawing-lipat-toggle {
         display: inline-flex;
         align-items: center;
-        min-height: 44px;
+        min-height: var(--tinggi-sentuh);
         padding: 0 1rem;
-        border-radius: 8px;
-        border: 1px solid #243044;
-        background-color: #1a2438;
-        color: #fff;
         font-weight: 600;
-        cursor: pointer;
-    }
-    .drawing-lipat-toggle:focus-visible {
-        outline: 2px solid #ffca00;
-        outline-offset: 2px;
     }
     .drawing-isi-terlipat {
         display: none;
@@ -3261,4 +3250,387 @@ a.doc-link-title:focus-visible {
     .drawing-aksi button {
         flex: 1 1 auto;
     }
+}
+
+/* ============================================================
+   Restyle 2026-12-18: aturan HP (<= 768 px) yang harus menang atas aturan halaman.
+   ============================================================ */
+@media (max-width: 768px) {
+    /* Teks isian 16 px di HP: mencegah zoom otomatis iOS/Android. */
+    :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
+        font-size: 16px;
+    }
+
+    /* Aksi utama halaman melebar penuh. */
+    .page-header {
+        flex-wrap: wrap;
+        gap: var(--ruang-3);
+    }
+    .page-header .header-actions {
+        width: 100%;
+        flex-wrap: wrap;
+        gap: var(--ruang-2);
+    }
+    .header-actions > .primary-action,
+    .header-actions > .tombol-utama,
+    .actions > .primary-action,
+    .actions > .tombol-utama,
+    .modal-actions > button {
+        flex: 1 1 auto;
+    }
+    .actions {
+        flex-wrap: wrap;
+    }
+    .tombol-penuh-hp {
+        width: 100%;
+    }
+
+    .pilih-tema-opsi {
+        width: 100%;
+    }
+
+    .modal {
+        padding: 1.5rem 1.1rem;
+        width: calc(100% - 24px);
+        max-height: 88vh;
+    }
+}
+
+/* Jarak antar tombol minimal 8 px. */
+.merch-aksi-baris,
+.merch-catatan-baris,
+.merch-preset,
+.merch-ukuran-manual {
+    gap: var(--ruang-2);
+}
+
+/* Kurangi gerak: transisi tombol/segmen (spesifisitas kelas) ikut dimatikan. */
+@media (prefers-reduced-motion: reduce) {
+    :where(button),
+    .tombol-sekunder,
+    .tombol-utama,
+    .tombol-bahaya,
+    .tombol-teks,
+    .primary-action,
+    .pilih-tema-segmen span,
+    :where(input, select, textarea) {
+        transition: none;
+    }
+}
+
+/* ============================================================
+   Utilitas pengganti style inline di JSX (T3).
+   Warna hanya lewat token; warna data (jersey tim) tetap inline di JSX.
+   ============================================================ */
+.mt-0 {
+    margin-top: 0;
+}
+
+.m-0 {
+    margin: 0;
+}
+
+.ml-0 {
+    margin-left: 0;
+}
+
+.ml-2 {
+    margin-left: var(--ruang-2);
+}
+
+.mt-2 {
+    margin-top: var(--ruang-2);
+}
+
+.teks-kecil {
+    font-size: 0.85em;
+}
+
+/* Pesan hasil aksi di halaman (berhasil/info) dan galat. */
+.pesan-status {
+    color: var(--warna-info);
+    font-style: italic;
+}
+
+.pesan-status.pesan-galat {
+    color: var(--warna-bahaya);
+}
+
+/* Pesan "belum ada data". */
+.pesan-kosong {
+    margin: 1rem 0 0;
+    padding: 1.5rem;
+    text-align: center;
+    color: var(--warna-teks-lemah);
+}
+
+/* Badge peringatan sebagai paragraf/blok. */
+.badge-warning.badge-blok {
+    margin: 0;
+    padding: 0.4rem 0.75rem;
+    border-radius: var(--radius-kecil);
+}
+
+/* Ikon + teks sebaris. */
+.sebaris {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+/* Lebar modal. */
+.modal.modal-sempit {
+    max-width: 480px;
+}
+
+.modal.modal-sedang {
+    max-width: 640px;
+}
+
+.modal.modal-lebar {
+    max-width: 800px;
+}
+
+.modal.modal-sangat-lebar {
+    max-width: 860px;
+}
+
+/* Wadah halaman sempit (mis. ganti password). */
+.halaman-sempit {
+    max-width: 480px;
+    margin: 0 auto;
+}
+
+.config-section.bagian-sempit {
+    max-width: 480px;
+}
+
+/* Baris aksi utama halaman (tombol tambah/buat). */
+.aksi-halaman {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ruang-2);
+    margin: 1rem 0;
+}
+
+/* Gulir vertikal di dalam modal. */
+.gulir-modal {
+    max-height: 420px;
+    overflow-y: auto;
+}
+
+.table-wrapper.gulir-modal-tabel {
+    max-height: 45vh;
+    overflow-y: auto;
+}
+
+/* Baris form: isian berdampingan, turun ke bawah bila sempit. */
+.baris-isian {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: flex-end;
+}
+
+.baris-isian > .form-group {
+    flex: 1 1 180px;
+    margin-bottom: 0;
+}
+
+.baris-isian > .form-group.isian-lebar {
+    flex: 2 1 220px;
+}
+
+.baris-isian > .form-group.isian-sempit {
+    flex: 0 1 160px;
+}
+
+/* ============================================================
+   Tabel pemain (/players, T4)
+   ============================================================ */
+.pemain-alat {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ruang-3);
+    align-items: flex-end;
+    margin: 1rem 0 0.5rem;
+}
+
+.pemain-alat .form-group {
+    flex: 1 1 220px;
+    max-width: 360px;
+    margin-bottom: 0;
+}
+
+.pemain-jumlah {
+    margin: 0 0 0.5rem;
+    color: var(--warna-teks-lemah);
+    font-size: 0.9em;
+}
+
+.tabel-pemain td {
+    vertical-align: middle;
+}
+
+/* Tombol urut di header: tampil seperti teks header, target sentuh 44 px. */
+.tabel-pemain th .tombol-urut {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ruang-1);
+    min-height: var(--tinggi-sentuh);
+    padding: 0 var(--ruang-1);
+    margin: 0 calc(-1 * var(--ruang-1));
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+}
+
+.tabel-pemain th .tombol-urut:hover:not(:disabled) {
+    border: 0;
+    background: var(--warna-hover);
+    color: var(--warna-teks-kuat);
+}
+
+.tabel-pemain th[aria-sort="ascending"],
+.tabel-pemain th[aria-sort="descending"] {
+    color: var(--warna-teks-kuat);
+}
+
+.tombol-urut-ikon {
+    width: 1em;
+    text-align: center;
+}
+
+.tabel-pemain .kolom-nama {
+    font-weight: 600;
+    color: var(--warna-teks-kuat);
+}
+
+.tabel-pemain th.kolom-nama {
+    font-weight: 600;
+}
+
+.tabel-pemain tr.pemain-nonaktif td {
+    color: var(--warna-teks-lemah);
+}
+
+.tabel-pemain .akun-sel {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ruang-2);
+}
+
+.aksi-langsung {
+    display: flex;
+    gap: var(--ruang-2);
+}
+
+/* Menu "⋯" hanya di HP; di desktop tombol aksi tampil langsung. */
+.aksi-menu {
+    display: none;
+}
+
+.menu-aksi {
+    position: fixed;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    min-width: 180px;
+    padding: var(--ruang-1);
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-sedang);
+    background-color: var(--warna-permukaan);
+    box-shadow: var(--bayangan-3);
+}
+
+.menu-aksi [role="menuitem"] {
+    justify-content: flex-start;
+    width: 100%;
+    border-color: transparent;
+    background-color: transparent;
+    text-align: left;
+}
+
+.menu-aksi [role="menuitem"]:hover:not(:disabled),
+.menu-aksi [role="menuitem"]:focus-visible {
+    border-color: transparent;
+    background-color: var(--warna-hover);
+}
+
+.menu-aksi [role="menuitem"].menu-aksi-bahaya {
+    color: var(--warna-bahaya);
+}
+
+@media (max-width: 768px) {
+    .aksi-langsung {
+        display: none;
+    }
+
+    .aksi-menu {
+        display: inline-block;
+    }
+
+    /* Kolom Nama lengket di kiri saat tabel digulir horizontal. */
+    .tabel-pemain .kolom-nama {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background-color: var(--warna-permukaan);
+        box-shadow: inset -1px 0 0 var(--warna-garis);
+        white-space: normal;
+        min-width: 8rem;
+        max-width: 11rem;
+    }
+
+    .tabel-pemain tbody tr:nth-child(even) .kolom-nama {
+        background-image: linear-gradient(var(--warna-belang), var(--warna-belang));
+    }
+
+    .tabel-pemain tbody tr:hover .kolom-nama {
+        background-image: linear-gradient(var(--warna-hover), var(--warna-hover));
+    }
+
+    /* Header di atas sel Nama yang lengket; sel pojok (header Nama) paling atas. */
+    .tabel-pemain th {
+        z-index: 2;
+    }
+
+    .tabel-pemain th.kolom-nama {
+        z-index: 3;
+        background-color: var(--warna-permukaan-2);
+        box-shadow:
+            inset -1px 0 0 var(--warna-garis),
+            inset 0 -1px 0 var(--warna-garis);
+    }
+}
+
+.config-section.bagian-rapat {
+    margin-bottom: 1rem;
+}
+
+.peserta-info {
+    margin-left: 1rem;
+}
+
+.mb-2 {
+    margin-bottom: var(--ruang-2);
+}
+
+.label-anda {
+    font-size: 0.7em;
+    font-weight: 500;
+}
+
+/* Petunjuk di dalam kartu tetap berwarna lemah (menang atas .player-card p). */
+.player-card p.form-hint {
+    color: var(--warna-teks-lemah);
+    font-size: 0.85em;
+}
+
+.mb-3 {
+    margin-bottom: var(--ruang-3);
 }

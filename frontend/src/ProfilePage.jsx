@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import ChangePasswordForm from "./ChangePasswordForm";
 import { apiJson, cancelEventRegistration, logout, useCurrentUser } from "./api";
 import BayarBadge from "./BayarBadge";
+import { PilihTema } from "./PilihTema";
 import { formatRupiah } from "./format";
 
 const POSITION_LABELS = {
@@ -42,17 +43,17 @@ const statusLabel = (status) => STATUS_LABELS[status] || status || "-";
 /** Kolom kehadiran: hanya pasti setelah admin mengonfirmasi kehadiran event. */
 function KehadiranCell({ ev }) {
   if (!ev.kehadiranDikonfirmasi) {
-    return <span style={{ color: "#8a9bb5" }}>Belum dikonfirmasi</span>;
+    return <span className="teks-lemah">Belum dikonfirmasi</span>;
   }
   if (ev.hadir === true) return <span className="text-open">Hadir</span>;
-  if (ev.hadir === false) return <span style={{ color: "#ff6b6b" }}>Tidak hadir</span>;
+  if (ev.hadir === false) return <span className="teks-bahaya">Tidak hadir</span>;
   return "-";
 }
 
 function TeamCell({ tim }) {
-  if (!tim) return <span style={{ color: "#8a9bb5" }}>Belum ada tim</span>;
+  if (!tim) return <span className="teks-lemah">Belum ada tim</span>;
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+    <span className="sebaris">
       {tim.teamColor && (
         <span
           className="profile-color-dot"
@@ -96,7 +97,9 @@ function ProfilePage() {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [eventMessage, setEventMessage] = useState("");
+  // Pesan aksi event: { teks, galat } (bukan menebak dari awalan "Gagal").
+  const [eventPesan, setEventPesan] = useState({ teks: "", galat: false });
+  const setEventMessage = (teks, galat = false) => setEventPesan({ teks, galat });
   const [cancellingId, setCancellingId] = useState(null);
   const [keluar, setKeluar] = useState(false);
   const navigate = useNavigate();
@@ -128,7 +131,7 @@ function ProfilePage() {
       setProfile(data?.data || null);
       setEventMessage(`Pendaftaran di "${ev.judul}" dibatalkan.`);
     } catch (err) {
-      setEventMessage(`Error: ${err.message}`);
+      setEventMessage(`Gagal: ${err.message}`, true);
     }
     setCancellingId(null);
   };
@@ -163,7 +166,7 @@ function ProfilePage() {
         {loading && <p>Memuat...</p>}
         {error && <p className="login-error">{error}</p>}
         {!loading && !error && !profile && (
-          <p style={{ color: "#8a9bb5" }}>
+          <p className="teks-lemah">
             Akun belum terhubung ke data pemain. Hubungi admin.
           </p>
         )}
@@ -186,7 +189,7 @@ function ProfilePage() {
             </p>
             <p>
               <strong>Status:</strong>{" "}
-              <span style={{ color: profile.isActive ? "#4ade80" : "#ff6b6b" }}>
+              <span className={profile.isActive ? "teks-sukses" : "teks-bahaya"}>
                 {profile.isActive ? "Aktif" : "Nonaktif"}
               </span>
             </p>
@@ -235,9 +238,9 @@ function ProfilePage() {
           <legend>
             <h3>Riwayat Event</h3>
           </legend>
-          {eventMessage && (
-            <p className={eventMessage.startsWith("Error") ? "login-error" : "registration-info"}>
-              {eventMessage}
+          {eventPesan.teks && (
+            <p className={eventPesan.galat ? "login-error" : "registration-info"}>
+              {eventPesan.teks}
             </p>
           )}
           {profile.events?.length ? (
@@ -328,7 +331,7 @@ function ProfilePage() {
                           )}
                           {ev.pendaftaranTerbuka && ev.sudahBayar && (
                             <span
-                              style={{ color: "#8a9bb5" }}
+                              className="teks-lemah"
                               title="Pembayaran sudah tercatat; hubungi admin untuk membatalkan."
                             >
                               Hubungi admin untuk batal
@@ -343,7 +346,7 @@ function ProfilePage() {
               </table>
             </div>
           ) : (
-            <p style={{ color: "#8a9bb5" }}>Belum pernah ikut event.</p>
+            <p className="teks-lemah">Belum pernah ikut event.</p>
           )}
         </fieldset>
       )}
@@ -353,10 +356,10 @@ function ProfilePage() {
           <legend>
             <h3>Pesanan Merchandise</h3>
           </legend>
-          <p className="form-hint" style={{ marginTop: 0 }}>
+          <p className="form-hint mt-0">
             Lihat status pre-order merchandise Anda atau batalkan pesanan yang masih berstatus Dipesan.
           </p>
-          <p style={{ margin: 0 }}>
+          <p className="m-0">
             <Link to="/merchandise/pesanan-saya">Lihat Pesanan Saya</Link>
             {" | "}
             <Link to="/merchandise">Katalog merchandise</Link>
@@ -364,7 +367,14 @@ function ProfilePage() {
         </fieldset>
       )}
 
-      <fieldset className="config-section" style={{ maxWidth: "480px" }}>
+      <fieldset className="config-section">
+        <legend>
+          <h3>Tampilan</h3>
+        </legend>
+        <PilihTema label="Pilih tema" />
+      </fieldset>
+
+      <fieldset className="config-section bagian-sempit">
         <legend>
           <h3>Ganti Password</h3>
         </legend>
@@ -373,9 +383,9 @@ function ProfilePage() {
 
       <div className="profile-logout">
         <button type="button" className="logout-button" onClick={handleLogout} disabled={keluar}>
-          {keluar ? "Keluar..." : "Logout"}
+          {keluar ? "Keluar..." : "Keluar"}
         </button>
-        <p className="form-hint">Logout mengakhiri sesi Anda di semua perangkat (butuh koneksi internet).</p>
+        <p className="form-hint">Keluar mengakhiri sesi Anda di semua perangkat (butuh koneksi internet).</p>
       </div>
     </div>
   );

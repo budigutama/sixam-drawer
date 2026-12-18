@@ -297,7 +297,7 @@ function PengaturanDrawing({ onHasil, sibuk, onSibukChange, onBelumDisimpanChang
                 </select>
                 <span
                   className="drawing-warna-contoh"
-                  style={{ backgroundColor: color || "#333" }}
+                  style={color ? { backgroundColor: color } : undefined}
                   aria-hidden="true"
                 />
               </div>

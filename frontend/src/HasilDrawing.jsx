@@ -79,12 +79,12 @@ function HasilDrawing({ teams, onTeamsChange, sibuk, onSibukChange, adaPerubahan
     <div>
       <div className="page-header drawing-hasil-header">
         {adaPerubahanBelumDisimpan ? (
-          <p className="badge-warning" style={{ margin: 0, borderRadius: "7px", padding: "0.4rem 0.75rem" }}>
+          <p className="badge-warning badge-blok">
             Ada perubahan pengaturan yang belum disimpan. &quot;Acak Ulang&quot; tetap memakai pengaturan yang
             terakhir disimpan; klik &quot;Simpan&quot; atau &quot;Acak Tim&quot; untuk memakai pengaturan baru.
           </p>
         ) : (
-          <p className="form-hint" style={{ margin: 0 }}>
+          <p className="form-hint m-0">
             &quot;Acak Ulang&quot; memakai pengaturan yang terakhir disimpan.
           </p>
         )}

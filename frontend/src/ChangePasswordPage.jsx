@@ -17,13 +17,13 @@ function ChangePasswordPage() {
   }
 
   return (
-    <div style={{ maxWidth: "480px", margin: "0 auto" }}>
+    <div className="halaman-sempit">
       <h2>Ganti Password</h2>
       <fieldset className="config-section">
         <legend>
           <h3>Wajib ganti password</h3>
         </legend>
-        <p style={{ color: "#c8d4e0" }}>
+        <p>
           Halo <strong>{user.username}</strong>, Anda wajib mengganti password awal sebelum
           bisa memakai aplikasi. Gunakan password lama yang diberikan admin, lalu buat
           password baru minimal 8 karakter.

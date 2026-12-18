@@ -471,6 +471,7 @@ function MatchCard({ match, data, isAdmin, colorMap, pemainPerTim, busyKey, run,
                   type="button"
                   onClick={() => handleDeleteKejadian(k)}
                   disabled={busy}
+                  className="tombol-bahaya"
                   aria-label="Hapus gol/kartu ini"
                 >
                   {busyKey === `hapus-k-${k.id}` ? "..." : "Hapus"}
@@ -514,7 +515,7 @@ function MatchCard({ match, data, isAdmin, colorMap, pemainPerTim, busyKey, run,
               onClick={handleDelete}
               disabled={busy || punyaKejadian}
               title={punyaKejadian ? "Hapus dulu semua gol dan kartu pertandingan ini." : undefined}
-              style={{ backgroundColor: "#555" }}
+              className="tombol-bahaya"
             >
               {busyKey === `hapus-${match.id}` ? "Menghapus..." : "Hapus"}
             </button>
@@ -609,9 +610,9 @@ function SchedulePanel({ data, busyKey, run, eventId }) {
       </legend>
 
       {jumlahAda === 0 ? (
-        <div className="match-subform" style={{ marginTop: 0 }}>
+        <div className="match-subform mt-0">
           <h4>Round robin</h4>
-          <p className="form-hint" style={{ marginTop: 0 }}>
+          <p className="form-hint mt-0">
             Setiap tim bertemu semua tim lain. {tim.length} tim, {putaran} putaran = {jumlahRoundRobin} pertandingan.
           </p>
           <div className="registration-actions">
@@ -638,7 +639,7 @@ function SchedulePanel({ data, busyKey, run, eventId }) {
           )}
         </div>
       ) : (
-        <p className="form-hint" style={{ marginTop: 0 }}>
+        <p className="form-hint mt-0">
           Round robin hanya bisa dibuat saat event belum punya pertandingan. Tambahkan pertandingan satu per satu di
           bawah ini.
         </p>
@@ -910,7 +911,7 @@ function EventMatchesPage() {
   }, [data]);
 
   const header = (
-    <p style={{ marginTop: 0 }} className="match-nav">
+    <p className="match-nav mt-0">
       <Link to="/events">&larr; Kembali ke daftar event</Link>
       <Link to={`/events/${id}`}>Ringkasan event</Link>
       <Link to={`/events/${id}/tim`}>Lihat tim</Link>

@@ -74,6 +74,22 @@ export function isoKeInputWib(iso) {
 }
 
 /**
+ * Tanggal (ISO/Date/epoch) -> "YYYY-MM-DD" menurut WIB untuk input type="date",
+ * atau "" bila kosong/tidak valid (tidak pernah melempar RangeError).
+ */
+export function isoKeTanggalWib(value) {
+  if (value === null || value === undefined || value === "") return "";
+  const t = new Date(value).getTime();
+  if (Number.isNaN(t)) return "";
+  return new Date(t + WIB_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** Tanggal hari ini menurut WIB, "YYYY-MM-DD" (bukan UTC). */
+export function hariIniWib() {
+  return isoKeTanggalWib(Date.now());
+}
+
+/**
  * Nilai input datetime-local (dibaca sebagai WIB) -> ISO 8601 dengan offset +07:00,
  * atau null bila kosong/tidak berbentuk "YYYY-MM-DDTHH:mm[:ss]".
  */
