@@ -36,7 +36,7 @@ const IKON = {
       <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6" />
     </svg>
   ),
-  // Tas belanja (untuk tab PO, dipakai setelah route /merchandise ada)
+  // Tas belanja (tab PO / merchandise)
   po: (
     <svg {...svgProps}>
       <path d="M5 8h14l-1 13H6L5 8Z" />
@@ -55,14 +55,13 @@ const IKON = {
 /**
  * Tab navigasi bawah untuk MEMBER, urut kiri ke kanan.
  * Untuk menambah tab, tambahkan satu objek di sini SETELAH route-nya ada di App.jsx.
- * Tab PO (Q7/Q11) dipasang setelah PR merchandise di-merge:
- *   { to: "/merchandise", label: "PO", ikon: "po" },
- * Letakkan di antara Leaderboard dan Profil.
+ * Tab PO (/merchandise, katalog + pesanan saya) ada di antara Leaderboard dan Profil.
  */
 const TAB_MEMBER = [
   { to: "/", label: "Beranda", ikon: "beranda", end: true },
   { to: "/events", label: "Event", ikon: "event" },
   { to: "/leaderboard", label: "Leaderboard", ikon: "leaderboard" },
+  { to: "/merchandise", label: "PO", ikon: "po" },
   { to: "/profile", label: "Profil", ikon: "profil" },
 ];
 
