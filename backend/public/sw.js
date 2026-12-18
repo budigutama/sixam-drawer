@@ -22,7 +22,7 @@
  */
 
 // Diganti plugin build: string hash isi bundle (berubah bila kode berubah).
-const BUILD_ID = "024fba8e349ef080";
+const BUILD_ID = "93074fab95f0127a";
 // Diganti plugin build: array URL publik untuk precache.
 const PRECACHE_URLS = ["/offline.html","/manifest.webmanifest","/icons/icon-192.png","/icons/icon-512.png","/icons/icon-maskable-512.png","/icons/apple-touch-icon-180.png","/Logo%20sixam.png"];
 

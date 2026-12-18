@@ -2025,6 +2025,15 @@ a.doc-link-title:focus-visible {
     min-height: 52px;
     padding: 0.3rem;
     border-radius: 8px;
+    border: 1px solid #243044;
+    background-color: #1a2438;
+    color: #c8d4e0;
+    cursor: pointer;
+    transition:
+        background-color 0.15s,
+        border-color 0.15s;
+}
+
 /* --- Merchandise: katalog, form barang, pesanan saya (peta fitur 5) --- */
 .merch-grid {
     display: grid;
@@ -2721,6 +2730,7 @@ a.doc-link-title:focus-visible {
     .login-card .primary-action:hover,
     .actions .primary-action:hover {
         transform: none;
+    }
 }
 
 .merch-orders-page button:hover:not(:disabled) {
