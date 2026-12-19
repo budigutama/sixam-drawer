@@ -8,13 +8,26 @@ import {
   cancelEventRegistration,
   cariEvent,
   getEventQuota,
+  getLeaderboard,
   registerForEvent,
   translateError,
   ubahPembayaranPeserta,
   useCurrentUser,
   useIsAdmin,
 } from "./api";
-import { MAX_HTM, formatRupiah, parseHtmInput } from "./format";
+import {
+  MAX_HTM,
+  MAX_MIN_POIN,
+  formatRupiah,
+  htmBerlaku,
+  htmGkBerbeda,
+  htmPesertaDari,
+  minPoinEvent,
+  parseHtmInput,
+  parseMinPoinInput,
+  ringkasanHtm,
+  teksHtmEvent,
+} from "./format";
 
 const JENIS_OPTIONS = [
   { value: "football", label: "Fun football" },
@@ -118,8 +131,14 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     formasi: editingEvent?.formasi || DEFAULT_FORMASI,
     jumlahTim: editingEvent?.jumlahTim ?? DEFAULT_JUMLAH_TIM,
     htm: editingEvent?.htm ?? "",
+    // HTM kiper (fun football): kosong = sama dengan HTM pemain, 0 = gratis.
+    htmGk: editingEvent?.htmGk ?? "",
+    // Minimum poin untuk mendaftar: kosong/0 = tanpa syarat.
+    minPoin: editingEvent?.minPoin ?? "",
   });
   const football = eventData.jenis === "football";
+  // HTM GK yang diketik sebelum beralih ke non-football (dipulihkan saat kembali ke football).
+  const htmGkSementara = useRef(eventData.htmGk);
   // Jenis tidak bisa diubah setelah event punya peserta (server menolak 409).
   const jenisLocked = Boolean(editingEvent && (editingEvent._count?.participants || 0) > 0);
   // Setelah kehadiran dikonfirmasi, status tidak bisa kembali ke draft/open (server 409).
@@ -151,6 +170,12 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     }
     const htm = parseHtmInput(eventData.htm);
     if (htm.error) return htm.error;
+    if (football) {
+      const htmGk = parseHtmInput(eventData.htmGk);
+      if (htmGk.error) return `HTM GK: ${htmGk.error}`;
+    }
+    const minPoin = parseMinPoinInput(eventData.minPoin);
+    if (minPoin.error) return minPoin.error;
     if (eventData.batasDaftar) {
       const batas = new Date(eventData.batasDaftar).getTime();
       const tgl = new Date(eventData.tglEvent).getTime();
@@ -192,6 +217,10 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
       batasDaftar: localInputToIso(eventData.batasDaftar),
       // Kosong = null (belum ditentukan), 0 = gratis.
       htm: parseHtmInput(eventData.htm).value ?? null,
+      // Kosong/0 = tanpa syarat poin.
+      minPoin: parseMinPoinInput(eventData.minPoin).value ?? null,
+      // HTM GK hanya untuk fun football; non-football selalu null (server menolak nilai lain).
+      htmGk: football ? parseHtmInput(eventData.htmGk).value ?? null : null,
     };
     // Tanggal terkunci tidak dikirim, agar pembulatan detik tidak dianggap perubahan.
     if (!tglLocked) payload.tglEvent = localInputToIso(eventData.tglEvent);
@@ -267,168 +296,150 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
   };
 
   const setField = (field) => (e) => setEventData({ ...eventData, [field]: e.target.value });
+  // Ganti ke non-football: HTM GK dikosongkan (server menolak htmGk untuk non-football), tetapi
+  // nilai yang sudah diketik disimpan sementara dan dipulihkan saat kembali ke fun football.
+  const setJenis = (e) => {
+    const jenis = e.target.value;
+    if (jenis !== "football" && football) htmGkSementara.current = eventData.htmGk;
+    const pulihkan = jenis === "football" && !football ? { htmGk: htmGkSementara.current } : {};
+    setEventData({ ...eventData, jenis, ...(jenis === "football" ? {} : { htmGk: "" }), ...pulihkan });
+  };
   const htmParsed = parseHtmInput(eventData.htm);
   const htmPreview = htmParsed.error
     ? "tidak valid"
     : htmParsed.value === null
       ? "belum ditentukan"
       : formatRupiah(htmParsed.value);
+  const htmGkParsed = parseHtmInput(eventData.htmGk);
+  const htmGkPreview = htmGkParsed.error
+    ? "tidak valid"
+    : htmGkParsed.value === null
+      ? "sama dengan HTM pemain"
+      : formatRupiah(htmGkParsed.value);
+  // Aturan panjang dikumpulkan jadi satu catatan kecil di bawah form.
+  const catatanAturan = [
+    "Batas daftar tidak boleh setelah tanggal event.",
+    jenisLocked && "Jenis tidak bisa diubah karena event sudah punya peserta.",
+    football &&
+      "Kuota = formasi x jumlah tim; tidak boleh turun di bawah jumlah peserta. Formasi dan jumlah tim terkunci setelah ada pertandingan.",
+    tglLocked && "Kehadiran sudah dikonfirmasi: tanggal terkunci.",
+    statusLocked && "Status hanya Ditutup atau Selesai.",
+  ].filter(Boolean);
 
   return (
-    <div>
+    <div className="form-event">
       <h2>{editingEvent ? "Edit Event" : "Buat Event Baru"}</h2>
 
-      {/* Event Details */}
-      <fieldset className="config-section">
+      <fieldset className="config-section form-event-kartu">
         <legend>
           <h3>Detail Event</h3>
         </legend>
-        <div className="form-group">
-          <label>Judul Event *</label>
-          <input
-            type="text"
-            value={eventData.judul}
-            placeholder="Contoh: Futsal 6AM Week 12"
-            onChange={(e) => setEventData({ ...eventData, judul: e.target.value })}
-            required
-          />
+        <div className="form-event-grid form-event-judul">
+          <div className="form-group">
+            <label htmlFor="ev-judul">Judul *</label>
+            <input
+              id="ev-judul"
+              type="text"
+              value={eventData.judul}
+              placeholder="Contoh: Futsal 6AM Week 12"
+              onChange={setField("judul")}
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label htmlFor="ev-tgl">Tanggal *</label>
+            <input
+              id="ev-tgl"
+              type="datetime-local"
+              value={eventData.tglEvent}
+              onChange={setField("tglEvent")}
+              disabled={tglLocked}
+              required
+            />
+          </div>
         </div>
-        <div className="form-group">
-          <label>Tanggal Event *</label>
-          <input
-            type="datetime-local"
-            value={eventData.tglEvent}
-            onChange={(e) => setEventData({ ...eventData, tglEvent: e.target.value })}
-            disabled={tglLocked}
-            required
-          />
-          {tglLocked && (
-            <small className="form-hint">
-              Kehadiran sudah dikonfirmasi; tanggal event tidak bisa diubah.
-            </small>
-          )}
-        </div>
-        <div className="form-group">
-          <label>Catatan</label>
+        <div className="form-group form-event-baris">
+          <label htmlFor="ev-catatan">Catatan</label>
           <textarea
+            id="ev-catatan"
             rows="2"
             value={eventData.notes}
-            placeholder="Catatan tambahan (opsional)"
-            onChange={(e) => setEventData({ ...eventData, notes: e.target.value })}
+            placeholder="Opsional"
+            onChange={setField("notes")}
           />
         </div>
-      </fieldset>
 
-      {/* Jenis, poin & pendaftaran */}
-      <fieldset className="config-section">
-        <legend>
-          <h3>Jenis & Pendaftaran</h3>
-        </legend>
-        <div className="form-row">
+        <h4 className="form-event-subjudul">Jenis & Pendaftaran</h4>
+        <div className="form-event-grid kolom-4">
           <div className="form-group">
-            <label>Jenis Event *</label>
-            <select value={eventData.jenis} onChange={setField("jenis")} disabled={jenisLocked}>
+            <label htmlFor="ev-jenis">Jenis *</label>
+            <select id="ev-jenis" value={eventData.jenis} onChange={setJenis} disabled={jenisLocked}>
               {JENIS_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
               ))}
             </select>
-            {jenisLocked && (
-              <small className="form-hint">Jenis tidak bisa diubah karena event sudah punya peserta.</small>
-            )}
           </div>
-          {!football && (
-            <div className="form-group">
-              <label>Jenis Kegiatan *</label>
-              <input
-                type="text"
-                value={eventData.jenisKegiatan}
-                placeholder="Contoh: Touring, Jalan-jalan"
-                maxLength={100}
-                onChange={setField("jenisKegiatan")}
-              />
-            </div>
-          )}
-          {football && (
-            <div className="form-group">
-              <label>Formasi *</label>
-              <select value={eventData.formasi} onChange={setField("formasi")}>
-                {!formations.some((f) => f.value === eventData.formasi) && (
-                  <option value={eventData.formasi}>{eventData.formasi}</option>
-                )}
-                {formations.map((f) => (
-                  <option key={f.value} value={f.value}>
-                    {f.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-          {football && (
-            <div className="form-group">
-              <label>Jumlah Tim *</label>
-              <input
-                type="number"
-                min={MIN_JUMLAH_TIM}
-                max={MAX_JUMLAH_TIM}
-                step="1"
-                value={eventData.jumlahTim}
-                onChange={setField("jumlahTim")}
-              />
-            </div>
-          )}
-        </div>
-        <div className="form-row">
-          <div className="form-group">
-            <label>Nilai Poin *</label>
-            <input
-              type="number"
-              min="0"
-              max={MAX_NILAI_POIN}
-              step="1"
-              value={eventData.nilaiPoin}
-              onChange={setField("nilaiPoin")}
-            />
-            {poinAkanDisesuaikan && (
-              <small className="form-hint">
-                Kehadiran sudah dikonfirmasi; mengubah nilai poin akan menyesuaikan poin semua peserta
-                yang hadir.
-              </small>
-            )}
-          </div>
-          <div className="form-group">
-            <label>HTM (Rp)</label>
-            <input
-              type="number"
-              min="0"
-              max={MAX_HTM}
-              step="1"
-              value={eventData.htm}
-              placeholder="Kosongkan bila belum ditentukan, 0 = gratis"
-              onChange={setField("htm")}
-            />
-            <small className="form-hint">
-              Harga tiket masuk: {htmPreview}
-            </small>
-          </div>
-          {!football && (
-            <div className="form-group">
-              <label>Kuota Peserta</label>
-              <input
-                type="number"
-                min="1"
-                max={MAX_KUOTA}
-                step="1"
-                value={eventData.kuota}
-                placeholder="Kosongkan = tanpa batas"
-                onChange={setField("kuota")}
-              />
-            </div>
+          {football ? (
+            <>
+              <div className="form-group">
+                <label htmlFor="ev-formasi">Formasi *</label>
+                <select id="ev-formasi" value={eventData.formasi} onChange={setField("formasi")}>
+                  {!formations.some((f) => f.value === eventData.formasi) && (
+                    <option value={eventData.formasi}>{eventData.formasi}</option>
+                  )}
+                  {formations.map((f) => (
+                    <option key={f.value} value={f.value}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
+                <label htmlFor="ev-jumlah-tim">Jumlah Tim *</label>
+                <input
+                  id="ev-jumlah-tim"
+                  type="number"
+                  min={MIN_JUMLAH_TIM}
+                  max={MAX_JUMLAH_TIM}
+                  step="1"
+                  value={eventData.jumlahTim}
+                  onChange={setField("jumlahTim")}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="form-group">
+                <label htmlFor="ev-kegiatan">Kegiatan *</label>
+                <input
+                  id="ev-kegiatan"
+                  type="text"
+                  value={eventData.jenisKegiatan}
+                  placeholder="Touring, jalan-jalan"
+                  maxLength={100}
+                  onChange={setField("jenisKegiatan")}
+                />
+              </div>
+              <div className="form-group">
+                <label htmlFor="ev-kuota">Kuota</label>
+                <input
+                  id="ev-kuota"
+                  type="number"
+                  min="1"
+                  max={MAX_KUOTA}
+                  step="1"
+                  value={eventData.kuota}
+                  placeholder="Tanpa batas"
+                  onChange={setField("kuota")}
+                />
+              </div>
+            </>
           )}
           <div className="form-group">
-            <label>Status</label>
-            <select value={eventData.status} onChange={setField("status")}>
+            <label htmlFor="ev-status">Status</label>
+            <select id="ev-status" value={eventData.status} onChange={setField("status")}>
               {STATUS_OPTIONS.map((opt) => (
                 <option
                   key={opt.value}
@@ -439,29 +450,86 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
                 </option>
               ))}
             </select>
-            {statusLocked && (
-              <small className="form-hint">
-                Kehadiran sudah dikonfirmasi; status hanya bisa Ditutup atau Selesai.
-              </small>
+          </div>
+        </div>
+        <div className="form-event-grid kolom-3">
+          <div className="form-group">
+            <label htmlFor="ev-poin">Nilai Poin *</label>
+            <input
+              id="ev-poin"
+              type="number"
+              min="0"
+              max={MAX_NILAI_POIN}
+              step="1"
+              value={eventData.nilaiPoin}
+              onChange={setField("nilaiPoin")}
+            />
+            {poinAkanDisesuaikan && (
+              <small className="form-hint">Poin peserta yang hadir akan disesuaikan.</small>
             )}
           </div>
           <div className="form-group">
-            <label>Batas Daftar</label>
+            <label htmlFor="ev-min-poin">Min. Poin</label>
             <input
+              id="ev-min-poin"
+              type="number"
+              min="0"
+              max={MAX_MIN_POIN}
+              step="1"
+              value={eventData.minPoin}
+              placeholder="Tanpa syarat"
+              onChange={setField("minPoin")}
+            />
+          </div>
+          <div className="form-group isian-penuh-hp">
+            <label htmlFor="ev-batas">Batas Daftar</label>
+            <input
+              id="ev-batas"
               type="datetime-local"
               value={eventData.batasDaftar}
               max={eventData.tglEvent || undefined}
               onChange={setField("batasDaftar")}
             />
-            <small className="form-hint">
-              Kosongkan = sampai tanggal event. Tidak boleh setelah tanggal event.
-            </small>
+            <small className="form-hint">Kosong = sampai tanggal event.</small>
           </div>
         </div>
-        {football && (
-          <small className="form-hint">
-            Kuota fun football = formasi x jumlah tim. Jumlah tim dan formasi tidak bisa diubah setelah event punya pertandingan, dan kuota tidak boleh turun di bawah jumlah peserta.
-          </small>
+
+        <h4 className="form-event-subjudul">Biaya</h4>
+        <div className="form-event-grid kolom-htm">
+          <div className="form-group">
+            <label htmlFor="ev-htm">{football ? "HTM Pemain (Rp)" : "HTM (Rp)"}</label>
+            <input
+              id="ev-htm"
+              type="number"
+              min="0"
+              max={MAX_HTM}
+              step="1"
+              value={eventData.htm}
+              placeholder="Kosong = belum ada, 0 = gratis"
+              onChange={setField("htm")}
+            />
+            <small className="form-hint">{htmPreview}</small>
+          </div>
+          {football && (
+            <div className="form-group">
+              <label htmlFor="ev-htm-gk">HTM GK (Rp)</label>
+              <input
+                id="ev-htm-gk"
+                type="number"
+                min="0"
+                max={MAX_HTM}
+                step="1"
+                value={eventData.htmGk}
+                placeholder="Kosong = sama, 0 = gratis"
+                onChange={setField("htmGk")}
+              />
+              <small className="form-hint">{htmGkPreview}</small>
+            </div>
+          )}
+        </div>
+
+        {catatanAturan.length > 0 && (
+          <small className="form-hint form-event-catatan">{catatanAturan.join(" ")}</small>
         )}
       </fieldset>
 
@@ -471,18 +539,28 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
         </p>
       )}
 
-      <div className="actions">
-        <button type="button" onClick={onCancel}>
-          Batal
-        </button>
-        <button onClick={handleSave} disabled={loading}>
+      <div className="actions form-event-aksi">
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={loading}
+          className={football ? "tombol-penuh-hp" : "tombol-utama tombol-penuh-hp"}
+        >
           {loading ? "Menyimpan..." : "Simpan"}
         </button>
         {football && (
-          <button onClick={handleSaveAndRandomize} className="primary-action" disabled={loading}>
+          <button
+            type="button"
+            onClick={handleSaveAndRandomize}
+            className="primary-action tombol-penuh-hp"
+            disabled={loading}
+          >
             {loading ? "Memproses..." : "Simpan & Drawing tim"}
           </button>
         )}
+        <button type="button" onClick={onCancel} className="tombol-penuh-hp">
+          Batal
+        </button>
       </div>
     </div>
   );
@@ -728,6 +806,10 @@ function MemberRegistration({ event, user, onChanged }) {
 
   const { statusPendaftaran, terdaftarSaya } = quota;
   const terbuka = statusPendaftaran?.terbuka;
+  // Syarat minimum poin (server tetap penentu akhir saat mendaftar).
+  const poinKurang = quota.memenuhiMinPoin === false;
+  // HTM sesuai posisi pendaftaran saya (htmSaya), fallback HTM event.
+  const htmSaya = htmBerlaku({ htm: event.htm, htmSaya: terdaftarSaya?.htmSaya });
 
   return (
     <div className="registration-panel">
@@ -750,7 +832,7 @@ function MemberRegistration({ event, user, onChanged }) {
         </p>
       )}
       <p>
-        <strong>HTM:</strong> {formatRupiah(event.htm)}
+        <strong>HTM:</strong> {teksHtmEvent(event)}
       </p>
       <div>
         <strong>Sisa kuota:</strong> <QuotaSummary quota={quota} />
@@ -761,7 +843,10 @@ function MemberRegistration({ event, user, onChanged }) {
           <span className="badge-success">
             Anda terdaftar{terdaftarSaya.posisi ? ` (${terdaftarSaya.posisi})` : ""}
           </span>
-          <BayarBadge sudahBayar={terdaftarSaya.sudahBayar === true} htm={event.htm} />
+          <BayarBadge sudahBayar={terdaftarSaya.sudahBayar === true} htm={htmSaya} />
+          {htmGkBerbeda(event) && (
+            <span className="registration-muted">HTM Anda: {formatRupiah(htmSaya)}</span>
+          )}
           {terbuka && !terdaftarSaya.sudahBayar && (
             <button type="button" onClick={handleBatal} disabled={loading}>
               Batalkan
@@ -796,12 +881,17 @@ function MemberRegistration({ event, user, onChanged }) {
               type="button"
               className="primary-action"
               onClick={handleDaftar}
-              disabled={loading || (football ? !posisiDipilih : nonFootballPenuh)}
+              disabled={loading || poinKurang || (football ? !posisiDipilih : nonFootballPenuh)}
             >
-              {nonFootballPenuh ? "Kuota penuh" : "Daftar"}
+              {poinKurang ? "Poin belum cukup" : nonFootballPenuh ? "Kuota penuh" : "Daftar"}
             </button>
           </div>
         )
+      )}
+      {!terdaftarSaya && terbuka && poinKurang && (
+        <p className="registration-muted">
+          Butuh minimal {quota.minPoin} poin (poin Anda {quota.poinSaya ?? 0}).
+        </p>
       )}
 
       {error && <p className="login-error">{error}</p>}
@@ -1094,6 +1184,11 @@ function EventManagementPage() {
   const setMessage = (teks, galat = false) => setPesan({ teks, galat });
   const setModalMessage = (teks, galat = false) => setPesanModal({ teks, galat });
   const [attendanceEvent, setAttendanceEvent] = useState(null);
+  // Poin pemain (leaderboard "semua") untuk peringatan minimum poin di modal tambah peserta.
+  // null = belum/tidak dimuat; gagal memuat tidak memblokir penambahan peserta.
+  const [poinPemain, setPoinPemain] = useState(null);
+  const [poinPemainGagal, setPoinPemainGagal] = useState(false);
+  const poinPemainRef = useRef(0);
   const [participantFormData, setParticipantFormData] = useState({
     playerId: "",
     posisiUntukEvent: "DEF",
@@ -1255,10 +1350,33 @@ function EventManagementPage() {
     setSelectedQuota(quota);
   };
 
+  /** Muat poin semua pemain (leaderboard "semua"); pemain yang tidak tercantum = 0 poin. */
+  const muatPoinPemain = async (event) => {
+    const id = ++poinPemainRef.current;
+    setPoinPemain(null);
+    setPoinPemainGagal(false);
+    if (!isAdmin || !minPoinEvent(event)) return;
+    try {
+      const res = await getLeaderboard("semua");
+      if (id !== poinPemainRef.current) return;
+      const peta = new Map();
+      for (const row of Array.isArray(res?.peringkat) ? res.peringkat : []) {
+        peta.set(row.playerId, Number(row.totalPoin) || 0);
+      }
+      setPoinPemain(peta);
+    } catch (err) {
+      if (id !== poinPemainRef.current) return;
+      console.error("Gagal memuat poin pemain:", err);
+      setPoinPemainGagal(true);
+    }
+  };
+
   const handleManageParticipants = async (event) => {
     setSelectedEvent(event);
     setSelectedQuota(null);
     setModalMessage("");
+    // Tidak ditunggu: peringatan poin hanya informasi tambahan.
+    muatPoinPemain(event);
     setLoading(true);
     try {
       await reloadParticipants(event.id);
@@ -1342,8 +1460,16 @@ function EventManagementPage() {
   const selectedFootball = isFootball(selectedEvent);
   // Ringkasan pembayaran (admin): dihitung dari status yang sudah tersimpan.
   const jumlahSudahBayar = participants.filter((p) => p.sudahBayar === true).length;
-  const htmTerpilih = Number(selectedEvent?.htm);
-  const adaHtm = Number.isInteger(htmTerpilih) && htmTerpilih > 0;
+  // HTM per peserta (htmPeserta dari server, sesuai posisi pendaftaran), lihat format.js.
+  const { terkumpul, belumTerkumpul, adaHtm } = ringkasanHtm(participants, selectedEvent);
+  // Minimum poin event terpilih (admin boleh menambah pemain di bawahnya, hanya diberi peringatan).
+  const minPoinTerpilih = minPoinEvent(selectedEvent);
+  const poinKurangDari = (playerId) => {
+    if (!minPoinTerpilih || !poinPemain) return null;
+    const poin = poinPemain.get(Number(playerId)) ?? 0;
+    return poin < minPoinTerpilih ? poin : null;
+  };
+  const poinKurangTerpilih = participantFormData.playerId ? poinKurangDari(participantFormData.playerId) : null;
   const sisaPosisi = (pos) => selectedQuota?.kuota?.perPosisi?.[pos]?.sisa;
 
   return (
@@ -1410,7 +1536,8 @@ function EventManagementPage() {
                 <p><strong>Kegiatan:</strong> {event.jenisKegiatan || "-"}</p>
               )}
               <p><strong>Nilai poin:</strong> {event.nilaiPoin ?? 0}</p>
-              <p><strong>HTM:</strong> {formatRupiah(event.htm)}</p>
+              {minPoinEvent(event) && <p><strong>Min. poin:</strong> {minPoinEvent(event)}</p>}
+              <p><strong>HTM:</strong> {teksHtmEvent(event)}</p>
               <p><strong>Peserta:</strong> {kuotaRingkas(event)}</p>
               {event.batasDaftar && (
                 <p><strong>Batas daftar:</strong> {formatDateTime(event.batasDaftar)}</p>
@@ -1520,11 +1647,15 @@ function EventManagementPage() {
                       }
                     >
                       <option value="">Pilih pemain</option>
-                      {availablePlayers.map((player) => (
-                        <option key={player.id} value={player.id}>
-                          {player.nama} ({player.posisiDefault} - Pot {player.skillPot})
-                        </option>
-                      ))}
+                      {availablePlayers.map((player) => {
+                        const kurang = poinKurangDari(player.id);
+                        return (
+                          <option key={player.id} value={player.id}>
+                            {player.nama} ({player.posisiDefault} - Pot {player.skillPot})
+                            {kurang !== null && ` - di bawah minimum poin (${kurang} poin)`}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
                   {selectedFootball && (
@@ -1552,6 +1683,17 @@ function EventManagementPage() {
                     Tambah
                   </button>
                 </div>
+                {minPoinTerpilih && (
+                  <small className="form-hint form-event-catatan">
+                    Min. poin event ini: {minPoinTerpilih}. Admin tetap boleh menambah pemain di bawahnya.
+                    {poinPemainGagal && " Poin pemain gagal dimuat, peringatan tidak ditampilkan."}
+                  </small>
+                )}
+                {poinKurangTerpilih !== null && (
+                  <p className="teks-peringatan" role="status">
+                    Pemain ini di bawah minimum poin ({poinKurangTerpilih} poin, minimal {minPoinTerpilih}).
+                  </p>
+                )}
               </form>
             </fieldset>}
 
@@ -1566,7 +1708,7 @@ function EventManagementPage() {
               {selectedQuota ? <QuotaSummary quota={selectedQuota} /> : "-"}
               <div className="pembayaran-ringkasan">
                 <span>
-                  <strong>HTM:</strong> {formatRupiah(selectedEvent.htm)}
+                  <strong>HTM:</strong> {teksHtmEvent(selectedEvent)}
                 </span>
                 {isAdmin && (
                   <span>
@@ -1575,8 +1717,16 @@ function EventManagementPage() {
                 )}
                 {isAdmin && adaHtm && (
                   <span>
-                    <strong>Terkumpul (perkiraan):</strong> {formatRupiah(jumlahSudahBayar * htmTerpilih)}
+                    <strong>Terkumpul (perkiraan):</strong> {formatRupiah(terkumpul)}
                   </span>
+                )}
+                {isAdmin && adaHtm && (
+                  <span>
+                    <strong>Belum terkumpul:</strong> {formatRupiah(belumTerkumpul)}
+                  </span>
+                )}
+                {isAdmin && (
+                  <small className="teks-lemah">HTM mengikuti posisi saat mendaftar.</small>
                 )}
               </div>
             </div>
@@ -1592,6 +1742,7 @@ function EventManagementPage() {
                       <span className="teks-lemah peserta-info">
                         {selectedFootball && <>Posisi: {p.posisiUntukEvent} | </>}
                         Pot: {p.player.skillPot}
+                        {isAdmin && <> | HTM: {formatRupiah(htmPesertaDari(p, selectedEvent))}</>}
                       </span>
                       {p.didaftarkanOleh === "self" && (
                         <span className="badge-warning">daftar sendiri</span>

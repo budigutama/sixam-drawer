@@ -21,7 +21,7 @@ describe("buildEventHistory", () => {
     expect(h[0]).toEqual({
       eventId: 3, judul: "Event C", tglEvent: d("2026-03-01"), status: "draft", jenis: "football",
       posisiUntukEvent: "MID", pendaftaranTerbuka: false, kehadiranDikonfirmasi: false, hadir: null, poin: 0, tim: null,
-      htm: null, sudahBayar: false,
+      htm: null, htmSaya: null, sudahBayar: false,
     });
     expect(h[1].tim).toEqual({ teamNumber: 1, teamColor: "Hitam", posisi: "MID" });
     expect(h[2].tim).toEqual({ teamNumber: 2, teamColor: "Merah", posisi: "GK" });
@@ -68,7 +68,7 @@ describe("getMyProfile", () => {
         eventId: 1, judul: "Event A", tglEvent: d("2026-01-01"), status: "completed", jenis: "football",
         posisiUntukEvent: "MID", pendaftaranTerbuka: false, kehadiranDikonfirmasi: false, hadir: null, poin: 0,
         tim: { teamNumber: 1, teamColor: "Merah", posisi: "MID" },
-        htm: null, sudahBayar: false,
+        htm: null, htmSaya: null, sudahBayar: false,
         // F5b
         statistik: { gol: 0, assist: 0, golBunuhDiri: 0, kartuKuning: 0, kartuMerah: 0, motm: false },
       },

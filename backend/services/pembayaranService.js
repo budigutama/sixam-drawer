@@ -21,7 +21,7 @@
  */
 
 const { validationError, notFoundError, TX_OPTIONS } = require("./errors");
-const { lockEvent } = require("./registrationService");
+const { lockEvent, isFootball } = require("./registrationService");
 
 /** Largest value of a Postgres INT4 (Prisma Int) column. */
 const MAX_ID = 2147483647;
@@ -122,6 +122,23 @@ function susunDataUpdate(participant, input, actorId, now) {
   return data;
 }
 
+/**
+ * Pure. HTM that applies to one participant (plan
+ * docs/rencana/2026-12-18-form-event-htm-gk-min-poin.md, Q1/Q2):
+ * - football event and posisi "GK" (posisiUntukEvent, the registration
+ *   position): htmGk when set (0 = free), otherwise htm;
+ * - everything else (other positions, non-football): htm.
+ * @returns {number|null} null when the applicable price is not set
+ */
+function htmUntukPeserta(event, posisi) {
+  if (!event || typeof event !== "object") return null;
+  const htm = Number.isInteger(event.htm) ? event.htm : null;
+  if (isFootball(event) && posisi === "GK" && Number.isInteger(event.htmGk)) {
+    return event.htmGk;
+  }
+  return htm;
+}
+
 function getPrisma(deps) {
   return (deps && deps.prisma) || require("./database");
 }
@@ -182,5 +199,6 @@ module.exports = {
   validasiCatatan,
   validasiBody,
   susunDataUpdate,
+  htmUntukPeserta,
   ubahPembayaran,
 };

@@ -62,6 +62,12 @@ model Event {
   // Entry fee (HTM) in whole rupiah, 0..10000000. null = not set, 0 = free.
   // CHECK constraint is added by hand in the migration.
   htm             Int?      @map("htm")
+  // HTM for goalkeepers (football only), 0..10000000. null = same as htm, 0 = free.
+  // CHECK constraint is added by hand in the migration.
+  htmGk           Int?      @map("htm_gk")
+  // Minimum total points (all-time ledger SUM) a member needs to self-register,
+  // 0..100000. null or 0 = no requirement. CHECK added by hand in the migration.
+  minPoin         Int?      @map("min_poin")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 

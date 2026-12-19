@@ -7,8 +7,9 @@
  * - event.kehadiranDikonfirmasiOleh (admin users.id) is never sent;
  * - payment fields (sudahBayar, catatan, bayarDitandaiPada,
  *   bayarDitandaiOleh) are never sent here (A13). A member sees their own
- *   sudahBayar only through explicit selects (profile, quota). event.htm is
- *   public to logged-in viewers and is not hidden.
+ *   sudahBayar only through explicit selects (profile, quota). event.htm,
+ *   event.htmGk and event.minPoin (event price / rule, not personal data)
+ *   are public to logged-in viewers and are not hidden.
  * - potUntukEvent (pot for this event only, B9) is never sent here.
  * - participant.player is reduced to id, nama, posisiDefault, skillPot, and
  *   the raw event.assignments table is not sent (members use event.teams).
@@ -27,6 +28,10 @@ const ADMIN_ONLY_PARTICIPANT_FIELDS = Object.freeze([
   "bayarDitandaiOleh",
   "potUntukEvent",
 ]);
+// Computed (non-column) participant fields that only admins receive, e.g. the
+// per-participant price added by eventService.getEventById for admin viewers.
+// Stripped for members too, so a future code path cannot leak them.
+const ADMIN_ONLY_COMPUTED_PARTICIPANT_FIELDS = Object.freeze(["htmPeserta"]);
 // `assignments` is the raw team table with full player rows; members read the
 // formatted `teams` instead.
 const ADMIN_ONLY_EVENT_FIELDS = Object.freeze(["kehadiranDikonfirmasiOleh", "assignments"]);
@@ -54,7 +59,7 @@ function omit(obj, keys) {
 /** Pure. Participant row as a member may see it. */
 function participantForMember(participant, confirmed) {
   if (!participant || typeof participant !== "object") return participant;
-  const out = omit(participant, ADMIN_ONLY_PARTICIPANT_FIELDS);
+  const out = omit(omit(participant, ADMIN_ONLY_PARTICIPANT_FIELDS), ADMIN_ONLY_COMPUTED_PARTICIPANT_FIELDS);
   if (participant.player && typeof participant.player === "object") {
     out.player = pick(participant.player, MEMBER_PARTICIPANT_PLAYER_FIELDS);
   }
@@ -112,5 +117,6 @@ module.exports = {
   eventListForViewer,
   newParticipantForViewer,
   ADMIN_ONLY_PARTICIPANT_FIELDS,
+  ADMIN_ONLY_COMPUTED_PARTICIPANT_FIELDS,
   ADMIN_ONLY_EVENT_FIELDS,
 };
