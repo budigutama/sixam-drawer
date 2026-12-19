@@ -31,9 +31,12 @@ const PUBLIC_USER_SELECT = Object.freeze({
   mustChangePassword: true,
 });
 
-// For the admin user list: also the linked player's name.
+// For the admin user list: also the linked player's name and the
+// self-registration state (admin only, rencana 2026-12-19).
 const USER_LIST_SELECT = Object.freeze({
   ...PUBLIC_USER_SELECT,
+  daftarMandiri: true,
+  disetujuiPada: true,
   player: { select: { id: true, nama: true } },
 });
 
@@ -158,10 +161,33 @@ function rethrowUniqueConflict(err) {
   throw err;
 }
 
-/** Shape of a user in the admin list: player = { id, nama } or null. */
+/**
+ * Self-registered account still waiting for admin approval (rencana
+ * 2026-12-19): daftarMandiri && !isActive && disetujuiPada IS NULL.
+ */
+function isMenungguPersetujuan(user) {
+  return Boolean(user) && user.daftarMandiri === true && user.isActive === false && !user.disetujuiPada;
+}
+
+const PESAN_MENUNGGU_PERSETUJUAN = "Akun ini menunggu persetujuan. Gunakan tombol Setujui.";
+
+/**
+ * Shape of a user in the admin list: player = { id, nama } or null,
+ * daftarMandiri boolean, disetujuiPada or null, and menungguPersetujuan
+ * (self-registered, inactive, never approved) for the "waiting" filter.
+ */
 function toListUser(user) {
   const { player, ...rest } = user;
-  return { ...rest, playerId: rest.playerId ?? null, player: player || null };
+  const daftarMandiri = rest.daftarMandiri === true;
+  const disetujuiPada = rest.disetujuiPada ?? null;
+  return {
+    ...rest,
+    playerId: rest.playerId ?? null,
+    daftarMandiri,
+    disetujuiPada,
+    menungguPersetujuan: isMenungguPersetujuan({ ...rest, daftarMandiri, disetujuiPada }),
+    player: player || null,
+  };
 }
 
 async function listUsers(deps) {
@@ -275,6 +301,14 @@ async function updateUser(actor, id, patch, deps) {
   if (!existing) {
     throw notFoundError("User not found.");
   }
+  // A waiting self-registered account is only changed through
+  // POST /api/users/:id/setujui (activates user AND player, records who) or
+  // POST /api/users/:id/tolak. Activating it here would leave the player
+  // inactive and skip the approval record; changing role or playerId would
+  // make setujui/tolak act on something the registrant never sent.
+  if (isMenungguPersetujuan(existing)) {
+    throw conflictError(PESAN_MENUNGGU_PERSETUJUAN);
+  }
   if (typeof data.playerId === "number" && data.playerId !== existing.playerId) {
     await assertPlayerLinkable(prisma, data.playerId, targetId);
   }
@@ -334,7 +368,9 @@ module.exports = {
   MAX_USERNAME_LENGTH,
   BCRYPT_ROUNDS,
   PUBLIC_USER_SELECT,
+  PESAN_MENUNGGU_PERSETUJUAN,
   ServiceError,
+  isMenungguPersetujuan,
   validatePassword,
   validateUsername,
   validateRole,

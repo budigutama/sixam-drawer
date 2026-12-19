@@ -6,6 +6,7 @@ import {
   getLeaderboard,
   getMyProfile,
   getPlayers,
+  getUsers,
   isNetworkError,
   NETWORK_ERROR_MESSAGE,
   useCurrentUser,
@@ -164,6 +165,15 @@ async function muatPerluTindakan() {
   return { events, terpotong };
 }
 
+/**
+ * Perlu tindakan (admin): jumlah akun daftar mandiri yang menunggu persetujuan,
+ * dari GET /users (admin). Gagal memuat -> bagian ini tidak ditampilkan.
+ */
+async function muatPendaftarMenunggu() {
+  const users = await getUsers();
+  return users.filter((u) => u?.menungguPersetujuan === true).length;
+}
+
 async function muatLeaderboard() {
   const res = await getLeaderboard("semua");
   return Array.isArray(res?.peringkat) ? res.peringkat : [];
@@ -190,14 +200,18 @@ async function muatHasilTerakhir() {
 
 // --- Komponen tampilan ---
 
-/** Kartu beranda: judul, tautan opsional, lalu status muat/galat atau isi. */
-function Kartu({ judul, tautan, sumber, className, children }) {
+/**
+ * Kartu beranda: judul, tautan opsional, `sebelum` (opsional, selalu tampil, tidak
+ * bergantung pada `sumber`), lalu status muat/galat atau isi.
+ */
+function Kartu({ judul, tautan, sumber, className, sebelum, children }) {
   return (
     <section className={`beranda-kartu${className ? ` ${className}` : ""}`}>
       <div className="beranda-kartu-header">
         <h3>{judul}</h3>
         {tautan}
       </div>
+      {sebelum}
       {sumber?.memuat ? (
         <p className="registration-muted" role="status">
           Memuat...
@@ -266,7 +280,10 @@ function BerandaAdmin({ user }) {
   const ringkasan = useMuat(muatRingkasanAdmin);
   const mendatang = useMuat(muatEventMendatang);
   const tindakan = useMuat(muatPerluTindakan);
+  const pendaftar = useMuat(muatPendaftarMenunggu);
   const papan = useMuat(muatLeaderboard);
+  // Hanya tampil bila berhasil dimuat dan ada yang menunggu; galat diabaikan di sini.
+  const jumlahPendaftar = pendaftar.data || 0;
 
   return (
     <>
@@ -322,7 +339,22 @@ function BerandaAdmin({ user }) {
           )}
         </Kartu>
 
-        <Kartu judul="Perlu tindakan" sumber={tindakan}>
+        <Kartu
+          judul="Perlu tindakan"
+          sumber={tindakan}
+          sebelum={
+            jumlahPendaftar > 0 && (
+              <div className="beranda-pendaftar" role="status">
+                <span className="beranda-item-judul">
+                  <strong>{jumlahPendaftar} pendaftaran member menunggu persetujuan</strong>
+                </span>
+                <div className="beranda-aksi">
+                  <Link to="/users?filter=menunggu">Tinjau pendaftaran</Link>
+                </div>
+              </div>
+            )
+          }
+        >
           {tindakan.data && tindakan.data.events.length === 0 && (
             <p className="registration-muted">
               Tidak ada event lewat yang kehadirannya belum dikonfirmasi.

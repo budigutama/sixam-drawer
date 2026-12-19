@@ -177,6 +177,13 @@ model User {
   // Bumped on logout / password change / reset; tokens carry it as `tv`.
   tokenVersion        Int       @default(0) @map("token_version")
 
+  // Self-registration from the login page (rencana 2026-12-19). Admin only:
+  // never part of toSessionUser / requireAuth (tests/userPrivacyGuard.test.js).
+  // Waiting for approval = daftarMandiri && !isActive && disetujuiPada IS NULL.
+  daftarMandiri       Boolean   @default(false) @map("daftar_mandiri")
+  disetujuiPada       DateTime? @map("disetujui_pada")
+  disetujuiOleh       Int?      @map("disetujui_oleh") // users.id (no FK)
+
   pointTransactionsDibuat PointTransaction[] // F4: ledger rows created by this user
 
   @@index([username])
@@ -293,14 +300,16 @@ model DokumentasiEvent {
 
 // Login rate limit (peta fitur 1.6). One row per limiter key: kunci is the
 // hex HMAC-SHA256 of [jenis, username?, ip?], so no raw IP or username is
-// stored. jenis 'ui' = username+IP, 'ip' = IP, 'u' = username. No relation
+// stored. jenis 'ui' = username+IP, 'ip' = IP, 'u' = username; the public
+// self-registration limiter (services/rateLimitPublikService.js) adds
+// 'daftar' and 'cek_hp' (per IP, username_hash NULL). No relation
 // to users: unknown usernames are counted too. Rows are written with raw SQL
 // (INSERT ... ON CONFLICT), so diperbaruiPada is set in SQL. CHECK
 // constraints (kunci length, jenis, jumlah_gagal >= 0, username_hash length)
 // are added by hand in the migration.
 model LoginAttempt {
   kunci           String    @id @db.VarChar(64)
-  jenis           String    @db.VarChar(8) // 'ui' | 'ip' | 'u'
+  jenis           String    @db.VarChar(8) // 'ui' | 'ip' | 'u' | 'daftar' | 'cek_hp'
   usernameHash    String?   @map("username_hash") @db.VarChar(64) // null for 'ip'
   jumlahGagal     Int       @map("jumlah_gagal")
   jendelaMulai    DateTime  @map("jendela_mulai") @db.Timestamp(3)

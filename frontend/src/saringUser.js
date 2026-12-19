@@ -14,3 +14,22 @@ export function saringUser(users, cari) {
     (u) => normalisasiCari(u.username).includes(kunci) || normalisasiCari(u.player?.nama).includes(kunci),
   );
 }
+
+/** true bila akun daftar mandiri masih menunggu persetujuan admin (flag dari server). */
+export function menungguPersetujuan(user) {
+  return Boolean(user) && user.menungguPersetujuan === true;
+}
+
+/** Jumlah user yang menunggu persetujuan. Null-safe. */
+export function hitungMenunggu(users) {
+  return Array.isArray(users) ? users.filter(menungguPersetujuan).length : 0;
+}
+
+/**
+ * Saring Kelola User: kata kunci (lihat saringUser) lalu, bila `hanyaMenunggu`,
+ * hanya akun yang menunggu persetujuan. Urutan dipertahankan.
+ */
+export function saringUserLengkap(users, cari, hanyaMenunggu = false) {
+  const hasil = saringUser(users, cari);
+  return hanyaMenunggu ? hasil.filter(menungguPersetujuan) : hasil;
+}

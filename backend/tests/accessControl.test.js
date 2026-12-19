@@ -226,6 +226,9 @@ const ROUTES = [
   { method: "get", path: "/api/config/formations", access: "public" },
   { method: "get", path: "/api/config/colors", access: "public" },
   { method: "get", path: "/api/config/positions", access: "public" },
+  // Daftar member mandiri (rencana 2026-12-19): public, rate limited per IP.
+  { method: "post", path: "/api/daftar/cek-nohp", access: "public", body: { noHp: "081200000099" } },
+  { method: "post", path: "/api/daftar", access: "public", body: { noHp: "081200000098", nama: "Calon Dummy", posisiDefault: "MID", password: "password-dummy-9" } },
 
   // member read
   { method: "get", path: "/api/me", access: "member" },
@@ -319,6 +322,12 @@ const ROUTES = [
   { method: "post", path: "/api/users", access: "admin", body: { username: "baru_dummy", password: "password-dummy-1" } },
   { method: "patch", path: "/api/users/2", access: "admin", body: { role: "user" } },
   { method: "post", path: "/api/users/2/reset-password", access: "admin", body: { password: "password-dummy-2" } },
+  // Approve a self-registered account. The dummy user 2 is not self-registered,
+  // so admin gets 409 from the service (never 401/403) and nothing changes.
+  { method: "post", path: "/api/users/2/setujui", access: "admin" },
+  // Reject a waiting self-registered account (deletes it). User 2 is not
+  // self-registered: admin gets 409, nothing is deleted.
+  { method: "post", path: "/api/users/2/tolak", access: "admin" },
 ];
 
 function call(route, token) {
