@@ -2192,7 +2192,8 @@ a.doc-link-title:focus-visible {
     max-width: 480px;
 }
 
-.registration-panel .pilih-posisi-tombol {
+.registration-panel .pilih-posisi-tombol,
+.daftar-posisi .pilih-posisi-tombol {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -2492,7 +2493,8 @@ a.doc-link-title:focus-visible {
     font-size: 0.92em;
 }
 
-.registration-panel .pilih-posisi-tombol.dipilih {
+.registration-panel .pilih-posisi-tombol.dipilih,
+.daftar-posisi .pilih-posisi-tombol.dipilih {
     border-color: var(--warna-aksen-garis);
     background-color: var(--warna-aksen-lembut);
     color: var(--warna-teks-kuat);
@@ -2775,6 +2777,7 @@ a.doc-link-title:focus-visible {
     .nav-bawah-tab,
     .nav-bawah-ikon,
     .registration-panel .pilih-posisi-tombol,
+    .daftar-posisi .pilih-posisi-tombol,
     .profile-logout .logout-button,
     .player-card,
     .event-card,
@@ -3729,4 +3732,177 @@ a.doc-link-title:focus-visible {
     .form-event-grid.kolom-htm {
         grid-template-columns: minmax(0, 1fr);
     }
+}
+
+/* ============================================================
+   Login + Daftar member mandiri (/daftar, rencana 2026-12-19)
+   ============================================================ */
+.login-logo {
+    display: block;
+    width: 96px;
+    height: 96px;
+    margin: 0 auto 0.75rem;
+    object-fit: contain;
+}
+
+/* Galat di kartu login/daftar tetap merah (mengalahkan .login-card p). */
+.login-card p.login-error {
+    margin: 0;
+    color: var(--warna-bahaya);
+}
+
+.login-card p.login-petunjuk {
+    margin: 1rem 0 0;
+    font-size: 0.82em;
+}
+
+.login-card p.login-tautan-daftar {
+    margin: 0.75rem 0 0;
+    color: var(--warna-teks);
+}
+
+.login-tautan-daftar a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tinggi-sentuh);
+    font-weight: 600;
+}
+
+.daftar-form .daftar-isian {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    text-align: left;
+}
+
+.daftar-form label,
+.daftar-posisi legend {
+    color: var(--warna-teks);
+    font-size: 0.92em;
+    font-weight: 600;
+}
+
+.daftar-posisi {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.daftar-posisi legend {
+    padding: 0;
+    margin-bottom: 0.35rem;
+}
+
+.daftar-posisi .pilih-posisi {
+    margin: 0;
+    max-width: none;
+}
+
+.login-card input[type="tel"] {
+    padding: 0.75rem 1rem;
+    font-size: 1em;
+    text-align: center;
+}
+
+.daftar-form input[type="text"],
+.daftar-form input[type="password"] {
+    text-align: left;
+}
+
+.login-card p.daftar-petunjuk {
+    margin: 0;
+    font-size: 0.82em;
+}
+
+.daftar-nohp-terkunci {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ruang-2);
+    padding: 0.4rem 0.4rem 0.4rem 0.75rem;
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-sedang);
+    background-color: var(--warna-cekung);
+    color: var(--warna-teks);
+    font-size: 0.92em;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.daftar-selesai {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.login-card .daftar-selesai p {
+    margin: 0;
+    color: var(--warna-teks);
+}
+
+.login-card .daftar-selesai p.daftar-sukses {
+    color: var(--warna-sukses);
+    font-weight: 600;
+}
+
+.login-card .daftar-selesai p.daftar-peringatan {
+    color: var(--warna-peringatan);
+    font-weight: 600;
+}
+
+.daftar-username {
+    overflow-wrap: anywhere;
+}
+
+.daftar-tombol-tautan {
+    min-height: 48px;
+}
+
+@media (max-width: 768px) {
+    .login-card input[type="tel"] {
+        font-size: 16px;
+        min-height: 44px;
+    }
+}
+
+/* Kelola User: tombol saring "Menunggu persetujuan" (rencana 2026-12-19). */
+.saring-menunggu[aria-pressed="true"] {
+    border-color: var(--warna-aksen-garis);
+    background-color: var(--warna-aksen-lembut);
+    color: var(--warna-teks-kuat);
+    box-shadow: inset 0 0 0 1px var(--warna-aksen-garis);
+}
+
+.saring-menunggu-jumlah {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background-color: var(--warna-aksen);
+    color: var(--warna-aksen-teks);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+@media (max-width: 768px) {
+    .pemain-alat .saring-menunggu {
+        width: 100%;
+    }
+}
+
+/* Beranda admin: pendaftar menunggu persetujuan di kartu "Perlu tindakan". */
+.beranda-pendaftar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ruang-2);
+    margin-bottom: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--badge-peringatan-garis);
+    border-radius: var(--radius-sedang);
+    background-color: var(--badge-peringatan-latar);
+    color: var(--badge-peringatan-teks);
 }

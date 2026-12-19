@@ -1,8 +1,11 @@
 import { useState, useEffect, useCallback, useId, useMemo } from "react";
-import { Link } from "react-router-dom";
-import { MIN_PASSWORD, apiJson, useCurrentUser } from "./api";
+import { Link, useSearchParams } from "react-router-dom";
+import { MIN_PASSWORD, apiJson, getUsers, setujuiUser, tolakUser, useCurrentUser } from "./api";
 import { IkonAksi } from "./ikonAksi";
-import { saringUser } from "./saringUser";
+import { hitungMenunggu, menungguPersetujuan, saringUserLengkap } from "./saringUser";
+
+// Nilai query ?filter=... untuk saring "Menunggu persetujuan" (tautan dari Beranda admin).
+const FILTER_MENUNGGU = "menunggu";
 
 const ROLE_OPTIONS = [
   { value: "admin", label: "Admin" },
@@ -34,6 +37,9 @@ function UserManagementPage() {
   const [gagalMuat, setGagalMuat] = useState(false);
   const [cari, setCari] = useState("");
   const idCari = useId();
+  // Saring "Menunggu persetujuan" disimpan di URL (?filter=menunggu) agar bisa ditautkan.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const hanyaMenunggu = searchParams.get("filter") === FILTER_MENUNGGU;
 
   const [formData, setFormData] = useState(emptyForm);
   const [formError, setFormError] = useState("");
@@ -54,8 +60,7 @@ function UserManagementPage() {
     setError("");
     setGagalMuat(false);
     try {
-      const data = await apiJson("/users");
-      setUsers(data?.data || []);
+      setUsers(await getUsers());
     } catch (err) {
       setError(`Gagal memuat daftar user: ${err.message}`);
       setGagalMuat(true);
@@ -83,7 +88,18 @@ function UserManagementPage() {
     .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
 
   /** Cari username atau nama pemain terhubung (abaikan aksen dan huruf besar/kecil), di browser. */
-  const hasil = useMemo(() => saringUser(users, cari), [users, cari]);
+  const hasil = useMemo(
+    () => saringUserLengkap(users, cari, hanyaMenunggu),
+    [users, cari, hanyaMenunggu],
+  );
+  const jumlahMenunggu = useMemo(() => hitungMenunggu(users), [users]);
+
+  const toggleMenunggu = () => {
+    const next = new URLSearchParams(searchParams);
+    if (hanyaMenunggu) next.delete("filter");
+    else next.set("filter", FILTER_MENUNGGU);
+    setSearchParams(next, { replace: true });
+  };
 
   const isSelf = (user) => currentUser && String(user.id) === String(currentUser.id);
 
@@ -146,6 +162,49 @@ function UserManagementPage() {
       { isActive: next },
       `User "${user.username}" ${next ? "diaktifkan" : "dinonaktifkan"}.`,
     );
+  };
+
+  const handleSetujui = async (user) => {
+    const nama = user.player?.nama ? ` (${user.player.nama})` : "";
+    if (
+      !confirm(
+        `Setujui pendaftaran "${user.username}"${nama}? Akun dan data pemainnya akan diaktifkan, ` +
+          "lalu user bisa login.",
+      )
+    ) {
+      return;
+    }
+    setError("");
+    setMessage("");
+    setSaving(true);
+    try {
+      await setujuiUser(user.id);
+      setMessage(`Pendaftaran "${user.username}" disetujui. Akun sudah aktif.`);
+    } catch (err) {
+      setError(`Gagal menyetujui "${user.username}": ${err.message}`);
+    }
+    setSaving(false);
+    // Muat ulang juga saat 409 (mis. sudah disetujui admin lain).
+    fetchUsers();
+    fetchPlayers();
+  };
+
+  const handleTolak = async (user) => {
+    if (!confirm(`Pendaftaran ${user.username} akan dihapus permanen. Lanjutkan?`)) {
+      return;
+    }
+    setError("");
+    setMessage("");
+    setSaving(true);
+    try {
+      await tolakUser(user.id);
+      setMessage(`Pendaftaran "${user.username}" ditolak dan dihapus.`);
+    } catch (err) {
+      setError(`Gagal menolak "${user.username}": ${err.message}`);
+    }
+    setSaving(false);
+    fetchUsers();
+    fetchPlayers();
   };
 
   const handleRoleChange = (user, role) => {
@@ -322,6 +381,17 @@ function UserManagementPage() {
             autoComplete="off"
           />
         </div>
+        <button
+          type="button"
+          className="tombol-sekunder saring-menunggu"
+          aria-pressed={hanyaMenunggu}
+          onClick={toggleMenunggu}
+        >
+          Menunggu persetujuan
+          <span className="saring-menunggu-jumlah" aria-label={`${jumlahMenunggu} akun`}>
+            {jumlahMenunggu}
+          </span>
+        </button>
       </div>
 
       {/* Jumlah hanya bila ada data: tidak bersama "Belum ada user." atau saat gagal memuat. */}
@@ -330,15 +400,22 @@ function UserManagementPage() {
           {hasil.length === users.length
             ? `${users.length} user`
             : `Menampilkan ${hasil.length} dari ${users.length} user`}
+          {hanyaMenunggu && " (hanya yang menunggu persetujuan)"}
         </p>
       ) : null}
+
+      {!gagalMuat && jumlahMenunggu > 0 && (
+        <p className="form-hint petunjuk-menunggu">
+          Pastikan nomor HP benar milik pendaftar (mis. cek lewat WhatsApp) sebelum menyetujui.
+        </p>
+      )}
 
       {hasil.length > 0 && (
         <div className="table-wrapper tabel-gulir">
           <table className="data-table tabel-pemain tabel-user">
             <caption className="sr-only">
-              Daftar user. Kolom Aksi berisi tombol ikon untuk mengaktifkan atau menonaktifkan,
-              reset password, dan menghubungkan atau melepas pemain.
+              Daftar user. Kolom Aksi berisi tombol ikon untuk menyetujui pendaftaran, mengaktifkan
+              atau menonaktifkan, reset password, dan menghubungkan atau melepas pemain.
             </caption>
             <thead>
               <tr>
@@ -354,6 +431,7 @@ function UserManagementPage() {
             <tbody>
               {hasil.map((user) => {
                 const self = isSelf(user);
+                const menunggu = menungguPersetujuan(user);
                 const toggleLabel = user.isActive
                   ? `Nonaktifkan ${user.username}${self ? " (tidak bisa untuk akun sendiri)" : ""}`
                   : `Aktifkan ${user.username}`;
@@ -368,8 +446,14 @@ function UserManagementPage() {
                         className="pilih-peran"
                         aria-label={`Peran ${user.username}`}
                         value={user.role}
-                        disabled={self}
-                        title={self ? "Anda tidak bisa mengubah peran sendiri" : ""}
+                        disabled={self || menunggu}
+                        title={
+                          self
+                            ? "Anda tidak bisa mengubah peran sendiri"
+                            : menunggu
+                              ? "Setujui pendaftaran dulu untuk mengubah peran"
+                              : ""
+                        }
                         onChange={(e) => handleRoleChange(user, e.target.value)}
                       >
                         {ROLE_OPTIONS.map((r) => (
@@ -382,7 +466,14 @@ function UserManagementPage() {
                     <td>{user.player?.nama || (user.playerId ? `#${user.playerId}` : "-")}</td>
                     <td>
                       <span className="akun-sel">
-                        {user.isActive ? (
+                        {menunggu ? (
+                          <span
+                            className="badge badge-peringatan"
+                            title="Akun daftar mandiri, belum disetujui admin"
+                          >
+                            Menunggu persetujuan
+                          </span>
+                        ) : user.isActive ? (
                           <span className="badge badge-sukses">Aktif</span>
                         ) : (
                           <span className="badge badge-netral">Nonaktif</span>
@@ -401,18 +492,44 @@ function UserManagementPage() {
                     <td>{formatDateTime(user.lastLogin)}</td>
                     <td>
                       <div className="aksi-ikon">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleActive(user)}
-                          disabled={self || saving}
-                          aria-label={toggleLabel}
-                          title={toggleLabel}
-                          className={
-                            user.isActive ? "tombol-ikon ikon-aksi ikon-bahaya" : "tombol-ikon ikon-aksi"
-                          }
-                        >
-                          <IkonAksi nama={user.isActive ? "blokir" : "centang"} />
-                        </button>
+                        {/* Akun menunggu persetujuan: Setujui menggantikan Aktifkan (ikut mengaktifkan pemain). */}
+                        {menunggu ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleSetujui(user)}
+                              disabled={saving}
+                              aria-label={`Setujui pendaftaran ${user.username}`}
+                              title="Setujui pendaftaran"
+                              className="tombol-ikon ikon-aksi"
+                            >
+                              <IkonAksi nama="setujui" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleTolak(user)}
+                              disabled={saving}
+                              aria-label={`Tolak pendaftaran ${user.username}`}
+                              title="Tolak pendaftaran"
+                              className="tombol-ikon ikon-aksi ikon-bahaya"
+                            >
+                              <IkonAksi nama="tolak" />
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleActive(user)}
+                            disabled={self || saving}
+                            aria-label={toggleLabel}
+                            title={toggleLabel}
+                            className={
+                              user.isActive ? "tombol-ikon ikon-aksi ikon-bahaya" : "tombol-ikon ikon-aksi"
+                            }
+                          >
+                            <IkonAksi nama={user.isActive ? "blokir" : "centang"} />
+                          </button>
+                        )}
                         {!self && (
                           <button
                             type="button"
@@ -425,7 +542,8 @@ function UserManagementPage() {
                             <IkonAksi nama="kunci" />
                           </button>
                         )}
-                        {user.playerId ? (
+                        {/* Hubungkan/lepas pemain memakai PATCH: ditolak server (409) untuk akun menunggu. */}
+                        {menunggu ? null : user.playerId ? (
                           <button
                             type="button"
                             onClick={() => handleUnlink(user)}
@@ -465,7 +583,11 @@ function UserManagementPage() {
 
       {hasil.length === 0 && !loading && !gagalMuat && (
         <p className="pesan-kosong">
-          {users.length === 0 ? "Belum ada user." : "Tidak ada user yang cocok dengan pencarian."}
+          {users.length === 0
+            ? "Belum ada user."
+            : hanyaMenunggu && jumlahMenunggu === 0
+              ? "Tidak ada pendaftaran yang menunggu persetujuan."
+              : "Tidak ada user yang cocok dengan pencarian."}
         </p>
       )}
 

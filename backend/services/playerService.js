@@ -72,6 +72,27 @@ async function writePlayerUpdate(db, playerId, data) {
   });
 }
 
+/**
+ * Prisma filter: the player is NOT linked to a self-registered account that
+ * is still waiting for approval (daftarMandiri && !isActive &&
+ * disetujuiPada IS NULL, rencana 2026-12-19). Used for non-admin readers.
+ */
+const FILTER_BUKAN_MENUNGGU = Object.freeze({
+  OR: [
+    { user: { is: null } },
+    {
+      user: {
+        is: { OR: [{ daftarMandiri: false }, { isActive: true }, { disetujuiPada: { not: null } }] },
+      },
+    },
+  ],
+});
+
+/** Same rule as FILTER_BUKAN_MENUNGGU, for a loaded `user` (or null). */
+function akunMenunggu(user) {
+  return Boolean(user) && user.daftarMandiri === true && user.isActive === false && !user.disetujuiPada;
+}
+
 /** Admin view: { account: { userId, username, isActive } | null } per player. */
 function withAccountSummary(player) {
   const { user, ...rest } = player;
@@ -109,7 +130,7 @@ class PlayerService {
     }
 
     const query = {
-      where,
+      where: options.sembunyikanMenunggu ? { AND: [where, FILTER_BUKAN_MENUNGGU] } : where,
       orderBy: [
         { skillPot: 'asc' },
         { posisiDefault: 'asc' },
@@ -127,17 +148,26 @@ class PlayerService {
   }
 
   /**
-   * Get player by ID
+   * Get player by ID. options.sembunyikanMenunggu (non-admin readers): a
+   * player of a self-registration still waiting for approval is 404.
    */
-  async getPlayerById(id) {
-    const player = await prisma.player.findUnique({
-      where: { id: parsePlayerId(id) }
+  async getPlayerById(id, options = {}) {
+    const playerId = parsePlayerId(id);
+    if (!options.sembunyikanMenunggu) {
+      const player = await prisma.player.findUnique({ where: { id: playerId } });
+      if (!player) {
+        throw notFoundError('Player not found');
+      }
+      return player;
+    }
+    const found = await prisma.player.findUnique({
+      where: { id: playerId },
+      include: { user: { select: { daftarMandiri: true, isActive: true, disetujuiPada: true } } },
     });
-
-    if (!player) {
+    if (!found || akunMenunggu(found.user)) {
       throw notFoundError('Player not found');
     }
-
+    const { user: _user, ...player } = found;
     return player;
   }
 
@@ -264,6 +294,8 @@ playerService.buildPlayerUpdateData = buildPlayerUpdateData;
 playerService.writePlayerUpdate = writePlayerUpdate;
 playerService.assertNotOwnPlayer = assertNotOwnPlayer;
 playerService.withAccountSummary = withAccountSummary;
+playerService.FILTER_BUKAN_MENUNGGU = FILTER_BUKAN_MENUNGGU;
+playerService.akunMenunggu = akunMenunggu;
 playerService.OWN_PLAYER_DEACTIVATION_ERROR = OWN_PLAYER_DEACTIVATION_ERROR;
 
 module.exports = playerService;

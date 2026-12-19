@@ -32,6 +32,8 @@ const potEventService = require("./services/potEventService");
 const merchandiseService = require("./services/merchandiseService");
 const pesananMerchandiseService = require("./services/pesananMerchandiseService");
 const loginRateLimit = require("./services/loginRateLimitService");
+const rateLimitPublik = require("./services/rateLimitPublikService");
+const daftarService = require("./services/daftarService");
 const { toHttpError } = require("./services/errors");
 
 // Access levels (see CLAUDE.md, F1):
@@ -107,10 +109,19 @@ app.post("/api/login", async (req, res) => {
       });
     }
     const result = await authService.login(username, password);
-    if (result) await loginRateLimit.catatSukses(keys);
+    // Waiting for approval is not a successful login: the counters stay.
+    const berhasil = Boolean(result && result.token);
+    if (berhasil) await loginRateLimit.catatSukses(keys);
     await loginRateLimit.bersihkan();
     if (!result) {
       return res.json({ success: false });
+    }
+    if (result.menungguPersetujuan) {
+      return res.status(403).json({
+        success: false,
+        error: authService.MENUNGGU_PERSETUJUAN_MSG,
+        code: authService.MENUNGGU_PERSETUJUAN_CODE,
+      });
     }
     res.json({ success: true, user: result.user, token: result.token });
   } catch (error) {
@@ -120,6 +131,51 @@ app.post("/api/login", async (req, res) => {
       console.error("Login error:", error);
     }
     res.status(500).json({ success: false, error: "Server error." });
+  }
+});
+
+// ============================================
+// SELF-REGISTRATION (public, rencana 2026-12-19)
+// ============================================
+
+// Counts one request per client IP (services/rateLimitPublikService.js).
+// Sends 429 + Retry-After and returns false when the limit is reached.
+async function lolosRateLimitPublik(req, res, jenis) {
+  const batas = await rateLimitPublik.catatPublik(jenis, loginRateLimit.clientIp(req));
+  if (!batas.terkunci) return true;
+  res.set("Retry-After", String(batas.retryAfter));
+  res.status(429).json({ error: rateLimitPublik.MSG_PUBLIK.TERLALU_BANYAK, retryAfter: batas.retryAfter });
+  return false;
+}
+
+function sendDaftarError(res, error, logMessage) {
+  if (error instanceof rateLimitPublik.RateLimitConfigError) {
+    console.error(logMessage, error.message);
+    return res.status(500).json({ error: "Server error." });
+  }
+  return sendServiceError(res, error, logMessage);
+}
+
+// { noHp } -> { terdaftar: boolean }. 20 per IP per hour.
+app.post("/api/daftar/cek-nohp", async (req, res) => {
+  try {
+    if (!(await lolosRateLimitPublik(req, res, "cek_hp"))) return;
+    const hasil = await daftarService.cekNoHp((req.body || {}).noHp);
+    res.json({ terdaftar: hasil.terdaftar });
+  } catch (error) {
+    sendDaftarError(res, error, "Error checking phone number:");
+  }
+});
+
+// { noHp, nama, posisiDefault, password } -> 201 { data: { username, nama, menungguPersetujuan } }.
+// 5 per IP per hour.
+app.post("/api/daftar", async (req, res) => {
+  try {
+    if (!(await lolosRateLimitPublik(req, res, "daftar"))) return;
+    const data = await daftarService.daftar(req.body || {});
+    res.status(201).json({ data });
+  } catch (error) {
+    sendDaftarError(res, error, "Error registering member:");
   }
 });
 
@@ -209,8 +265,10 @@ app.post("/api/randomize", adminOnly, async (req, res) => {
 app.get("/api/players", memberOnly, async (req, res) => {
   try {
     // Account summary (userId, username, isActive) only for admins.
+    // Self-registered players still waiting for approval: admin only.
     const players = await playerService.getAllPlayers(req.query, {
       includeAccount: isAdmin(req.user),
+      sembunyikanMenunggu: !isAdmin(req.user),
     });
     res.json({ data: forViewer(req.user, players) });
   } catch (error) {
@@ -221,7 +279,9 @@ app.get("/api/players", memberOnly, async (req, res) => {
 // Get player by ID
 app.get("/api/players/:id", memberOnly, async (req, res) => {
   try {
-    const player = await playerService.getPlayerById(req.params.id);
+    const player = await playerService.getPlayerById(req.params.id, {
+      sembunyikanMenunggu: !isAdmin(req.user),
+    });
     res.json({ data: forViewer(req.user, player) });
   } catch (error) {
     sendServiceError(res, error, "Error fetching player:");
@@ -866,6 +926,29 @@ app.patch("/api/users/:id", adminOnly, async (req, res) => {
     res.json({ data: user });
   } catch (error) {
     sendServiceError(res, error, "Error updating user:");
+  }
+});
+
+// Approve a self-registered account: activates the user and its player.
+// 409 when not self-registered, already active or approved before.
+app.post("/api/users/:id/setujui", adminOnly, async (req, res) => {
+  try {
+    const user = await daftarService.setujuiPendaftaran(req.user, req.params.id);
+    res.json({ data: user });
+  } catch (error) {
+    sendServiceError(res, error, "Error approving user:");
+  }
+});
+
+// Reject a self-registered account that is still waiting: deletes the
+// account and its player -> { data: { id, username } }. 409 when not waiting
+// or when there is related data already (then deactivate instead).
+app.post("/api/users/:id/tolak", adminOnly, async (req, res) => {
+  try {
+    const data = await daftarService.tolakPendaftaran(req.user, req.params.id);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error rejecting user:");
   }
 });
 

@@ -1,0 +1,322 @@
+/**
+ * Daftar member mandiri (rencana 2026-12-19, T1).
+ * Public: a prospective member checks a phone number, then registers a
+ * player + a member account in one transaction. Owner defaults Q1-Q4:
+ * - Q1: the new player and account are NOT active until an admin approves
+ *   (POST /api/users/:id/setujui, setujuiPendaftaran below) or rejects
+ *   (POST /api/users/:id/tolak, tolakPendaftaran below: hard delete of the
+ *   account and its player while they have no data yet).
+ * - Q2: a number that is already known (as a player's no_hp in any form, or
+ *   as a username) cannot be registered: no claiming of existing players.
+ * - Q3: skillPot 1.
+ * Only the fields noHp, nama, posisiDefault and password are read from the
+ * body (allowlist); anything else (role, skillPot, isActive, playerId,
+ * username, ...) is ignored. Responses never carry data of other people.
+ */
+
+const bcrypt = require("bcryptjs");
+const { Prisma } = require("@prisma/client");
+const { ROLES } = require("./roles");
+const { BCRYPT_ROUNDS, MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES, parseUserId } = require("./userService");
+const { validationError, notFoundError, conflictError, TX_OPTIONS } = require("./errors");
+const { uraiNoHp, PESAN_TIDAK_VALID } = require("./nomorHp");
+
+const POSISI = Object.freeze(["GK", "DEF", "MID", "FW"]);
+const MAKS_NAMA = 100; // code points
+const SKILL_POT_BAWAAN = 1;
+const ZONA_WIB_MS = 7 * 60 * 60 * 1000;
+
+const PESAN = Object.freeze({
+  SUDAH_TERDAFTAR: "Nomor ini sudah terdaftar. Hubungi admin untuk dibuatkan akun.",
+  NO_HP_TIDAK_VALID: PESAN_TIDAK_VALID,
+  NAMA_WAJIB: "Nama wajib diisi.",
+  NAMA_TERLALU_PANJANG: `Nama maksimal ${MAKS_NAMA} karakter.`,
+  POSISI_TIDAK_VALID: "Posisi harus GK, DEF, MID, atau FW.",
+  PASSWORD_PENDEK: `Password minimal ${MIN_PASSWORD_LENGTH} karakter.`,
+  PASSWORD_PANJANG: `Password maksimal ${MAX_PASSWORD_BYTES} byte.`,
+  BUKAN_DAFTAR_MANDIRI: "Akun ini bukan pendaftaran mandiri.",
+  SUDAH_AKTIF: "Akun ini sudah aktif.",
+  SUDAH_DISETUJUI: "Akun ini sudah pernah disetujui.",
+  USER_TIDAK_ADA: "User not found.",
+  PUNYA_DATA_TERKAIT: "Pendaftaran tidak bisa ditolak karena sudah punya data terkait. Nonaktifkan saja.",
+});
+
+/**
+ * Every relation that points at a player (schema.prisma, model Player) or
+ * at a user (model User: pointTransactionsDibuat). A rejected registration
+ * may only be deleted while all of these are 0. Columns like didaftarkanOleh
+ * / hadirDitandaiOleh are users.id without FK; a waiting account can never
+ * log in, so it cannot have written them.
+ * [prisma model, where(playerId, userId)]
+ */
+const RELASI_TERKAIT = Object.freeze([
+  ["eventParticipant", (playerId) => ({ playerId })],
+  ["teamAssignment", (playerId) => ({ playerId })],
+  ["pointTransaction", (playerId, userId) => ({ OR: [{ playerId }, { dibuatOleh: userId }] })],
+  ["kejadianPertandingan", (playerId) => ({ OR: [{ playerId }, { assistPlayerId: playerId }] })],
+  ["motmEvent", (playerId) => ({ playerId })],
+  ["pesananMerchandise", (playerId) => ({ playerId })],
+]);
+
+function getPrisma(deps) {
+  return (deps && deps.prisma) || require("./database");
+}
+
+function getHasher(deps) {
+  return (deps && deps.bcrypt) || bcrypt;
+}
+
+/** @returns {{kanonik:string, setara:string[]}} or 400 */
+function validasiNoHp(noHp) {
+  const hasil = uraiNoHp(noHp);
+  if (!hasil) throw validationError(PESAN.NO_HP_TIDAK_VALID);
+  return hasil;
+}
+
+/** Same rule as players (non-empty after trim), plus a length limit. */
+function validasiNama(nama) {
+  if (typeof nama !== "string" || nama.trim().length === 0) {
+    throw validationError(PESAN.NAMA_WAJIB);
+  }
+  const bersih = nama.trim();
+  if (Array.from(bersih).length > MAKS_NAMA) throw validationError(PESAN.NAMA_TERLALU_PANJANG);
+  return bersih;
+}
+
+function validasiPosisi(posisi) {
+  if (typeof posisi !== "string" || !POSISI.includes(posisi)) {
+    throw validationError(PESAN.POSISI_TIDAK_VALID);
+  }
+  return posisi;
+}
+
+/** Same limits as userService.validatePassword (min 8 chars, max 72 bytes). */
+function validasiPassword(password) {
+  if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
+    throw validationError(PESAN.PASSWORD_PENDEK);
+  }
+  if (Buffer.byteLength(password, "utf8") > MAX_PASSWORD_BYTES) {
+    throw validationError(PESAN.PASSWORD_PANJANG);
+  }
+  return password;
+}
+
+/**
+ * Allowlist + validation of the registration body.
+ * @returns {{noHp:string, setara:string[], nama:string, posisiDefault:string, password:string}}
+ */
+function validasiPendaftaran(body) {
+  const { noHp, nama, posisiDefault, password } = body && typeof body === "object" ? body : {};
+  const { kanonik, setara } = validasiNoHp(noHp);
+  return {
+    noHp: kanonik,
+    setara,
+    nama: validasiNama(nama),
+    posisiDefault: validasiPosisi(posisiDefault),
+    password: validasiPassword(password),
+  };
+}
+
+/** Today's WIB calendar date as 00:00 UTC (same shape as "YYYY-MM-DD" input). */
+function hariIniWib(now = new Date()) {
+  const tanggal = new Date(now.getTime() + ZONA_WIB_MS).toISOString().slice(0, 10);
+  return new Date(`${tanggal}T00:00:00.000Z`);
+}
+
+/** true when a player (any equivalent form) or a username already uses the number. */
+async function nomorDipakai(db, setara) {
+  const player = await db.player.findFirst({
+    where: { noHp: { in: setara } },
+    select: { id: true },
+  });
+  if (player) return true;
+  const user = await db.user.findFirst({
+    where: { username: { in: setara } },
+    select: { id: true },
+  });
+  return Boolean(user);
+}
+
+/**
+ * POST /api/daftar/cek-nohp
+ * @returns {Promise<{terdaftar:boolean}>} nothing else
+ */
+async function cekNoHp(noHp, deps) {
+  const { setara } = validasiNoHp(noHp);
+  return { terdaftar: await nomorDipakai(getPrisma(deps), setara) };
+}
+
+/**
+ * POST /api/daftar: creates an inactive player + inactive member account.
+ * @returns {Promise<{username:string, nama:string, menungguPersetujuan:true}>}
+ */
+async function daftar(body, deps) {
+  const prisma = getPrisma(deps);
+  const data = validasiPendaftaran(body);
+  const now = (deps && deps.now) || new Date();
+  const passwordHash = await getHasher(deps).hash(data.password, BCRYPT_ROUNDS);
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      if (await nomorDipakai(tx, data.setara)) throw conflictError(PESAN.SUDAH_TERDAFTAR);
+      const player = await tx.player.create({
+        data: {
+          nama: data.nama,
+          noHp: data.noHp,
+          tglBergabung: hariIniWib(now),
+          posisiDefault: data.posisiDefault,
+          skillPot: SKILL_POT_BAWAAN,
+          isActive: false,
+        },
+        select: { id: true },
+      });
+      await tx.user.create({
+        data: {
+          username: data.noHp,
+          passwordHash,
+          role: ROLES.MEMBER,
+          playerId: player.id,
+          mustChangePassword: false,
+          isActive: false,
+          daftarMandiri: true,
+        },
+        select: { id: true },
+      });
+    }, TX_OPTIONS);
+  } catch (err) {
+    // Two registrations of the same number at once: the unique index on
+    // players.no_hp / users.username / users.player_id wins.
+    if (err && err.code === "P2002") throw conflictError(PESAN.SUDAH_TERDAFTAR);
+    throw err;
+  }
+  return { username: data.noHp, nama: data.nama, menungguPersetujuan: true };
+}
+
+/** Same order of checks as setujui: 404, then 409 with the reason. */
+function alasanTidakMenunggu(user) {
+  if (!user) return notFoundError(PESAN.USER_TIDAK_ADA);
+  if (!user.daftarMandiri) return conflictError(PESAN.BUKAN_DAFTAR_MANDIRI);
+  if (user.isActive) return conflictError(PESAN.SUDAH_AKTIF);
+  return conflictError(PESAN.SUDAH_DISETUJUI);
+}
+
+/**
+ * POST /api/users/:id/setujui (admin): activates a waiting self-registered
+ * account and its player in one transaction.
+ * 404 unknown user; 409 not self-registered / already active / approved before.
+ */
+async function setujuiPendaftaran(actor, id, deps) {
+  const prisma = getPrisma(deps);
+  const userId = parseUserId(id);
+  const now = (deps && deps.now) || new Date();
+
+  return prisma.$transaction(async (tx) => {
+    const hasil = await tx.user.updateMany({
+      where: { id: userId, daftarMandiri: true, isActive: false, disetujuiPada: null },
+      data: { isActive: true, disetujuiPada: now, disetujuiOleh: actor && actor.id ? actor.id : null },
+    });
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        username: true,
+        role: true,
+        isActive: true,
+        playerId: true,
+        daftarMandiri: true,
+        disetujuiPada: true,
+      },
+    });
+    if (!hasil || hasil.count !== 1) throw alasanTidakMenunggu(user);
+    if (user.playerId !== null && user.playerId !== undefined) {
+      await tx.player.update({
+        where: { id: user.playerId },
+        data: { isActive: true },
+        select: { id: true },
+      });
+    }
+    return user;
+  }, TX_OPTIONS);
+}
+
+/**
+ * POST /api/users/:id/tolak (admin): rejects a waiting self-registered
+ * account by deleting the account and its player in one transaction, but
+ * only while neither has any related data (RELASI_TERKAIT).
+ * 400 bad id; 404 unknown user; 409 not waiting (same reasons as setujui),
+ * linked player active, or related data exists.
+ * @returns {Promise<{id:number, username:string}>}
+ */
+async function tolakPendaftaran(_actor, id, deps) {
+  const prisma = getPrisma(deps);
+  const userId = parseUserId(id);
+  const MENUNGGU = { daftarMandiri: true, isActive: false, disetujuiPada: null };
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: { id: true, username: true, isActive: true, playerId: true, daftarMandiri: true, disetujuiPada: true },
+      });
+      if (!user || !(user.daftarMandiri === true && user.isActive === false && !user.disetujuiPada)) {
+        throw alasanTidakMenunggu(user);
+      }
+      const playerId = user.playerId ?? null;
+
+      if (playerId !== null) {
+        // Row lock: an insert that references this player (participant, order,
+        // ...) takes FOR KEY SHARE on it, so it either finished before (and is
+        // counted below) or waits and then fails on the missing player.
+        await tx.$queryRaw(
+          Prisma.sql`/* daftar:tolak_kunci_pemain */ SELECT "id" FROM "players" WHERE "id" = ${playerId}::int FOR UPDATE`,
+        );
+        const player = await tx.player.findUnique({ where: { id: playerId }, select: { id: true, isActive: true } });
+        if (player && player.isActive !== false) throw conflictError(PESAN.PUNYA_DATA_TERKAIT);
+      }
+      for (const [model, where] of RELASI_TERKAIT) {
+        if (playerId === null && model !== "pointTransaction") continue;
+        const filter = playerId === null ? { dibuatOleh: userId } : where(playerId, userId);
+        const jumlah = await tx[model].count({ where: filter });
+        if (jumlah > 0) throw conflictError(PESAN.PUNYA_DATA_TERKAIT);
+      }
+
+      // Conditional: a parallel setujui (or a second tolak) wins or loses
+      // on the row lock; the loser sees count 0.
+      const hapus = await tx.user.deleteMany({ where: { id: userId, ...MENUNGGU } });
+      if (!hapus || hapus.count !== 1) {
+        const sekarang = await tx.user.findUnique({
+          where: { id: userId },
+          select: { id: true, isActive: true, daftarMandiri: true, disetujuiPada: true },
+        });
+        throw alasanTidakMenunggu(sekarang);
+      }
+      if (playerId !== null) {
+        await tx.player.deleteMany({ where: { id: playerId, isActive: false } });
+      }
+      return { id: user.id, username: user.username };
+    }, TX_OPTIONS);
+  } catch (err) {
+    // A restricting FK (ledger, match events, MOTM, orders) appeared anyway.
+    if (err && err.code === "P2003") throw conflictError(PESAN.PUNYA_DATA_TERKAIT);
+    throw err;
+  }
+}
+
+module.exports = {
+  POSISI,
+  MAKS_NAMA,
+  SKILL_POT_BAWAAN,
+  PESAN,
+  validasiNoHp,
+  validasiNama,
+  validasiPosisi,
+  validasiPassword,
+  validasiPendaftaran,
+  hariIniWib,
+  nomorDipakai,
+  cekNoHp,
+  daftar,
+  setujuiPendaftaran,
+  RELASI_TERKAIT,
+  tolakPendaftaran,
+};

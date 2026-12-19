@@ -17,6 +17,7 @@ import "./App.css";
 import BerandaPage from "./BerandaPage";
 import DrawingTimPage from "./DrawingTimPage";
 import LoginPage from "./LoginPage";
+import DaftarPage from "./DaftarPage";
 import PlayerManagementPage from "./PlayerManagementPage";
 import EventManagementPage from "./EventManagementPage";
 import EventDetailPage from "./EventDetailPage";
@@ -129,7 +130,8 @@ function App() {
   const navigate = useNavigate();
   const user = useCurrentUser();
   const isAdmin = user?.role === "admin";
-  const isLoginPage = location.pathname === "/login";
+  // Halaman publik (login dan daftar member): tanpa sidebar/navigasi.
+  const isLoginPage = location.pathname === "/login" || location.pathname === "/daftar";
   const mustChangePassword = Boolean(user?.mustChangePassword);
 
   const isMobile = useIsMobile();
@@ -241,6 +243,17 @@ function App() {
             <Navigate to={landingFor(user)} replace />
           ) : (
             <LoginPage />
+          )
+        }
+      />
+      {/* Daftar member mandiri (publik). User yang sudah login diarahkan ke halaman awalnya. */}
+      <Route
+        path="/daftar"
+        element={
+          user && getToken() ? (
+            <Navigate to={landingFor(user)} replace />
+          ) : (
+            <DaftarPage />
           )
         }
       />

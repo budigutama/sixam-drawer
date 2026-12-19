@@ -67,6 +67,22 @@ const IKON = {
       <path d="M19 8v6M16 11h6" />
     </>
   ),
+  // Orang dengan centang (setujui pendaftaran member)
+  setujui: (
+    <>
+      <circle cx="9" cy="8" r="4" />
+      <path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1" />
+      <path d="m16 11 2 2 4-4" />
+    </>
+  ),
+  // Orang dengan tanda silang (tolak pendaftaran member)
+  tolak: (
+    <>
+      <circle cx="9" cy="8" r="4" />
+      <path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1" />
+      <path d="m17 8 4 4M21 8l-4 4" />
+    </>
+  ),
   // Tempat sampah (hapus)
   sampah: (
     <>

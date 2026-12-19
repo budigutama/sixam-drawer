@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   getRetryAfterSeconds,
   homeFor,
@@ -8,6 +8,7 @@ import {
   TOO_MANY_REQUESTS_MESSAGE,
   translateError,
 } from "./api";
+import KepalaKomunitas from "./KepalaKomunitas";
 
 /** Pesan 429: "sekitar N menit" bila detik tunggu diketahui, selain itu pesan umum. */
 function tooManyAttemptsMessage(data, headers) {
@@ -26,6 +27,10 @@ function isStandaloneApp() {
   }
   return window.navigator?.standalone === true;
 }
+
+// Login ditolak karena akun daftar mandiri belum disetujui (403, bukan sesi berakhir).
+const MENUNGGU_PERSETUJUAN_CODE = "MENUNGGU_PERSETUJUAN";
+const MENUNGGU_PERSETUJUAN_MESSAGE = "Akun Anda menunggu persetujuan admin.";
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -60,6 +65,9 @@ function LoginPage() {
       // 429 dicek sebelum cabang "password salah".
       if (status === 429) {
         setError(tooManyAttemptsMessage(data, headers));
+      } else if (status === 403 && data?.code === MENUNGGU_PERSETUJUAN_CODE) {
+        // Password benar, tetapi akun daftar mandiri belum disetujui admin.
+        setError(data.error || MENUNGGU_PERSETUJUAN_MESSAGE);
       } else if (status >= 500) {
         setError(translateError(data?.error) || "Terjadi kesalahan pada server.");
       } else {
@@ -76,7 +84,7 @@ function LoginPage() {
   return (
     <div className="login-container">
       <div className="login-card">
-        <h2>Team Drawer</h2>
+        <KepalaKomunitas />
         <p>Masukkan username dan password untuk melanjutkan</p>
         <form onSubmit={handleSubmit}>
           <input
@@ -127,6 +135,10 @@ function LoginPage() {
             {submitting ? "Memproses..." : "Masuk"}
           </button>
         </form>
+        <p className="login-petunjuk">Username member = nomor HP (untuk akun yang didaftarkan sendiri).</p>
+        <p className="login-tautan-daftar">
+          Belum punya akun? <Link to="/daftar">Daftar sebagai member</Link>
+        </p>
       </div>
     </div>
   );

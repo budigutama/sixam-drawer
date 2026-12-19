@@ -375,6 +375,7 @@ const ERROR_MESSAGES = {
   "Player not found.": "Pemain tidak ditemukan.",
   "Player is not active.": "Pemain tidak aktif.",
   "User not found.": "User tidak ditemukan.",
+  "Invalid user id.": "ID user tidak valid.",
   "You cannot deactivate your own account.": "Anda tidak bisa menonaktifkan akun sendiri.",
   "You cannot deactivate the player linked to your own account.":
     "Anda tidak bisa menonaktifkan pemain yang terhubung ke akun Anda sendiri.",
@@ -1273,4 +1274,47 @@ export async function changeOwnPassword(currentPassword, newPassword) {
   // Tanpa options.persist: ditulis ke penyimpanan yang sama dengan sesi saat ini.
   setSession(data.token, data.user);
   return data.user;
+}
+
+// --- Daftar member mandiri (publik, rencana 2026-12-19) ---
+// Halaman /daftar hanya untuk yang belum login (App mengalihkan user login ke /), jadi
+// tidak ada token yang terpasang. Galat 400/409/429 dilempar sebagai ApiError
+// (429: err.retryAfter berisi detik tunggu).
+
+/** POST /daftar/cek-nohp -> { terdaftar: boolean } */
+export async function cekNoHpDaftar(noHp) {
+  const data = await apiJson("/daftar/cek-nohp", { method: "POST", body: { noHp } });
+  return { terdaftar: data?.terdaftar === true };
+}
+
+/** POST /daftar -> { username, nama, menungguPersetujuan } */
+export async function daftarMember({ noHp, nama, posisiDefault, password }) {
+  const data = await apiJson("/daftar", {
+    method: "POST",
+    body: { noHp, nama, posisiDefault, password },
+  });
+  return data?.data || null;
+}
+
+// --- Kelola User (admin) ---
+
+/** GET /users (admin) -> daftar user, termasuk daftarMandiri, disetujuiPada, menungguPersetujuan. */
+export async function getUsers() {
+  const data = await apiJson("/users");
+  return Array.isArray(data?.data) ? data.data : [];
+}
+
+/** POST /users/:id/setujui (admin): aktifkan akun daftar mandiri beserta pemainnya. */
+export async function setujuiUser(id) {
+  const data = await apiJson(`/users/${encodeURIComponent(id)}/setujui`, { method: "POST" });
+  return data?.data || null;
+}
+
+/**
+ * POST /users/:id/tolak (admin): hapus permanen akun daftar mandiri yang menunggu
+ * persetujuan beserta pemainnya. -> { id, username }
+ */
+export async function tolakUser(id) {
+  const data = await apiJson(`/users/${encodeURIComponent(id)}/tolak`, { method: "POST" });
+  return data?.data || null;
 }

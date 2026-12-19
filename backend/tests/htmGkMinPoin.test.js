@@ -662,13 +662,14 @@ describe("migration 20261221090000_htm_gk_min_poin", () => {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  it("is the newest migration, after merchandise_preorder", () => {
+  it("comes right after merchandise_preorder (daftar_mandiri is newer)", () => {
     const all = fs
       .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
       .sort();
-    expect(all[all.length - 1]).toBe(name);
+    expect(all.indexOf(name)).toBe(all.indexOf("20261220090000_merchandise_preorder") + 1);
+    expect(all.indexOf("20261222090000_daftar_mandiri")).toBeGreaterThan(all.indexOf(name));
     expect(all.indexOf(name)).toBeGreaterThan(all.indexOf("20261220090000_merchandise_preorder"));
   });
 

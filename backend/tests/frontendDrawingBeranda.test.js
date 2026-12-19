@@ -371,13 +371,16 @@ describe("BerandaPage.jsx: cabang member hanya memakai endpoint terlihat-member"
     for (const s of ADMIN_ONLY) expect(member, s).not.toContain(s);
   });
 
-  it("di luar cabang member, /users hanya muncul sebagai tautan pintasan admin (bukan panggilan API)", () => {
+  it("di luar cabang member, /users hanya muncul sebagai tautan admin (bukan panggilan API)", () => {
     for (const s of ADMIN_ONLY) {
       const kemunculan = BERANDA.split(s).length - 1;
       if (s === "/users") {
-        expect(kemunculan).toBe(1);
+        // Pintasan "Kelola user" + tautan "Tinjau pendaftaran" (rencana 2026-12-19), keduanya di BerandaAdmin.
+        expect(kemunculan).toBe(2);
         expect(BERANDA).toMatch(/<Link to="\/users">/);
-        expect(blokFungsi(BERANDA, "BerandaAdmin")).toContain('to="/users"');
+        const admin = blokFungsi(BERANDA, "BerandaAdmin");
+        expect(admin).toContain('to="/users"');
+        expect(admin).toContain('to="/users?filter=menunggu"');
       } else {
         expect(kemunculan, s).toBe(0);
       }
@@ -395,11 +398,21 @@ describe("BerandaPage.jsx: cabang member hanya memakai endpoint terlihat-member"
         "getLeaderboard",
         "getMyProfile",
         "getPlayers",
+        "getUsers",
         "isNetworkError",
         "NETWORK_ERROR_MESSAGE",
         "useCurrentUser",
       ].sort(),
     );
+  });
+
+  it("getUsers (admin-only) hanya dipanggil muatPendaftarMenunggu, dan itu hanya dimuat BerandaAdmin", () => {
+    expect([...BERANDA.matchAll(/getUsers\(/g)].length).toBe(1);
+    expect(blokFungsi(BERANDA, "muatPendaftarMenunggu")).toContain("getUsers(");
+    expect(BERANDA.split("useMuat(muatPendaftarMenunggu)").length - 1).toBe(1);
+    expect(blokFungsi(BERANDA, "BerandaAdmin")).toContain("useMuat(muatPendaftarMenunggu)");
+    const member = BLOK_MEMBER().join("\n");
+    expect(member).not.toMatch(/getUsers|muatPendaftarMenunggu/);
   });
 
   it("BerandaPage memilih cabang dari user.role === 'admin'", () => {

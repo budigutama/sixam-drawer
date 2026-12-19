@@ -97,10 +97,20 @@ function verifyToken(token) {
   }
 }
 
+const MENUNGGU_PERSETUJUAN_CODE = "MENUNGGU_PERSETUJUAN";
+const MENUNGGU_PERSETUJUAN_MSG = "Akun Anda menunggu persetujuan admin.";
+
+/** Self-registered account waiting for admin approval (see daftarService). */
+function isMenungguPersetujuan(user) {
+  return Boolean(user) && user.daftarMandiri === true && user.isActive === false && !user.disetujuiPada;
+}
+
 /**
  * Checks username/password against the users table.
- * @returns {Promise<null | {user:{id,username,role,playerId,mustChangePassword}, token:string}>}
- *   null when credentials are wrong or the user is inactive.
+ * @returns {Promise<null | {menungguPersetujuan:true} | {user:{id,username,role,playerId,mustChangePassword}, token:string}>}
+ *   null when credentials are wrong or the user is inactive;
+ *   { menungguPersetujuan: true } (no token) when the password is right but
+ *   the self-registered account is still waiting for approval.
  * @throws AuthConfigError when JWT_SECRET is missing (checked before any DB work)
  */
 async function login(username, password, deps = {}) {
@@ -112,6 +122,12 @@ async function login(username, password, deps = {}) {
   const hasher = deps.bcrypt || bcrypt;
 
   const user = await prisma.user.findUnique({ where: { username } });
+  if (user && isMenungguPersetujuan(user)) {
+    // Self-registered, not approved yet. Same single bcrypt compare as every
+    // other path; the status is only revealed with the right password.
+    const benar = await hasher.compare(password, user.passwordHash);
+    return benar ? { menungguPersetujuan: true } : null;
+  }
   if (!user || !user.isActive) {
     // Same bcrypt work as a real check; the result is ignored.
     await hasher.compare(password, getDummyHash());
@@ -192,6 +208,9 @@ async function logout(userId, deps = {}) {
 
 module.exports = {
   login,
+  isMenungguPersetujuan,
+  MENUNGGU_PERSETUJUAN_CODE,
+  MENUNGGU_PERSETUJUAN_MSG,
   changeOwnPassword,
   logout,
   toSessionUser,
