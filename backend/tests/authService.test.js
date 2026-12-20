@@ -78,7 +78,7 @@ describe("login", () => {
   const hash = bcrypt.hashSync("correct-password", 4);
 
   it("returns user and a verifiable token for valid credentials", async () => {
-    const prisma = makePrisma({ id: 3, username: "dummy_member", role: "user", isActive: true, passwordHash: hash });
+    const prisma = makePrisma({ id: 3, username: "dummy_member", role: "user", isActive: true, passwordHash: hash, daftarMandiri: false });
     const result = await login("dummy_member", "correct-password", { prisma });
     expect(result.user).toEqual({
       id: 3,
@@ -86,13 +86,14 @@ describe("login", () => {
       role: "user",
       playerId: null,
       mustChangePassword: false,
+      terverifikasi: true,
     });
     expect(verifyToken(result.token).sub).toBe("3");
     expect(prisma.calls.update).toHaveLength(1);
   });
 
   it("returns null for a wrong password", async () => {
-    const prisma = makePrisma({ id: 3, username: "dummy_member", role: "user", isActive: true, passwordHash: hash });
+    const prisma = makePrisma({ id: 3, username: "dummy_member", role: "user", isActive: true, passwordHash: hash, daftarMandiri: false });
     expect(await login("dummy_member", "wrong-password", { prisma })).toBeNull();
     expect(prisma.calls.update).toHaveLength(0);
   });
@@ -111,7 +112,7 @@ describe("login", () => {
 
   it("throws AuthConfigError without JWT_SECRET", async () => {
     delete process.env.JWT_SECRET;
-    const prisma = makePrisma({ id: 3, username: "dummy_member", role: "user", isActive: true, passwordHash: hash });
+    const prisma = makePrisma({ id: 3, username: "dummy_member", role: "user", isActive: true, passwordHash: hash, daftarMandiri: false });
     await expect(login("dummy_member", "correct-password", { prisma })).rejects.toThrow(AuthConfigError);
   });
 });
@@ -189,14 +190,14 @@ describe("F2 auth", () => {
   }
   const member = {
     id: 9, username: "dummy_member", role: "user", isActive: true,
-    passwordHash: oldHash, playerId: 4, mustChangePassword: true, tokenVersion: 2,
+    passwordHash: oldHash, playerId: 4, mustChangePassword: true, tokenVersion: 2, daftarMandiri: false,
   };
 
   it("login token carries tv = tokenVersion and user has playerId/mustChangePassword", async () => {
     const prisma = fakePrisma(member);
     const result = await login("dummy_member", "old-password-1", { prisma, bcrypt: fastBcrypt });
     expect(verifyToken(result.token).tv).toBe(2);
-    expect(result.user).toEqual({ id: 9, username: "dummy_member", role: "user", playerId: 4, mustChangePassword: true });
+    expect(result.user).toEqual({ id: 9, username: "dummy_member", role: "user", playerId: 4, mustChangePassword: true, terverifikasi: true });
   });
 
   it("changeOwnPassword: verifies, clears mustChangePassword, bumps tokenVersion, returns a new token", async () => {

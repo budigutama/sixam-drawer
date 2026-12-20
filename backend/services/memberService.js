@@ -3,7 +3,7 @@
  * The logged-in user's own player profile (GET /api/me/profile). Read-only.
  * The player id always comes from req.user.playerId (from the DB via
  * requireAuth), never from the request, so a member only sees their own data.
- * The profile includes noHp because it is the member's own number.
+ * The profile includes noHp and email because they are the member's own.
  *
  * F4: totalPoin (SUM of the player's ledger, all time) and, per event in the
  * history, poin (net points from that event) and hadir (only once the admin
@@ -33,6 +33,7 @@ const PROFILE_SELECT = Object.freeze({
   id: true,
   nama: true,
   noHp: true,
+  email: true,
   tglBergabung: true,
   posisiDefault: true,
   skillPot: true,

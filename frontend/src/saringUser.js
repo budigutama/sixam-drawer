@@ -15,21 +15,49 @@ export function saringUser(users, cari) {
   );
 }
 
-/** true bila akun daftar mandiri masih menunggu persetujuan admin (flag dari server). */
-export function menungguPersetujuan(user) {
-  return Boolean(user) && user.menungguPersetujuan === true;
-}
+// --- Status akun (rencana 2026-12-20): Unverified / Aktif / Nonaktif ---
 
-/** Jumlah user yang menunggu persetujuan. Null-safe. */
-export function hitungMenunggu(users) {
-  return Array.isArray(users) ? users.filter(menungguPersetujuan).length : 0;
+export const STATUS_USER = Object.freeze({ UNVERIFIED: "unverified", AKTIF: "aktif", NONAKTIF: "nonaktif" });
+export const LABEL_STATUS_USER = Object.freeze({ unverified: "Unverified", aktif: "Aktif", nonaktif: "Nonaktif" });
+
+/** Nilai ?filter=... untuk saring Unverified. "menunggu" (tautan lama) tetap diterima. */
+export const FILTER_UNVERIFIED = "unverified";
+const ALIAS_FILTER_UNVERIFIED = Object.freeze(["unverified", "menunggu"]);
+
+/** true bila nilai query ?filter=... berarti saring Unverified. */
+export function filterUnverified(nilai) {
+  return ALIAS_FILTER_UNVERIFIED.includes(nilai);
 }
 
 /**
- * Saring Kelola User: kata kunci (lihat saringUser) lalu, bila `hanyaMenunggu`,
- * hanya akun yang menunggu persetujuan. Urutan dipertahankan.
+ * true bila akun daftar mandiri belum diverifikasi admin (`daftarMandiri && !disetujuiPada`),
+ * aktif atau nonaktif. Hanya akun ini yang mendapat tombol Verifikasi dan Tolak.
  */
-export function saringUserLengkap(users, cari, hanyaMenunggu = false) {
+export function perluVerifikasi(user) {
+  return Boolean(user) && user.daftarMandiri === true && !user.disetujuiPada;
+}
+
+/**
+ * Status akun: `status` dari server bila dikenal; bila tidak ada (respons lama),
+ * diturunkan dengan aturan yang sama dengan server (backend/services/statusAkun.js).
+ */
+export function statusUser(user) {
+  if (!user) return STATUS_USER.NONAKTIF;
+  if (Object.prototype.hasOwnProperty.call(LABEL_STATUS_USER, user.status)) return user.status;
+  if (user.isActive !== true) return STATUS_USER.NONAKTIF;
+  return perluVerifikasi(user) ? STATUS_USER.UNVERIFIED : STATUS_USER.AKTIF;
+}
+
+/** Jumlah akun yang perlu diverifikasi. Null-safe. Dipakai saring Kelola User dan Beranda admin. */
+export function hitungPerluVerifikasi(users) {
+  return Array.isArray(users) ? users.filter(perluVerifikasi).length : 0;
+}
+
+/**
+ * Saring Kelola User: kata kunci (lihat saringUser) lalu, bila `hanyaUnverified`,
+ * hanya akun yang perlu diverifikasi. Urutan dipertahankan.
+ */
+export function saringUserLengkap(users, cari, hanyaUnverified = false) {
   const hasil = saringUser(users, cari);
-  return hanyaMenunggu ? hasil.filter(menungguPersetujuan) : hasil;
+  return hanyaUnverified ? hasil.filter(perluVerifikasi) : hasil;
 }

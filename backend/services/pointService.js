@@ -28,6 +28,7 @@
 
 const { validationError, notFoundError, conflictError, TX_OPTIONS } = require("./errors");
 const { STATUS, lockEvent } = require("./registrationService");
+const { FILTER_PEMAIN_TERVERIFIKASI } = require("./statusAkun");
 
 const JENIS_TRANSAKSI = Object.freeze({ KEHADIRAN: "kehadiran", MANUAL: "manual" });
 const PERIODE = Object.freeze({ SEMUA: "semua", TAHUN: "tahun" });
@@ -536,8 +537,13 @@ async function totalPoinPemain(client, playerId) {
   return Number.isInteger(sum) ? sum : 0;
 }
 
-/** GET /api/points/leaderboard?periode=semua|tahun&tahun=YYYY */
-async function getLeaderboard(query = {}, deps = {}) {
+/**
+ * GET /api/points/leaderboard?periode=semua|tahun&tahun=YYYY
+ * options.sembunyikanUnverified (default true, fail-closed): leave out
+ * players of self-registered accounts not verified yet (members). The route
+ * passes false for admins, who see every active player.
+ */
+async function getLeaderboard(query = {}, deps = {}, options = {}) {
   const now = nowOf(deps);
   const { periode, tahun } = parseLeaderboardQuery(query, now);
   const prisma = getPrisma(deps);
@@ -570,7 +576,12 @@ async function getLeaderboard(query = {}, deps = {}) {
     ids.length === 0
       ? []
       : await prisma.player.findMany({
-          where: { id: { in: ids }, isActive: true },
+          // Players of self-registered accounts not verified yet are left
+          // out for members, like in the member player list (statusAkun).
+          where:
+            options.sembunyikanUnverified === false
+              ? { id: { in: ids }, isActive: true }
+              : { id: { in: ids }, isActive: true, AND: [FILTER_PEMAIN_TERVERIFIKASI] },
           select: { id: true, nama: true, isActive: true },
         });
 

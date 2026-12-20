@@ -12,6 +12,7 @@ model Player {
   id              Int       @id @default(autoincrement())
   nama            String
   noHp            String?   @unique @map("no_hp")
+  email           String?   // optional, not unique; admin-only like noHp (playerPrivacy)
   tglBergabung    DateTime  @map("tgl_bergabung")
   posisiDefault   String    @map("posisi_default") // 'GK', 'DEF', 'MID', 'FW'
   skillPot        Int       @default(1) @map("skill_pot") // 1-5

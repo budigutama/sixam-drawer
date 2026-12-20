@@ -15,6 +15,7 @@ import BayarBadge from "./BayarBadge";
 import { DokumentasiList } from "./EventDocsPage";
 import RingkasanPertandingan from "./RingkasanPertandingan";
 import { formatRupiah, htmBerlaku, htmGkBerbeda, minPoinEvent, teksHtmEvent } from "./format";
+import { ALASAN_BELUM_TERVERIFIKASI, PESAN_BELUM_TERVERIFIKASI, belumTerverifikasi } from "./statusAkun";
 
 const STATUS_LABEL = {
   draft: "Draft",
@@ -311,6 +312,8 @@ function PendaftaranDetail({ event, user, onChanged }) {
   const inFlight = useRef(false);
   const pesanRef = useRef(null);
   const linked = user?.playerId !== null && user?.playerId !== undefined;
+  // Akun daftar mandiri yang belum diverifikasi admin: tombol Daftar nonaktif (server menolak 403).
+  const belumVerifikasi = belumTerverifikasi(user);
   const football = isFootball(event);
   const eventId = event.id;
   const statusOpen = event.status === "open";
@@ -504,6 +507,7 @@ function PendaftaranDetail({ event, user, onChanged }) {
       {terdaftarSaya?.sudahBayar && (
         <p className="registration-muted">Pembayaran sudah tercatat; hubungi admin untuk membatalkan.</p>
       )}
+      {!terdaftarSaya && belumVerifikasi && <p className="teks-peringatan">{PESAN_BELUM_TERVERIFIKASI}</p>}
       {!terdaftarSaya && poinKurang && (
         <p className="teks-peringatan">
           Butuh minimal {quota.minPoin} poin (poin Anda {quota.poinSaya ?? 0}).
@@ -529,11 +533,13 @@ function PendaftaranDetail({ event, user, onChanged }) {
             type="button"
             className="primary-action"
             onClick={handleDaftar}
-            disabled={mengirim || poinKurang || (football ? !posisiDipilih : nonFootballPenuh)}
+            disabled={mengirim || belumVerifikasi || poinKurang || (football ? !posisiDipilih : nonFootballPenuh)}
           >
             {mengirim
               ? "Mendaftar..."
-              : poinKurang
+              : belumVerifikasi
+                ? ALASAN_BELUM_TERVERIFIKASI
+                : poinKurang
                 ? "Poin belum cukup"
                 : football
                 ? posisiDipilih

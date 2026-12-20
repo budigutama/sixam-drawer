@@ -23,7 +23,7 @@ const DUMMY_HASH = bcrypt.hashSync(DUMMY_PASSWORD, 4);
 // Dummy data
 // ---------------------------------------------------------------------------
 // F2 fields: playerId, mustChangePassword, tokenVersion (tokens carry tv).
-const F2_DEFAULTS = { playerId: null, mustChangePassword: false, tokenVersion: 0 };
+const F2_DEFAULTS = { playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false };
 const USERS = [
   { id: 1, username: "admin_dummy", role: "admin", isActive: true, passwordHash: DUMMY_HASH, ...F2_DEFAULTS },
   { id: 2, username: "member_dummy", role: "user", isActive: true, passwordHash: DUMMY_HASH, ...F2_DEFAULTS },
@@ -43,6 +43,7 @@ const sessionUser = (u) => ({
   role: u.role,
   playerId: u.playerId,
   mustChangePassword: u.mustChangePassword,
+  terverifikasi: true,
 });
 
 const PLAYERS = [

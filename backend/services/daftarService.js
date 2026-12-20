@@ -1,16 +1,19 @@
 /**
- * Daftar member mandiri (rencana 2026-12-19, T1).
+ * Daftar member mandiri (rencana 2026-12-19, T1; status Unverified rencana
+ * 2026-12-20).
  * Public: a prospective member checks a phone number, then registers a
- * player + a member account in one transaction. Owner defaults Q1-Q4:
- * - Q1: the new player and account are NOT active until an admin approves
- *   (POST /api/users/:id/setujui, setujuiPendaftaran below) or rejects
- *   (POST /api/users/:id/tolak, tolakPendaftaran below: hard delete of the
- *   account and its player while they have no data yet).
+ * player + a member account in one transaction. Owner defaults:
+ * - The new player and account are active but the account is Unverified
+ *   (daftarMandiri, disetujuiPada null; services/statusAkun.js): it can log
+ *   in, but cannot register for events or order merchandise until an admin
+ *   verifies it (POST /api/users/:id/setujui, setujuiPendaftaran below) or
+ *   rejects it (POST /api/users/:id/tolak, tolakPendaftaran below: hard
+ *   delete of the account and its player while they have no data yet).
  * - Q2: a number that is already known (as a player's no_hp in any form, or
  *   as a username) cannot be registered: no claiming of existing players.
  * - Q3: skillPot 1.
- * Only the fields noHp, nama, posisiDefault and password are read from the
- * body (allowlist); anything else (role, skillPot, isActive, playerId,
+ * Only the fields noHp, nama, posisiDefault, password and email (optional)
+ * are read from the body (allowlist); anything else (role, skillPot, isActive, playerId,
  * username, ...) is ignored. Responses never carry data of other people.
  */
 
@@ -20,6 +23,8 @@ const { ROLES } = require("./roles");
 const { BCRYPT_ROUNDS, MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES, parseUserId } = require("./userService");
 const { validationError, notFoundError, conflictError, TX_OPTIONS } = require("./errors");
 const { uraiNoHp, PESAN_TIDAK_VALID } = require("./nomorHp");
+const { normalisasiEmail, POLA_KARAKTER_KONTROL } = require("./emailPemain");
+const { belumDiverifikasi } = require("./statusAkun");
 
 const POSISI = Object.freeze(["GK", "DEF", "MID", "FW"]);
 const MAKS_NAMA = 100; // code points
@@ -30,13 +35,13 @@ const PESAN = Object.freeze({
   SUDAH_TERDAFTAR: "Nomor ini sudah terdaftar. Hubungi admin untuk dibuatkan akun.",
   NO_HP_TIDAK_VALID: PESAN_TIDAK_VALID,
   NAMA_WAJIB: "Nama wajib diisi.",
+  NAMA_TIDAK_VALID: "Nama tidak valid.",
   NAMA_TERLALU_PANJANG: `Nama maksimal ${MAKS_NAMA} karakter.`,
   POSISI_TIDAK_VALID: "Posisi harus GK, DEF, MID, atau FW.",
   PASSWORD_PENDEK: `Password minimal ${MIN_PASSWORD_LENGTH} karakter.`,
   PASSWORD_PANJANG: `Password maksimal ${MAX_PASSWORD_BYTES} byte.`,
   BUKAN_DAFTAR_MANDIRI: "Akun ini bukan pendaftaran mandiri.",
-  SUDAH_AKTIF: "Akun ini sudah aktif.",
-  SUDAH_DISETUJUI: "Akun ini sudah pernah disetujui.",
+  SUDAH_DIVERIFIKASI: "Akun ini sudah diverifikasi.",
   USER_TIDAK_ADA: "User not found.",
   PUNYA_DATA_TERKAIT: "Pendaftaran tidak bisa ditolak karena sudah punya data terkait. Nonaktifkan saja.",
 });
@@ -45,8 +50,9 @@ const PESAN = Object.freeze({
  * Every relation that points at a player (schema.prisma, model Player) or
  * at a user (model User: pointTransactionsDibuat). A rejected registration
  * may only be deleted while all of these are 0. Columns like didaftarkanOleh
- * / hadirDitandaiOleh are users.id without FK; a waiting account can never
- * log in, so it cannot have written them.
+ * / hadirDitandaiOleh are users.id without FK; they are only written by
+ * admins, and an unverified account cannot be an admin (role changes are
+ * refused until it is verified).
  * [prisma model, where(playerId, userId)]
  */
 const RELASI_TERKAIT = Object.freeze([
@@ -73,12 +79,16 @@ function validasiNoHp(noHp) {
   return hasil;
 }
 
-/** Same rule as players (non-empty after trim), plus a length limit. */
+/**
+ * Same rule as players (non-empty after trim, no control characters), plus a
+ * length limit.
+ */
 function validasiNama(nama) {
   if (typeof nama !== "string" || nama.trim().length === 0) {
     throw validationError(PESAN.NAMA_WAJIB);
   }
   const bersih = nama.trim();
+  if (POLA_KARAKTER_KONTROL.test(bersih)) throw validationError(PESAN.NAMA_TIDAK_VALID);
   if (Array.from(bersih).length > MAKS_NAMA) throw validationError(PESAN.NAMA_TERLALU_PANJANG);
   return bersih;
 }
@@ -103,10 +113,10 @@ function validasiPassword(password) {
 
 /**
  * Allowlist + validation of the registration body.
- * @returns {{noHp:string, setara:string[], nama:string, posisiDefault:string, password:string}}
+ * @returns {{noHp:string, setara:string[], nama:string, posisiDefault:string, password:string, email:string|null}}
  */
 function validasiPendaftaran(body) {
-  const { noHp, nama, posisiDefault, password } = body && typeof body === "object" ? body : {};
+  const { noHp, nama, posisiDefault, password, email } = body && typeof body === "object" ? body : {};
   const { kanonik, setara } = validasiNoHp(noHp);
   return {
     noHp: kanonik,
@@ -114,6 +124,7 @@ function validasiPendaftaran(body) {
     nama: validasiNama(nama),
     posisiDefault: validasiPosisi(posisiDefault),
     password: validasiPassword(password),
+    email: normalisasiEmail(email),
   };
 }
 
@@ -147,8 +158,9 @@ async function cekNoHp(noHp, deps) {
 }
 
 /**
- * POST /api/daftar: creates an inactive player + inactive member account.
- * @returns {Promise<{username:string, nama:string, menungguPersetujuan:true}>}
+ * POST /api/daftar: creates an active player + an active, Unverified member
+ * account (daftarMandiri true, disetujuiPada null).
+ * @returns {Promise<{username:string, nama:string, terverifikasi:false}>}
  */
 async function daftar(body, deps) {
   const prisma = getPrisma(deps);
@@ -166,7 +178,8 @@ async function daftar(body, deps) {
           tglBergabung: hariIniWib(now),
           posisiDefault: data.posisiDefault,
           skillPot: SKILL_POT_BAWAAN,
-          isActive: false,
+          email: data.email,
+          isActive: true,
         },
         select: { id: true },
       });
@@ -177,7 +190,7 @@ async function daftar(body, deps) {
           role: ROLES.MEMBER,
           playerId: player.id,
           mustChangePassword: false,
-          isActive: false,
+          isActive: true,
           daftarMandiri: true,
         },
         select: { id: true },
@@ -189,21 +202,24 @@ async function daftar(body, deps) {
     if (err && err.code === "P2002") throw conflictError(PESAN.SUDAH_TERDAFTAR);
     throw err;
   }
-  return { username: data.noHp, nama: data.nama, menungguPersetujuan: true };
+  return { username: data.noHp, nama: data.nama, terverifikasi: false };
 }
 
 /** Same order of checks as setujui: 404, then 409 with the reason. */
-function alasanTidakMenunggu(user) {
+function alasanSudahDiverifikasi(user) {
   if (!user) return notFoundError(PESAN.USER_TIDAK_ADA);
   if (!user.daftarMandiri) return conflictError(PESAN.BUKAN_DAFTAR_MANDIRI);
-  if (user.isActive) return conflictError(PESAN.SUDAH_AKTIF);
-  return conflictError(PESAN.SUDAH_DISETUJUI);
+  return conflictError(PESAN.SUDAH_DIVERIFIKASI);
 }
 
+/** where for a self-registered account that is not verified yet (any isActive). */
+const BELUM_DIVERIFIKASI = Object.freeze({ daftarMandiri: true, disetujuiPada: null });
+
 /**
- * POST /api/users/:id/setujui (admin): activates a waiting self-registered
- * account and its player in one transaction.
- * 404 unknown user; 409 not self-registered / already active / approved before.
+ * POST /api/users/:id/setujui (admin, UI "Verifikasi"): verifies a
+ * self-registered account (active or not) in one transaction: records
+ * disetujuiPada/Oleh and activates the account and its player.
+ * 404 unknown user; 409 not self-registered / already verified.
  */
 async function setujuiPendaftaran(actor, id, deps) {
   const prisma = getPrisma(deps);
@@ -212,7 +228,7 @@ async function setujuiPendaftaran(actor, id, deps) {
 
   return prisma.$transaction(async (tx) => {
     const hasil = await tx.user.updateMany({
-      where: { id: userId, daftarMandiri: true, isActive: false, disetujuiPada: null },
+      where: { id: userId, ...BELUM_DIVERIFIKASI },
       data: { isActive: true, disetujuiPada: now, disetujuiOleh: actor && actor.id ? actor.id : null },
     });
     const user = await tx.user.findUnique({
@@ -227,7 +243,7 @@ async function setujuiPendaftaran(actor, id, deps) {
         disetujuiPada: true,
       },
     });
-    if (!hasil || hasil.count !== 1) throw alasanTidakMenunggu(user);
+    if (!hasil || hasil.count !== 1) throw alasanSudahDiverifikasi(user);
     if (user.playerId !== null && user.playerId !== undefined) {
       await tx.player.update({
         where: { id: user.playerId },
@@ -240,17 +256,17 @@ async function setujuiPendaftaran(actor, id, deps) {
 }
 
 /**
- * POST /api/users/:id/tolak (admin): rejects a waiting self-registered
- * account by deleting the account and its player in one transaction, but
- * only while neither has any related data (RELASI_TERKAIT).
- * 400 bad id; 404 unknown user; 409 not waiting (same reasons as setujui),
- * linked player active, or related data exists.
+ * POST /api/users/:id/tolak (admin): rejects a self-registered account that
+ * is not verified yet (active or not) by deleting the account and its player
+ * in one transaction, but only while neither has any related data
+ * (RELASI_TERKAIT).
+ * 400 bad id; 404 unknown user; 409 not unverified (same reasons as setujui)
+ * or related data exists.
  * @returns {Promise<{id:number, username:string}>}
  */
 async function tolakPendaftaran(_actor, id, deps) {
   const prisma = getPrisma(deps);
   const userId = parseUserId(id);
-  const MENUNGGU = { daftarMandiri: true, isActive: false, disetujuiPada: null };
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -258,9 +274,7 @@ async function tolakPendaftaran(_actor, id, deps) {
         where: { id: userId },
         select: { id: true, username: true, isActive: true, playerId: true, daftarMandiri: true, disetujuiPada: true },
       });
-      if (!user || !(user.daftarMandiri === true && user.isActive === false && !user.disetujuiPada)) {
-        throw alasanTidakMenunggu(user);
-      }
+      if (!belumDiverifikasi(user)) throw alasanSudahDiverifikasi(user);
       const playerId = user.playerId ?? null;
 
       if (playerId !== null) {
@@ -270,8 +284,6 @@ async function tolakPendaftaran(_actor, id, deps) {
         await tx.$queryRaw(
           Prisma.sql`/* daftar:tolak_kunci_pemain */ SELECT "id" FROM "players" WHERE "id" = ${playerId}::int FOR UPDATE`,
         );
-        const player = await tx.player.findUnique({ where: { id: playerId }, select: { id: true, isActive: true } });
-        if (player && player.isActive !== false) throw conflictError(PESAN.PUNYA_DATA_TERKAIT);
       }
       for (const [model, where] of RELASI_TERKAIT) {
         if (playerId === null && model !== "pointTransaction") continue;
@@ -282,16 +294,16 @@ async function tolakPendaftaran(_actor, id, deps) {
 
       // Conditional: a parallel setujui (or a second tolak) wins or loses
       // on the row lock; the loser sees count 0.
-      const hapus = await tx.user.deleteMany({ where: { id: userId, ...MENUNGGU } });
+      const hapus = await tx.user.deleteMany({ where: { id: userId, ...BELUM_DIVERIFIKASI } });
       if (!hapus || hapus.count !== 1) {
         const sekarang = await tx.user.findUnique({
           where: { id: userId },
           select: { id: true, isActive: true, daftarMandiri: true, disetujuiPada: true },
         });
-        throw alasanTidakMenunggu(sekarang);
+        throw alasanSudahDiverifikasi(sekarang);
       }
       if (playerId !== null) {
-        await tx.player.deleteMany({ where: { id: playerId, isActive: false } });
+        await tx.player.deleteMany({ where: { id: playerId } });
       }
       return { id: user.id, username: user.username };
     }, TX_OPTIONS);

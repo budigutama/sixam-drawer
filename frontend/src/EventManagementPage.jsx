@@ -28,6 +28,7 @@ import {
   ringkasanHtm,
   teksHtmEvent,
 } from "./format";
+import { ALASAN_BELUM_TERVERIFIKASI, PESAN_BELUM_TERVERIFIKASI, belumTerverifikasi } from "./statusAkun";
 
 const JENIS_OPTIONS = [
   { value: "football", label: "Fun football" },
@@ -720,6 +721,8 @@ function MemberRegistration({ event, user, onChanged }) {
   const [info, setInfo] = useState("");
   const [posisi, setPosisi] = useState("");
   const linked = user?.playerId !== null && user?.playerId !== undefined;
+  // Akun daftar mandiri yang belum diverifikasi admin: tombol Daftar nonaktif (server menolak 403).
+  const belumVerifikasi = belumTerverifikasi(user);
   const football = isFootball(event);
 
   const loadQuota = useCallback(async () => {
@@ -881,12 +884,21 @@ function MemberRegistration({ event, user, onChanged }) {
               type="button"
               className="primary-action"
               onClick={handleDaftar}
-              disabled={loading || poinKurang || (football ? !posisiDipilih : nonFootballPenuh)}
+              disabled={loading || belumVerifikasi || poinKurang || (football ? !posisiDipilih : nonFootballPenuh)}
             >
-              {poinKurang ? "Poin belum cukup" : nonFootballPenuh ? "Kuota penuh" : "Daftar"}
+              {belumVerifikasi
+                ? ALASAN_BELUM_TERVERIFIKASI
+                : poinKurang
+                  ? "Poin belum cukup"
+                  : nonFootballPenuh
+                    ? "Kuota penuh"
+                    : "Daftar"}
             </button>
           </div>
         )
+      )}
+      {!terdaftarSaya && terbuka && belumVerifikasi && (
+        <p className="registration-muted">{PESAN_BELUM_TERVERIFIKASI}</p>
       )}
       {!terdaftarSaya && terbuka && poinKurang && (
         <p className="registration-muted">

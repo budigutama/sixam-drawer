@@ -73,16 +73,16 @@ const JAUH = new Date("2999-01-01T00:00:00Z"); // HTTP tests use the real clock
 const DEPS = { prisma: fake.prisma, now: NOW };
 
 const USERS = [
-  { id: 1, username: "admin_dummy", role: "admin", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0 },
-  { id: 2, username: "member_dummy", role: "user", isActive: true, playerId: 7, mustChangePassword: false, tokenVersion: 0 },
-  { id: 3, username: "member_lain", role: "user", isActive: true, playerId: 8, mustChangePassword: false, tokenVersion: 0 },
-  { id: 4, username: "member_tanpa_pemain", role: "user", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0 },
-  { id: 5, username: "member_wajibganti", role: "user", isActive: true, playerId: 9, mustChangePassword: true, tokenVersion: 0 },
-  { id: 6, username: "admin_terhubung", role: "admin", isActive: true, playerId: 9, mustChangePassword: false, tokenVersion: 0 },
+  { id: 1, username: "admin_dummy", role: "admin", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
+  { id: 2, username: "member_dummy", role: "user", isActive: true, playerId: 7, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
+  { id: 3, username: "member_lain", role: "user", isActive: true, playerId: 8, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
+  { id: 4, username: "member_tanpa_pemain", role: "user", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
+  { id: 5, username: "member_wajibganti", role: "user", isActive: true, playerId: 9, mustChangePassword: true, tokenVersion: 0, daftarMandiri: false },
+  { id: 6, username: "admin_terhubung", role: "admin", isActive: true, playerId: 9, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
 ];
 db.users = USERS;
-const MEMBER = { id: 2, role: "user", playerId: 7 };
-const MEMBER_LAIN = { id: 3, role: "user", playerId: 8 };
+const MEMBER = { id: 2, role: "user", playerId: 7, terverifikasi: true };
+const MEMBER_LAIN = { id: 3, role: "user", playerId: 8, terverifikasi: true };
 const ADMIN = { id: 1, role: "admin", playerId: null };
 
 let nextMerchId = 1;

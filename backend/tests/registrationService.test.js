@@ -58,7 +58,7 @@ const pemain = (over = {}) => ({ id: 10, nama: "Pemain Dummy", posisiDefault: "M
 const peserta = (n, posisi, startId = 100) =>
   Array.from({ length: n }, (_, i) => ({ id: startId + i, playerId: 500 + startId + i, posisiUntukEvent: posisi }));
 
-const MEMBER = { id: 7, role: "user", playerId: 10 };
+const MEMBER = { id: 7, role: "user", playerId: 10, terverifikasi: true };
 
 /**
  * Fake Prisma. `tx` is what the transaction callback receives; the top-level
@@ -564,7 +564,7 @@ describe("getQuota", () => {
     expect(q).not.toHaveProperty("participants");
     expect(JSON.stringify(q)).not.toContain("catatan");
     // Another member (playerId 11) sees their own false, not player 10's true.
-    const q2 = await getQuota({ id: 8, role: "user", playerId: 11 }, 1, deps);
+    const q2 = await getQuota({ id: 8, role: "user", playerId: 11, terverifikasi: true }, 1, deps);
     expect(q2.terdaftarSaya.sudahBayar).toBe(false);
     // catatan / bayarDitandai* are not even selected.
     const select = deps.prisma.event.findUnique.mock.calls[0][0].include.participants.select;

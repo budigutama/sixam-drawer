@@ -137,8 +137,8 @@ describe("response builders", () => {
 describe("member HTTP responses", () => {
   const SECRET = "dummy-jwt-secret-for-merch-privacy";
   const USERS = [
-    { id: 1, username: "admin_dummy", role: "admin", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0 },
-    { id: 2, username: "member_dummy", role: "user", isActive: true, playerId: 7, mustChangePassword: false, tokenVersion: 0 },
+    { id: 1, username: "admin_dummy", role: "admin", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
+    { id: 2, username: "member_dummy", role: "user", isActive: true, playerId: 7, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
   ];
   let app;
   let savedSecret;

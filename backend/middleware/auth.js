@@ -122,6 +122,9 @@ function requireAuth(req, res, next) {
             playerId: true,
             mustChangePassword: true,
             tokenVersion: true,
+            // For req.user.terverifikasi (statusAkun), read fresh per request.
+            daftarMandiri: true,
+            disetujuiPada: true,
           },
         }),
     });

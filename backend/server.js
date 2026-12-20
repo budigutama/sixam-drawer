@@ -46,11 +46,12 @@ const adminOnly = [requireAuth, requireRole(ROLES.ADMIN)];
 // not found, conflict) are meant for the user and are sent as is. Anything
 // else is logged in full here and the client only gets a generic message.
 function sendServiceError(res, error, logMessage) {
-  const { status, message, expected } = toHttpError(error);
+  const { status, message, expected, code } = toHttpError(error);
   if (!expected) {
     console.error(logMessage, error);
   }
-  return res.status(status).json({ error: message });
+  // { error } or, for a ServiceError with a code (e.g. BELUM_TERVERIFIKASI), { error, code }.
+  return res.status(status).json(code ? { error: message, code } : { error: message });
 }
 
 const app = express();
@@ -109,19 +110,12 @@ app.post("/api/login", async (req, res) => {
       });
     }
     const result = await authService.login(username, password);
-    // Waiting for approval is not a successful login: the counters stay.
+    // Unverified self-registered accounts log in like any other account.
     const berhasil = Boolean(result && result.token);
     if (berhasil) await loginRateLimit.catatSukses(keys);
     await loginRateLimit.bersihkan();
-    if (!result) {
+    if (!berhasil) {
       return res.json({ success: false });
-    }
-    if (result.menungguPersetujuan) {
-      return res.status(403).json({
-        success: false,
-        error: authService.MENUNGGU_PERSETUJUAN_MSG,
-        code: authService.MENUNGGU_PERSETUJUAN_CODE,
-      });
     }
     res.json({ success: true, user: result.user, token: result.token });
   } catch (error) {
@@ -167,7 +161,8 @@ app.post("/api/daftar/cek-nohp", async (req, res) => {
   }
 });
 
-// { noHp, nama, posisiDefault, password } -> 201 { data: { username, nama, menungguPersetujuan } }.
+// { noHp, nama, posisiDefault, password, email? } -> 201 { data: { username, nama, terverifikasi: false } }.
+// The account is active (status Unverified) and can log in right away.
 // 5 per IP per hour.
 app.post("/api/daftar", async (req, res) => {
   try {
@@ -180,7 +175,7 @@ app.post("/api/daftar", async (req, res) => {
 });
 
 // Current user (from DB, via requireAuth):
-// { user: { id, username, role, playerId, mustChangePassword } }
+// { user: { id, username, role, playerId, mustChangePassword, terverifikasi } }
 app.get("/api/me", requireAuth, (req, res) => {
   res.json({ user: req.user });
 });
@@ -265,10 +260,10 @@ app.post("/api/randomize", adminOnly, async (req, res) => {
 app.get("/api/players", memberOnly, async (req, res) => {
   try {
     // Account summary (userId, username, isActive) only for admins.
-    // Self-registered players still waiting for approval: admin only.
+    // Players of unverified self-registered accounts: admin only.
     const players = await playerService.getAllPlayers(req.query, {
       includeAccount: isAdmin(req.user),
-      sembunyikanMenunggu: !isAdmin(req.user),
+      sembunyikanUnverified: !isAdmin(req.user),
     });
     res.json({ data: forViewer(req.user, players) });
   } catch (error) {
@@ -280,7 +275,7 @@ app.get("/api/players", memberOnly, async (req, res) => {
 app.get("/api/players/:id", memberOnly, async (req, res) => {
   try {
     const player = await playerService.getPlayerById(req.params.id, {
-      sembunyikanMenunggu: !isAdmin(req.user),
+      sembunyikanUnverified: !isAdmin(req.user),
     });
     res.json({ data: forViewer(req.user, player) });
   } catch (error) {
@@ -331,7 +326,8 @@ app.post("/api/players/:id/account", adminOnly, async (req, res) => {
 // Get player statistics
 app.get("/api/players-stats", memberOnly, async (req, res) => {
   try {
-    const stats = await playerService.getPlayerStats();
+    // Players of unverified self-registered accounts: counted for admins only.
+    const stats = await playerService.getPlayerStats({ sembunyikanUnverified: !isAdmin(req.user) });
     res.json({ data: stats });
   } catch (error) {
     sendServiceError(res, error, "Error fetching stats:");
@@ -550,7 +546,8 @@ app.post("/api/events/:id/attendance/confirm", adminOnly, async (req, res) => {
 // Leaderboard (member + admin): ?periode=semua|tahun&tahun=YYYY
 app.get("/api/points/leaderboard", memberOnly, async (req, res) => {
   try {
-    const data = await pointService.getLeaderboard(req.query);
+    // Players of unverified self-registered accounts: shown to admins only.
+    const data = await pointService.getLeaderboard(req.query, {}, { sembunyikanUnverified: !isAdmin(req.user) });
     res.json({ data });
   } catch (error) {
     sendServiceError(res, error, "Error fetching leaderboard:");
@@ -929,8 +926,9 @@ app.patch("/api/users/:id", adminOnly, async (req, res) => {
   }
 });
 
-// Approve a self-registered account: activates the user and its player.
-// 409 when not self-registered, already active or approved before.
+// Verify a self-registered account (UI: "Verifikasi"): records who/when and
+// activates the user and its player when they are inactive.
+// 409 when not self-registered or already verified.
 app.post("/api/users/:id/setujui", adminOnly, async (req, res) => {
   try {
     const user = await daftarService.setujuiPendaftaran(req.user, req.params.id);
@@ -940,9 +938,9 @@ app.post("/api/users/:id/setujui", adminOnly, async (req, res) => {
   }
 });
 
-// Reject a self-registered account that is still waiting: deletes the
-// account and its player -> { data: { id, username } }. 409 when not waiting
-// or when there is related data already (then deactivate instead).
+// Reject an unverified self-registered account (active or not): deletes the
+// account and its player -> { data: { id, username } }. 409 when not
+// unverified or when there is related data already (then deactivate instead).
 app.post("/api/users/:id/tolak", adminOnly, async (req, res) => {
   try {
     const data = await daftarService.tolakPendaftaran(req.user, req.params.id);

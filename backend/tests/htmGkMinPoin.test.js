@@ -336,7 +336,7 @@ describe("htmUntukPeserta", () => {
 // ---------------------------------------------------------------------------
 // registerSelf / adminAddParticipant with minPoin
 // ---------------------------------------------------------------------------
-const MEMBER = { id: 7, role: "user", playerId: 10 };
+const MEMBER = { id: 7, role: "user", playerId: 10, terverifikasi: true };
 const pemain = (over = {}) => ({ id: 10, nama: "Pemain Dummy", posisiDefault: "MID", skillPot: 2, isActive: true, ...over });
 
 function makeRegDb({ event = storedFootball(), poin = 0, player = pemain(), participants = [] } = {}) {
@@ -466,7 +466,7 @@ describe("getQuota: new fields", () => {
     const deps = quotaDeps(storedFootball({ htm: 65000, htmGk: 40000 }), participants, 5);
     const q = await getQuota(MEMBER, 1, deps);
     expect(q.terdaftarSaya).toEqual({ posisi: "GK", didaftarkanOleh: "self", sudahBayar: false, htmSaya: 40000 });
-    const q2 = await getQuota({ id: 8, role: "user", playerId: 11 }, 1, deps);
+    const q2 = await getQuota({ id: 8, role: "user", playerId: 11, terverifikasi: true }, 1, deps);
     expect(q2.terdaftarSaya).toEqual({ posisi: "DEF", didaftarkanOleh: "self", sudahBayar: true, htmSaya: 65000 });
   });
 

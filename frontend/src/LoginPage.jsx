@@ -28,10 +28,6 @@ function isStandaloneApp() {
   return window.navigator?.standalone === true;
 }
 
-// Login ditolak karena akun daftar mandiri belum disetujui (403, bukan sesi berakhir).
-const MENUNGGU_PERSETUJUAN_CODE = "MENUNGGU_PERSETUJUAN";
-const MENUNGGU_PERSETUJUAN_MESSAGE = "Akun Anda menunggu persetujuan admin.";
-
 function LoginPage() {
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
@@ -65,9 +61,6 @@ function LoginPage() {
       // 429 dicek sebelum cabang "password salah".
       if (status === 429) {
         setError(tooManyAttemptsMessage(data, headers));
-      } else if (status === 403 && data?.code === MENUNGGU_PERSETUJUAN_CODE) {
-        // Password benar, tetapi akun daftar mandiri belum disetujui admin.
-        setError(data.error || MENUNGGU_PERSETUJUAN_MESSAGE);
       } else if (status >= 500) {
         setError(translateError(data?.error) || "Terjadi kesalahan pada server.");
       } else {

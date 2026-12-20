@@ -717,6 +717,8 @@ describe("PlayerManagementPage.jsx: kolom/aksi admin hanya di cabang isAdmin", (
   it.each([
     ["noHp", /noHp/],
     ["header No. HP", /No\.\s*HP/],
+    ["email pemain", /player\.email|formData\.email/],
+    ["header Email", /<th[^>]*>\s*Email\s*</],
     ["header Akun", /<th[^>]*>\s*Akun\s*</],
     ["header Aksi", /<th[^>]*>\s*Aksi\s*</],
     ["data akun (player.account)", /\bplayer\.account\b/],
@@ -745,7 +747,7 @@ describe("PlayerManagementPage.jsx: kolom/aksi admin hanya di cabang isAdmin", (
     const h = hitung(thead, awalThead, /<th\b|<HeaderUrut\b/g);
     // <td di dalam baris: hanya level pertama (td bersarang tidak ada)
     const d = hitung(tbody, tbodyAwal, /<td\b/g);
-    expect(h).toEqual({ umum: 5, admin: 3 });
+    expect(h).toEqual({ umum: 5, admin: 4 });
     expect(d).toEqual(h);
   });
 

@@ -13,11 +13,13 @@ import {
   normalisasiNoHp,
   teksCobaLagi,
 } from "./daftar";
+import { MAKS_EMAIL, cekEmail, normalisasiEmail } from "./email";
 
 /**
  * Daftar member mandiri (/daftar, publik; rencana 2026-12-19).
- * Langkah "nohp": cek nomor HP. Langkah "data": nama, posisi, password.
- * Langkah "terdaftar": nomor sudah dipakai. Langkah "selesai": menunggu persetujuan admin.
+ * Langkah "nohp": cek nomor HP. Langkah "data": nama, email (opsional), posisi, password.
+ * Langkah "terdaftar": nomor sudah dipakai. Langkah "selesai": akun dibuat (status Unverified):
+ * bisa langsung login, tetapi daftar event dan PO menunggu verifikasi admin (rencana 2026-12-20).
  */
 
 /** Pesan galat dari ApiError: 429 -> perkiraan menit, jaringan -> pesan koneksi. */
@@ -31,6 +33,7 @@ function DaftarPage() {
   const [langkah, setLangkah] = useState("nohp");
   const [noHp, setNoHp] = useState("");
   const [nama, setNama] = useState("");
+  const [email, setEmail] = useState("");
   const [posisi, setPosisi] = useState("");
   const [password, setPassword] = useState("");
   const [ulangi, setUlangi] = useState("");
@@ -41,6 +44,8 @@ function DaftarPage() {
   const inFlight = useRef(false);
   const idNoHp = useId();
   const idNama = useId();
+  const idEmail = useId();
+  const idPetunjukEmail = useId();
   const idPassword = useId();
   const idUlangi = useId();
   const idPetunjukPassword = useId();
@@ -75,7 +80,8 @@ function DaftarPage() {
 
   const handleDaftar = (e) => {
     e.preventDefault();
-    const galat = cekIsianDaftar({ nama, posisiDefault: posisi, password, ulangiPassword: ulangi });
+    const galat =
+      cekIsianDaftar({ nama, posisiDefault: posisi, password, ulangiPassword: ulangi }) || cekEmail(email);
     if (galat) {
       setError(galat);
       return;
@@ -86,6 +92,7 @@ function DaftarPage() {
         nama: nama.trim(),
         posisiDefault: posisi,
         password,
+        email: normalisasiEmail(email) || undefined,
       });
       setPassword("");
       setUlangi("");
@@ -112,12 +119,10 @@ function DaftarPage() {
     isi = (
       <div className="daftar-selesai" role="status">
         <p className="daftar-sukses">
-          Pendaftaran berhasil. Akun Anda menunggu persetujuan admin.
-        </p>
-        <p>
-          Setelah disetujui, login dengan username:{" "}
+          Akun sudah dibuat dan bisa langsung login dengan username:{" "}
           <strong className="daftar-username">{hasil?.username || normalisasiNoHp(noHp)}</strong>
         </p>
+        <p>Untuk ikut event dan PO, tunggu verifikasi admin.</p>
         <Link to="/login" replace className="tombol-utama daftar-tombol-tautan">
           Ke halaman login
         </Link>
@@ -163,6 +168,27 @@ function DaftarPage() {
             autoFocus
             required
           />
+        </div>
+        <div className="daftar-isian">
+          <label htmlFor={idEmail}>Email (opsional)</label>
+          <input
+            id={idEmail}
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={email}
+            maxLength={MAKS_EMAIL}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setError("");
+            }}
+            aria-describedby={idPetunjukEmail}
+          />
+          <p id={idPetunjukEmail} className="daftar-petunjuk">
+            Boleh dikosongkan.
+          </p>
         </div>
         <fieldset className="daftar-isian daftar-posisi">
           <legend>Posisi favorit</legend>

@@ -9,6 +9,7 @@ const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const { BCRYPT_ROUNDS, validatePassword } = require("./userService");
 const { validationError, notFoundError } = require("./errors");
+const { belumDiverifikasi } = require("./statusAkun");
 
 const TOKEN_EXPIRES_IN = "7d";
 const ALGORITHM = "HS256";
@@ -97,20 +98,13 @@ function verifyToken(token) {
   }
 }
 
-const MENUNGGU_PERSETUJUAN_CODE = "MENUNGGU_PERSETUJUAN";
-const MENUNGGU_PERSETUJUAN_MSG = "Akun Anda menunggu persetujuan admin.";
-
-/** Self-registered account waiting for admin approval (see daftarService). */
-function isMenungguPersetujuan(user) {
-  return Boolean(user) && user.daftarMandiri === true && user.isActive === false && !user.disetujuiPada;
-}
-
 /**
  * Checks username/password against the users table.
- * @returns {Promise<null | {menungguPersetujuan:true} | {user:{id,username,role,playerId,mustChangePassword}, token:string}>}
- *   null when credentials are wrong or the user is inactive;
- *   { menungguPersetujuan: true } (no token) when the password is right but
- *   the self-registered account is still waiting for approval.
+ * Unverified self-registered accounts (active, not verified yet) log in like
+ * any other account; what they may not do is checked per action
+ * (statusAkun.assertTerverifikasi).
+ * @returns {Promise<null | {user:{id,username,role,playerId,mustChangePassword,terverifikasi}, token:string}>}
+ *   null when credentials are wrong or the user is inactive.
  * @throws AuthConfigError when JWT_SECRET is missing (checked before any DB work)
  */
 async function login(username, password, deps = {}) {
@@ -122,12 +116,6 @@ async function login(username, password, deps = {}) {
   const hasher = deps.bcrypt || bcrypt;
 
   const user = await prisma.user.findUnique({ where: { username } });
-  if (user && isMenungguPersetujuan(user)) {
-    // Self-registered, not approved yet. Same single bcrypt compare as every
-    // other path; the status is only revealed with the right password.
-    const benar = await hasher.compare(password, user.passwordHash);
-    return benar ? { menungguPersetujuan: true } : null;
-  }
   if (!user || !user.isActive) {
     // Same bcrypt work as a real check; the result is ignored.
     await hasher.compare(password, getDummyHash());
@@ -144,8 +132,23 @@ async function login(username, password, deps = {}) {
 }
 
 /**
+ * Pure. true only when the row positively proves verification: an account
+ * made by an admin (daftarMandiri false) or a self-registered one an admin
+ * has verified (disetujuiPada set). Fail-closed: a row without the
+ * daftarMandiri column loaded (or any other value) gives false.
+ */
+function sudahTerverifikasi(user) {
+  if (!user) return false;
+  if (user.daftarMandiri === false) return true;
+  return user.daftarMandiri === true && !belumDiverifikasi(user);
+}
+
+/**
  * User data sent to the client after login and from GET /api/me.
- * Never includes passwordHash or tokenVersion.
+ * Never includes passwordHash or tokenVersion. `terverifikasi` is a derived
+ * boolean (sudahTerverifikasi: false for a self-registered account an admin
+ * has not verified yet, and for a row without the verification columns);
+ * the columns daftarMandiri / disetujui* themselves stay admin-only.
  */
 function toSessionUser(user) {
   return {
@@ -154,6 +157,7 @@ function toSessionUser(user) {
     role: user.role,
     playerId: user.playerId ?? null,
     mustChangePassword: Boolean(user.mustChangePassword),
+    terverifikasi: sudahTerverifikasi(user),
   };
 }
 
@@ -208,12 +212,10 @@ async function logout(userId, deps = {}) {
 
 module.exports = {
   login,
-  isMenungguPersetujuan,
-  MENUNGGU_PERSETUJUAN_CODE,
-  MENUNGGU_PERSETUJUAN_MSG,
   changeOwnPassword,
   logout,
   toSessionUser,
+  sudahTerverifikasi,
   tokenVersionOf,
   signToken,
   verifyToken,

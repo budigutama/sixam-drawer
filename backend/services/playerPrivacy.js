@@ -1,12 +1,13 @@
 /**
  * Player privacy
- * Removes personal fields (noHp) from player data for non-admin callers.
+ * Removes personal fields (noHp, email) from player data for non-admin callers.
+ * The owner sees their own noHp/email only in GET /api/me/profile.
  * Works on any nesting (player lists, event.participants[].player, ...).
  */
 
 const { isAdmin } = require("./roles");
 
-const PRIVATE_PLAYER_FIELDS = Object.freeze(["noHp"]);
+const PRIVATE_PLAYER_FIELDS = Object.freeze(["noHp", "email"]);
 
 function stripPrivatePlayerFields(value) {
   if (Array.isArray(value)) {

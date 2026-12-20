@@ -22,6 +22,7 @@
 
 const formationService = require("./formationService");
 const { validationError, notFoundError, conflictError, TX_OPTIONS } = require("./errors");
+const { assertTerverifikasi } = require("./statusAkun");
 const { isAdmin } = require("./roles");
 
 const POSISI = Object.freeze(["GK", "DEF", "MID", "FW"]);
@@ -357,6 +358,10 @@ async function inTransaction(prisma, fn) {
  */
 async function registerSelf(user, eventIdParam, body = {}, deps = {}) {
   const playerId = requireLinkedPlayer(user);
+  // Unverified self-registered member -> 403 BELUM_TERVERIFIKASI, before any
+  // DB work (fail-closed: only req.user.terverifikasi === true passes).
+  // Admins adding a participant (adminAddParticipant) are not bound.
+  assertTerverifikasi(user);
   const eventId = parseIntId(eventIdParam, "Event not found");
   const prisma = getPrisma(deps);
   const now = nowOf(deps);

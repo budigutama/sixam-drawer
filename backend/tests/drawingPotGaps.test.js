@@ -338,7 +338,7 @@ const W = randomizerService.WARNA_MSG;
 // ---------------------------------------------------------------------------
 const jwt = require("jsonwebtoken");
 const TEST_SECRET = "dummy-jwt-secret-for-drawing-pot-gaps";
-const BASE = { isActive: true, passwordHash: "x", mustChangePassword: false, tokenVersion: 0 };
+const BASE = { isActive: true, passwordHash: "x", mustChangePassword: false, tokenVersion: 0, daftarMandiri: false };
 const USERS = {
   admin: { id: 1, username: "admin_dummy", role: "admin", playerId: null, ...BASE },
   member: { id: 2, username: "member_dummy", role: "user", playerId: null, ...BASE },
@@ -972,7 +972,7 @@ describe("randomizeEvent: effective-pot distribution stays balanced over seeded 
 // PART 3: PUT pot vs remove participant / cancel registration (lockEvent)
 // ===========================================================================
 const NOW = new Date("2026-12-20T10:00:00Z");
-const MEMBER = { id: 7, role: "user", playerId: 501 };
+const MEMBER = { id: 7, role: "user", playerId: 501, terverifikasi: true };
 
 /**
  * @param {{withLock?: boolean}} o

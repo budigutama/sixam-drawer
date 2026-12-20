@@ -9,10 +9,16 @@
  */
 
 class ServiceError extends Error {
-  constructor(message, status) {
+  /**
+   * @param {string} message safe to send to the client
+   * @param {number} status HTTP status
+   * @param {string} [code] optional machine-readable code, sent as { error, code }
+   */
+  constructor(message, status, code) {
     super(message);
     this.name = "ServiceError";
     this.status = status;
+    if (code !== undefined) this.code = code;
   }
 }
 
@@ -39,7 +45,9 @@ const TX_OPTIONS = Object.freeze({ maxWait: 5000, timeout: 10000 });
  */
 function toHttpError(err) {
   if (err instanceof ServiceError) {
-    return { status: err.status, message: err.message, expected: true };
+    const out = { status: err.status, message: err.message, expected: true };
+    if (typeof err.code === "string") out.code = err.code;
+    return out;
   }
   // Prisma: record to update/delete does not exist.
   if (err && err.code === "P2025") {

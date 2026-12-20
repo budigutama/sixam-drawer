@@ -21,6 +21,7 @@
  */
 
 const { validationError, notFoundError, conflictError, TX_OPTIONS } = require("./errors");
+const { assertTerverifikasi } = require("./statusAkun");
 const { MSG: MSG_REGISTRASI } = require("./registrationService");
 const {
   MAX_ID,
@@ -406,6 +407,9 @@ async function pastikanMerchandiseAda(client, id) {
  */
 async function pesan(user, merchandiseIdParam, body, deps = {}) {
   const playerId = requireLinkedPlayer(user);
+  // Unverified self-registered member -> 403 BELUM_TERVERIFIKASI, before any DB work
+  // (fail-closed: only req.user.terverifikasi === true passes).
+  assertTerverifikasi(user);
   const merchandiseId = parseId(merchandiseIdParam);
   const input = parseBodyPesan(body);
   const prisma = getPrisma(deps);

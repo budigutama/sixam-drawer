@@ -5,8 +5,9 @@
  * - services/rateLimitPublikService.js: keys, SQL shape, verdict, fail-open.
  * - services/daftarService.js: cekNoHp, daftar, setujuiPendaftaran (fake Prisma).
  * - HTTP (server.js with a fake Prisma in require.cache): POST /api/daftar/cek-nohp,
- *   POST /api/daftar, rate limit 429 + Retry-After, login waiting for approval,
- *   POST /api/users/:id/setujui, privacy of the public responses.
+ *   POST /api/daftar, rate limit 429 + Retry-After, login of Unverified accounts
+ *   (rencana 2026-12-20: they log in normally), POST /api/users/:id/setujui
+ *   (Verifikasi), privacy of the public responses.
  * - Migration 20261222090000_daftar_mandiri. (Users privacy guard:
  *   tests/userPrivacyGuard.test.js.)
  * No database, no network. Dummy data only (numbers 0812000000xx, IPs from
@@ -37,7 +38,8 @@ const IP_A = "192.0.2.10";
 const IP_B = "198.51.100.20";
 const PESAN_409 = "Nomor ini sudah terdaftar. Hubungi admin untuk dibuatkan akun.";
 const PESAN_429 = "Terlalu banyak percobaan. Coba lagi nanti.";
-const PESAN_MENUNGGU = "Akun Anda menunggu persetujuan admin.";
+const PESAN_SUDAH_DIVERIFIKASI = "Akun ini sudah diverifikasi.";
+const PESAN_BELUM_DIVERIFIKASI = "Akun ini belum diverifikasi. Verifikasi dulu sebelum mengubah peran atau pemain.";
 
 // ---------------------------------------------------------------------------
 // In-memory fake Prisma (players, users, login_attempts)
@@ -85,6 +87,8 @@ function buatDb() {
     // count() of other models (eventParticipant, pointTransaction, ...): name -> number
     jumlahRelasi: {},
     hitungRelasi: [], // [model, where] of every such count
+    // groupBy() result of other models (pointTransaction, ...): name -> rows
+    hasilGroupBy: {},
   };
   const relasiPlayer = { user: (p) => db.users.find((u) => u.playerId === p.id) || null };
 
@@ -110,6 +114,15 @@ function buatDb() {
       return out;
     }),
     findMany: vi.fn(async ({ where } = {}) => db.players.filter((p) => cocokWhere(p, where, relasiPlayer)).map((p) => ({ ...p }))),
+    count: vi.fn(async ({ where } = {}) => db.players.filter((p) => cocokWhere(p, where, relasiPlayer)).length),
+    groupBy: vi.fn(async ({ by, where } = {}) => {
+      const grup = new Map();
+      for (const p of db.players.filter((x) => cocokWhere(x, where, relasiPlayer))) {
+        const kunci = p[by[0]] ?? null;
+        grup.set(kunci, (grup.get(kunci) || 0) + 1);
+      }
+      return [...grup].map(([k, n]) => ({ [by[0]]: k, _count: n }));
+    }),
     deleteMany: vi.fn(async ({ where }) => {
       const sisa = db.players.filter((p) => !cocokWhere(p, where));
       const count = db.players.length - sisa.length;
@@ -262,7 +275,8 @@ function buatDb() {
             {
               get(_t, method) {
                 return async (args) => {
-                  if (method === "findMany" || method === "groupBy") return [];
+                  if (method === "groupBy") return db.hasilGroupBy[prop] || [];
+                  if (method === "findMany") return [];
                   if (method === "count") {
                     db.hitungRelasi.push([prop, args && args.where]);
                     return db.jumlahRelasi[prop] || 0;
@@ -576,11 +590,21 @@ describe("daftarService validation", () => {
     expect(out.nama).toHaveLength(100);
   });
 
-  it("allowlist: only noHp, nama, posisiDefault, password come out", () => {
+  it("allowlist: only noHp, nama, posisiDefault, password, email come out", () => {
     const out = daftarService.validasiPendaftaran({ ...BODY, role: "admin", skillPot: 5, isActive: true });
-    expect(Object.keys(out).sort()).toEqual(["nama", "noHp", "password", "posisiDefault", "setara"]);
+    expect(Object.keys(out).sort()).toEqual(["email", "nama", "noHp", "password", "posisiDefault", "setara"]);
     expect(out.noHp).toBe("081200000001");
     expect(out.nama).toBe("Calon Dummy");
+    expect(out.email).toBeNull();
+  });
+
+  it("email is optional: trimmed + lower-cased, empty -> null, invalid -> 400", () => {
+    expect(daftarService.validasiPendaftaran({ ...BODY, email: "  Calon.Dummy@Contoh.TEST " }).email).toBe("calon.dummy@contoh.test");
+    expect(daftarService.validasiPendaftaran({ ...BODY, email: "   " }).email).toBeNull();
+    expect(daftarService.validasiPendaftaran({ ...BODY, email: null }).email).toBeNull();
+    for (const email of ["bukan-email", "a@b", "a b@contoh.test", 5, `${"a".repeat(250)}@x.id`]) {
+      expect(() => daftarService.validasiPendaftaran({ ...BODY, email })).toThrow("Email tidak valid.");
+    }
   });
 
   it("null / non-object body -> 400", () => {
@@ -654,7 +678,7 @@ describe("daftarService.daftar", () => {
     db = prisma.__db;
   });
 
-  it("creates an inactive player and an inactive self-registered member account", async () => {
+  it("creates an active player and an active, Unverified self-registered member account", async () => {
     const out = await daftarService.daftar(
       {
         ...BODY,
@@ -671,7 +695,7 @@ describe("daftarService.daftar", () => {
       },
       deps(),
     );
-    expect(out).toEqual({ username: "081200000001", nama: "Calon Dummy", menungguPersetujuan: true });
+    expect(out).toEqual({ username: "081200000001", nama: "Calon Dummy", terverifikasi: false });
 
     expect(db.players).toHaveLength(1);
     const p = db.players[0];
@@ -682,7 +706,8 @@ describe("daftarService.daftar", () => {
       tglBergabung: new Date("2026-12-20T00:00:00.000Z"),
       posisiDefault: "MID",
       skillPot: 1,
-      isActive: false,
+      email: null,
+      isActive: true,
     });
 
     expect(db.users).toHaveLength(1);
@@ -691,7 +716,7 @@ describe("daftarService.daftar", () => {
     expect(u.role).toBe("user");
     expect(u.playerId).toBe(p.id);
     expect(u.mustChangePassword).toBe(false);
-    expect(u.isActive).toBe(false);
+    expect(u.isActive).toBe(true);
     expect(u.daftarMandiri).toBe(true);
     expect(u.disetujuiPada).toBeNull();
     expect(u.passwordHash).not.toBe(BODY.password);
@@ -700,6 +725,21 @@ describe("daftarService.daftar", () => {
     expect(Object.keys(userData).sort()).toEqual(
       ["daftarMandiri", "isActive", "mustChangePassword", "passwordHash", "playerId", "role", "username"].sort(),
     );
+  });
+
+  it("stores the optional email (normalised) on the player", async () => {
+    await daftarService.daftar({ ...BODY, email: " Calon@Contoh.TEST " }, deps());
+    expect(db.players[0].email).toBe("calon@contoh.test");
+  });
+
+  it("invalid email -> 400 before hashing, nothing created", async () => {
+    const hash = vi.fn();
+    await expect(daftarService.daftar({ ...BODY, email: "salah" }, { prisma, bcrypt: { hash } })).rejects.toMatchObject({
+      status: 400,
+      message: "Email tidak valid.",
+    });
+    expect(hash).not.toHaveBeenCalled();
+    expect(db.players).toHaveLength(0);
   });
 
   it("uses the bcrypt cost of userService by default", async () => {
@@ -756,24 +796,34 @@ describe("daftarService.setujuiPendaftaran", () => {
     db.users.push({ id: 11, username: "member_biasa", role: "user", playerId: null, isActive: false, daftarMandiri: false, disetujuiPada: null });
     db.users.push({ id: 12, username: "081200000012", role: "user", playerId: null, isActive: true, daftarMandiri: true, disetujuiPada: now });
     db.users.push({ id: 13, username: "081200000013", role: "user", playerId: null, isActive: false, daftarMandiri: true, disetujuiPada: now });
+    // Unverified (active, rencana 2026-12-20)
+    db.players.push({ id: 16, nama: "Calon Dummy 16", noHp: "081200000016", isActive: true });
+    db.users.push({ id: 16, username: "081200000016", role: "user", playerId: 16, isActive: true, daftarMandiri: true, disetujuiPada: null, disetujuiOleh: null });
   });
 
-  it("activates the user and its player, records who and when", async () => {
+  it("inactive, never verified: activates the user and its player, records who and when", async () => {
     const out = await daftarService.setujuiPendaftaran({ id: 1 }, "10", { prisma, now });
     expect(out).toMatchObject({ id: 10, isActive: true, playerId: 10, daftarMandiri: true, disetujuiPada: now });
     expect(out).not.toHaveProperty("passwordHash");
     expect(db.users[0]).toMatchObject({ isActive: true, disetujuiPada: now, disetujuiOleh: 1 });
     expect(db.players[0].isActive).toBe(true);
     expect(prisma.user.updateMany).toHaveBeenCalledWith({
-      where: { id: 10, daftarMandiri: true, isActive: false, disetujuiPada: null },
+      where: { id: 10, daftarMandiri: true, disetujuiPada: null },
       data: { isActive: true, disetujuiPada: now, disetujuiOleh: 1 },
     });
   });
 
+  it("Unverified (active): verifies it, stays active", async () => {
+    const out = await daftarService.setujuiPendaftaran({ id: 1 }, 16, { prisma, now });
+    expect(out).toMatchObject({ id: 16, isActive: true, playerId: 16, daftarMandiri: true, disetujuiPada: now });
+    expect(db.users.find((u) => u.id === 16)).toMatchObject({ isActive: true, disetujuiPada: now, disetujuiOleh: 1 });
+    expect(db.players.find((p) => p.id === 16).isActive).toBe(true);
+  });
+
   it.each([
     ["11", "Akun ini bukan pendaftaran mandiri."],
-    ["12", "Akun ini sudah aktif."],
-    ["13", "Akun ini sudah pernah disetujui."],
+    ["12", PESAN_SUDAH_DIVERIFIKASI],
+    ["13", PESAN_SUDAH_DIVERIFIKASI],
   ])("user %s -> 409 %s, nothing changes", async (id, pesan) => {
     const sebelum = JSON.stringify(db.users);
     await expect(daftarService.setujuiPendaftaran({ id: 1 }, id, { prisma, now })).rejects.toMatchObject({ status: 409, message: pesan });
@@ -816,9 +866,9 @@ describe("daftarService.tolakPendaftaran", () => {
     expect(db.users.some((u) => u.id === 10)).toBe(false);
     expect(db.players.some((p) => p.id === 10)).toBe(false);
     expect(prisma.user.deleteMany).toHaveBeenCalledWith({
-      where: { id: 10, daftarMandiri: true, isActive: false, disetujuiPada: null },
+      where: { id: 10, daftarMandiri: true, disetujuiPada: null },
     });
-    expect(prisma.player.deleteMany).toHaveBeenCalledWith({ where: { id: 10, isActive: false } });
+    expect(prisma.player.deleteMany).toHaveBeenCalledWith({ where: { id: 10 } });
     // the player row is locked before anything is counted
     expect(db.raw.some((q) => /daftar:tolak_kunci_pemain/.test(q) && /FOR UPDATE/.test(q))).toBe(true);
   });
@@ -853,7 +903,20 @@ describe("daftarService.tolakPendaftaran", () => {
     },
   );
 
-  it("linked player is active -> 409, nothing deleted", async () => {
+  it("Unverified account with an active player (the normal case now) is deleted with its player", async () => {
+    Object.assign(db.users.find((u) => u.id === 14), { isActive: true });
+    expect(await daftarService.tolakPendaftaran({ id: 1 }, 14, { prisma })).toEqual({ id: 14, username: "081200000014" });
+    expect(db.users.some((u) => u.id === 14)).toBe(false);
+    expect(db.players.some((p) => p.id === 14)).toBe(false);
+  });
+
+  it("deactivated Unverified account with an active player can be rejected too", async () => {
+    expect(await daftarService.tolakPendaftaran({ id: 1 }, 14, { prisma })).toEqual({ id: 14, username: "081200000014" });
+    expect(db.players.some((p) => p.id === 14)).toBe(false);
+  });
+
+  it("Unverified with related data (e.g. added to an event by an admin) -> 409, nothing deleted", async () => {
+    db.jumlahRelasi.eventParticipant = 1;
     await expect(daftarService.tolakPendaftaran({ id: 1 }, 14, { prisma })).rejects.toMatchObject({ status: 409, message: PESAN_DATA });
     expect(db.users.some((u) => u.id === 14)).toBe(true);
     expect(db.players.some((p) => p.id === 14)).toBe(true);
@@ -867,8 +930,8 @@ describe("daftarService.tolakPendaftaran", () => {
 
   it.each([
     ["11", "Akun ini bukan pendaftaran mandiri."],
-    ["12", "Akun ini sudah aktif."],
-    ["13", "Akun ini sudah pernah disetujui."],
+    ["12", PESAN_SUDAH_DIVERIFIKASI],
+    ["13", PESAN_SUDAH_DIVERIFIKASI],
   ])("user %s -> 409 %s, nothing deleted", async (id, pesan) => {
     const sebelum = db.users.length;
     await expect(daftarService.tolakPendaftaran({ id: 1 }, id, { prisma })).rejects.toMatchObject({ status: 409, message: pesan });
@@ -884,7 +947,7 @@ describe("daftarService.tolakPendaftaran", () => {
 
   it("race: approved in parallel (delete count 0) -> 409, player kept", async () => {
     db.sebelumHapusUser = () => Object.assign(db.users.find((u) => u.id === 10), { isActive: true, disetujuiPada: now });
-    await expect(daftarService.tolakPendaftaran({ id: 1 }, 10, { prisma })).rejects.toMatchObject({ status: 409, message: "Akun ini sudah aktif." });
+    await expect(daftarService.tolakPendaftaran({ id: 1 }, 10, { prisma })).rejects.toMatchObject({ status: 409, message: PESAN_SUDAH_DIVERIFIKASI });
     expect(db.players.some((p) => p.id === 10)).toBe(true);
     expect(prisma.player.deleteMany).not.toHaveBeenCalled();
   });
@@ -932,28 +995,48 @@ describe("daftarService.RELASI_TERKAIT covers every relation to Player and User"
   });
 });
 
-describe("userService.updateUser on a waiting self-registered account", () => {
-  const PESAN = "Akun ini menunggu persetujuan. Gunakan tombol Setujui.";
+describe("userService.updateUser on an Unverified self-registered account", () => {
+  const PESAN = PESAN_BELUM_DIVERIFIKASI;
   let prisma;
   let db;
   beforeEach(() => {
     prisma = buatDb();
     db = prisma.__db;
-    db.players.push({ id: 10, nama: "Calon Dummy", noHp: "081200000010", isActive: false });
+    db.players.push({ id: 10, nama: "Calon Dummy", noHp: "081200000010", isActive: true });
     db.players.push({ id: 20, nama: "Pemain Dummy 20", noHp: null, isActive: true });
-    db.users.push({ id: 10, username: "081200000010", role: "user", playerId: 10, isActive: false, daftarMandiri: true, disetujuiPada: null });
+    db.users.push({ id: 10, username: "081200000010", role: "user", playerId: 10, isActive: true, daftarMandiri: true, disetujuiPada: null });
     db.users.push({ id: 11, username: "081200000011", role: "user", playerId: null, isActive: false, daftarMandiri: true, disetujuiPada: new Date() });
+    db.users.push({ id: 12, username: "081200000012", role: "user", playerId: null, isActive: false, daftarMandiri: true, disetujuiPada: null });
   });
 
-  it.each([[{ isActive: true }], [{ isActive: false }], [{ role: "admin" }], [{ playerId: 20 }], [{ playerId: null }]])(
-    "%j -> 409, nothing changes",
-    async (patch) => {
-      const sebelum = JSON.stringify(db.users);
-      await expect(userService.updateUser({ id: 1 }, 10, patch, { prisma })).rejects.toMatchObject({ status: 409, message: PESAN });
-      expect(JSON.stringify(db.users)).toBe(sebelum);
-      expect(prisma.user.update).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    [10, { role: "admin" }],
+    [10, { playerId: 20 }],
+    [10, { playerId: null }],
+    [10, { isActive: false, role: "admin" }],
+    [10, { isActive: false, playerId: null }],
+    [12, { isActive: true, role: "admin" }], // deactivated, never verified: same rule
+  ])("user %s %j -> 409, nothing changes", async (id, patch) => {
+    const sebelum = JSON.stringify(db.users);
+    await expect(userService.updateUser({ id: 1 }, id, patch, { prisma })).rejects.toMatchObject({ status: 409, message: PESAN });
+    expect(JSON.stringify(db.users)).toBe(sebelum);
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("isActive can be toggled (deactivate, then activate again); it stays unverified", async () => {
+    expect((await userService.updateUser({ id: 1 }, 10, { isActive: false }, { prisma })).isActive).toBe(false);
+    expect((await userService.updateUser({ id: 1 }, 10, { isActive: true }, { prisma })).isActive).toBe(true);
+    expect(db.users.find((u) => u.id === 10)).toMatchObject({ daftarMandiri: true, disetujuiPada: null, role: "user", playerId: 10 });
+  });
+
+  it("deactivated and never verified: isActive:true is allowed", async () => {
+    expect((await userService.updateUser({ id: 1 }, 12, { isActive: true }, { prisma })).isActive).toBe(true);
+  });
+
+  it("sending the current role / playerId is not a change", async () => {
+    const out = await userService.updateUser({ id: 1 }, 10, { role: "user", playerId: 10, isActive: true }, { prisma });
+    expect(out).toMatchObject({ role: "user", playerId: 10, isActive: true });
+  });
 
   it("approved earlier and deactivated later -> PATCH works as usual", async () => {
     const out = await userService.updateUser({ id: 1 }, 11, { isActive: true }, { prisma });
@@ -985,18 +1068,26 @@ describe("authService.login for a self-registered account", () => {
     return { out, hasher, prisma };
   };
 
-  it("waiting + right password -> { menungguPersetujuan: true }, no token, no lastLogin", async () => {
-    const { out, hasher, prisma } = await jalankan({ ...baseUser, isActive: false, daftarMandiri: true, disetujuiPada: null }, true);
-    expect(out).toEqual({ menungguPersetujuan: true });
+  it("Unverified (active) + right password -> normal login with token, terverifikasi false, lastLogin set", async () => {
+    const { out, hasher, prisma } = await jalankan({ ...baseUser, isActive: true, daftarMandiri: true, disetujuiPada: null }, true);
+    expect(out.token).toEqual(expect.any(String));
+    expect(out.user).toEqual({ id: 20, username: "081200000020", role: "user", playerId: 20, mustChangePassword: false, terverifikasi: false });
     expect(hasher.compare).toHaveBeenCalledTimes(1);
     expect(hasher.compare).toHaveBeenCalledWith("password-apa-saja", "h");
-    expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(prisma.user.update).toHaveBeenCalledTimes(1);
   });
 
-  it("waiting + wrong password -> null (one bcrypt compare)", async () => {
-    const { out, hasher } = await jalankan({ ...baseUser, isActive: false, daftarMandiri: true, disetujuiPada: null }, false);
+  it("Unverified + wrong password -> null (one bcrypt compare)", async () => {
+    const { out, hasher } = await jalankan({ ...baseUser, isActive: true, daftarMandiri: true, disetujuiPada: null }, false);
     expect(out).toBeNull();
     expect(hasher.compare).toHaveBeenCalledTimes(1);
+  });
+
+  it("deactivated, never verified + right password -> plain inactive (null, dummy hash, no special answer)", async () => {
+    const { out, hasher, prisma } = await jalankan({ ...baseUser, isActive: false, daftarMandiri: true, disetujuiPada: null }, true);
+    expect(out).toBeNull();
+    expect(hasher.compare.mock.calls[0][1]).toBe(authService.getDummyHash());
+    expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
   it("approved earlier, deactivated later -> plain inactive (null, dummy hash)", async () => {
@@ -1013,7 +1104,7 @@ describe("authService.login for a self-registered account", () => {
   it("approved and active -> normal login with token", async () => {
     const { out } = await jalankan({ ...baseUser, isActive: true, daftarMandiri: true, disetujuiPada: new Date() }, true);
     expect(out.token).toEqual(expect.any(String));
-    expect(out.user).toEqual({ id: 20, username: "081200000020", role: "user", playerId: 20, mustChangePassword: false });
+    expect(out.user).toEqual({ id: 20, username: "081200000020", role: "user", playerId: 20, mustChangePassword: false, terverifikasi: true });
   });
 });
 
@@ -1058,6 +1149,7 @@ describe("HTTP", () => {
     db.gagalBerikutnya = { player: null, user: null };
     db.jumlahRelasi = {};
     db.hitungRelasi.length = 0;
+    db.hasilGroupBy = {};
     db.sebelumHapusUser = null;
     db.jam = Date.UTC(2026, 11, 19, 3, 0, 0);
     for (const m of ["findFirst", "create", "update", "deleteMany"]) fake.player[m].mockClear();
@@ -1066,12 +1158,13 @@ describe("HTTP", () => {
       { id: 1, username: "admin_dummy", role: "admin", isActive: true, passwordHash: HASH, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false, disetujuiPada: null },
       { id: 2, username: "member_dummy", role: "user", isActive: true, passwordHash: HASH, playerId: 1, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false, disetujuiPada: null },
       { id: 3, username: "nonaktif_dummy", role: "user", isActive: false, passwordHash: HASH, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false, disetujuiPada: null },
-      { id: 4, username: "081200000040", role: "user", isActive: false, passwordHash: HASH, playerId: 40, mustChangePassword: false, tokenVersion: 0, daftarMandiri: true, disetujuiPada: null },
+      // Unverified: active, self-registered, not verified (rencana 2026-12-20)
+      { id: 4, username: "081200000040", role: "user", isActive: true, passwordHash: HASH, playerId: 40, mustChangePassword: false, tokenVersion: 0, daftarMandiri: true, disetujuiPada: null },
     );
     db.players.push(
       { id: 1, nama: "Pemain Dummy 1", noHp: "+6281200000001", isActive: true },
       { id: 2, nama: "Pemain Dummy 2", noHp: "081200000002", isActive: true }, // no account
-      { id: 40, nama: "Calon Dummy 40", noHp: "081200000040", isActive: false },
+      { id: 40, nama: "Calon Dummy 40", noHp: "081200000040", isActive: true },
     );
   });
 
@@ -1079,6 +1172,7 @@ describe("HTTP", () => {
     jwt.sign({ sub: String(id), username, role, tv: 0 }, TEST_SECRET, { algorithm: "HS256", expiresIn: "1h" });
   const ADMIN = () => token(1, "admin_dummy", "admin");
   const MEMBER = () => token(2, "member_dummy", "user");
+  const UNVERIFIED = () => token(4, "081200000040", "user");
 
   const cek = (noHp, ip = IP_A) => {
     const r = request(app).post("/api/daftar/cek-nohp");
@@ -1134,23 +1228,40 @@ describe("HTTP", () => {
   describe("POST /api/daftar", () => {
     const BODY_HTTP = { noHp: "0812-0000-0050", nama: "Calon Dummy 50", posisiDefault: "FW", password: "password-dummy-50" };
 
-    it("201 with { data: { username, nama, menungguPersetujuan } } only", async () => {
-      const res = await daftar({ ...BODY_HTTP, role: "admin", skillPot: 5, isActive: true, playerId: 1 });
+    it("201 with { data: { username, nama, terverifikasi: false } } only", async () => {
+      const res = await daftar({ ...BODY_HTTP, role: "admin", skillPot: 5, isActive: false, playerId: 1 });
       expect(res.status).toBe(201);
-      expect(res.body).toEqual({ data: { username: "081200000050", nama: "Calon Dummy 50", menungguPersetujuan: true } });
+      expect(res.body).toEqual({ data: { username: "081200000050", nama: "Calon Dummy 50", terverifikasi: false } });
       const u = db.users.find((x) => x.username === "081200000050");
       const p = db.players.find((x) => x.id === u.playerId);
-      expect(u).toMatchObject({ role: "user", isActive: false, daftarMandiri: true, mustChangePassword: false });
-      expect(p).toMatchObject({ nama: "Calon Dummy 50", noHp: "081200000050", posisiDefault: "FW", skillPot: 1, isActive: false });
+      expect(u).toMatchObject({ role: "user", isActive: true, daftarMandiri: true, disetujuiPada: null, mustChangePassword: false });
+      expect(p).toMatchObject({ nama: "Calon Dummy 50", noHp: "081200000050", posisiDefault: "FW", skillPot: 1, email: null, isActive: true });
       expect(JSON.stringify(res.body)).not.toMatch(/\$2[aby]\$|password|passwordHash/);
     });
 
-    it("then cek-nohp says terdaftar and login says waiting for approval", async () => {
+    it("optional email is stored (normalised) and never echoed", async () => {
+      const res = await daftar({ ...BODY_HTTP, email: " Calon50@Contoh.TEST " });
+      expect(res.status).toBe(201);
+      expect(JSON.stringify(res.body)).not.toContain("contoh.test");
+      const u = db.users.find((x) => x.username === "081200000050");
+      expect(db.players.find((x) => x.id === u.playerId).email).toBe("calon50@contoh.test");
+    });
+
+    it("invalid email -> 400 { error: 'Email tidak valid.' }, nothing created", async () => {
+      const res = await daftar({ ...BODY_HTTP, email: "bukan-email" });
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ error: "Email tidak valid." });
+      expect(db.users.some((x) => x.username === "081200000050")).toBe(false);
+    });
+
+    it("then cek-nohp says terdaftar and the account logs in right away (terverifikasi false)", async () => {
       await daftar(BODY_HTTP);
       expect((await cek("+6281200000050")).body).toEqual({ terdaftar: true });
       const res = await login("081200000050", BODY_HTTP.password);
-      expect(res.status).toBe(403);
-      expect(res.body).toEqual({ success: false, error: PESAN_MENUNGGU, code: "MENUNGGU_PERSETUJUAN" });
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.token).toEqual(expect.any(String));
+      expect(res.body.user).toMatchObject({ username: "081200000050", role: "user", terverifikasi: false });
     });
 
     it.each([["081200000001"], ["6281200000001"], ["+6281200000001"]])(
@@ -1266,11 +1377,20 @@ describe("HTTP", () => {
     });
   });
 
-  describe("POST /api/login and waiting accounts", () => {
-    it("right password -> 403 MENUNGGU_PERSETUJUAN, no token", async () => {
+  describe("POST /api/login and Unverified accounts", () => {
+    it("right password -> 200 with token, user.terverifikasi false", async () => {
       const res = await login("081200000040", PASSWORD);
-      expect(res.status).toBe(403);
-      expect(res.body).toEqual({ success: false, error: PESAN_MENUNGGU, code: "MENUNGGU_PERSETUJUAN" });
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.token).toEqual(expect.any(String));
+      expect(res.body.user).toEqual({ id: 4, username: "081200000040", role: "user", playerId: 40, mustChangePassword: false, terverifikasi: false });
+    });
+
+    it("deactivated, never verified -> the same answer as any wrong login", async () => {
+      Object.assign(db.users.find((u) => u.id === 4), { isActive: false });
+      const res = await login("081200000040", PASSWORD);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ success: false });
     });
 
     it("wrong password -> the same answer as any wrong login", async () => {
@@ -1283,38 +1403,57 @@ describe("HTTP", () => {
       }
     });
 
-    it("a waiting login does not count as a success for the login limiter", async () => {
+    it("an Unverified login counts as a success for the login limiter", async () => {
       db.raw.length = 0;
       await login("081200000040", PASSWORD);
       expect(db.raw.some((sql) => /login_rate_limit:catat/.test(sql))).toBe(true);
-      expect(db.raw.some((sql) => /login_rate_limit:sukses/.test(sql))).toBe(false);
+      expect(db.raw.some((sql) => /login_rate_limit:sukses/.test(sql))).toBe(true);
     });
 
-    it("after approval the same credentials log in", async () => {
+    it("GET /api/me says terverifikasi false, and true right after verification (same token)", async () => {
+      const t = UNVERIFIED();
+      const before = await request(app).get("/api/me").set("Authorization", `Bearer ${t}`);
+      expect(before.status).toBe(200);
+      expect(before.body.user.terverifikasi).toBe(false);
       const ok = await request(app).post("/api/users/4/setujui").set("Authorization", `Bearer ${ADMIN()}`);
       expect(ok.status).toBe(200);
+      const after = await request(app).get("/api/me").set("Authorization", `Bearer ${t}`);
+      expect(after.body.user).toEqual({ id: 4, username: "081200000040", role: "user", playerId: 40, mustChangePassword: false, terverifikasi: true });
       const res = await login("081200000040", PASSWORD);
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
-      expect(res.body.user).toEqual({ id: 4, username: "081200000040", role: "user", playerId: 40, mustChangePassword: false });
+      expect(res.body.user.terverifikasi).toBe(true);
+    });
+
+    it("an Unverified member can open member pages (e.g. GET /api/players, /api/me/profile)", async () => {
+      expect((await request(app).get("/api/players").set("Authorization", `Bearer ${UNVERIFIED()}`)).status).toBe(200);
+      expect((await request(app).get("/api/me/profile").set("Authorization", `Bearer ${UNVERIFIED()}`)).status).toBe(200);
     });
   });
 
   describe("POST /api/users/:id/setujui", () => {
-    it("admin approves: user and player active", async () => {
+    it("admin verifies: user and player active, disetujuiPada/Oleh set", async () => {
       const res = await request(app).post("/api/users/4/setujui").set("Authorization", `Bearer ${ADMIN()}`);
       expect(res.status).toBe(200);
       expect(res.body.data).toMatchObject({ id: 4, isActive: true, playerId: 40, daftarMandiri: true });
       expect(res.body.data).not.toHaveProperty("passwordHash");
       expect(db.users.find((u) => u.id === 4)).toMatchObject({ isActive: true, disetujuiOleh: 1 });
+      expect(db.users.find((u) => u.id === 4).disetujuiPada).not.toBeNull();
       expect(db.players.find((p) => p.id === 40).isActive).toBe(true);
     });
 
-    it("second approval -> 409", async () => {
+    it("deactivated, never verified: verification activates user and player", async () => {
+      Object.assign(db.users.find((u) => u.id === 4), { isActive: false });
+      Object.assign(db.players.find((p) => p.id === 40), { isActive: false });
+      const res = await request(app).post("/api/users/4/setujui").set("Authorization", `Bearer ${ADMIN()}`);
+      expect(res.status).toBe(200);
+      expect(db.users.find((u) => u.id === 4).isActive).toBe(true);
+      expect(db.players.find((p) => p.id === 40).isActive).toBe(true);
+    });
+
+    it("second verification -> 409 'Akun ini sudah diverifikasi.'", async () => {
       await request(app).post("/api/users/4/setujui").set("Authorization", `Bearer ${ADMIN()}`);
       const res = await request(app).post("/api/users/4/setujui").set("Authorization", `Bearer ${ADMIN()}`);
       expect(res.status).toBe(409);
-      expect(res.body).toEqual({ error: "Akun ini sudah aktif." });
+      expect(res.body).toEqual({ error: PESAN_SUDAH_DIVERIFIKASI });
     });
 
     it("not self-registered -> 409", async () => {
@@ -1329,10 +1468,12 @@ describe("HTTP", () => {
       expect(res.status).toBe(404);
     });
 
-    it("member -> 403, nothing changes", async () => {
-      const res = await request(app).post("/api/users/4/setujui").set("Authorization", `Bearer ${MEMBER()}`);
-      expect(res.status).toBe(403);
-      expect(db.users.find((u) => u.id === 4).isActive).toBe(false);
+    it("member (also the Unverified one itself) -> 403, nothing changes", async () => {
+      for (const t of [MEMBER(), UNVERIFIED()]) {
+        const res = await request(app).post("/api/users/4/setujui").set("Authorization", `Bearer ${t}`);
+        expect(res.status).toBe(403);
+      }
+      expect(db.users.find((u) => u.id === 4).disetujuiPada).toBeNull();
     });
 
     it("no token -> 401", async () => {
@@ -1374,16 +1515,30 @@ describe("HTTP", () => {
     });
   });
 
-  describe("PATCH /api/users/:id on a waiting account", () => {
-    it("isActive:true -> 409, user and player stay inactive", async () => {
-      const res = await request(app).patch("/api/users/4").set("Authorization", `Bearer ${ADMIN()}`).send({ isActive: true });
-      expect(res.status).toBe(409);
-      expect(res.body).toEqual({ error: "Akun ini menunggu persetujuan. Gunakan tombol Setujui." });
+  describe("PATCH /api/users/:id on an Unverified account", () => {
+    it("isActive:false -> 200, status nonaktif, login refused; isActive:true -> back to unverified", async () => {
+      const res = await request(app).patch("/api/users/4").set("Authorization", `Bearer ${ADMIN()}`).send({ isActive: false });
+      expect(res.status).toBe(200);
       expect(db.users.find((u) => u.id === 4)).toMatchObject({ isActive: false, disetujuiPada: null });
-      expect(db.players.find((p) => p.id === 40).isActive).toBe(false);
-      const login1 = await login("081200000040", PASSWORD);
-      expect(login1.status).toBe(403);
+      expect((await login("081200000040", PASSWORD)).body).toEqual({ success: false });
+      let list = await request(app).get("/api/users").set("Authorization", `Bearer ${ADMIN()}`);
+      expect(list.body.data.find((u) => u.id === 4).status).toBe("nonaktif");
+
+      expect((await request(app).patch("/api/users/4").set("Authorization", `Bearer ${ADMIN()}`).send({ isActive: true })).status).toBe(200);
+      list = await request(app).get("/api/users").set("Authorization", `Bearer ${ADMIN()}`);
+      expect(list.body.data.find((u) => u.id === 4).status).toBe("unverified");
     });
+
+    it.each([[{ role: "admin" }], [{ playerId: null }], [{ playerId: 2 }], [{ isActive: false, role: "admin" }]])(
+      "%j -> 409, nothing changes",
+      async (patch) => {
+        const sebelum = JSON.stringify(db.users);
+        const res = await request(app).patch("/api/users/4").set("Authorization", `Bearer ${ADMIN()}`).send(patch);
+        expect(res.status).toBe(409);
+        expect(res.body).toEqual({ error: PESAN_BELUM_DIVERIFIKASI });
+        expect(JSON.stringify(db.users)).toBe(sebelum);
+      },
+    );
 
     it("other accounts are unaffected", async () => {
       const res = await request(app).patch("/api/users/3").set("Authorization", `Bearer ${ADMIN()}`).send({ isActive: true });
@@ -1420,11 +1575,18 @@ describe("HTTP", () => {
       expect(db.players.some((p) => p.id === 40)).toBe(true);
     });
 
-    it("approved account -> 409 (already active)", async () => {
+    it("verified account -> 409 (already verified)", async () => {
       await request(app).post("/api/users/4/setujui").set("Authorization", `Bearer ${ADMIN()}`);
       const res = await tolak(4);
       expect(res.status).toBe(409);
-      expect(res.body).toEqual({ error: "Akun ini sudah aktif." });
+      expect(res.body).toEqual({ error: PESAN_SUDAH_DIVERIFIKASI });
+    });
+
+    it("deactivated, never verified -> can still be rejected", async () => {
+      Object.assign(db.users.find((u) => u.id === 4), { isActive: false });
+      const res = await tolak(4);
+      expect(res.status).toBe(200);
+      expect(db.players.some((p) => p.id === 40)).toBe(false);
     });
 
     it("not self-registered -> 409; bad id -> 400; unknown -> 404", async () => {
@@ -1441,7 +1603,7 @@ describe("HTTP", () => {
     });
   });
 
-  describe("players of waiting accounts are hidden from members", () => {
+  describe("players of Unverified accounts are hidden from members", () => {
     it("GET /api/players: member does not see them, admin does", async () => {
       const m = await request(app).get("/api/players").set("Authorization", `Bearer ${MEMBER()}`);
       expect(m.status).toBe(200);
@@ -1450,19 +1612,26 @@ describe("HTTP", () => {
       expect(a.body.data.map((p) => p.id).sort((x, y) => x - y)).toEqual([1, 2, 40]);
     });
 
-    it("query shape: member gets AND [filters, FILTER_BUKAN_MENUNGGU], admin the plain filters", async () => {
+    it("query shape: member gets AND [filters, FILTER_PEMAIN_TERVERIFIKASI], admin the plain filters", async () => {
       const playerService = require("../services/playerService"); // loaded by server.js with the fake
+      const statusAkun = require("../services/statusAkun");
+      expect(playerService.FILTER_PEMAIN_TERVERIFIKASI).toBe(statusAkun.FILTER_PEMAIN_TERVERIFIKASI);
       fake.player.findMany.mockClear();
       await request(app).get("/api/players?posisi=GK").set("Authorization", `Bearer ${MEMBER()}`);
-      expect(fake.player.findMany.mock.calls[0][0].where).toEqual({ AND: [{ posisiDefault: "GK" }, playerService.FILTER_BUKAN_MENUNGGU] });
+      expect(fake.player.findMany.mock.calls[0][0].where).toEqual({ AND: [{ posisiDefault: "GK" }, statusAkun.FILTER_PEMAIN_TERVERIFIKASI] });
       fake.player.findMany.mockClear();
       await request(app).get("/api/players?posisi=GK").set("Authorization", `Bearer ${ADMIN()}`);
       expect(fake.player.findMany.mock.calls[0][0].where).toEqual({ posisiDefault: "GK" });
-      expect(playerService.akunMenunggu({ daftarMandiri: true, isActive: false, disetujuiPada: null })).toBe(true);
-      expect(playerService.akunMenunggu(null)).toBe(false);
     });
 
-    it("GET /api/players/:id: member 404 for a waiting player, admin 200", async () => {
+    it("deactivated but never verified: still hidden from members", async () => {
+      Object.assign(db.users.find((u) => u.id === 4), { isActive: false });
+      const m = await request(app).get("/api/players").set("Authorization", `Bearer ${MEMBER()}`);
+      expect(m.body.data.map((p) => p.id)).not.toContain(40);
+      expect((await request(app).get("/api/players/40").set("Authorization", `Bearer ${MEMBER()}`)).status).toBe(404);
+    });
+
+    it("GET /api/players/:id: member 404 for an Unverified player, admin 200", async () => {
       const m = await request(app).get("/api/players/40").set("Authorization", `Bearer ${MEMBER()}`);
       expect(m.status).toBe(404);
       expect(m.body).toEqual({ error: "Player not found" });
@@ -1479,31 +1648,260 @@ describe("HTTP", () => {
       expect((await request(app).get("/api/players/40").set("Authorization", `Bearer ${MEMBER()}`)).status).toBe(200);
     });
 
-    it("approved earlier then deactivated: no longer 'waiting', shown like any inactive player", async () => {
-      Object.assign(db.users.find((u) => u.id === 4), { disetujuiPada: new Date(), disetujuiOleh: 1 });
+    it("verified earlier then deactivated: shown like any inactive player", async () => {
+      Object.assign(db.users.find((u) => u.id === 4), { isActive: false, disetujuiPada: new Date(), disetujuiOleh: 1 });
       expect((await request(app).get("/api/players/40").set("Authorization", `Bearer ${MEMBER()}`)).status).toBe(200);
     });
   });
 
   describe("privacy of the new columns", () => {
-    it("GET /api/users (admin) carries daftarMandiri and menungguPersetujuan", async () => {
+    it("GET /api/users (admin) carries daftarMandiri, disetujuiPada and status", async () => {
       const res = await request(app).get("/api/users").set("Authorization", `Bearer ${ADMIN()}`);
       expect(res.status).toBe(200);
       const u4 = res.body.data.find((u) => u.id === 4);
-      expect(u4).toMatchObject({ daftarMandiri: true, disetujuiPada: null, menungguPersetujuan: true });
-      expect(res.body.data.find((u) => u.id === 2)).toMatchObject({ daftarMandiri: false, menungguPersetujuan: false });
-      expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|tokenVersion/);
+      expect(u4).toMatchObject({ daftarMandiri: true, disetujuiPada: null, status: "unverified" });
+      expect(u4).not.toHaveProperty("menungguPersetujuan");
+      expect(res.body.data.find((u) => u.id === 2)).toMatchObject({ daftarMandiri: false, status: "aktif" });
+      expect(res.body.data.find((u) => u.id === 3)).toMatchObject({ status: "nonaktif" });
+      expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|tokenVersion|menungguPersetujuan/);
     });
 
-    it("GET /api/me (member) has no self-registration columns", async () => {
-      const res = await request(app).get("/api/me").set("Authorization", `Bearer ${MEMBER()}`);
+    it("GET /api/me has no self-registration columns, only the derived terverifikasi", async () => {
+      for (const t of [MEMBER(), UNVERIFIED()]) {
+        const res = await request(app).get("/api/me").set("Authorization", `Bearer ${t}`);
+        expect(res.status).toBe(200);
+        expect(Object.keys(res.body.user).sort()).toEqual(["id", "mustChangePassword", "playerId", "role", "terverifikasi", "username"]);
+      }
+    });
+
+    it("POST /api/login success has no self-registration columns, only the derived terverifikasi", async () => {
+      for (const u of ["member_dummy", "081200000040"]) {
+        const res = await login(u, PASSWORD);
+        expect(Object.keys(res.body.user).sort()).toEqual(["id", "mustChangePassword", "playerId", "role", "terverifikasi", "username"]);
+      }
+    });
+  });
+  // Rencana 2026-12-20: Unverified may not register for events or order merchandise.
+  describe("Unverified: blocked actions (403 BELUM_TERVERIFIKASI)", () => {
+    const BELUM = {
+      error: "Akun Anda belum diverifikasi admin. Hubungi admin untuk verifikasi.",
+      code: "BELUM_TERVERIFIKASI",
+    };
+
+    it("POST /api/events/:id/registration -> 403 { error, code }", async () => {
+      const res = await request(app).post("/api/events/1/registration").set("Authorization", `Bearer ${UNVERIFIED()}`).send({ posisi: "MID" });
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual(BELUM);
+    });
+
+    it("POST /api/merchandise/:id/pesanan -> 403 { error, code }", async () => {
+      const res = await request(app).post("/api/merchandise/1/pesanan").set("Authorization", `Bearer ${UNVERIFIED()}`).send({ ukuran: "M", jumlah: 1 });
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual(BELUM);
+    });
+
+    it("the check is fresh from the DB: verified -> no longer refused with the same token", async () => {
+      const t = UNVERIFIED();
+      await request(app).post("/api/users/4/setujui").set("Authorization", `Bearer ${ADMIN()}`);
+      const res = await request(app).post("/api/events/1/registration").set("Authorization", `Bearer ${t}`).send({ posisi: "MID" });
+      expect(res.body.code).not.toBe("BELUM_TERVERIFIKASI");
+      expect(res.status).not.toBe(403);
+    });
+
+    it("a verified member is not refused by this check", async () => {
+      for (const [url, body] of [["/api/events/1/registration", { posisi: "MID" }], ["/api/merchandise/1/pesanan", { ukuran: "M", jumlah: 1 }]]) {
+        const res = await request(app).post(url).set("Authorization", `Bearer ${MEMBER()}`).send(body);
+        expect(res.body.code).not.toBe("BELUM_TERVERIFIKASI");
+      }
+    });
+
+    it("cancel routes are not refused with BELUM_TERVERIFIKASI", async () => {
+      const a = await request(app).delete("/api/events/1/registration").set("Authorization", `Bearer ${UNVERIFIED()}`);
+      const b = await request(app).post("/api/me/pesanan-merchandise/1/batal").set("Authorization", `Bearer ${UNVERIFIED()}`);
+      for (const r of [a, b]) expect(r.body.code).not.toBe("BELUM_TERVERIFIKASI");
+    });
+  });
+
+  describe("player email (admin only, own email in /api/me/profile)", () => {
+    beforeEach(() => {
+      db.players.find((p) => p.id === 1).email = "pemain1@contoh.test";
+      db.players.find((p) => p.id === 2).email = "pemain2@contoh.test";
+    });
+
+    it("GET /api/players: admin sees email, member never", async () => {
+      const a = await request(app).get("/api/players").set("Authorization", `Bearer ${ADMIN()}`);
+      expect(a.body.data.find((p) => p.id === 2).email).toBe("pemain2@contoh.test");
+      for (const t of [MEMBER(), UNVERIFIED()]) {
+        const m = await request(app).get("/api/players").set("Authorization", `Bearer ${t}`);
+        expect(m.status).toBe(200);
+        expect(JSON.stringify(m.body)).not.toMatch(/contoh\.test|"email"/);
+      }
+    });
+
+    it("GET /api/players/:id: member gets no email (also not their own), admin does", async () => {
+      const m = await request(app).get("/api/players/1").set("Authorization", `Bearer ${MEMBER()}`);
+      expect(m.status).toBe(200);
+      expect(m.body.data).not.toHaveProperty("email");
+      const a = await request(app).get("/api/players/2").set("Authorization", `Bearer ${ADMIN()}`);
+      expect(a.body.data.email).toBe("pemain2@contoh.test");
+    });
+
+    it("GET /api/me/profile: own email only", async () => {
+      const res = await request(app).get("/api/me/profile").set("Authorization", `Bearer ${MEMBER()}`);
       expect(res.status).toBe(200);
-      expect(Object.keys(res.body.user).sort()).toEqual(["id", "mustChangePassword", "playerId", "role", "username"]);
+      expect(res.body.data.email).toBe("pemain1@contoh.test");
+      expect(JSON.stringify(res.body)).not.toContain("pemain2@contoh.test");
     });
 
-    it("POST /api/login success has no self-registration columns", async () => {
-      const res = await login("member_dummy", PASSWORD);
-      expect(Object.keys(res.body.user).sort()).toEqual(["id", "mustChangePassword", "playerId", "role", "username"]);
+    it("POST /api/players (admin): email normalised; invalid -> 400", async () => {
+      const base = { nama: "Pemain Dummy 9", tglBergabung: "2026-12-20", posisiDefault: "DEF" };
+      const ok = await request(app).post("/api/players").set("Authorization", `Bearer ${ADMIN()}`).send({ ...base, email: " P9@Contoh.TEST " });
+      expect(ok.status).toBe(201);
+      expect(ok.body.data.email).toBe("p9@contoh.test");
+      const tanpa = await request(app).post("/api/players").set("Authorization", `Bearer ${ADMIN()}`).send({ ...base, nama: "Pemain Dummy 10" });
+      expect(tanpa.body.data.email).toBeNull();
+      const salah = await request(app).post("/api/players").set("Authorization", `Bearer ${ADMIN()}`).send({ ...base, email: "salah" });
+      expect(salah.status).toBe(400);
+      expect(salah.body).toEqual({ error: "Email tidak valid." });
+    });
+
+    it("PUT /api/players/:id (admin): set, clear with '', invalid -> 400, missing keeps it", async () => {
+      const put = (body) => request(app).put("/api/players/2").set("Authorization", `Bearer ${ADMIN()}`).send(body);
+      expect((await put({ email: "Baru@Contoh.TEST" })).body.data.email).toBe("baru@contoh.test");
+      expect((await put({ nama: "Pemain Dummy 2" })).body.data.email).toBe("baru@contoh.test");
+      expect((await put({ email: "" })).body.data.email).toBeNull();
+      const salah = await put({ email: "x@y" });
+      expect(salah.status).toBe(400);
+      expect(salah.body).toEqual({ error: "Email tidak valid." });
+    });
+  });
+
+  describe("GET /api/players-stats: Unverified players counted for admins only", () => {
+    const stats = (t) => request(app).get("/api/players-stats").set("Authorization", `Bearer ${t}`);
+
+    it("member (verified or not) gets totals without the Unverified player, admin with it", async () => {
+      for (const t of [MEMBER(), UNVERIFIED()]) {
+        const m = await stats(t);
+        expect(m.status).toBe(200);
+        expect(m.body.data.total).toBe(2);
+      }
+      const a = await stats(ADMIN());
+      expect(a.status).toBe(200);
+      expect(a.body.data.total).toBe(3);
+    });
+
+    it("query shape: member count/groupBy carry FILTER_PEMAIN_TERVERIFIKASI, admin only isActive", async () => {
+      const statusAkun = require("../services/statusAkun");
+      const terfilter = { isActive: true, AND: [statusAkun.FILTER_PEMAIN_TERVERIFIKASI] };
+      fake.player.count.mockClear();
+      fake.player.groupBy.mockClear();
+      await stats(MEMBER());
+      expect(fake.player.count.mock.calls[0][0].where).toEqual(terfilter);
+      expect(fake.player.groupBy.mock.calls.map((c) => c[0].where)).toEqual([terfilter, terfilter]);
+      fake.player.count.mockClear();
+      fake.player.groupBy.mockClear();
+      await stats(ADMIN());
+      expect(fake.player.count.mock.calls[0][0].where).toEqual({ isActive: true });
+      expect(fake.player.groupBy.mock.calls.map((c) => c[0].where)).toEqual([{ isActive: true }, { isActive: true }]);
+    });
+
+    it("after verification members count the player too", async () => {
+      await request(app).post("/api/users/4/setujui").set("Authorization", `Bearer ${ADMIN()}`);
+      expect((await stats(MEMBER())).body.data.total).toBe(3);
+    });
+  });
+
+  describe("GET /api/points/leaderboard: Unverified players shown to admins only", () => {
+    const papan = (t) => request(app).get("/api/points/leaderboard").set("Authorization", `Bearer ${t}`);
+    beforeEach(() => {
+      db.hasilGroupBy.pointTransaction = [
+        { playerId: 1, _sum: { poin: 5 } },
+        { playerId: 40, _sum: { poin: 9 } },
+      ];
+    });
+
+    it("member (verified or not) does not see the Unverified player; admin does", async () => {
+      for (const t of [MEMBER(), UNVERIFIED()]) {
+        const m = await papan(t);
+        expect(m.status).toBe(200);
+        expect(m.body.data.peringkat.map((r) => r.playerId)).toEqual([1]);
+      }
+      const a = await papan(ADMIN());
+      expect(a.status).toBe(200);
+      expect(a.body.data.peringkat.map((r) => [r.rank, r.playerId, r.totalPoin])).toEqual([
+        [1, 40, 9],
+        [2, 1, 5],
+      ]);
+    });
+
+    it("admin still only sees active players", async () => {
+      Object.assign(db.players.find((p) => p.id === 40), { isActive: false });
+      const a = await papan(ADMIN());
+      expect(a.body.data.peringkat.map((r) => r.playerId)).toEqual([1]);
+    });
+
+    it("after verification members see the player too", async () => {
+      await request(app).post("/api/users/4/setujui").set("Authorization", `Bearer ${ADMIN()}`);
+      expect((await papan(MEMBER())).body.data.peringkat.map((r) => r.playerId)).toEqual([40, 1]);
+    });
+  });
+
+  describe("control characters in nama / email -> 400", () => {
+    const BODY_KK = { noHp: "081200000060", nama: "Calon Dummy 60", posisiDefault: "MID", password: "password-dummy-60" };
+
+    it.each([["Calon\u0000Dummy"], ["Calon\nDummy"], ["Calon\tDummy"], ["Calon\u001bDummy"], ["Calon\u007fDummy"]])(
+      "POST /api/daftar nama %j -> 400 'Nama tidak valid.', nothing created",
+      async (nama) => {
+        const res = await daftar({ ...BODY_KK, nama });
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({ error: "Nama tidak valid." });
+        expect(db.users.some((u) => u.username === "081200000060")).toBe(false);
+      },
+    );
+
+    it.each([["calon\u0000@contoh.test"], ["calon@contoh.test\u007f"], ["calon\u0001@contoh.test"]])(
+      "POST /api/daftar email %j -> 400 'Email tidak valid.'",
+      async (email) => {
+        const res = await daftar({ ...BODY_KK, email });
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({ error: "Email tidak valid." });
+        expect(db.users.some((u) => u.username === "081200000060")).toBe(false);
+      },
+    );
+
+    it("leading / trailing whitespace is still trimmed, not refused", async () => {
+      const res = await daftar({ ...BODY_KK, nama: "  Calon Dummy 60\n" });
+      expect(res.status).toBe(201);
+      expect(res.body.data.nama).toBe("Calon Dummy 60");
+    });
+
+    it("admin POST /api/players and PUT /api/players/:id: nama with a control character -> 400", async () => {
+      const post = await request(app).post("/api/players").set("Authorization", `Bearer ${ADMIN()}`).send({ nama: "Pemain\u0000Dummy", posisiDefault: "MID" });
+      expect(post.status).toBe(400);
+      expect(post.body).toEqual({ error: "Nama tidak valid." });
+      const put = await request(app).put("/api/players/2").set("Authorization", `Bearer ${ADMIN()}`).send({ nama: "Pemain\u007fDummy" });
+      expect(put.status).toBe(400);
+      expect(put.body).toEqual({ error: "Nama tidak valid." });
+      expect(db.players.find((p) => p.id === 2).nama).toBe("Pemain Dummy 2");
+      const email = await request(app).put("/api/players/2").set("Authorization", `Bearer ${ADMIN()}`).send({ email: "a\u0000@contoh.test" });
+      expect(email.status).toBe(400);
+      expect(email.body).toEqual({ error: "Email tidak valid." });
+    });
+  });
+
+  describe("rejected (tolak) while logged in", () => {
+    it("an active Unverified account with a valid token gets 401 on /api/me after admin tolak", async () => {
+      const t = UNVERIFIED();
+      const before = await request(app).get("/api/me").set("Authorization", `Bearer ${t}`);
+      expect(before.status).toBe(200);
+      expect(before.body.user).toMatchObject({ id: 4, terverifikasi: false });
+      const tolak = await request(app).post("/api/users/4/tolak").set("Authorization", `Bearer ${ADMIN()}`);
+      expect(tolak.status).toBe(200);
+      const after = await request(app).get("/api/me").set("Authorization", `Bearer ${t}`);
+      expect(after.status).toBe(401);
+      expect(after.body).toEqual({ error: expect.any(String) });
+      // and nothing else works with that token either
+      expect((await request(app).get("/api/players").set("Authorization", `Bearer ${t}`)).status).toBe(401);
     });
   });
 });
@@ -1523,13 +1921,12 @@ describe("migration 20261222090000_daftar_mandiri", () => {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  it("is the newest migration, after htm_gk_min_poin", () => {
+  it("comes right after htm_gk_min_poin", () => {
     const all = fs
       .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
       .sort();
-    expect(all[all.length - 1]).toBe(name);
     expect(all.indexOf(name)).toBe(all.indexOf("20261221090000_htm_gk_min_poin") + 1);
   });
 
