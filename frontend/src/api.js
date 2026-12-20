@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { hapusHasilDrawing } from "./penyimpananDrawing";
 import { labelStatusPesanan } from "./format";
+import { KODE_BELUM_TERVERIFIKASI } from "./statusAkun";
 
 // Base URL sama seperti sebelumnya: VITE_API_URL, atau "/api" (relatif) bila tidak diset.
 export const API_URL = import.meta.env.VITE_API_URL || "/api";
@@ -189,7 +190,21 @@ function markMustChangePassword() {
   window.dispatchEvent(new Event(MUST_CHANGE_PASSWORD_EVENT));
 }
 
-/** Hook: user yang sedang login ({id, username, role, playerId, mustChangePassword}) atau null. */
+/**
+ * Tandai sesi lokal "belum terverifikasi" setelah 403 BELUM_TERVERIFIKASI, supaya tombol
+ * daftar event / pesan merchandise ikut nonaktif tanpa login ulang. Sesi TIDAK dihapus.
+ */
+function markBelumTerverifikasi() {
+  const user = getUser();
+  if (user && user.terverifikasi !== false) {
+    setSession(null, { ...user, terverifikasi: false });
+  }
+}
+
+/**
+ * Hook: user yang sedang login ({id, username, role, playerId, mustChangePassword,
+ * terverifikasi}) atau null.
+ */
 export function useCurrentUser() {
   return useSyncExternalStore(subscribe, getUser);
 }
@@ -273,6 +288,8 @@ function resolveUrl(input) {
  * - 403 dengan code MUST_CHANGE_PASSWORD: sesi ditandai wajib ganti password dan
  *   event MUST_CHANGE_PASSWORD_EVENT dikirim (App mengarahkan ke /change-password).
  *   Response tetap dikembalikan.
+ * - 403 dengan code BELUM_TERVERIFIKASI (akun daftar mandiri belum diverifikasi admin):
+ *   sesi ditandai terverifikasi false, TIDAK logout. Response tetap dikembalikan.
  * - 403 lain: Response dikembalikan apa adanya; body berisi {error} yang bisa ditampilkan.
  * - fetch gagal karena jaringan (TypeError): melempar ApiError status 0, code "NETWORK",
  *   pesan NETWORK_ERROR_MESSAGE. Sesi TIDAK dihapus. AbortError dilempar apa adanya.
@@ -315,6 +332,8 @@ export async function apiFetch(input, options = {}) {
     }
     if (data?.code === MUST_CHANGE_PASSWORD_CODE) {
       markMustChangePassword();
+    } else if (data?.code === KODE_BELUM_TERVERIFIKASI) {
+      markBelumTerverifikasi();
     }
   }
   return res;
@@ -1258,6 +1277,20 @@ export async function logout() {
 }
 
 /**
+ * Segarkan data user dari GET /me (role, playerId, mustChangePassword, terverifikasi dibaca
+ * ulang server dari DB). Dipanggil saat aplikasi dimuat dan saat kembali dibuka, jadi
+ * verifikasi oleh admin terlihat tanpa login ulang. Sesi hanya ditulis bila data berubah.
+ * 401 ditangani apiFetch (logout); galat lain dilempar ke pemanggil.
+ */
+export async function segarkanSesi() {
+  if (!getToken()) return null;
+  const data = await apiJson("/me");
+  const user = data?.user || null;
+  if (user && JSON.stringify(user) !== JSON.stringify(getUser())) setSession(null, user);
+  return user;
+}
+
+/**
  * Ganti password sendiri. Server mencabut token lama dan memberi token baru,
  * jadi token + user baru wajib disimpan. Error 400 dilempar sebagai ApiError
  * (pesan sudah diterjemahkan); sesi TIDAK dihapus.
@@ -1287,32 +1320,38 @@ export async function cekNoHpDaftar(noHp) {
   return { terdaftar: data?.terdaftar === true };
 }
 
-/** POST /daftar -> { username, nama, menungguPersetujuan } */
-export async function daftarMember({ noHp, nama, posisiDefault, password }) {
-  const data = await apiJson("/daftar", {
-    method: "POST",
-    body: { noHp, nama, posisiDefault, password },
-  });
+/**
+ * POST /daftar -> { username, nama, terverifikasi: false }. Akun langsung bisa login,
+ * tetapi belum bisa daftar event / pesan merchandise sampai diverifikasi admin.
+ * `email` opsional: hanya dikirim bila tidak kosong.
+ */
+export async function daftarMember({ noHp, nama, posisiDefault, password, email }) {
+  const body = { noHp, nama, posisiDefault, password };
+  if (email) body.email = email;
+  const data = await apiJson("/daftar", { method: "POST", body });
   return data?.data || null;
 }
 
 // --- Kelola User (admin) ---
 
-/** GET /users (admin) -> daftar user, termasuk daftarMandiri, disetujuiPada, menungguPersetujuan. */
+/** GET /users (admin) -> daftar user, termasuk daftarMandiri, disetujuiPada, status (unverified|aktif|nonaktif). */
 export async function getUsers() {
   const data = await apiJson("/users");
   return Array.isArray(data?.data) ? data.data : [];
 }
 
-/** POST /users/:id/setujui (admin): aktifkan akun daftar mandiri beserta pemainnya. */
+/**
+ * POST /users/:id/setujui (admin): verifikasi akun daftar mandiri (Unverified -> Aktif;
+ * ikut mengaktifkan akun dan pemainnya bila nonaktif).
+ */
 export async function setujuiUser(id) {
   const data = await apiJson(`/users/${encodeURIComponent(id)}/setujui`, { method: "POST" });
   return data?.data || null;
 }
 
 /**
- * POST /users/:id/tolak (admin): hapus permanen akun daftar mandiri yang menunggu
- * persetujuan beserta pemainnya. -> { id, username }
+ * POST /users/:id/tolak (admin): hapus permanen akun daftar mandiri yang belum
+ * diverifikasi beserta pemainnya. -> { id, username }
  */
 export async function tolakUser(id) {
   const data = await apiJson(`/users/${encodeURIComponent(id)}/tolak`, { method: "POST" });

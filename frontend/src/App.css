@@ -3906,3 +3906,20 @@ a.doc-link-title:focus-visible {
     background-color: var(--badge-peringatan-latar);
     color: var(--badge-peringatan-teks);
 }
+
+/* Member belum diverifikasi admin (rencana 2026-12-20): banner di Beranda dan Profil Saya. */
+.banner-belum-verifikasi {
+    margin: 0 0 1rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--badge-peringatan-garis);
+    border-radius: var(--radius-sedang);
+    background-color: var(--badge-peringatan-latar);
+    color: var(--badge-peringatan-teks);
+    line-height: 1.45;
+}
+
+/* Tabel pemain (admin): email panjang boleh patah agar tabel tidak melebar. */
+.tabel-pemain .kolom-email {
+    max-width: 16rem;
+    overflow-wrap: anywhere;
+}

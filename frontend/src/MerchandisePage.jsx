@@ -9,6 +9,7 @@ import {
   useCurrentUser,
 } from "./api";
 import { formatRupiah, formatTanggalWaktuWib, inputWibKeIso, isoKeInputWib } from "./format";
+import { ALASAN_BELUM_TERVERIFIKASI, PESAN_BELUM_TERVERIFIKASI, belumTerverifikasi } from "./statusAkun";
 
 // Batas sama dengan server (merchandiseService, pesananMerchandiseService).
 const MAKS_NAMA = 100;
@@ -131,7 +132,7 @@ function DaftarUkuran({ ukuran }) {
   );
 }
 
-function KartuBarang({ item, isAdmin, bisaPesan, busy, onPesan, onEdit, onToggleAktif, onHapus }) {
+function KartuBarang({ item, isAdmin, bisaPesan, belumVerifikasi, busy, onPesan, onEdit, onToggleAktif, onHapus }) {
   return (
     <article className="merch-card">
       <FotoBarang key={item.fotoUrl || "tanpa-foto"} url={item.fotoUrl} nama={item.nama} />
@@ -166,8 +167,14 @@ function KartuBarang({ item, isAdmin, bisaPesan, busy, onPesan, onEdit, onToggle
 
         <div className="event-actions merch-actions">
           {item.dibuka && bisaPesan && (
-            <button type="button" className="merch-pesan" onClick={() => onPesan(item)} disabled={busy}>
-              Pesan
+            <button
+              type="button"
+              className="merch-pesan"
+              onClick={() => onPesan(item)}
+              disabled={busy || belumVerifikasi}
+              title={belumVerifikasi ? PESAN_BELUM_TERVERIFIKASI : undefined}
+            >
+              {belumVerifikasi ? ALASAN_BELUM_TERVERIFIKASI : "Pesan"}
             </button>
           )}
           {isAdmin && (
@@ -794,6 +801,8 @@ function MerchandisePage() {
   const user = useCurrentUser();
   const isAdmin = user?.role === "admin";
   const terhubung = user?.playerId !== null && user?.playerId !== undefined;
+  // Akun daftar mandiri yang belum diverifikasi admin: tombol Pesan nonaktif (server menolak 403).
+  const belumVerifikasi = belumTerverifikasi(user);
 
   const [filter, setFilter] = useState("");
   const [items, setItems] = useState(null);
@@ -911,6 +920,7 @@ function MerchandisePage() {
           Akun Anda belum terhubung ke data pemain, jadi belum bisa memesan merchandise. Hubungi admin.
         </p>
       )}
+      {terhubung && belumVerifikasi && <p className="teks-peringatan">{PESAN_BELUM_TERVERIFIKASI}</p>}
 
       <div className="merch-toolbar">
         <div className="form-group">
@@ -978,6 +988,7 @@ function MerchandisePage() {
                 item={item}
                 isAdmin={isAdmin}
                 bisaPesan={terhubung}
+                belumVerifikasi={belumVerifikasi}
                 busy={busy}
                 onPesan={(it) => {
                   setMessage("");

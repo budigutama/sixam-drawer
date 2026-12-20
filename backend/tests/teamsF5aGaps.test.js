@@ -236,7 +236,7 @@ afterEach(() => {
 // Race: save-teams vs. registration / removal
 // ---------------------------------------------------------------------------
 describe("F5a race: save-teams and registration share the event row lock", () => {
-  const member5 = { id: 50, role: "user", playerId: 5 };
+  const member5 = { id: 50, role: "user", playerId: 5, terverifikasi: true };
 
   it("save first, member registers concurrently -> registration refused (409), not counted, not in teams", async () => {
     const { db, s } = makeStore({ participants: PARTICIPANTS, players: PLAYERS });
@@ -270,7 +270,7 @@ describe("F5a race: save-teams and registration share the event row lock", () =>
       registrationService.registerSelf(member5, "1", { posisi: "FW" }, { prisma: db, now: NOW }),
     ).rejects.toMatchObject({ status: 409, message: REG_MSG.TEAMS_DRAWN });
     // Cancel of an existing participant is refused as well.
-    const member1 = { id: 51, role: "user", playerId: 1 };
+    const member1 = { id: 51, role: "user", playerId: 1, terverifikasi: true };
     await expect(registrationService.cancelSelf(member1, "1", { prisma: db, now: NOW })).rejects.toMatchObject({
       status: 409,
       message: REG_MSG.TEAMS_DRAWN,
@@ -376,7 +376,7 @@ describe("F5a race: save-teams and registration share the event row lock", () =>
       players: PLAYERS,
       assignments: [other],
     });
-    await registrationService.cancelSelf({ id: 9, role: "user", playerId: 5 }, "1", { prisma: db, now: NOW });
+    await registrationService.cancelSelf({ id: 9, role: "user", playerId: 5, terverifikasi: true }, "1", { prisma: db, now: NOW });
     expect(s.participants.map((p) => p.playerId)).not.toContain(5);
     expect(s.assignments).toEqual([other]);
   });
@@ -393,7 +393,7 @@ describe("F5a race: save-teams and registration share the event row lock", () =>
     await randomizerService.saveTeamAssignments(1, body);
     s.event.status = "open"; // even if an admin re-opened it, saved teams block cancelling
     await expect(
-      registrationService.cancelSelf({ id: 9, role: "user", playerId: 5 }, "1", { prisma: db, now: NOW }),
+      registrationService.cancelSelf({ id: 9, role: "user", playerId: 5, terverifikasi: true }, "1", { prisma: db, now: NOW }),
     ).rejects.toMatchObject({ status: 409 });
     expect(s.participants.map((p) => p.playerId)).toContain(5);
     expect(s.assignments.map((a) => a.playerId)).toContain(5);

@@ -30,9 +30,9 @@ const PESAN_429 = "Too many login attempts. Please try again later.";
 // Dummy users
 // ---------------------------------------------------------------------------
 const USERS_AWAL = [
-  { id: 1, username: "admin_dummy", role: "admin", isActive: true, passwordHash: HASH, playerId: null, mustChangePassword: false, tokenVersion: 0 },
-  { id: 2, username: "member_dummy", role: "user", isActive: true, passwordHash: HASH, playerId: null, mustChangePassword: false, tokenVersion: 0 },
-  { id: 3, username: "nonaktif_dummy", role: "user", isActive: false, passwordHash: HASH, playerId: null, mustChangePassword: false, tokenVersion: 0 },
+  { id: 1, username: "admin_dummy", role: "admin", isActive: true, passwordHash: HASH, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
+  { id: 2, username: "member_dummy", role: "user", isActive: true, passwordHash: HASH, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
+  { id: 3, username: "nonaktif_dummy", role: "user", isActive: false, passwordHash: HASH, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
 ];
 let users = [];
 

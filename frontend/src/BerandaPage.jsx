@@ -11,7 +11,10 @@ import {
   NETWORK_ERROR_MESSAGE,
   useCurrentUser,
 } from "./api";
+import BannerBelumTerverifikasi from "./BannerBelumTerverifikasi";
 import { formatRupiah, htmBerlaku, minPoinEvent } from "./format";
+import { hitungPerluVerifikasi } from "./saringUser";
+import { ALASAN_BELUM_TERVERIFIKASI, belumTerverifikasi } from "./statusAkun";
 
 /**
  * Beranda (/) untuk semua yang login; isi berbeda untuk admin dan member.
@@ -166,12 +169,12 @@ async function muatPerluTindakan() {
 }
 
 /**
- * Perlu tindakan (admin): jumlah akun daftar mandiri yang menunggu persetujuan,
- * dari GET /users (admin). Gagal memuat -> bagian ini tidak ditampilkan.
+ * Perlu tindakan (admin): jumlah akun daftar mandiri yang belum diverifikasi
+ * (helper sama dengan saring Unverified di Kelola User), dari GET /users (admin).
+ * Gagal memuat -> bagian ini tidak ditampilkan.
  */
-async function muatPendaftarMenunggu() {
-  const users = await getUsers();
-  return users.filter((u) => u?.menungguPersetujuan === true).length;
+async function muatBelumDiverifikasi() {
+  return hitungPerluVerifikasi(await getUsers());
 }
 
 async function muatLeaderboard() {
@@ -280,9 +283,9 @@ function BerandaAdmin({ user }) {
   const ringkasan = useMuat(muatRingkasanAdmin);
   const mendatang = useMuat(muatEventMendatang);
   const tindakan = useMuat(muatPerluTindakan);
-  const pendaftar = useMuat(muatPendaftarMenunggu);
+  const pendaftar = useMuat(muatBelumDiverifikasi);
   const papan = useMuat(muatLeaderboard);
-  // Hanya tampil bila berhasil dimuat dan ada yang menunggu; galat diabaikan di sini.
+  // Hanya tampil bila berhasil dimuat dan ada yang belum diverifikasi; galat diabaikan di sini.
   const jumlahPendaftar = pendaftar.data || 0;
 
   return (
@@ -346,10 +349,10 @@ function BerandaAdmin({ user }) {
             jumlahPendaftar > 0 && (
               <div className="beranda-pendaftar" role="status">
                 <span className="beranda-item-judul">
-                  <strong>{jumlahPendaftar} pendaftaran member menunggu persetujuan</strong>
+                  <strong>{jumlahPendaftar} member belum diverifikasi</strong>
                 </span>
                 <div className="beranda-aksi">
-                  <Link to="/users?filter=menunggu">Tinjau pendaftaran</Link>
+                  <Link to="/users?filter=unverified">Verifikasi member</Link>
                 </div>
               </div>
             )
@@ -527,7 +530,7 @@ function KartuEventSaya({ profil }) {
   );
 }
 
-function KartuEventTerbuka({ sumber, profil }) {
+function KartuEventTerbuka({ sumber, profil, belumVerifikasi }) {
   const terdaftar = new Set((profil.data?.events || []).map((e) => e.eventId));
   const sekarang = Date.now();
   // Poin saya dari profil yang sudah dimuat (tanpa /quota per event); null bila belum ada.
@@ -549,7 +552,9 @@ function KartuEventTerbuka({ sumber, profil }) {
             const poinKurang = !sudahDaftar && minPoin !== null && poinSaya !== null && poinSaya < minPoin;
             const alasan = sudahDaftar
               ? null
-              : alasanTidakBisaDaftar(event, sekarang) || (poinKurang ? `Butuh ${minPoin} poin` : null);
+              : alasanTidakBisaDaftar(event, sekarang) ||
+                (belumVerifikasi ? ALASAN_BELUM_TERVERIFIKASI : null) ||
+                (poinKurang ? `Butuh ${minPoin} poin` : null);
             return (
               <li key={event.id}>
                 <div className="beranda-item-judul">
@@ -617,14 +622,16 @@ function BerandaMember({ user }) {
   const papan = useMuat(muatLeaderboard);
   const terbuka = useMuat(muatEventTerbuka);
   const hasil = useMuat(muatHasilTerakhir);
+  const belumVerifikasi = belumTerverifikasi(user);
 
   return (
     <>
       <h2>Beranda</h2>
+      {belumVerifikasi && <BannerBelumTerverifikasi />}
       <div className="beranda-grid">
         <KartuSapaan user={user} profil={profil} papan={papan} />
         <KartuEventSaya profil={profil} />
-        <KartuEventTerbuka sumber={terbuka} profil={profil} />
+        <KartuEventTerbuka sumber={terbuka} profil={profil} belumVerifikasi={belumVerifikasi} />
         <KartuHasilTerakhir sumber={hasil} />
         <KartuLeaderboard sumber={papan} myPlayerId={user.playerId ?? null} />
       </div>

@@ -2,10 +2,23 @@ import { useState, useEffect, useCallback, useId, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { MIN_PASSWORD, apiJson, getUsers, setujuiUser, tolakUser, useCurrentUser } from "./api";
 import { IkonAksi } from "./ikonAksi";
-import { hitungMenunggu, menungguPersetujuan, saringUserLengkap } from "./saringUser";
+import {
+  FILTER_UNVERIFIED,
+  LABEL_STATUS_USER,
+  STATUS_USER,
+  filterUnverified,
+  hitungPerluVerifikasi,
+  perluVerifikasi,
+  saringUserLengkap,
+  statusUser,
+} from "./saringUser";
 
-// Nilai query ?filter=... untuk saring "Menunggu persetujuan" (tautan dari Beranda admin).
-const FILTER_MENUNGGU = "menunggu";
+// Kelas badge per status akun (rencana 2026-12-20).
+const KELAS_BADGE_STATUS = {
+  [STATUS_USER.UNVERIFIED]: "badge badge-peringatan",
+  [STATUS_USER.AKTIF]: "badge badge-sukses",
+  [STATUS_USER.NONAKTIF]: "badge badge-netral",
+};
 
 const ROLE_OPTIONS = [
   { value: "admin", label: "Admin" },
@@ -37,9 +50,10 @@ function UserManagementPage() {
   const [gagalMuat, setGagalMuat] = useState(false);
   const [cari, setCari] = useState("");
   const idCari = useId();
-  // Saring "Menunggu persetujuan" disimpan di URL (?filter=menunggu) agar bisa ditautkan.
+  // Saring "Unverified" disimpan di URL (?filter=unverified; ?filter=menunggu lama tetap
+  // diterima) agar bisa ditautkan dari Beranda admin.
   const [searchParams, setSearchParams] = useSearchParams();
-  const hanyaMenunggu = searchParams.get("filter") === FILTER_MENUNGGU;
+  const hanyaUnverified = filterUnverified(searchParams.get("filter"));
 
   const [formData, setFormData] = useState(emptyForm);
   const [formError, setFormError] = useState("");
@@ -89,15 +103,15 @@ function UserManagementPage() {
 
   /** Cari username atau nama pemain terhubung (abaikan aksen dan huruf besar/kecil), di browser. */
   const hasil = useMemo(
-    () => saringUserLengkap(users, cari, hanyaMenunggu),
-    [users, cari, hanyaMenunggu],
+    () => saringUserLengkap(users, cari, hanyaUnverified),
+    [users, cari, hanyaUnverified],
   );
-  const jumlahMenunggu = useMemo(() => hitungMenunggu(users), [users]);
+  const jumlahUnverified = useMemo(() => hitungPerluVerifikasi(users), [users]);
 
-  const toggleMenunggu = () => {
+  const toggleUnverified = () => {
     const next = new URLSearchParams(searchParams);
-    if (hanyaMenunggu) next.delete("filter");
-    else next.set("filter", FILTER_MENUNGGU);
+    if (hanyaUnverified) next.delete("filter");
+    else next.set("filter", FILTER_UNVERIFIED);
     setSearchParams(next, { replace: true });
   };
 
@@ -164,12 +178,13 @@ function UserManagementPage() {
     );
   };
 
-  const handleSetujui = async (user) => {
+  const handleVerifikasi = async (user) => {
     const nama = user.player?.nama ? ` (${user.player.nama})` : "";
     if (
       !confirm(
-        `Setujui pendaftaran "${user.username}"${nama}? Akun dan data pemainnya akan diaktifkan, ` +
-          "lalu user bisa login.",
+        `Verifikasi akun "${user.username}"${nama}? Status menjadi Aktif` +
+          (user.isActive ? "" : " (akun dan data pemainnya ikut diaktifkan)") +
+          ", lalu member bisa mendaftar event dan memesan merchandise.",
       )
     ) {
       return;
@@ -179,12 +194,12 @@ function UserManagementPage() {
     setSaving(true);
     try {
       await setujuiUser(user.id);
-      setMessage(`Pendaftaran "${user.username}" disetujui. Akun sudah aktif.`);
+      setMessage(`Akun "${user.username}" sudah diverifikasi. Status: Aktif.`);
     } catch (err) {
-      setError(`Gagal menyetujui "${user.username}": ${err.message}`);
+      setError(`Gagal memverifikasi "${user.username}": ${err.message}`);
     }
     setSaving(false);
-    // Muat ulang juga saat 409 (mis. sudah disetujui admin lain).
+    // Muat ulang juga saat 409 (mis. sudah diverifikasi admin lain).
     fetchUsers();
     fetchPlayers();
   };
@@ -384,12 +399,12 @@ function UserManagementPage() {
         <button
           type="button"
           className="tombol-sekunder saring-menunggu"
-          aria-pressed={hanyaMenunggu}
-          onClick={toggleMenunggu}
+          aria-pressed={hanyaUnverified}
+          onClick={toggleUnverified}
         >
-          Menunggu persetujuan
-          <span className="saring-menunggu-jumlah" aria-label={`${jumlahMenunggu} akun`}>
-            {jumlahMenunggu}
+          Unverified
+          <span className="saring-menunggu-jumlah" aria-label={`${jumlahUnverified} akun`}>
+            {jumlahUnverified}
           </span>
         </button>
       </div>
@@ -400,13 +415,13 @@ function UserManagementPage() {
           {hasil.length === users.length
             ? `${users.length} user`
             : `Menampilkan ${hasil.length} dari ${users.length} user`}
-          {hanyaMenunggu && " (hanya yang menunggu persetujuan)"}
+          {hanyaUnverified && " (hanya yang belum diverifikasi)"}
         </p>
       ) : null}
 
-      {!gagalMuat && jumlahMenunggu > 0 && (
+      {!gagalMuat && jumlahUnverified > 0 && (
         <p className="form-hint petunjuk-menunggu">
-          Pastikan nomor HP benar milik pendaftar (mis. cek lewat WhatsApp) sebelum menyetujui.
+          Pastikan nomor HP benar milik pendaftar (mis. cek lewat WhatsApp) sebelum memverifikasi.
         </p>
       )}
 
@@ -414,7 +429,7 @@ function UserManagementPage() {
         <div className="table-wrapper tabel-gulir">
           <table className="data-table tabel-pemain tabel-user">
             <caption className="sr-only">
-              Daftar user. Kolom Aksi berisi tombol ikon untuk menyetujui pendaftaran, mengaktifkan
+              Daftar user. Kolom Aksi berisi tombol ikon untuk memverifikasi atau menolak pendaftaran, mengaktifkan
               atau menonaktifkan, reset password, dan menghubungkan atau melepas pemain.
             </caption>
             <thead>
@@ -431,7 +446,8 @@ function UserManagementPage() {
             <tbody>
               {hasil.map((user) => {
                 const self = isSelf(user);
-                const menunggu = menungguPersetujuan(user);
+                const belumVerifikasi = perluVerifikasi(user);
+                const status = statusUser(user);
                 const toggleLabel = user.isActive
                   ? `Nonaktifkan ${user.username}${self ? " (tidak bisa untuk akun sendiri)" : ""}`
                   : `Aktifkan ${user.username}`;
@@ -446,12 +462,12 @@ function UserManagementPage() {
                         className="pilih-peran"
                         aria-label={`Peran ${user.username}`}
                         value={user.role}
-                        disabled={self || menunggu}
+                        disabled={self || belumVerifikasi}
                         title={
                           self
                             ? "Anda tidak bisa mengubah peran sendiri"
-                            : menunggu
-                              ? "Setujui pendaftaran dulu untuk mengubah peran"
+                            : belumVerifikasi
+                              ? "Verifikasi akun dulu untuk mengubah peran"
                               : ""
                         }
                         onChange={(e) => handleRoleChange(user, e.target.value)}
@@ -466,17 +482,21 @@ function UserManagementPage() {
                     <td>{user.player?.nama || (user.playerId ? `#${user.playerId}` : "-")}</td>
                     <td>
                       <span className="akun-sel">
-                        {menunggu ? (
-                          <span
-                            className="badge badge-peringatan"
-                            title="Akun daftar mandiri, belum disetujui admin"
-                          >
-                            Menunggu persetujuan
+                        <span
+                          className={KELAS_BADGE_STATUS[status]}
+                          title={
+                            status === STATUS_USER.UNVERIFIED
+                              ? "Akun daftar mandiri, belum diverifikasi admin: bisa login, belum bisa daftar event dan PO"
+                              : undefined
+                          }
+                        >
+                          {LABEL_STATUS_USER[status]}
+                        </span>
+                        {/* Nonaktif tetapi belum pernah diverifikasi: tetap bisa Verifikasi/Tolak. */}
+                        {belumVerifikasi && status !== STATUS_USER.UNVERIFIED && (
+                          <span className="badge badge-peringatan" title="Akun daftar mandiri, belum diverifikasi admin">
+                            Belum diverifikasi
                           </span>
-                        ) : user.isActive ? (
-                          <span className="badge badge-sukses">Aktif</span>
-                        ) : (
-                          <span className="badge badge-netral">Nonaktif</span>
                         )}
                         {user.mustChangePassword && (
                           <span
@@ -492,18 +512,18 @@ function UserManagementPage() {
                     <td>{formatDateTime(user.lastLogin)}</td>
                     <td>
                       <div className="aksi-ikon">
-                        {/* Akun menunggu persetujuan: Setujui menggantikan Aktifkan (ikut mengaktifkan pemain). */}
-                        {menunggu ? (
+                        {/* Akun belum diverifikasi (aktif atau nonaktif): Verifikasi + Tolak. */}
+                        {belumVerifikasi && (
                           <>
                             <button
                               type="button"
-                              onClick={() => handleSetujui(user)}
+                              onClick={() => handleVerifikasi(user)}
                               disabled={saving}
-                              aria-label={`Setujui pendaftaran ${user.username}`}
-                              title="Setujui pendaftaran"
+                              aria-label={`Verifikasi akun ${user.username}`}
+                              title="Verifikasi akun"
                               className="tombol-ikon ikon-aksi"
                             >
-                              <IkonAksi nama="setujui" />
+                              <IkonAksi nama="verifikasi" />
                             </button>
                             <button
                               type="button"
@@ -516,20 +536,19 @@ function UserManagementPage() {
                               <IkonAksi nama="tolak" />
                             </button>
                           </>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleToggleActive(user)}
-                            disabled={self || saving}
-                            aria-label={toggleLabel}
-                            title={toggleLabel}
-                            className={
-                              user.isActive ? "tombol-ikon ikon-aksi ikon-bahaya" : "tombol-ikon ikon-aksi"
-                            }
-                          >
-                            <IkonAksi nama={user.isActive ? "blokir" : "centang"} />
-                          </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => handleToggleActive(user)}
+                          disabled={self || saving}
+                          aria-label={toggleLabel}
+                          title={toggleLabel}
+                          className={
+                            user.isActive ? "tombol-ikon ikon-aksi ikon-bahaya" : "tombol-ikon ikon-aksi"
+                          }
+                        >
+                          <IkonAksi nama={user.isActive ? "blokir" : "centang"} />
+                        </button>
                         {!self && (
                           <button
                             type="button"
@@ -542,8 +561,8 @@ function UserManagementPage() {
                             <IkonAksi nama="kunci" />
                           </button>
                         )}
-                        {/* Hubungkan/lepas pemain memakai PATCH: ditolak server (409) untuk akun menunggu. */}
-                        {menunggu ? null : user.playerId ? (
+                        {/* Hubungkan/lepas pemain memakai PATCH: ditolak server (409) sebelum diverifikasi. */}
+                        {belumVerifikasi ? null : user.playerId ? (
                           <button
                             type="button"
                             onClick={() => handleUnlink(user)}
@@ -585,8 +604,8 @@ function UserManagementPage() {
         <p className="pesan-kosong">
           {users.length === 0
             ? "Belum ada user."
-            : hanyaMenunggu && jumlahMenunggu === 0
-              ? "Tidak ada pendaftaran yang menunggu persetujuan."
+            : hanyaUnverified && jumlahUnverified === 0
+              ? "Tidak ada akun yang belum diverifikasi."
               : "Tidak ada user yang cocok dengan pencarian."}
         </p>
       )}

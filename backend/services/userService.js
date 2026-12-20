@@ -9,6 +9,7 @@ const bcrypt = require("bcryptjs");
 const { ROLES, VALID_ROLES, isValidRole } = require("./roles");
 const { ServiceError, validationError, notFoundError, conflictError } = require("./errors");
 const loginRateLimit = require("./loginRateLimitService");
+const { belumDiverifikasi, statusAkun } = require("./statusAkun");
 
 const MIN_PASSWORD_LENGTH = 8;
 // bcrypt only uses the first 72 bytes of the input; anything longer would be
@@ -161,20 +162,13 @@ function rethrowUniqueConflict(err) {
   throw err;
 }
 
-/**
- * Self-registered account still waiting for admin approval (rencana
- * 2026-12-19): daftarMandiri && !isActive && disetujuiPada IS NULL.
- */
-function isMenungguPersetujuan(user) {
-  return Boolean(user) && user.daftarMandiri === true && user.isActive === false && !user.disetujuiPada;
-}
-
-const PESAN_MENUNGGU_PERSETUJUAN = "Akun ini menunggu persetujuan. Gunakan tombol Setujui.";
+const PESAN_BELUM_DIVERIFIKASI =
+  "Akun ini belum diverifikasi. Verifikasi dulu sebelum mengubah peran atau pemain.";
 
 /**
  * Shape of a user in the admin list: player = { id, nama } or null,
- * daftarMandiri boolean, disetujuiPada or null, and menungguPersetujuan
- * (self-registered, inactive, never approved) for the "waiting" filter.
+ * daftarMandiri boolean, disetujuiPada or null, and status
+ * ('unverified' | 'aktif' | 'nonaktif', services/statusAkun.js).
  */
 function toListUser(user) {
   const { player, ...rest } = user;
@@ -185,7 +179,7 @@ function toListUser(user) {
     playerId: rest.playerId ?? null,
     daftarMandiri,
     disetujuiPada,
-    menungguPersetujuan: isMenungguPersetujuan({ ...rest, daftarMandiri, disetujuiPada }),
+    status: statusAkun({ ...rest, daftarMandiri, disetujuiPada }),
     player: player || null,
   };
 }
@@ -301,13 +295,15 @@ async function updateUser(actor, id, patch, deps) {
   if (!existing) {
     throw notFoundError("User not found.");
   }
-  // A waiting self-registered account is only changed through
-  // POST /api/users/:id/setujui (activates user AND player, records who) or
-  // POST /api/users/:id/tolak. Activating it here would leave the player
-  // inactive and skip the approval record; changing role or playerId would
-  // make setujui/tolak act on something the registrant never sent.
-  if (isMenungguPersetujuan(existing)) {
-    throw conflictError(PESAN_MENUNGGU_PERSETUJUAN);
+  // A self-registered account that is not verified yet (active or not):
+  // isActive may be toggled, but role and playerId stay as registered until
+  // POST /api/users/:id/setujui, otherwise setujui/tolak would act on
+  // something the registrant never sent. Also when combined with isActive.
+  // Sending the current value is not a change.
+  const ubahPeran = data.role !== undefined && data.role !== existing.role;
+  const ubahPemain = data.playerId !== undefined && data.playerId !== (existing.playerId ?? null);
+  if (belumDiverifikasi(existing) && (ubahPeran || ubahPemain)) {
+    throw conflictError(PESAN_BELUM_DIVERIFIKASI);
   }
   if (typeof data.playerId === "number" && data.playerId !== existing.playerId) {
     await assertPlayerLinkable(prisma, data.playerId, targetId);
@@ -368,9 +364,8 @@ module.exports = {
   MAX_USERNAME_LENGTH,
   BCRYPT_ROUNDS,
   PUBLIC_USER_SELECT,
-  PESAN_MENUNGGU_PERSETUJUAN,
+  PESAN_BELUM_DIVERIFIKASI,
   ServiceError,
-  isMenungguPersetujuan,
   validatePassword,
   validateUsername,
   validateRole,

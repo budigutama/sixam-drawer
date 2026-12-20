@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useId, useMemo } from "react";
 import { MIN_PASSWORD, apiFetch, apiJson, translateError, useIsAdmin } from "./api";
+import { MAKS_EMAIL, cekEmail, normalisasiEmail } from "./email";
 import { hariIniWib, isoKeTanggalWib } from "./format";
 import { IkonAksi } from "./ikonAksi";
 import { saringDanUrutPemain } from "./tabelPemain";
@@ -69,6 +70,8 @@ function PlayerManagementPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [messageGalat, setMessageGalat] = useState(false);
+  // Galat isian di dalam modal tambah/ubah (mis. email tidak valid).
+  const [formGalat, setFormGalat] = useState("");
   const [gagalMuat, setGagalMuat] = useState(false);
 
   const [accountTarget, setAccountTarget] = useState(null);
@@ -79,6 +82,7 @@ function PlayerManagementPage() {
   const [formData, setFormData] = useState({
     nama: "",
     noHp: "",
+    email: "",
     tglBergabung: "",
     posisiDefault: "",
     skillPot: 1,
@@ -145,10 +149,12 @@ function PlayerManagementPage() {
     setFormData({
       nama: "",
       noHp: "",
+      email: "",
       tglBergabung: hariIniWib(),
       posisiDefault: "DEF",
       skillPot: 1,
     });
+    setFormGalat("");
     setShowModal(true);
   };
 
@@ -157,17 +163,23 @@ function PlayerManagementPage() {
     setFormData({
       nama: player.nama,
       noHp: player.noHp || "",
+      email: player.email || "",
       tglBergabung: isoKeTanggalWib(player.tglBergabung),
       posisiDefault: player.posisiDefault,
       skillPot: player.skillPot,
     });
+    setFormGalat("");
     setShowModal(true);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
     tampilkanPesan("");
+    // Email opsional; dicek seperti server (dipangkas, huruf kecil). Kosong -> null (dihapus).
+    const galatEmail = cekEmail(formData.email);
+    setFormGalat(galatEmail);
+    if (galatEmail) return;
+    setLoading(true);
 
     try {
       const url = editingPlayer
@@ -178,7 +190,7 @@ function PlayerManagementPage() {
       const res = await apiFetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, email: normalisasiEmail(formData.email) || null }),
       });
 
       const data = await res.json();
@@ -374,6 +386,7 @@ function PlayerManagementPage() {
                 <th scope="col">Bergabung</th>
                 <th scope="col">Status</th>
                 {isAdmin && <th scope="col">No. HP</th>}
+                {isAdmin && <th scope="col">Email</th>}
                 {isAdmin && <th scope="col">Akun</th>}
                 {isAdmin && <th scope="col">Aksi</th>}
               </tr>
@@ -393,6 +406,7 @@ function PlayerManagementPage() {
                     )}
                   </td>
                   {isAdmin && <td>{player.noHp || "-"}</td>}
+                  {isAdmin && <td className="kolom-email">{player.email || "-"}</td>}
                   {isAdmin && (
                     <td>
                       {player.account ? (
@@ -540,6 +554,30 @@ function PlayerManagementPage() {
                   value={formData.noHp}
                   onChange={(e) => setFormData({ ...formData, noHp: e.target.value })}
                 />
+              </div>
+              <div className="form-group">
+                <label htmlFor={`${idForm}-email`}>Email (opsional)</label>
+                <input
+                  id={`${idForm}-email`}
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={MAKS_EMAIL}
+                  placeholder="nama@contoh.com"
+                  value={formData.email}
+                  onChange={(e) => {
+                    setFormData({ ...formData, email: e.target.value });
+                    setFormGalat("");
+                  }}
+                  aria-invalid={formGalat ? true : undefined}
+                />
+                {formGalat && (
+                  <p className="login-error" role="alert">
+                    {formGalat}
+                  </p>
+                )}
               </div>
               <div className="form-group">
                 <label htmlFor={`${idForm}-tgl`}>Tanggal bergabung *</label>

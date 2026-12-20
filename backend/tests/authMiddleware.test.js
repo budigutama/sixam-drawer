@@ -48,7 +48,7 @@ describe("extractBearerToken", () => {
 });
 
 describe("requireAuth", () => {
-  const dbUser = { id: 5, username: "dummy_member", role: "user", isActive: true };
+  const dbUser = { id: 5, username: "dummy_member", role: "user", isActive: true, daftarMandiri: false };
   const auth = (user) => createRequireAuth({ findUserById: async () => user });
   const bearer = (u = dbUser) => ({ authorization: `Bearer ${authService.signToken(u)}` });
 
@@ -74,6 +74,7 @@ describe("requireAuth", () => {
       role: "user",
       playerId: null,
       mustChangePassword: false,
+      terverifikasi: true,
     });
   });
 
@@ -196,7 +197,7 @@ describe("isAllowedWhilePasswordChangeRequired / requestPath", () => {
 });
 
 describe("requireAuth: mustChangePassword (real Express routing)", () => {
-  const mustChange = { id: 5, username: "dummy_member", role: "user", isActive: true, mustChangePassword: true, tokenVersion: 0 };
+  const mustChange = { id: 5, username: "dummy_member", role: "user", isActive: true, mustChangePassword: true, tokenVersion: 0, daftarMandiri: false };
   const normal = { ...mustChange, mustChangePassword: false };
 
   function makeApp(user) {
@@ -244,6 +245,7 @@ describe("requireAuth: mustChangePassword (real Express routing)", () => {
       role: "user",
       playerId: null,
       mustChangePassword: false,
+      terverifikasi: true,
     });
   });
 });

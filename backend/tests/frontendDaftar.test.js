@@ -4,8 +4,11 @@
  * Frontend tidak punya runner tes, jadi diuji dari sini (pola frontendDrawingBeranda.test.js):
  * - Bagian 1: frontend/src/daftar.js (validasi nomor HP, isian, teks 429), diimpor langsung (ESM).
  *   Normalisasi nomor HP dibandingkan dengan backend/services/nomorHp.js.
- * - Bagian 2: helper saring "Menunggu persetujuan" di frontend/src/saringUser.js.
- * - Bagian 3: cek statis teks App.jsx, LoginPage.jsx, DaftarPage.jsx, UserManagementPage.jsx, api.js.
+ * - Bagian 2: helper status akun dan saring "Unverified" di frontend/src/saringUser.js,
+ *   status member di frontend/src/statusAkun.js, email di frontend/src/email.js
+ *   (rencana 2026-12-20, dibandingkan dengan backend/services/statusAkun.js dan emailPemain.js).
+ * - Bagian 3: cek statis teks App.jsx, LoginPage.jsx, DaftarPage.jsx, UserManagementPage.jsx, api.js,
+ *   serta tombol daftar event / pesan merchandise untuk akun belum terverifikasi.
  * Data dummy saja (nomor 0812000000xx, "Pemain Uji").
  */
 import { describe, it, expect } from "vitest";
@@ -19,13 +22,31 @@ import {
   normalisasiNoHp,
   teksCobaLagi,
 } from "../../frontend/src/daftar.js";
-import { hitungMenunggu, menungguPersetujuan, saringUserLengkap } from "../../frontend/src/saringUser.js";
+import {
+  FILTER_UNVERIFIED,
+  LABEL_STATUS_USER,
+  filterUnverified,
+  hitungPerluVerifikasi,
+  perluVerifikasi,
+  saringUserLengkap,
+  statusUser,
+} from "../../frontend/src/saringUser.js";
+import {
+  ALASAN_BELUM_TERVERIFIKASI,
+  KODE_BELUM_TERVERIFIKASI,
+  PESAN_BELUM_TERVERIFIKASI,
+  belumTerverifikasi,
+  galatBelumTerverifikasi,
+} from "../../frontend/src/statusAkun.js";
+import { MAKS_EMAIL, PESAN_EMAIL_TIDAK_VALID, cekEmail, normalisasiEmail } from "../../frontend/src/email.js";
 
 const require = createRequire(import.meta.url);
 const fs = require("fs");
 const path = require("path");
 const { fileURLToPath } = require("url");
 const nomorHpBackend = require("../services/nomorHp");
+const statusAkunBackend = require("../services/statusAkun");
+const emailBackend = require("../services/emailPemain");
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SRC = path.join(ROOT, "frontend", "src");
@@ -132,32 +153,136 @@ describe("daftar.js: teksCobaLagi", () => {
   });
 });
 
-// --- Bagian 2: saringUser.js ---
+// --- Bagian 2: saringUser.js, statusAkun.js, email.js ---
 
-describe("saringUser.js: menunggu persetujuan", () => {
+describe("saringUser.js: status akun dan saring Unverified", () => {
+  const T = "2026-12-20T00:00:00.000Z";
   const USERS = [
-    { id: 1, username: "admin.uji", isActive: true },
-    { id: 2, username: "081200000001", isActive: false, menungguPersetujuan: true, player: { nama: "Pemain Uji" } },
-    { id: 3, username: "081200000002", isActive: false, daftarMandiri: true, menungguPersetujuan: false },
-    { id: 4, username: "081200000003", isActive: false, menungguPersetujuan: true, player: { nama: "Pemain Dua" } },
+    { id: 1, username: "admin.uji", isActive: true, daftarMandiri: false, disetujuiPada: null, status: "aktif" },
+    { id: 2, username: "081200000001", isActive: true, daftarMandiri: true, disetujuiPada: null, status: "unverified", player: { nama: "Pemain Uji" } },
+    { id: 3, username: "081200000002", isActive: true, daftarMandiri: true, disetujuiPada: T, status: "aktif" },
+    { id: 4, username: "081200000003", isActive: false, daftarMandiri: true, disetujuiPada: null, status: "nonaktif", player: { nama: "Pemain Dua" } },
+    { id: 5, username: "member.uji", isActive: false, daftarMandiri: false, disetujuiPada: null, status: "nonaktif" },
   ];
   const ids = (arr) => arr.map((u) => u.id);
 
-  it("hanya flag server menungguPersetujuan === true yang dihitung", () => {
-    expect(menungguPersetujuan(USERS[1])).toBe(true);
-    expect(menungguPersetujuan(USERS[2])).toBe(false);
-    expect(menungguPersetujuan(null)).toBe(false);
-    expect(menungguPersetujuan({ menungguPersetujuan: "true" })).toBe(false);
-    expect(hitungMenunggu(USERS)).toBe(2);
-    expect(hitungMenunggu(null)).toBe(0);
+  it("perluVerifikasi = daftarMandiri && !disetujuiPada, aktif maupun nonaktif", () => {
+    expect(USERS.map(perluVerifikasi)).toEqual([false, true, false, true, false]);
+    expect(perluVerifikasi(null)).toBe(false);
+    expect(perluVerifikasi({ daftarMandiri: "true", disetujuiPada: null })).toBe(false);
+    expect(hitungPerluVerifikasi(USERS)).toBe(2);
+    expect(hitungPerluVerifikasi(null)).toBe(0);
   });
 
-  it("saringUserLengkap menggabungkan kata kunci dan saring menunggu", () => {
-    expect(ids(saringUserLengkap(USERS, ""))).toEqual([1, 2, 3, 4]);
+  it("statusUser memakai status dari server", () => {
+    expect(USERS.map(statusUser)).toEqual(["aktif", "unverified", "aktif", "nonaktif", "nonaktif"]);
+    expect(LABEL_STATUS_USER).toEqual({ unverified: "Unverified", aktif: "Aktif", nonaktif: "Nonaktif" });
+  });
+
+  it("tanpa status dari server, statusUser sama dengan backend statusAkun", () => {
+    const contoh = [
+      { isActive: true, daftarMandiri: true, disetujuiPada: null },
+      { isActive: true, daftarMandiri: true },
+      { isActive: true, daftarMandiri: true, disetujuiPada: T },
+      { isActive: true, daftarMandiri: false, disetujuiPada: null },
+      { isActive: false, daftarMandiri: true, disetujuiPada: null },
+      { isActive: false, daftarMandiri: false },
+      { daftarMandiri: true },
+      { isActive: true, daftarMandiri: true, status: "lain" },
+    ];
+    for (const u of contoh) expect(statusUser(u), JSON.stringify(u)).toBe(statusAkunBackend.statusAkun(u));
+    for (const u of contoh) {
+      expect(perluVerifikasi(u), JSON.stringify(u)).toBe(statusAkunBackend.belumDiverifikasi(u));
+    }
+    expect(statusUser(null)).toBe("nonaktif");
+  });
+
+  it("?filter=unverified, dan alias lama ?filter=menunggu", () => {
+    expect(FILTER_UNVERIFIED).toBe("unverified");
+    expect(filterUnverified("unverified")).toBe(true);
+    expect(filterUnverified("menunggu")).toBe(true);
+    for (const x of [null, undefined, "", "aktif", "UNVERIFIED"]) expect(filterUnverified(x), String(x)).toBe(false);
+  });
+
+  it("saringUserLengkap menggabungkan kata kunci dan saring Unverified", () => {
+    expect(ids(saringUserLengkap(USERS, ""))).toEqual([1, 2, 3, 4, 5]);
     expect(ids(saringUserLengkap(USERS, "", true))).toEqual([2, 4]);
     expect(ids(saringUserLengkap(USERS, "dua", true))).toEqual([4]);
     expect(ids(saringUserLengkap(USERS, "admin", true))).toEqual([]);
     expect(ids(saringUserLengkap(undefined, "", true))).toEqual([]);
+  });
+});
+
+describe("statusAkun.js: member belum terverifikasi", () => {
+  it("hanya terverifikasi === false yang dianggap belum terverifikasi", () => {
+    expect(belumTerverifikasi({ terverifikasi: false })).toBe(true);
+    expect(belumTerverifikasi({ terverifikasi: true })).toBe(false);
+    // Sesi lama tanpa field: dianggap terverifikasi (server tetap penentu).
+    expect(belumTerverifikasi({ role: "user" })).toBe(false);
+    expect(belumTerverifikasi(null)).toBe(false);
+    expect(belumTerverifikasi({ terverifikasi: "false" })).toBe(false);
+  });
+
+  it("kode dan pesan sama dengan server; banner berisi alasan lengkap", () => {
+    expect(KODE_BELUM_TERVERIFIKASI).toBe(statusAkunBackend.KODE_BELUM_TERVERIFIKASI);
+    expect(PESAN_BELUM_TERVERIFIKASI).toBe(
+      "Akun Anda belum diverifikasi admin. Anda belum bisa mendaftar event dan memesan merchandise. " +
+        "Hubungi admin untuk verifikasi.",
+    );
+    expect(ALASAN_BELUM_TERVERIFIKASI).toBe("Akun belum diverifikasi");
+  });
+
+  it("galatBelumTerverifikasi hanya untuk 403 dengan code BELUM_TERVERIFIKASI", () => {
+    expect(galatBelumTerverifikasi({ status: 403, data: { code: "BELUM_TERVERIFIKASI" } })).toBe(true);
+    expect(galatBelumTerverifikasi({ status: 403, data: { code: "MUST_CHANGE_PASSWORD" } })).toBe(false);
+    expect(galatBelumTerverifikasi({ status: 409, data: { code: "BELUM_TERVERIFIKASI" } })).toBe(false);
+    expect(galatBelumTerverifikasi(null)).toBe(false);
+  });
+});
+
+describe("email.js: cermin backend/services/emailPemain.js", () => {
+  const versiFrontend = (c) => {
+    const frontend = normalisasiEmail(c);
+    // Frontend: "" = kosong (backend null), null = tidak valid (backend melempar 400).
+    return frontend === null ? "GALAT" : frontend === "" ? null : frontend;
+  };
+
+  it("hasil sama dengan backend untuk contoh-contoh ini", () => {
+    const contoh = [
+      "",
+      "   ",
+      "pemain.uji@contoh.com",
+      "  Pemain.Uji@Contoh.COM  ",
+      "a@b.co",
+      "tanpa-at.contoh.com",
+      "a@b",
+      "a @b.com",
+      "a@@b.com",
+      "@contoh.com",
+      `${"a".repeat(MAKS_EMAIL - 10)}@contoh.id`,
+      `${"a".repeat(MAKS_EMAIL)}@contoh.id`,
+      null,
+      undefined,
+    ];
+    for (const c of contoh) {
+      let backend;
+      try {
+        backend = emailBackend.normalisasiEmail(c);
+      } catch {
+        backend = "GALAT";
+      }
+      expect(versiFrontend(c), String(c)).toBe(backend);
+    }
+  });
+
+  it("cekEmail: kosong boleh, tidak valid -> pesan server", () => {
+    expect(cekEmail("")).toBe("");
+    expect(cekEmail(undefined)).toBe("");
+    expect(cekEmail("pemain.uji@contoh.com")).toBe("");
+    expect(cekEmail("bukan-email")).toBe(PESAN_EMAIL_TIDAK_VALID);
+    expect(cekEmail(123)).toBe(PESAN_EMAIL_TIDAK_VALID);
+    expect(PESAN_EMAIL_TIDAK_VALID).toBe("Email tidak valid.");
+    expect(MAKS_EMAIL).toBe(254);
   });
 });
 
@@ -169,6 +294,12 @@ const DAFTAR = hapusKomentar(baca("DaftarPage.jsx"));
 const KEPALA = hapusKomentar(baca("KepalaKomunitas.jsx"));
 const USER = hapusKomentar(baca("UserManagementPage.jsx"));
 const API = hapusKomentar(baca("api.js"));
+const BERANDA = hapusKomentar(baca("BerandaPage.jsx"));
+const PROFIL = hapusKomentar(baca("ProfilePage.jsx"));
+const DETAIL = hapusKomentar(baca("EventDetailPage.jsx"));
+const EVENTS = hapusKomentar(baca("EventManagementPage.jsx"));
+const MERCH = hapusKomentar(baca("MerchandisePage.jsx"));
+const BANNER = hapusKomentar(baca("BannerBelumTerverifikasi.jsx"));
 
 function blokRoute(src, p) {
   const re = new RegExp(`<Route\\s+path=\\{?["']${p.replace(/[/]/g, "\\/")}["']\\}?`);
@@ -204,12 +335,11 @@ describe("Login dan Daftar: judul, logo, tautan", () => {
     expect(LOGIN).not.toContain("Team Drawer");
   });
 
-  it("login menautkan ke /daftar dan menangani 403 MENUNGGU_PERSETUJUAN", () => {
+  it("login menautkan ke /daftar; penanganan 403 MENUNGGU_PERSETUJUAN sudah dihapus", () => {
     expect(LOGIN).toMatch(/<Link to="\/daftar">Daftar sebagai member<\/Link>/);
-    expect(LOGIN).toContain('"MENUNGGU_PERSETUJUAN"');
-    expect(LOGIN).toMatch(/status === 403 && data\?\.code === MENUNGGU_PERSETUJUAN_CODE/);
-    // 429 tetap dicek lebih dulu.
-    expect(LOGIN.indexOf("status === 429")).toBeLessThan(LOGIN.indexOf("status === 403"));
+    expect(LOGIN).not.toMatch(/MENUNGGU_PERSETUJUAN|menunggu persetujuan/i);
+    expect(LOGIN).not.toContain("status === 403");
+    expect(LOGIN).toContain("status === 429");
   });
 
   it("judul tab dan nama PWA tetap Six A.M. Fun Football", () => {
@@ -223,6 +353,19 @@ describe("Login dan Daftar: judul, logo, tautan", () => {
 
   it("isian nomor HP memakai inputMode tel dan autocomplete tel", () => {
     expect(DAFTAR).toMatch(/type="tel"\s+inputMode="tel"\s+autoComplete="tel"/);
+  });
+
+  it("isian email opsional memakai type/inputMode/autocomplete email dan dicek cekEmail", () => {
+    expect(DAFTAR).toMatch(/type="email"\s+inputMode="email"\s+autoComplete="email"/);
+    expect(DAFTAR).toContain("Email (opsional)");
+    expect(DAFTAR).toMatch(/cekIsianDaftar\([^)]*\) \|\| cekEmail\(email\)/);
+    expect(DAFTAR).toContain("email: normalisasiEmail(email) || undefined");
+  });
+
+  it("layar sukses: bisa langsung login, event dan PO menunggu verifikasi", () => {
+    expect(DAFTAR).toContain("Akun sudah dibuat dan bisa langsung login dengan username:");
+    expect(DAFTAR).toContain("Untuk ikut event dan PO, tunggu verifikasi admin.");
+    expect(DAFTAR).not.toMatch(/menunggu persetujuan|Setelah disetujui/i);
   });
 });
 
@@ -239,7 +382,8 @@ describe("API daftar dan setujui lewat api.js", () => {
 
   it("api.js: endpoint daftar, cek nomor, dan setujui", () => {
     expect(API).toMatch(/apiJson\("\/daftar\/cek-nohp", \{ method: "POST", body: \{ noHp \} \}\)/);
-    expect(API).toMatch(/apiJson\("\/daftar", \{\s*method: "POST",\s*body: \{ noHp, nama, posisiDefault, password \},/);
+    expect(API).toMatch(/const body = \{ noHp, nama, posisiDefault, password \};\s*if \(email\) body\.email = email;/);
+    expect(API).toMatch(/apiJson\("\/daftar", \{ method: "POST", body \}\)/);
     expect(API).toMatch(/apiJson\(`\/users\/\$\{encodeURIComponent\(id\)\}\/setujui`, \{ method: "POST" \}\)/);
   });
 
@@ -247,32 +391,52 @@ describe("API daftar dan setujui lewat api.js", () => {
     const m = DAFTAR.match(/daftarMember\(\{([^}]*)\}\)/);
     expect(m).not.toBeNull();
     const kunci = m[1].split(",").map((x) => x.trim().split(":")[0].trim()).filter(Boolean).sort();
-    expect(kunci).toEqual(["nama", "noHp", "password", "posisiDefault"]);
+    expect(kunci).toEqual(["email", "nama", "noHp", "password", "posisiDefault"]);
     for (const f of ["skillPot", "isActive", "playerId"]) expect(DAFTAR, f).not.toContain(f);
   });
 });
 
-describe("Kelola User: saring dan tombol Setujui", () => {
-  it("saring dibaca dari ?filter=menunggu", () => {
-    expect(USER).toContain('const FILTER_MENUNGGU = "menunggu"');
-    expect(USER).toMatch(/searchParams\.get\("filter"\) === FILTER_MENUNGGU/);
+describe("Kelola User: status, saring Unverified, tombol Verifikasi", () => {
+  it("saring dibaca dari ?filter= lewat filterUnverified (unverified, alias menunggu)", () => {
+    expect(USER).toMatch(/const hanyaUnverified = filterUnverified\(searchParams\.get\("filter"\)\)/);
+    expect(USER).toContain("next.set(\"filter\", FILTER_UNVERIFIED)");
+    expect(USER).not.toMatch(/Menunggu persetujuan|menungguPersetujuan/);
   });
 
-  it("tombol Setujui hanya di cabang menunggu, dengan ikon setujui dan label aksesibel", () => {
-    const i = USER.indexOf("{menunggu ? (", USER.indexOf("aksi-ikon"));
+  it("chip saring Unverified dengan jumlah dari hitungPerluVerifikasi", () => {
+    expect(USER).toMatch(/aria-pressed=\{hanyaUnverified\}\s+onClick=\{toggleUnverified\}\s*>\s*Unverified/);
+    expect(USER).toContain("hitungPerluVerifikasi(users)");
+    expect(USER).toContain("saringUserLengkap(users, cari, hanyaUnverified)");
+  });
+
+  it("kolom Status: badge dari statusUser + LABEL_STATUS_USER", () => {
+    expect(USER).toContain("const status = statusUser(user);");
+    expect(USER).toContain("{LABEL_STATUS_USER[status]}");
+    expect(USER).toMatch(/\[STATUS_USER\.UNVERIFIED\]: "badge badge-peringatan"/);
+    expect(USER).toMatch(/\[STATUS_USER\.AKTIF\]: "badge badge-sukses"/);
+    expect(USER).toMatch(/\[STATUS_USER\.NONAKTIF\]: "badge badge-netral"/);
+  });
+
+  const cabangVerifikasi = () => {
+    const i = USER.indexOf("{belumVerifikasi && (", USER.indexOf("aksi-ikon"));
     expect(i).toBeGreaterThan(-1);
-    const cabang = USER.slice(i, USER.indexOf(") : (", i));
-    expect(cabang).toContain("handleSetujui(user)");
-    expect(cabang).toContain('<IkonAksi nama="setujui" />');
-    expect(cabang).toContain('title="Setujui pendaftaran"');
-    expect(cabang).toContain("aria-label={`Setujui pendaftaran ${user.username}`}");
-    expect(USER.split("handleSetujui(user)").length - 1).toBe(1);
-    expect(USER).toMatch(/if \(\s*!confirm\(\s*`Setujui pendaftaran/);
+    return USER.slice(i, USER.indexOf("</>", i));
+  };
+
+  it("tombol Verifikasi hanya di cabang belumVerifikasi, dengan ikon dan label aksesibel", () => {
+    const cabang = cabangVerifikasi();
+    expect(cabang).toContain("handleVerifikasi(user)");
+    expect(cabang).toContain('<IkonAksi nama="verifikasi" />');
+    expect(cabang).toContain('title="Verifikasi akun"');
+    expect(cabang).toContain("aria-label={`Verifikasi akun ${user.username}`}");
+    expect(USER.split("handleVerifikasi(user)").length - 1).toBe(1);
+    expect(USER).toMatch(/if \(\s*!confirm\(\s*`Verifikasi akun/);
+    expect(USER).toContain("await setujuiUser(user.id)");
+    expect(USER).toContain("const belumVerifikasi = perluVerifikasi(user);");
   });
 
-  it("tombol Tolak hanya di cabang menunggu, dengan konfirmasi hapus permanen", () => {
-    const i = USER.indexOf("{menunggu ? (", USER.indexOf("aksi-ikon"));
-    const cabang = USER.slice(i, USER.indexOf(") : (", i));
+  it("tombol Tolak hanya di cabang belumVerifikasi, dengan konfirmasi hapus permanen", () => {
+    const cabang = cabangVerifikasi();
     expect(cabang).toContain("handleTolak(user)");
     expect(cabang).toContain('<IkonAksi nama="tolak" />');
     expect(cabang).toContain('title="Tolak pendaftaran"');
@@ -282,17 +446,18 @@ describe("Kelola User: saring dan tombol Setujui", () => {
     expect(USER).toMatch(/await tolakUser\(user\.id\)/);
   });
 
-  it("baris menunggu tidak menawarkan aksi berbasis PATCH (peran, aktif/nonaktif, hubungkan/lepas pemain)", () => {
-    expect(USER).toContain("disabled={self || menunggu}");
-    expect(USER).toContain("{menunggu ? null : user.playerId ? (");
-    // Toggle aktif hanya di cabang bukan-menunggu.
-    const i = USER.indexOf("{menunggu ? (", USER.indexOf("aksi-ikon"));
-    const cabang = USER.slice(i, USER.indexOf(") : (", i));
-    expect(cabang).not.toContain("handleToggleActive");
+  it("toggle aktif/nonaktif tersedia untuk semua baris; peran dan hubungkan/lepas pemain tidak untuk belum diverifikasi", () => {
+    expect(cabangVerifikasi()).not.toContain("handleToggleActive");
+    expect(USER.split("onClick={() => handleToggleActive(user)}").length - 1).toBe(1);
+    // Toggle berada di luar cabang belumVerifikasi (bukan bagian dari ternary).
+    expect(USER).not.toMatch(/belumVerifikasi \? \(\s*<>/);
+    expect(USER).toContain("disabled={self || belumVerifikasi}");
+    expect(USER).toContain('"Verifikasi akun dulu untuk mengubah peran"');
+    expect(USER).toContain("{belumVerifikasi ? null : user.playerId ? (");
   });
 
-  it("petunjuk cek nomor HP sebelum menyetujui", () => {
-    expect(USER).toContain("Pastikan nomor HP benar milik pendaftar (mis. cek lewat WhatsApp) sebelum menyetujui.");
+  it("petunjuk cek nomor HP sebelum memverifikasi", () => {
+    expect(USER).toContain("Pastikan nomor HP benar milik pendaftar (mis. cek lewat WhatsApp) sebelum memverifikasi.");
   });
 
   it("api.js: tolakUser memanggil POST /users/:id/tolak", () => {
@@ -300,11 +465,63 @@ describe("Kelola User: saring dan tombol Setujui", () => {
     expect(API).toMatch(/apiJson\(`\/users\/\$\{encodeURIComponent\(id\)\}\/tolak`, \{ method: "POST" \}\)/);
   });
 
-  it("ikon tolak ada di ikonAksi.jsx", () => {
-    expect(baca("ikonAksi.jsx")).toMatch(/\n\s+tolak: \(/);
+  it("ikon tolak dan verifikasi ada di ikonAksi.jsx (setujui sudah diganti)", () => {
+    const ikon = baca("ikonAksi.jsx");
+    expect(ikon).toMatch(/\n\s+tolak: \(/);
+    expect(ikon).toMatch(/\n\s+verifikasi: \(/);
+    expect(ikon).not.toMatch(/\n\s+setujui: \(/);
+  });
+});
+
+describe("Member belum terverifikasi: sesi, banner, tombol nonaktif", () => {
+  it("api.js: 403 BELUM_TERVERIFIKASI menandai sesi, bukan logout", () => {
+    const blok = API.slice(API.indexOf("export async function apiFetch"), API.indexOf("export async function apiJson"));
+    expect(blok).toMatch(
+      /if \(data\?\.code === MUST_CHANGE_PASSWORD_CODE\) \{\s*markMustChangePassword\(\);\s*\} else if \(data\?\.code === KODE_BELUM_TERVERIFIKASI\) \{\s*markBelumTerverifikasi\(\);\s*\}/,
+    );
+    // Hanya 401 yang menghapus sesi.
+    expect(blok.split("clearSession()").length - 1).toBe(1);
+    expect(blok).toMatch(/if \(res\.status === 401 && token\) \{\s*clearSession\(\);/);
+    const tandai = API.slice(API.indexOf("function markBelumTerverifikasi"), API.indexOf("export function useCurrentUser"));
+    expect(tandai).toContain("setSession(null, { ...user, terverifikasi: false })");
+    expect(tandai).not.toMatch(/clearSession|LOGOUT_EVENT/);
   });
 
-  it("ikon setujui ada di ikonAksi.jsx", () => {
-    expect(baca("ikonAksi.jsx")).toMatch(/\n\s+setujui: \(/);
+  it("App.jsx menyegarkan /me saat dimuat dan saat aplikasi kembali terlihat", () => {
+    expect(APP).toContain("segarkanSesi()");
+    expect(APP).toMatch(/addEventListener\("visibilitychange", onTerlihat\)/);
+    expect(APP).toMatch(/removeEventListener\("visibilitychange", onTerlihat\)/);
+    const fn = API.slice(API.indexOf("export async function segarkanSesi"));
+    expect(fn).toMatch(/apiJson\("\/me"\)/);
+  });
+
+  it("banner dipakai di Beranda member dan Profil Saya", () => {
+    expect(BANNER).toContain("{PESAN_BELUM_TERVERIFIKASI}");
+    expect(BERANDA).toMatch(/\{belumVerifikasi && <BannerBelumTerverifikasi \/>\}/);
+    expect(PROFIL).toMatch(/\{belumTerverifikasi\(user\) && <BannerBelumTerverifikasi \/>\}/);
+  });
+
+  it("tombol Daftar event nonaktif untuk akun belum terverifikasi (detail event dan daftar event)", () => {
+    for (const [nama, src] of [["EventDetailPage", DETAIL], ["EventManagementPage", EVENTS]]) {
+      expect(src, nama).toContain("const belumVerifikasi = belumTerverifikasi(user);");
+      expect(src, nama).toMatch(/disabled=\{(mengirim|loading) \|\| belumVerifikasi \|\| poinKurang/);
+      expect(src, nama).toContain("ALASAN_BELUM_TERVERIFIKASI");
+      expect(src, nama).toContain("PESAN_BELUM_TERVERIFIKASI");
+    }
+  });
+
+  it("tombol Pesan merchandise nonaktif untuk akun belum terverifikasi", () => {
+    expect(MERCH).toContain("const belumVerifikasi = belumTerverifikasi(user);");
+    expect(MERCH).toContain("disabled={busy || belumVerifikasi}");
+    expect(MERCH).toContain("belumVerifikasi={belumVerifikasi}");
+    expect(MERCH).toContain("{belumVerifikasi ? ALASAN_BELUM_TERVERIFIKASI : \"Pesan\"}");
+  });
+
+  it("Beranda: event terbuka diberi alasan 'Akun belum diverifikasi'", () => {
+    expect(BERANDA).toContain("(belumVerifikasi ? ALASAN_BELUM_TERVERIFIKASI : null)");
+  });
+
+  it("Profil Saya menampilkan email sendiri (atau -)", () => {
+    expect(PROFIL).toContain("<strong>Email:</strong> {profile.email || \"-\"}");
   });
 });

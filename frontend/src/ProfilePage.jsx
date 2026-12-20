@@ -2,9 +2,11 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import ChangePasswordForm from "./ChangePasswordForm";
 import { apiJson, cancelEventRegistration, logout, useCurrentUser } from "./api";
+import BannerBelumTerverifikasi from "./BannerBelumTerverifikasi";
 import BayarBadge from "./BayarBadge";
 import { PilihTema } from "./PilihTema";
 import { formatRupiah, htmBerlaku } from "./format";
+import { belumTerverifikasi } from "./statusAkun";
 
 const POSITION_LABELS = {
   GK: "Goalkeeper (GK)",
@@ -146,6 +148,7 @@ function ProfilePage() {
   return (
     <div className="profile-page">
       <h2>Profil Saya</h2>
+      {belumTerverifikasi(user) && <BannerBelumTerverifikasi />}
 
       <fieldset className="config-section">
         <legend>
@@ -157,6 +160,11 @@ function ProfilePage() {
         <p>
           <strong>Peran:</strong> {user?.role === "admin" ? "Admin" : "Member"}
         </p>
+        {belumTerverifikasi(user) && (
+          <p>
+            <strong>Status akun:</strong> <span className="badge badge-peringatan">Unverified</span>
+          </p>
+        )}
       </fieldset>
 
       <fieldset className="config-section">
@@ -177,6 +185,9 @@ function ProfilePage() {
             </p>
             <p>
               <strong>No. HP:</strong> {profile.noHp || "-"}
+            </p>
+            <p>
+              <strong>Email:</strong> {profile.email || "-"}
             </p>
             <p>
               <strong>Posisi favorit:</strong> {positionLabel(profile.posisiDefault)}

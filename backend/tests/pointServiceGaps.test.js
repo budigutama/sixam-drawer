@@ -112,6 +112,12 @@ function makeDb({ events = [eventDummy()], participants = [], ledger = [], playe
     for (const [k, v] of Object.entries(where)) {
       if (k === "OR") {
         if (!v.some((w) => matchRow(row, w))) return false;
+      } else if (k === "AND") {
+        if (!v.every((w) => matchRow(row, w))) return false;
+      } else if (k === "user") {
+        // to-one relation filter { user: { is: null | where } } (row.user: linked account or absent)
+        const u = row.user || null;
+        if (v.is === null ? u !== null : !(u && matchRow(u, v.is))) return false;
       } else if (k === "event") {
         const ev = state.events.get(row.eventId);
         if (!ev || !matchRow(ev, v.is || v)) return false;
@@ -606,6 +612,38 @@ describe("edge cases", () => {
     expect(r.peserta.find((p) => p.playerId === 12)).toMatchObject({ playerAktif: false, poin: 10, hadir: true });
     const lb = await getLeaderboard({}, db.deps);
     expect(lb.peringkat.map((x) => x.playerId)).toEqual([11]);
+  });
+
+  it("unverified self-registered player (added by an admin): points recorded, hidden from the leaderboard until verified", async () => {
+    const unverified = { daftarMandiri: true, disetujuiPada: null, isActive: true };
+    const db = makeDb({
+      participants: [peserta(101, 11, { hadir: true }), peserta(102, 12, { hadir: true }), peserta(103, 13, { hadir: true })],
+      players: [
+        pemain(11),
+        pemain(12, { user: unverified }),
+        pemain(13, { user: { daftarMandiri: false, disetujuiPada: null, isActive: true } }),
+      ],
+    });
+    await konfirmasiKehadiran(ADMIN, 1, db.deps);
+    expect(db.saldo(12)).toBe(10);
+    let lb = await getLeaderboard({}, db.deps);
+    expect(lb.peringkat.map((x) => x.playerId).sort()).toEqual([11, 13]);
+    // explicit member view: same; admin view (sembunyikanUnverified false): every active player
+    lb = await getLeaderboard({}, db.deps, { sembunyikanUnverified: true });
+    expect(lb.peringkat.map((x) => x.playerId).sort()).toEqual([11, 13]);
+    lb = await getLeaderboard({}, db.deps, { sembunyikanUnverified: false });
+    expect(lb.peringkat.map((x) => x.playerId).sort()).toEqual([11, 12, 13]);
+    // deactivated but never verified: still hidden
+    db.state.players.get(12).user = { ...unverified, isActive: false };
+    lb = await getLeaderboard({}, db.deps);
+    expect(lb.peringkat.map((x) => x.playerId)).not.toContain(12);
+    // admin: only the account is deactivated, the player row is active -> listed
+    lb = await getLeaderboard({}, db.deps, { sembunyikanUnverified: false });
+    expect(lb.peringkat.map((x) => x.playerId)).toContain(12);
+    // verified -> listed
+    db.state.players.get(12).user = { ...unverified, disetujuiPada: NOW };
+    lb = await getLeaderboard({}, db.deps);
+    expect(lb.peringkat.map((x) => x.playerId).sort()).toEqual([11, 12, 13]);
   });
 
   it("non-football event without positions: mark, confirm and leaderboard", async () => {

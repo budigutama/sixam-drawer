@@ -31,15 +31,15 @@ const { db, log, txOptions, models } = fake;
 const NOW = new Date("2026-12-15T03:00:00Z"); // 10:00 WIB
 const BATAS = new Date("2026-12-31T16:59:00Z");
 const DEPS = { prisma: fake.prisma, now: NOW };
-const MEMBER = { id: 2, role: "user", playerId: 7 };
-const MEMBER_LAIN = { id: 3, role: "user", playerId: 8 };
-const ADMIN_TERHUBUNG = { id: 9, role: "admin", playerId: 9 };
+const MEMBER = { id: 2, role: "user", playerId: 7, terverifikasi: true };
+const MEMBER_LAIN = { id: 3, role: "user", playerId: 8, terverifikasi: true };
+const ADMIN_TERHUBUNG = { id: 9, role: "admin", playerId: 9, terverifikasi: true };
 
 const USERS = [
-  { id: 1, username: "admin_dummy", role: "admin", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0 },
-  { id: 2, username: "member_dummy", role: "user", isActive: true, playerId: 7, mustChangePassword: false, tokenVersion: 0 },
-  { id: 3, username: "member_lain", role: "user", isActive: true, playerId: 8, mustChangePassword: false, tokenVersion: 0 },
-  { id: 4, username: "member_tanpa_pemain", role: "user", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0 },
+  { id: 1, username: "admin_dummy", role: "admin", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
+  { id: 2, username: "member_dummy", role: "user", isActive: true, playerId: 7, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
+  { id: 3, username: "member_lain", role: "user", isActive: true, playerId: 8, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
+  { id: 4, username: "member_tanpa_pemain", role: "user", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
 ];
 db.users = USERS;
 

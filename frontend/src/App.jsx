@@ -37,11 +37,10 @@ import { TombolTema } from "./PilihTema";
 import {
   LOGOUT_EVENT,
   MUST_CHANGE_PASSWORD_EVENT,
-  apiJson,
   getToken,
   homeFor,
   logout,
-  setSession,
+  segarkanSesi,
   useCurrentUser,
 } from "./api";
 
@@ -193,17 +192,25 @@ function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [isMobile, mobileOpen, closeMobileSidebar]);
 
-  // Validasi token tersimpan saat aplikasi dimuat.
+  // Validasi token tersimpan saat aplikasi dimuat, lalu segarkan lagi saat aplikasi
+  // kembali dibuka (mis. PWA dari latar belakang), paling sering sekali per menit.
+  // Dengan begitu verifikasi akun oleh admin (terverifikasi) terlihat tanpa login ulang.
   useEffect(() => {
-    if (!getToken()) return;
-    apiJson("/me")
-      .then((data) => {
-        if (data?.user) setSession(null, data.user);
-      })
-      .catch((err) => {
+    let terakhir = 0;
+    const segarkan = () => {
+      if (!getToken()) return;
+      terakhir = Date.now();
+      segarkanSesi().catch((err) => {
         // 401 sudah ditangani apiFetch (logout + event). Error jaringan: biarkan sesi.
         console.error("Gagal memvalidasi sesi:", err);
       });
+    };
+    const onTerlihat = () => {
+      if (document.visibilityState === "visible" && Date.now() - terakhir > 60 * 1000) segarkan();
+    };
+    segarkan();
+    document.addEventListener("visibilitychange", onTerlihat);
+    return () => document.removeEventListener("visibilitychange", onTerlihat);
   }, []);
 
   // Logout otomatis bila server membalas 401.

@@ -414,7 +414,7 @@ describe("minPoin: boundaries and types", () => {
 // ---------------------------------------------------------------------------
 // registerSelf: order of checks
 // ---------------------------------------------------------------------------
-const MEMBER = { id: 7, role: "user", playerId: 10 };
+const MEMBER = { id: 7, role: "user", playerId: 10, terverifikasi: true };
 const pemain = (over = {}) => ({ id: 10, nama: "Pemain 10", posisiDefault: "MID", skillPot: 2, isActive: true, ...over });
 
 function makeRegDb({ event, poin = 0, player = pemain(), participants = [], assignments = 0 } = {}) {
@@ -538,7 +538,7 @@ describe("getQuota: own points only, unlinked accounts", () => {
 
   it("playerId given as a string (not an integer) is treated as unlinked", async () => {
     const deps = quotaDeps(ev(), [], 77);
-    const q = await getQuota({ id: 8, role: "user", playerId: "10" }, 1, deps);
+    const q = await getQuota({ id: 8, role: "user", playerId: "10", terverifikasi: true }, 1, deps);
     expect(q.poinSaya).toBeNull();
     expect(deps.prisma.pointTransaction.aggregate).not.toHaveBeenCalled();
   });
@@ -647,7 +647,7 @@ describe("getEventById (admin): htmPeserta edges", () => {
 // ===========================================================================
 const jwt = require("jsonwebtoken");
 const TEST_SECRET = "dummy-jwt-secret-for-htm-gk-min-poin-gaps";
-const BASE = { isActive: true, passwordHash: "x", mustChangePassword: false, tokenVersion: 0 };
+const BASE = { isActive: true, passwordHash: "x", mustChangePassword: false, tokenVersion: 0, daftarMandiri: false };
 const USERS = {
   admin: { id: 1, username: "admin_dummy", role: "admin", playerId: null, ...BASE },
   member: { id: 2, username: "member_dummy", role: "user", playerId: null, ...BASE },

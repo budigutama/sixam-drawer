@@ -5,6 +5,8 @@
 
 const prisma = require('./database');
 const { validationError, notFoundError } = require('./errors');
+const { belumDiverifikasi, FILTER_PEMAIN_TERVERIFIKASI } = require('./statusAkun');
+const { normalisasiEmail, emailValid, PESAN_EMAIL_TIDAK_VALID, POLA_KARAKTER_KONTROL } = require('./emailPemain');
 
 /**
  * Normalizes noHp for writes: '' / whitespace / null -> null, otherwise trimmed.
@@ -17,12 +19,13 @@ function normalizeNoHp(noHp) {
 /**
  * Builds the Prisma `data` for a partial player update. A field that is
  * missing from the body (undefined) is left out so the stored value is kept.
- * Only noHp can be cleared, by sending '' or null.
+ * Only noHp and email can be cleared, by sending '' or null.
  */
 function buildPlayerUpdateData(data) {
   const update = {};
   if (data.nama !== undefined) update.nama = data.nama.trim();
   if (data.noHp !== undefined) update.noHp = normalizeNoHp(data.noHp);
+  if (data.email !== undefined) update.email = normalisasiEmail(data.email);
   if (data.tglBergabung) update.tglBergabung = new Date(data.tglBergabung);
   if (data.posisiDefault !== undefined) update.posisiDefault = data.posisiDefault;
   if (data.skillPot !== undefined) update.skillPot = data.skillPot;
@@ -72,27 +75,6 @@ async function writePlayerUpdate(db, playerId, data) {
   });
 }
 
-/**
- * Prisma filter: the player is NOT linked to a self-registered account that
- * is still waiting for approval (daftarMandiri && !isActive &&
- * disetujuiPada IS NULL, rencana 2026-12-19). Used for non-admin readers.
- */
-const FILTER_BUKAN_MENUNGGU = Object.freeze({
-  OR: [
-    { user: { is: null } },
-    {
-      user: {
-        is: { OR: [{ daftarMandiri: false }, { isActive: true }, { disetujuiPada: { not: null } }] },
-      },
-    },
-  ],
-});
-
-/** Same rule as FILTER_BUKAN_MENUNGGU, for a loaded `user` (or null). */
-function akunMenunggu(user) {
-  return Boolean(user) && user.daftarMandiri === true && user.isActive === false && !user.disetujuiPada;
-}
-
 /** Admin view: { account: { userId, username, isActive } | null } per player. */
 function withAccountSummary(player) {
   const { user, ...rest } = player;
@@ -130,7 +112,9 @@ class PlayerService {
     }
 
     const query = {
-      where: options.sembunyikanMenunggu ? { AND: [where, FILTER_BUKAN_MENUNGGU] } : where,
+      // Non-admin readers: players of self-registered accounts that are not
+      // verified yet (active or not) are hidden (statusAkun, P4).
+      where: options.sembunyikanUnverified ? { AND: [where, FILTER_PEMAIN_TERVERIFIKASI] } : where,
       orderBy: [
         { skillPot: 'asc' },
         { posisiDefault: 'asc' },
@@ -148,12 +132,12 @@ class PlayerService {
   }
 
   /**
-   * Get player by ID. options.sembunyikanMenunggu (non-admin readers): a
-   * player of a self-registration still waiting for approval is 404.
+   * Get player by ID. options.sembunyikanUnverified (non-admin readers): a
+   * player of a self-registered account not verified yet is 404.
    */
   async getPlayerById(id, options = {}) {
     const playerId = parsePlayerId(id);
-    if (!options.sembunyikanMenunggu) {
+    if (!options.sembunyikanUnverified) {
       const player = await prisma.player.findUnique({ where: { id: playerId } });
       if (!player) {
         throw notFoundError('Player not found');
@@ -164,7 +148,7 @@ class PlayerService {
       where: { id: playerId },
       include: { user: { select: { daftarMandiri: true, isActive: true, disetujuiPada: true } } },
     });
-    if (!found || akunMenunggu(found.user)) {
+    if (!found || belumDiverifikasi(found.user)) {
       throw notFoundError('Player not found');
     }
     const { user: _user, ...player } = found;
@@ -186,6 +170,7 @@ class PlayerService {
       data: {
         nama: data.nama.trim(),
         noHp: data.noHp === undefined ? null : normalizeNoHp(data.noHp),
+        email: normalisasiEmail(data.email),
         tglBergabung: new Date(data.tglBergabung),
         posisiDefault: data.posisiDefault,
         skillPot: data.skillPot || 1,
@@ -236,6 +221,9 @@ class PlayerService {
 
     if (data.nama !== undefined && (typeof data.nama !== 'string' || data.nama.trim().length === 0)) {
       errors.push('Nama is required');
+    } else if (data.nama !== undefined && POLA_KARAKTER_KONTROL.test(data.nama.trim())) {
+      // Same rule as POST /api/daftar (daftarService.validasiNama).
+      errors.push('Nama tidak valid.');
     }
 
     if (data.isActive !== undefined && typeof data.isActive !== 'boolean') {
@@ -256,28 +244,38 @@ class PlayerService {
       errors.push('Invalid phone number format. Must start with 08 or +62');
     }
 
+    if (!emailValid(data.email)) {
+      errors.push(PESAN_EMAIL_TIDAK_VALID);
+    }
+
     if (errors.length > 0) {
       throw validationError(errors.join(', '));
     }
   }
 
   /**
-   * Get player statistics
+   * Get player statistics (active players).
+   * options.sembunyikanUnverified (default true, fail-closed): leave out
+   * players of self-registered accounts not verified yet, like the member
+   * player list. GET /api/players-stats passes false only for admins.
    */
-  async getPlayerStats() {
-    const total = await prisma.player.count({
-      where: { isActive: true }
-    });
+  async getPlayerStats(options = {}, deps = {}) {
+    const db = deps.prisma || prisma;
+    const where = options.sembunyikanUnverified === false
+      ? { isActive: true }
+      : { isActive: true, AND: [FILTER_PEMAIN_TERVERIFIKASI] };
 
-    const byPosition = await prisma.player.groupBy({
+    const total = await db.player.count({ where });
+
+    const byPosition = await db.player.groupBy({
       by: ['posisiDefault'],
-      where: { isActive: true },
+      where,
       _count: true
     });
 
-    const byPot = await prisma.player.groupBy({
+    const byPot = await db.player.groupBy({
       by: ['skillPot'],
-      where: { isActive: true },
+      where,
       _count: true
     });
 
@@ -294,8 +292,7 @@ playerService.buildPlayerUpdateData = buildPlayerUpdateData;
 playerService.writePlayerUpdate = writePlayerUpdate;
 playerService.assertNotOwnPlayer = assertNotOwnPlayer;
 playerService.withAccountSummary = withAccountSummary;
-playerService.FILTER_BUKAN_MENUNGGU = FILTER_BUKAN_MENUNGGU;
-playerService.akunMenunggu = akunMenunggu;
+playerService.FILTER_PEMAIN_TERVERIFIKASI = FILTER_PEMAIN_TERVERIFIKASI;
 playerService.OWN_PLAYER_DEACTIVATION_ERROR = OWN_PLAYER_DEACTIVATION_ERROR;
 
 module.exports = playerService;

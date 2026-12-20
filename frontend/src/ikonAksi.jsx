@@ -67,8 +67,8 @@ const IKON = {
       <path d="M19 8v6M16 11h6" />
     </>
   ),
-  // Orang dengan centang (setujui pendaftaran member)
-  setujui: (
+  // Orang dengan centang (verifikasi akun member daftar mandiri)
+  verifikasi: (
     <>
       <circle cx="9" cy="8" r="4" />
       <path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1" />
