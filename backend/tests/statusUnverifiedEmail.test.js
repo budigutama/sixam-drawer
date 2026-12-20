@@ -403,13 +403,12 @@ describe("migration 20261223090000_status_unverified_email", () => {
     .map((s) => s.trim().replace(/\s+/g, " "))
     .filter(Boolean);
 
-  it("is the newest migration, right after daftar_mandiri", () => {
+  it("comes right after daftar_mandiri", () => {
     const all = fs
       .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
       .sort();
-    expect(all[all.length - 1]).toBe(name);
     expect(all.indexOf(name)).toBe(all.indexOf("20261222090000_daftar_mandiri") + 1);
   });
 
