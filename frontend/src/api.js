@@ -154,6 +154,8 @@ export function clearSession() {
   safeRemove(session, "authenticated");
   // Hasil Drawing Tim (tanpa event) terakhir milik sesi ini.
   hapusHasilDrawing();
+  // Foto merchandise yang dimuat dengan token sesi ini.
+  kosongkanCacheFoto();
   emitChange();
 }
 
@@ -352,6 +354,24 @@ export async function apiJson(input, { body, headers, ...options } = {}) {
   }
 
   const res = await apiFetch(input, init);
+  return bacaJsonRespons(res);
+}
+
+/**
+ * Varian apiJson untuk body biner (mis. foto): body Blob dikirim apa adanya dengan
+ * Content-Type dari `contentType` (atau blob.type), TANPA JSON.stringify. Respons tetap JSON
+ * dan galat ditangani sama seperti apiJson.
+ */
+export async function apiKirimBiner(input, { body, contentType, headers, ...options } = {}) {
+  const tipe = contentType || body?.type;
+  if (!tipe) throw new Error("apiKirimBiner butuh contentType.");
+  const init = { ...options, headers: { ...(headers || {}), "Content-Type": tipe }, body };
+  const res = await apiFetch(input, init);
+  return bacaJsonRespons(res);
+}
+
+/** Baca body JSON; status bukan 2xx -> ApiError dengan pesan dari server (diterjemahkan). */
+async function bacaJsonRespons(res) {
   let data = null;
   try {
     data = await res.json();
@@ -1107,7 +1127,8 @@ export async function getPlayers(filter = {}) {
 }
 
 // --- Merchandise: katalog (peta fitur 5.1) ---
-// item member: { id, nama, deskripsi, fotoUrl, harga, ukuran: string[], batasPesan, dibuka }
+// item member: { id, nama, deskripsi, fotoUrl, fotoVersi, jenis, harga, ukuran: string[], batasPesan, dibuka }
+//   jenis: "jersey" | "lainnya"; fotoVersi: versi foto unggahan atau null.
 // item admin : + { aktif, jumlahPesananAktif, dibuatOleh, createdAt, updatedAt }
 
 const idUrl = (id) => encodeURIComponent(String(id));
@@ -1152,18 +1173,143 @@ export async function hapusMerchandise(merchandiseId) {
   return res?.data || null;
 }
 
+// --- Merchandise: foto unggahan (rencana 2026-12-21) ---
+
+/**
+ * PUT /merchandise/:id/foto (admin): body mentah gambar (Blob JPEG/PNG/WebP, maks. 1 MB).
+ * @returns {Promise<object|null>} item admin (dengan fotoVersi baru)
+ */
+export async function unggahFotoMerchandise(merchandiseId, blob) {
+  try {
+    const res = await apiKirimBiner(`/merchandise/${idUrl(merchandiseId)}/foto`, {
+      method: "PUT",
+      body: blob,
+      contentType: blob?.type,
+    });
+    return res?.data || null;
+  } catch (err) {
+    // Platform (mis. Vercel, body > 4,5 MB) bisa menolak dengan 413 bukan-JSON sebelum Express.
+    if (err instanceof ApiError && err.status === 413 && !err.data?.error) {
+      throw new ApiError(PESAN_FOTO_413, 413, err.data);
+    }
+    throw err;
+  }
+}
+
+export const PESAN_FOTO_413 = "Ukuran foto maksimal 1 MB.";
+
+/** DELETE /merchandise/:id/foto (admin). @returns {Promise<object|null>} item admin (fotoVersi null) */
+export async function hapusFotoMerchandise(merchandiseId) {
+  const res = await apiJson(`/merchandise/${idUrl(merchandiseId)}/foto`, { method: "DELETE" });
+  return res?.data || null;
+}
+
+// Cache object URL foto per "id:fotoVersi" dengan hitungan pemakai.
+// - Versi baru untuk id yang sama menandai versi lama usang: di-revoke saat tak dipakai lagi.
+// - Entri tak terpakai disimpan (dipakai ulang saat kembali ke katalog) sampai MAKS_CACHE_FOTO.
+// - Logout (clearSession) me-revoke semuanya.
+const fotoCache = new Map(); // kunci -> { id, url, promise, pemakai, usang }
+const MAKS_CACHE_FOTO = 40;
+
+function revokeEntri(kunci, entri) {
+  if (entri.url) URL.revokeObjectURL(entri.url);
+  fotoCache.delete(kunci);
+}
+
+function rapikanCacheFoto() {
+  for (const [kunci, entri] of fotoCache) {
+    if (entri.pemakai <= 0 && entri.usang && entri.url) revokeEntri(kunci, entri);
+  }
+  let lebih = fotoCache.size - MAKS_CACHE_FOTO;
+  for (const [kunci, entri] of fotoCache) {
+    if (lebih <= 0) break;
+    if (entri.pemakai <= 0 && entri.url) {
+      revokeEntri(kunci, entri);
+      lebih -= 1;
+    }
+  }
+}
+
+/** Revoke semua object URL foto (logout). */
+function kosongkanCacheFoto() {
+  for (const [kunci, entri] of fotoCache) revokeEntri(kunci, entri);
+  fotoCache.clear();
+}
+
+/**
+ * Muat foto unggahan barang sebagai object URL (GET /merchandise/:id/foto dengan token,
+ * karena <img src> tidak bisa membawa header Authorization). Pemanggil WAJIB memanggil
+ * lepasFotoMerchandise(id, versi) setelah selesai (mis. saat unmount).
+ * Galat: ApiError (404 = tanpa foto; 401 ditangani apiFetch seperti panggilan lain).
+ * @returns {Promise<string>} object URL
+ */
+export function ambilFotoMerchandise(merchandiseId, fotoVersi) {
+  const kunci = `${merchandiseId}:${fotoVersi}`;
+  let entri = fotoCache.get(kunci);
+  if (!entri) {
+    for (const lain of fotoCache.values()) {
+      if (String(lain.id) === String(merchandiseId)) lain.usang = true;
+    }
+    entri = { id: merchandiseId, url: null, promise: null, pemakai: 0, usang: false };
+    // ?v= agar cache HTTP browser (max-age) tidak mengembalikan foto versi lama.
+    const path = `/merchandise/${idUrl(merchandiseId)}/foto?${new URLSearchParams({ v: String(fotoVersi) })}`;
+    entri.promise = (async () => {
+      const res = await apiFetch(path);
+      if (!res.ok) {
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
+        throw new ApiError(translateError(data?.error) || `Foto gagal dimuat (status ${res.status}).`, res.status, data);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      if (fotoCache.get(kunci) !== entri) {
+        // Cache dikosongkan (logout) selama memuat.
+        URL.revokeObjectURL(url);
+        throw new ApiError("Foto tidak lagi diperlukan.", 0);
+      }
+      entri.url = url;
+      rapikanCacheFoto();
+      return url;
+    })();
+    entri.promise.catch(() => {
+      if (fotoCache.get(kunci) === entri) fotoCache.delete(kunci);
+    });
+    fotoCache.set(kunci, entri);
+    rapikanCacheFoto();
+  }
+  entri.pemakai += 1;
+  return entri.promise;
+}
+
+/** Lepas satu pemakai foto; object URL di-revoke bila usang atau cache penuh. */
+export function lepasFotoMerchandise(merchandiseId, fotoVersi) {
+  const entri = fotoCache.get(`${merchandiseId}:${fotoVersi}`);
+  if (!entri) return;
+  entri.pemakai = Math.max(0, entri.pemakai - 1);
+  rapikanCacheFoto();
+}
+
 // --- Merchandise: pesanan (peta fitur 5.2-5.4) ---
 // pesanan member: { id, merchandiseId, ukuran, jumlah, hargaSatuan, totalHarga, keterangan,
-//                   status, createdAt, bisaDibatalkan, merchandise: { id, nama, fotoUrl } }
+//                   status, createdAt, bisaDibatalkan, nomorPunggung, namaSet (jersey; selain itu null),
+//                   merchandise: { id, nama, fotoUrl } }
 
 /**
  * POST /merchandise/:id/pesanan. Pemesan selalu akun yang login (playerId dari server).
  * ukuran null/"" untuk barang tanpa ukuran; keterangan opsional (maks. 100).
  * @returns {Promise<object|null>} pesanan member
  */
-export async function pesanMerchandise(merchandiseId, { ukuran, jumlah, keterangan }) {
-  const body = { ukuran: ukuran || null, jumlah };
+export async function pesanMerchandise(merchandiseId, { ukuran, jumlah, keterangan, nomorPunggung, namaSet }) {
+  const body = { ukuran: ukuran || null };
+  if (jumlah !== undefined) body.jumlah = jumlah;
   if (keterangan) body.keterangan = keterangan;
+  // Khusus jersey (nomor 0-99 sebagai angka, nama set); barang lainnya tidak mengirim field ini.
+  if (nomorPunggung !== undefined && nomorPunggung !== null) body.nomorPunggung = nomorPunggung;
+  if (namaSet !== undefined && namaSet !== null) body.namaSet = namaSet;
   const res = await apiJson(`/merchandise/${idUrl(merchandiseId)}/pesanan`, { method: "POST", body });
   return res?.data || null;
 }

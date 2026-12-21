@@ -1,7 +1,8 @@
 /**
  * Stateful fake Prisma for the merchandise order tests (no database).
  *
- * - Tables: merchandise, pesanan (pesananMerchandise), players, users.
+ * - Tables: merchandise, pesanan (pesananMerchandise), foto
+ *   (fotoMerchandise, rencana 2026-12-21), players, users.
  * - $transaction(fn, opts) snapshots every table and restores it when fn
  *   throws, so "all or nothing" can be tested.
  * - $queryRaw (the FOR UPDATE lock) is recorded in `log`.
@@ -47,7 +48,7 @@ function urutkan(rows, orderBy) {
 }
 
 function buatFakePrisma(vi) {
-  const db = { merchandise: [], pesanan: [], players: [], users: [], nextPesananId: 1 };
+  const db = { merchandise: [], pesanan: [], foto: [], players: [], users: [], nextPesananId: 1, nextMerchandiseId: 1000 };
   const log = [];
   const txOptions = [];
   let inTx = false;
@@ -67,6 +68,10 @@ function buatFakePrisma(vi) {
     }
     return out;
   }
+
+  const relasiMerchandise = {
+    foto: (m) => db.foto.find((f) => f.merchandiseId === m.id),
+  };
 
   const relasiPesanan = {
     merchandise: (p) => db.merchandise.find((m) => m.id === p.merchandiseId),
@@ -96,8 +101,49 @@ function buatFakePrisma(vi) {
 
   const models = {
     merchandise: model("merchandise", {
-      findUnique: ({ where, select }) => pilih(db.merchandise.find((r) => r.id === where.id), select, {}),
-      findMany: ({ where, select }) => db.merchandise.filter((r) => cocok(r, where)).map((r) => pilih(r, select, {})),
+      findUnique: ({ where, select }) =>
+        pilih(db.merchandise.find((r) => r.id === where.id), select, relasiMerchandise),
+      findMany: ({ where, select }) =>
+        db.merchandise.filter((r) => cocok(r, where)).map((r) => pilih(r, select, relasiMerchandise)),
+      create: ({ data, select }) => {
+        const now = new Date("2026-12-15T00:00:00Z");
+        const row = {
+          id: db.nextMerchandiseId++,
+          jenis: "lainnya",
+          createdAt: now,
+          updatedAt: now,
+          ...structuredClone(data),
+        };
+        db.merchandise.push(row);
+        return pilih(row, select, relasiMerchandise);
+      },
+      update: ({ where, data, select }) => {
+        const row = db.merchandise.find((r) => r.id === where.id);
+        if (!row) throw Object.assign(new Error("not found"), { code: "P2025" });
+        Object.assign(row, structuredClone(data));
+        return pilih(row, select, relasiMerchandise);
+      },
+    }),
+    fotoMerchandise: model("fotoMerchandise", {
+      findUnique: ({ where, select }) =>
+        pilih(db.foto.find((f) => f.merchandiseId === where.merchandiseId), select, {}),
+      upsert: ({ where, create, update, select }) => {
+        let row = db.foto.find((f) => f.merchandiseId === where.merchandiseId);
+        if (row) Object.assign(row, update);
+        else {
+          if (!db.merchandise.some((m) => m.id === create.merchandiseId)) {
+            throw Object.assign(new Error("fk"), { code: "P2003" });
+          }
+          row = { ...create };
+          db.foto.push(row);
+        }
+        return pilih(row, select, {});
+      },
+      deleteMany: ({ where }) => {
+        const sebelum = db.foto.length;
+        db.foto = db.foto.filter((f) => !cocok(f, where));
+        return { count: sebelum - db.foto.length };
+      },
     }),
     pesananMerchandise: model("pesananMerchandise", {
       findUnique: ({ where, select }) =>
@@ -158,13 +204,14 @@ function buatFakePrisma(vi) {
           return async (fn, opts) => {
             txOptions.push(opts);
             log.push({ op: "tx-start" });
-            const cadangan = structuredClone({ merchandise: db.merchandise, pesanan: db.pesanan });
+            const cadangan = structuredClone({ merchandise: db.merchandise, pesanan: db.pesanan, foto: db.foto });
             inTx = true;
             try {
               return await fn(prisma);
             } catch (err) {
               db.merchandise = cadangan.merchandise;
               db.pesanan = cadangan.pesanan;
+              db.foto = cadangan.foto;
               log.push({ op: "rollback" });
               throw err;
             } finally {
@@ -189,7 +236,9 @@ function buatFakePrisma(vi) {
   function reset() {
     db.merchandise = [];
     db.pesanan = [];
+    db.foto = [];
     db.players = [];
+    db.nextMerchandiseId = 1000;
     db.nextPesananId = 1;
     log.length = 0;
     txOptions.length = 0;

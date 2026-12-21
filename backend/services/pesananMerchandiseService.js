@@ -18,6 +18,11 @@
  *   white-list selects per role. Admin-only columns: catatanAdmin, dibuatOleh,
  *   statusDiubahPada, statusDiubahOleh (and playerId/updatedAt, which members
  *   do not need). noHp only in admin endpoints 9 and 12.
+ * - Jersey (rencana 2026-12-21): for items with jenis "jersey" an order needs
+ *   nomorPunggung (0-99) and namaSet (1-15, stored upper case) and jumlah is
+ *   always 1. For "lainnya" both fields are rejected. The jenis is read from
+ *   the LOCKED item row in the same transaction as the insert, so a
+ *   concurrent jenis change cannot produce an inconsistent order.
  */
 
 const { validationError, notFoundError, conflictError, TX_OPTIONS } = require("./errors");
@@ -25,6 +30,8 @@ const { assertTerverifikasi } = require("./statusAkun");
 const { MSG: MSG_REGISTRASI } = require("./registrationService");
 const {
   MAX_ID,
+  JENIS,
+  jenisDari,
   STATUS_PESANAN,
   VALID_STATUS_PESANAN,
   MSG: MSG_MERCHANDISE,
@@ -43,6 +50,14 @@ const MAKS_KETERANGAN = 100;
 const MAKS_CATATAN_ADMIN = 200;
 const MAKS_PANJANG_UKURAN = 10;
 const MAKS_ID_MASSAL = 500;
+const MIN_NOMOR_PUNGGUNG = 0;
+const MAKS_NOMOR_PUNGGUNG = 99;
+const MAKS_NAMA_SET = 15;
+// Letters, digits, space, "." and "-" (checked after trim + space collapse).
+const POLA_NAMA_SET = /^[A-Za-z0-9 .-]+$/;
+// Control, zero-width and bidi characters (checked before trim).
+// eslint-disable-next-line no-control-regex
+const KARAKTER_TERLARANG_NAMA_SET = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/;
 
 const S = STATUS_PESANAN;
 
@@ -66,6 +81,12 @@ const MSG = Object.freeze({
   JUMLAH_INVALID: `jumlah must be a whole number from ${MIN_JUMLAH} to ${MAKS_JUMLAH}.`,
   KETERANGAN_INVALID: `keterangan must be plain text of at most ${MAKS_KETERANGAN} characters.`,
   CLOSED: "Pre-order for this item is closed.",
+  // Jersey (rencana 2026-12-21)
+  NOMOR_PUNGGUNG_INVALID: `Nomor punggung wajib diisi, angka bulat ${MIN_NOMOR_PUNGGUNG} sampai ${MAKS_NOMOR_PUNGGUNG}.`,
+  NAMA_SET_INVALID:
+    `Nama set wajib diisi, 1 sampai ${MAKS_NAMA_SET} karakter (huruf, angka, spasi, titik, atau tanda hubung).`,
+  JERSEY_JUMLAH: "Jersey dipesan satu per pesanan.",
+  JERSEY_SAJA: "Nomor punggung dan nama set hanya untuk jersey.",
   LIMIT: `You can have at most ${MAKS_PESANAN_AKTIF} active orders for this item.`,
   // P7
   CANCEL_STATUS: "Only orders with status dipesan can be cancelled.",
@@ -96,6 +117,9 @@ const KOLOM_PESANAN_MEMBER = Object.freeze([
   "hargaSatuan",
   "totalHarga",
   "keterangan",
+  // Jersey only; visible to the member who ordered (and admin).
+  "nomorPunggung",
+  "namaSet",
   "status",
   "createdAt",
 ]);
@@ -148,6 +172,8 @@ function susunPesananMember(row, now) {
     hargaSatuan: row.hargaSatuan,
     totalHarga: row.totalHarga,
     keterangan: row.keterangan ?? null,
+    nomorPunggung: row.nomorPunggung ?? null,
+    namaSet: row.namaSet ?? null,
     status: row.status,
     createdAt: row.createdAt,
     bisaDibatalkan: hitungBisaDibatalkan(row.status, m && m.batasPesan, now),
@@ -169,6 +195,8 @@ function susunPesananAdmin(row) {
     hargaSatuan: row.hargaSatuan,
     totalHarga: row.totalHarga,
     keterangan: row.keterangan ?? null,
+    nomorPunggung: row.nomorPunggung ?? null,
+    namaSet: row.namaSet ?? null,
     status: row.status,
     createdAt: row.createdAt,
     playerId: row.playerId,
@@ -247,14 +275,86 @@ function cocokkanUkuran(ukuranKatalog, diminta) {
   return hasil;
 }
 
-/** Order body (P1, P2): only ukuran, jumlah and keterangan are read. */
+/**
+ * Jersey number: integer 0..99, as a number or a string of digits without a
+ * leading zero ("7", "10"; not "07", "7.0", "1e1"). Anything else -> 400.
+ */
+function validasiNomorPunggung(value) {
+  let n = NaN;
+  if (typeof value === "number") n = value;
+  else if (typeof value === "string" && /^\s*(0|[1-9][0-9]?)\s*$/.test(value)) n = parseInt(value, 10);
+  if (!Number.isInteger(n) || n < MIN_NOMOR_PUNGGUNG || n > MAKS_NOMOR_PUNGGUNG) {
+    throw validationError(MSG.NOMOR_PUNGGUNG_INVALID);
+  }
+  return n === 0 ? 0 : n; // -0 -> 0
+}
+
+/**
+ * Name on the back: trimmed, inner spaces collapsed, 1..15 characters of
+ * A-Z a-z 0-9 space . -, stored upper case.
+ */
+function validasiNamaSet(value) {
+  if (typeof value !== "string") throw validationError(MSG.NAMA_SET_INVALID);
+  // Before trim: trim would silently drop BOM, tabs and newlines.
+  if (KARAKTER_TERLARANG_NAMA_SET.test(value)) throw validationError(MSG.NAMA_SET_INVALID);
+  const nama = value.trim().replace(/ {2,}/g, " ");
+  if (nama === "" || nama.length > MAKS_NAMA_SET || !POLA_NAMA_SET.test(nama)) {
+    throw validationError(MSG.NAMA_SET_INVALID);
+  }
+  return nama.toUpperCase();
+}
+
+/** Present = not undefined and not null. */
+function terisi(value) {
+  return value !== undefined && value !== null;
+}
+
+/**
+ * Order body (P1, P2): only ukuran, jumlah, keterangan, nomorPunggung and
+ * namaSet are read. jumlah is null when absent (the jenis decides: jersey ->
+ * 1, lainnya -> required); when present it must be 1..20. nomorPunggung and
+ * namaSet are kept raw here and checked by terapkanAturanJenis once the jenis
+ * of the locked item is known. jumlah and both jersey fields absent -> 400
+ * JUMLAH_INVALID at once.
+ */
 function parseBodyPesan(body) {
   if (!isBody(body)) throw validationError(MSG.BODY_INVALID);
+  const jumlah = ambil(body, "jumlah");
+  const nomorPunggung = ambil(body, "nomorPunggung");
+  const namaSet = ambil(body, "namaSet");
+  // Without jumlah and without jersey fields the order is invalid for every
+  // jenis: reject before any query (same as before jersey existed).
+  if (!terisi(jumlah) && !terisi(nomorPunggung) && !terisi(namaSet)) throw validationError(MSG.JUMLAH_INVALID);
   return {
     ukuran: normalisasiUkuranInput(ambil(body, "ukuran")),
-    jumlah: validasiJumlah(ambil(body, "jumlah")),
+    jumlah: terisi(jumlah) ? validasiJumlah(jumlah) : null,
     keterangan: validasiKeterangan(ambil(body, "keterangan")),
+    nomorPunggung,
+    namaSet,
   };
+}
+
+/**
+ * Jenis rules for one order (pure).
+ * - jersey: nomorPunggung and namaSet required and valid; jumlah absent -> 1,
+ *   any other value than 1 -> 400 JERSEY_JUMLAH.
+ * - lainnya: nomorPunggung / namaSet present (not undefined/null) -> 400
+ *   JERSEY_SAJA; jumlah required (1..20).
+ * @param {string} jenis "jersey" | "lainnya"
+ * @param {{jumlah:number|null, nomorPunggung:unknown, namaSet:unknown}} input from parseBodyPesan
+ * @returns {{jumlah:number, nomorPunggung:number|null, namaSet:string|null}}
+ */
+function terapkanAturanJenis(jenis, input) {
+  if (jenis === JENIS.JERSEY) {
+    const nomorPunggung = validasiNomorPunggung(input.nomorPunggung);
+    const namaSet = validasiNamaSet(input.namaSet);
+    const jumlah = input.jumlah === null ? 1 : input.jumlah;
+    if (jumlah !== 1) throw validationError(MSG.JERSEY_JUMLAH);
+    return { jumlah, nomorPunggung, namaSet };
+  }
+  if (terisi(input.nomorPunggung) || terisi(input.namaSet)) throw validationError(MSG.JERSEY_SAJA);
+  if (input.jumlah === null) throw validationError(MSG.JUMLAH_INVALID);
+  return { jumlah: input.jumlah, nomorPunggung: null, namaSet: null };
 }
 
 function validasiStatus(value, pesan) {
@@ -403,7 +503,8 @@ async function pastikanMerchandiseAda(client, id) {
 /**
  * P1-P6. Checks inside the locked transaction, in this order: item exists and
  * aktif (404), before batasPesan (409), player active (400), size (400),
- * at most 10 active orders (409). Price is copied from the locked row.
+ * jenis rules (400, terapkanAturanJenis), at most 10 active orders (409).
+ * Price is copied from the locked row.
  */
 async function pesan(user, merchandiseIdParam, body, deps = {}) {
   const playerId = requireLinkedPlayer(user);
@@ -428,6 +529,8 @@ async function pesan(user, merchandiseIdParam, body, deps = {}) {
     if (!pemain || pemain.isActive !== true) throw validationError(MSG.PLAYER_INACTIVE);
 
     const ukuran = cocokkanUkuran(barang.ukuran, input.ukuran);
+    // jenis from the locked row (a jenis change waits on the same lock).
+    const isian = terapkanAturanJenis(jenisDari(barang), input);
 
     const aktif = await tx.pesananMerchandise.count({
       where: { merchandiseId, playerId, status: { not: S.DIBATALKAN } },
@@ -440,10 +543,12 @@ async function pesan(user, merchandiseIdParam, body, deps = {}) {
         merchandiseId,
         playerId,
         ukuran,
-        jumlah: input.jumlah,
+        jumlah: isian.jumlah,
         hargaSatuan,
-        totalHarga: hargaSatuan * input.jumlah,
+        totalHarga: hargaSatuan * isian.jumlah,
         keterangan: input.keterangan,
+        nomorPunggung: isian.nomorPunggung,
+        namaSet: isian.namaSet,
         status: S.DIPESAN,
         dibuatOleh: actorId(user),
       },
@@ -644,8 +749,9 @@ const bandingNama = (a, b) => String(a || "").localeCompare(String(b || ""), "id
  * Pure rekap (R1-R4). Size rows: catalog order first, then sizes that only
  * exist in orders (removed or renamed, sorted), then null (no size) when the
  * item has no sizes or an order has none. daftarPemesan leaves out
- * dibatalkan and is sorted by size row, then name, then order id.
- * @param {{id:number,nama:string,ukuran:string[]}} barang
+ * dibatalkan and is sorted by size row, then name, then order id. Each entry
+ * carries nomorPunggung / namaSet (null for lainnya) for the vendor list.
+ * @param {{id:number,nama:string,ukuran:string[],jenis?:string}} barang
  * @param {Array} pesanan rows selected with SELECT_PESANAN_ADMIN
  */
 function hitungRekap(barang, pesanan) {
@@ -678,6 +784,8 @@ function hitungRekap(barang, pesanan) {
       ukuran: p.ukuran ?? null,
       jumlah: p.jumlah,
       keterangan: p.keterangan ?? null,
+      nomorPunggung: p.nomorPunggung ?? null,
+      namaSet: p.namaSet ?? null,
       status: p.status,
       hargaSatuan: p.hargaSatuan,
       totalHarga: p.totalHarga,
@@ -690,7 +798,7 @@ function hitungRekap(barang, pesanan) {
     );
 
   return {
-    merchandise: { id: barang.id, nama: barang.nama },
+    merchandise: { id: barang.id, nama: barang.nama, jenis: jenisDari(barang) },
     ukuran: daftarUkuran,
     perUkuran,
     total,
@@ -703,7 +811,7 @@ async function rekapPesanan(merchandiseIdParam, deps = {}) {
   const prisma = getPrisma(deps);
   const barang = await prisma.merchandise.findUnique({
     where: { id: merchandiseId },
-    select: { id: true, nama: true, ukuran: true },
+    select: { id: true, nama: true, ukuran: true, jenis: true },
   });
   if (!barang) throw notFoundError(MSG.MERCHANDISE_NOT_FOUND);
   const rows = await prisma.pesananMerchandise.findMany({
@@ -721,6 +829,9 @@ module.exports = {
   MAKS_KETERANGAN,
   MAKS_CATATAN_ADMIN,
   MAKS_ID_MASSAL,
+  MIN_NOMOR_PUNGGUNG,
+  MAKS_NOMOR_PUNGGUNG,
+  MAKS_NAMA_SET,
   ALUR_STATUS,
   STATUS_SUDAH_BAYAR,
   MSG,
@@ -736,6 +847,9 @@ module.exports = {
   validasiCatatanAdmin,
   normalisasiUkuranInput,
   cocokkanUkuran,
+  validasiNomorPunggung,
+  validasiNamaSet,
+  terapkanAturanJenis,
   parseBodyPesan,
   parseBodyUbahPesanan,
   parseBodyMassal,

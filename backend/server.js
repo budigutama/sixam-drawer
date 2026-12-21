@@ -31,6 +31,7 @@ const pembayaranService = require("./services/pembayaranService");
 const potEventService = require("./services/potEventService");
 const merchandiseService = require("./services/merchandiseService");
 const pesananMerchandiseService = require("./services/pesananMerchandiseService");
+const fotoMerchandiseService = require("./services/fotoMerchandiseService");
 const loginRateLimit = require("./services/loginRateLimitService");
 const rateLimitPublik = require("./services/rateLimitPublikService");
 const daftarService = require("./services/daftarService");
@@ -787,7 +788,7 @@ app.get("/api/merchandise/:id", memberOnly, async (req, res) => {
   }
 });
 
-// Body { nama, deskripsi?, fotoUrl?, harga, ukuran, batasPesan, aktif? }
+// Body { nama, deskripsi?, fotoUrl?, harga, ukuran, batasPesan, aktif?, jenis? }
 app.post("/api/merchandise", adminOnly, async (req, res) => {
   try {
     const data = await merchandiseService.buatMerchandise(req.user, req.body);
@@ -817,12 +818,82 @@ app.delete("/api/merchandise/:id", adminOnly, async (req, res) => {
 });
 
 // ============================================
+// MERCHANDISE: foto unggahan (rencana 2026-12-21)
+// Upload body is the raw image, read only on this route (after the admin
+// check) with a 1 MB limit; the global express.json() is unchanged.
+// ============================================
+
+const bacaBodyFoto = express.raw({
+  type: [...fotoMerchandiseService.TIPE_FOTO],
+  limit: fotoMerchandiseService.MAKS_BYTE,
+});
+
+// express.raw for the foto route; "too large" answers 413 with the photo
+// message, other body errors go to the global error handler.
+function terimaBodyFoto(req, res, next) {
+  bacaBodyFoto(req, res, (err) => {
+    if (!err) return next();
+    const status = Number(err.status || err.statusCode || 0);
+    if (err.type === "entity.too.large" || status === 413) {
+      return res.status(413).json({ error: fotoMerchandiseService.MSG.TERLALU_BESAR });
+    }
+    return next(err);
+  });
+}
+
+// Raw body, Content-Type image/jpeg | image/png | image/webp, max 1 MB.
+app.put("/api/merchandise/:id/foto", adminOnly, terimaBodyFoto, async (req, res) => {
+  try {
+    const data = await fotoMerchandiseService.unggahFoto(
+      req.user,
+      req.params.id,
+      req.get("Content-Type"),
+      req.body,
+    );
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error uploading merchandise photo:");
+  }
+});
+
+// Idempotent: 200 with the item even when it had no uploaded photo.
+app.delete("/api/merchandise/:id/foto", adminOnly, async (req, res) => {
+  try {
+    const data = await fotoMerchandiseService.hapusFoto(req.user, req.params.id);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error deleting merchandise photo:");
+  }
+});
+
+// Image bytes. Members: aktif items only (else 404). ETag = versi.
+app.get("/api/merchandise/:id/foto", memberOnly, async (req, res) => {
+  try {
+    const foto = await fotoMerchandiseService.ambilFoto(req.user, req.params.id, req.get("If-None-Match"));
+    res.set({
+      "Cache-Control": fotoMerchandiseService.CACHE_CONTROL,
+      ETag: fotoMerchandiseService.etagUntuk(foto.versi),
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Content-Disposition": 'inline; filename="foto"',
+      "Cross-Origin-Resource-Policy": "same-origin",
+    });
+    if (foto.status === 304) return res.status(304).end();
+    res.set("Content-Type", foto.tipe);
+    res.status(200).end(foto.data);
+  } catch (error) {
+    sendServiceError(res, error, "Error fetching merchandise photo:");
+  }
+});
+
+// ============================================
 // MERCHANDISE: pesanan (pre-order, peta fitur 5.2-5.4)
 // The ordering member is always req.user.playerId (never from the body or
 // URL). Own orders live under /api/me/...; everything else on orders is admin.
 // ============================================
 
-// Body { ukuran, jumlah, keterangan? }
+// Body { ukuran, jumlah, keterangan?, nomorPunggung?, namaSet? } (jersey:
+// nomorPunggung + namaSet required, jumlah 1 or absent)
 app.post("/api/merchandise/:id/pesanan", memberOnly, async (req, res) => {
   try {
     const data = await pesananMerchandiseService.pesan(req.user, req.params.id, req.body);

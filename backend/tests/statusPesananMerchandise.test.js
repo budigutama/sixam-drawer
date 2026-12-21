@@ -407,7 +407,7 @@ describe("rekap (R1-R4)", () => {
       dibatalkan: { jumlah: 5, jumlahPesanan: 2, totalHarga: 500000 },
     });
     expect(r.total).not.toHaveProperty("ukuran");
-    expect(r.merchandise).toEqual({ id: m.id, nama: "Kaos Dummy" });
+    expect(r.merchandise).toEqual({ id: m.id, nama: "Kaos Dummy", jenis: "lainnya" });
   });
 
   it("R4: daftarPemesan without dibatalkan, sorted by size row then name (no case), with noHp", async () => {
@@ -428,6 +428,8 @@ describe("rekap (R1-R4)", () => {
       ukuran: "M",
       jumlah: 1,
       keterangan: "BUDI 7",
+      nomorPunggung: null,
+      namaSet: null,
       status: "dipesan",
       hargaSatuan: 100000,
       totalHarga: 100000,

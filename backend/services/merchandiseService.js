@@ -8,6 +8,9 @@
  *   -> lockMerchandise (SELECT ... FOR UPDATE) -> checks -> write. The
  *   response is read AFTER commit with the plain client, so the row lock is
  *   held only for lock + checks + write. Orders (T2) take the same lock.
+ * - jenis (rencana 2026-12-21): jersey | lainnya; cannot change while the
+ *   item has active orders (409). fotoVersi comes from the foto relation
+ *   (versi only; the image bytes are never selected here).
  * - Privacy: every query uses an explicit `select` per role (white list) and
  *   the response object is built field by field. Members never see inactive
  *   items (list and detail 404) and never get dibuatOleh or order counts.
@@ -47,6 +50,11 @@ const STATUS_PESANAN = Object.freeze({
 });
 const VALID_STATUS_PESANAN = Object.freeze(Object.values(STATUS_PESANAN));
 
+// Jenis barang (rencana 2026-12-21). jersey: orders carry nomorPunggung +
+// namaSet and jumlah is always 1.
+const JENIS = Object.freeze({ JERSEY: "jersey", LAINNYA: "lainnya" });
+const VALID_JENIS = Object.freeze(Object.values(JENIS));
+
 const FILTER_STATUS = Object.freeze({ BUKA: "buka", TUTUP: "tutup" });
 const VALID_FILTER_STATUS = Object.freeze(Object.values(FILTER_STATUS));
 
@@ -65,6 +73,8 @@ const MSG = Object.freeze({
   UKURAN_DUPLICATE: "ukuran must not contain the same size twice.",
   BATAS_PESAN_INVALID: `batasPesan must be a valid date and time (year ${TAHUN_MIN}-${TAHUN_MAKS}).`,
   AKTIF_INVALID: "aktif must be true or false.",
+  JENIS_INVALID: "Jenis harus jersey atau lainnya.",
+  JENIS_DIKUNCI: "Jenis tidak bisa diubah karena barang sudah punya pesanan aktif.",
   STATUS_FILTER_INVALID: `status must be one of: ${VALID_FILTER_STATUS.join(", ")}`,
   // K9
   UKURAN_DIPAKAI: "Sizes that still have active orders cannot be removed or renamed.",
@@ -221,6 +231,17 @@ function validasiAktif(value) {
   return value;
 }
 
+/** jersey | lainnya (exact, lower case). */
+function validasiJenis(value) {
+  if (typeof value !== "string" || !VALID_JENIS.includes(value)) throw validationError(MSG.JENIS_INVALID);
+  return value;
+}
+
+/** Stored jenis of a row; anything but "jersey" counts as lainnya. */
+function jenisDari(row) {
+  return row && row.jenis === JENIS.JERSEY ? JENIS.JERSEY : JENIS.LAINNYA;
+}
+
 /** ?status=buka|tutup; absent / blank -> null. */
 function validasiFilterStatus(value) {
   if (value === undefined || value === null) return null;
@@ -257,6 +278,7 @@ function parseBodyBuat(body) {
     ukuran: validasiUkuran(body.ukuran),
     batasPesan: validasiBatasPesan(body.batasPesan),
     aktif: ada(body, "aktif") ? validasiAktif(body.aktif) : false,
+    jenis: ada(body, "jenis") ? validasiJenis(body.jenis) : JENIS.LAINNYA,
   };
 }
 
@@ -271,6 +293,7 @@ function parseBodyUbah(body) {
   if (ada(body, "ukuran")) data.ukuran = validasiUkuran(body.ukuran);
   if (ada(body, "batasPesan")) data.batasPesan = validasiBatasPesan(body.batasPesan);
   if (ada(body, "aktif")) data.aktif = validasiAktif(body.aktif);
+  if (ada(body, "jenis")) data.jenis = validasiJenis(body.jenis);
   if (Object.keys(data).length === 0) throw validationError(MSG.BODY_EMPTY);
   return data;
 }
@@ -278,6 +301,9 @@ function parseBodyUbah(body) {
 // ---------------------------------------------------------------------------
 // White lists per role
 // ---------------------------------------------------------------------------
+
+// Uploaded photo: only its version (for fotoVersi), NEVER the bytes.
+const SELECT_FOTO_VERSI = Object.freeze({ select: Object.freeze({ versi: true }) });
 
 // Columns a member may receive. aktif is selected only to compute `dibuka`.
 const SELECT_MEMBER = Object.freeze({
@@ -289,6 +315,8 @@ const SELECT_MEMBER = Object.freeze({
   ukuran: true,
   batasPesan: true,
   aktif: true,
+  jenis: true,
+  foto: SELECT_FOTO_VERSI,
 });
 
 const SELECT_ADMIN = Object.freeze({
@@ -299,7 +327,18 @@ const SELECT_ADMIN = Object.freeze({
 });
 
 // Response keys per role (tests check these exactly).
-const FIELD_MEMBER = Object.freeze(["id", "nama", "deskripsi", "fotoUrl", "harga", "ukuran", "batasPesan", "dibuka"]);
+const FIELD_MEMBER = Object.freeze([
+  "id",
+  "nama",
+  "deskripsi",
+  "fotoUrl",
+  "fotoVersi",
+  "jenis",
+  "harga",
+  "ukuran",
+  "batasPesan",
+  "dibuka",
+]);
 const FIELD_ADMIN = Object.freeze([
   ...FIELD_MEMBER,
   "aktif",
@@ -332,6 +371,9 @@ function susunItem(row, viewer, now, jumlahPesananAktif = 0) {
     nama: row.nama,
     deskripsi: row.deskripsi ?? null,
     fotoUrl: row.fotoUrl ?? null,
+    // Version of the uploaded photo (GET /api/merchandise/:id/foto), or null.
+    fotoVersi: row.foto && typeof row.foto.versi === "string" ? row.foto.versi : null,
+    jenis: jenisDari(row),
     harga: row.harga,
     ukuran: Array.isArray(row.ukuran) ? [...row.ukuran] : [],
     batasPesan: row.batasPesan,
@@ -512,6 +554,17 @@ async function cekUbahUkuran(tx, row, ukuranBaru) {
 }
 
 /**
+ * Jenis change inside the locked transaction: not allowed while the item has
+ * an order that is not dibatalkan (old orders would miss or carry
+ * nomorPunggung / namaSet). The same jenis is not a change.
+ */
+async function cekUbahJenis(tx, row, jenisBaru) {
+  if (jenisBaru === jenisDari(row)) return;
+  const n = await tx.pesananMerchandise.count({ where: { merchandiseId: row.id, ...WHERE_PESANAN_AKTIF } });
+  if (n > 0) throw conflictError(MSG.JENIS_DIKUNCI);
+}
+
+/**
  * PUT /api/merchandise/:id (admin), partial. K8: harga changes never touch
  * existing orders (they keep their snapshot). batasPesan may change anytime.
  */
@@ -524,6 +577,7 @@ async function ubahMerchandise(actor, idParam, body, deps = {}) {
   await dalamTransaksi(prisma, async (tx) => {
     const row = await lockMerchandise(tx, id);
     if (data.ukuran !== undefined) await cekUbahUkuran(tx, row, data.ukuran);
+    if (data.jenis !== undefined) await cekUbahJenis(tx, row, data.jenis);
     await tx.merchandise.update({ where: { id }, data, select: { id: true } });
   });
   return bacaUntukAdmin(prisma, id, actor, now);
@@ -556,6 +610,8 @@ module.exports = {
   MAX_ID,
   STATUS_PESANAN,
   VALID_STATUS_PESANAN,
+  JENIS,
+  VALID_JENIS,
   FILTER_STATUS,
   MSG,
   SELECT_MEMBER,
@@ -571,6 +627,8 @@ module.exports = {
   validasiUkuran,
   validasiBatasPesan,
   validasiAktif,
+  validasiJenis,
+  jenisDari,
   validasiFilterStatus,
   parseBodyBuat,
   parseBodyUbah,
@@ -578,7 +636,12 @@ module.exports = {
   susunItem,
   parseId,
   // DB
+  getPrisma,
+  nowOf,
+  actorId,
+  dalamTransaksi,
   lockMerchandise,
+  bacaUntukAdmin,
   daftarMerchandise,
   ambilMerchandise,
   buatMerchandise,
