@@ -310,6 +310,19 @@ const ROUTES = [
   { method: "post", path: "/api/events/1/dokumentasi", access: "admin", body: { url: "https://photos.example.com/album" } },
   { method: "put", path: "/api/events/1/dokumentasi/1", access: "admin", body: { judul: "Album Dummy" } },
   { method: "delete", path: "/api/events/1/dokumentasi/1", access: "admin" },
+  // Keuangan event + jurnal (rencana 2026-12-21): admin only. The dummy event
+  // is 'open' with no rows, so admin gets 200/201 or a 4xx from the service
+  // (posting 409, unknown row 404), never 401/403.
+  { method: "get", path: "/api/events/1/keuangan", access: "admin" },
+  { method: "post", path: "/api/events/1/keuangan", access: "admin", body: { kategori: "donasi", jumlah: 10000 } },
+  { method: "put", path: "/api/events/1/keuangan/1", access: "admin", body: { jumlah: 20000 } },
+  { method: "delete", path: "/api/events/1/keuangan/1", access: "admin" },
+  { method: "post", path: "/api/events/1/keuangan/posting", access: "admin" },
+  { method: "post", path: "/api/events/1/keuangan/batal-posting", access: "admin" },
+  { method: "get", path: "/api/keuangan/ringkasan", access: "admin" },
+  { method: "get", path: "/api/keuangan/ringkasan?dari=2026-12-01&sampai=2026-12-31", access: "admin" },
+  { method: "get", path: "/api/keuangan/jurnal", access: "admin" },
+  { method: "get", path: "/api/keuangan/jurnal?page=2&pageSize=50", access: "admin" },
   // Merchandise katalog (admin). The fake has no merchandise row, so admin
   // gets a 4xx from the service (never 401/403) and nothing is written.
   { method: "post", path: "/api/merchandise", access: "admin", body: { nama: "Kaos Dummy", harga: 100000, ukuran: ["M"], batasPesan: "2999-01-01" } },
@@ -2383,5 +2396,45 @@ describe("Pot per event and randomize warna: routes", () => {
     fakePrisma.event.findUnique.mockResolvedValueOnce(row());
     const p = await as("member")(request(app).get("/api/events/1/participants"));
     expect(JSON.stringify(p.body)).not.toContain("potUntukEvent");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Keuangan event + jurnal (rencana 2026-12-21): every route is admin only
+// ---------------------------------------------------------------------------
+describe("Keuangan: keuangan routes", () => {
+  const as = (t) => (req) => req.set("Authorization", `Bearer ${TOKENS[t]()}`);
+  const EXPECTED = [
+    ["get", "/api/events/1/keuangan", "admin"],
+    ["post", "/api/events/1/keuangan", "admin"],
+    ["put", "/api/events/1/keuangan/1", "admin"],
+    ["delete", "/api/events/1/keuangan/1", "admin"],
+    ["post", "/api/events/1/keuangan/posting", "admin"],
+    ["post", "/api/events/1/keuangan/batal-posting", "admin"],
+  ];
+
+  it("ROUTES contains every keuangan route as admin only", () => {
+    const rows = ROUTES.filter((r) => /\/keuangan(\/|$|\?)/.test(r.path)).map((r) => [r.method, r.path.split("?")[0], r.access]);
+    for (const e of EXPECTED) expect(rows).toContainEqual(e);
+    expect(rows).toContainEqual(["get", "/api/keuangan/ringkasan", "admin"]);
+    expect(rows).toContainEqual(["get", "/api/keuangan/jurnal", "admin"]);
+    expect(rows.every((r) => r[2] === "admin")).toBe(true);
+  });
+
+  it("member gets 403 and nothing is written", async () => {
+    fakePrisma.rekapKeuanganEvent.create.mockClear();
+    fakePrisma.jurnal.create.mockClear();
+    const a = await as("member")(request(app).post("/api/events/1/keuangan")).send({ kategori: "donasi", jumlah: 1 });
+    const b = await as("member")(request(app).post("/api/events/1/keuangan/posting"));
+    const c = await as("member")(request(app).get("/api/keuangan/ringkasan"));
+    expect([a.status, b.status, c.status]).toEqual([403, 403, 403]);
+    expect(fakePrisma.rekapKeuanganEvent.create).not.toHaveBeenCalled();
+    expect(fakePrisma.jurnal.create).not.toHaveBeenCalled();
+  });
+
+  it("admin: posting an event that is not completed -> 409 { error }", async () => {
+    const res = await as("admin")(request(app).post("/api/events/1/keuangan/posting"));
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "Event belum selesai (status completed)." });
   });
 });

@@ -103,6 +103,8 @@ function makeDb({ event = storedFootball(), participants = [], pertandingan = 0,
     pertandingan: { count: vi.fn(async () => pertandingan) },
     kejadianPertandingan: { findMany: vi.fn(async () => []) },
     motmEvent: { findUnique: vi.fn(async () => motm), findMany: vi.fn(async () => []) },
+    // Keuangan: no active posting, so event changes are not locked.
+    jurnal: { findFirst: vi.fn(async () => null), count: vi.fn(async () => 0) },
     pointTransaction: {
       count: vi.fn(async () => 0),
       groupBy: vi.fn(async () => []),

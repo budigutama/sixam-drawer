@@ -37,7 +37,7 @@ const peserta = (over = {}) => ({
   ...over,
 });
 
-function makeDb({ ev = event(), row = peserta(), updateImpl } = {}) {
+function makeDb({ ev = event(), row = peserta(), updateImpl, posted = false } = {}) {
   const state = { inTx: false, log: [] };
   let current = row ? { ...row } : null;
   const rec = (name) => state.log.push(`${state.inTx ? "tx" : "db"}:${name}`);
@@ -66,6 +66,13 @@ function makeDb({ ev = event(), row = peserta(), updateImpl } = {}) {
       }),
     },
     eventParticipant: participantModel,
+    // Keuangan (P3): active posting of the event, or null.
+    jurnal: {
+      findFirst: vi.fn(async () => {
+        rec("jurnal.findFirst");
+        return posted ? { id: 900 } : null;
+      }),
+    },
   };
   const prisma = {
     eventParticipant: participantModel,
@@ -207,6 +214,7 @@ describe("ubahPembayaran", () => {
       "tx:lock",
       "tx:event.findUnique",
       "tx:participant.findUnique",
+      "tx:jurnal.findFirst",
       "tx:participant.update",
       "db:participant.findUnique",
     ]);
@@ -347,5 +355,47 @@ describe("ubahPembayaran", () => {
     const db = makeDb();
     await ubahPembayaran({ id: "1" }, 1, 11, { sudahBayar: true }, db.deps);
     expect(db.tx.eventParticipant.update.mock.calls[0][0].data.bayarDitandaiOleh).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Keuangan (rencana 2026-12-21, P3): sudahBayar locked while posted
+// ---------------------------------------------------------------------------
+describe("ubahPembayaran: lock after keuangan posting (P3)", () => {
+  it("posted: changing sudahBayar -> 409, nothing written", async () => {
+    const db = makeDb({ posted: true, ev: event({ status: "completed" }) });
+    await expectError(ubahPembayaran(ADMIN, "1", "11", { sudahBayar: true }, db.deps), 409);
+    await expect(ubahPembayaran(ADMIN, "1", "11", { sudahBayar: true }, db.deps)).rejects.toThrow(
+      /sudah diposting/,
+    );
+    expect(db.prisma.eventParticipant.update).not.toHaveBeenCalled();
+    const where = db.tx.jurnal.findFirst.mock.calls[0][0].where;
+    expect(where).toEqual({ eventId: 1, jenis: "posting", dibatalkanPada: null });
+  });
+
+  it("posted: unmarking (true -> false) -> 409 too", async () => {
+    const db = makeDb({ posted: true, row: peserta({ sudahBayar: true }) });
+    await expectError(ubahPembayaran(ADMIN, "1", "11", { sudahBayar: false }, db.deps), 409);
+    expect(db.prisma.eventParticipant.update).not.toHaveBeenCalled();
+  });
+
+  it("posted: catatan alone is still allowed and the posting is not even checked", async () => {
+    const db = makeDb({ posted: true });
+    const row = await ubahPembayaran(ADMIN, "1", "11", { catatan: "Transfer dummy" }, db.deps);
+    expect(row.catatan).toBe("Transfer dummy");
+    expect(db.tx.jurnal.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("posted: sending the same sudahBayar (no change) with a catatan is allowed", async () => {
+    const db = makeDb({ posted: true, row: peserta({ sudahBayar: true }) });
+    const row = await ubahPembayaran(ADMIN, "1", "11", { sudahBayar: true, catatan: "Lunas" }, db.deps);
+    expect(row).toMatchObject({ sudahBayar: true, catatan: "Lunas" });
+    expect(db.tx.jurnal.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("not posted (or reversed): sudahBayar can change", async () => {
+    const db = makeDb({ posted: false });
+    const row = await ubahPembayaran(ADMIN, "1", "11", { sudahBayar: true }, db.deps);
+    expect(row.sudahBayar).toBe(true);
   });
 });

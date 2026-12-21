@@ -545,6 +545,11 @@ async function adminUpdateParticipant(eventIdParam, participantIdParam, posisi, 
       throw validationError(MSG.INVALID_POSITION);
     }
     if (posisi !== participant.posisiUntukEvent) {
+      // Keuangan (reviewer F1): a paid participant's position sets its HTM
+      // (HTM GK); not while the rekap is posted. Lazy require (cycle).
+      if (participant.sudahBayar === true) {
+        await require("./keuanganService").assertTidakAdaPostingAktif(tx, eventId);
+      }
       const others = (await loadParticipants(tx, eventId)).filter((p) => p.id !== participantId);
       assertKuotaTersedia(event, others, posisi);
     }
@@ -564,6 +569,7 @@ async function adminUpdateParticipant(eventIdParam, participantIdParam, posisi, 
  * by mistake after confirmation) may be removed. Runs with the event row
  * locked so it cannot interleave with an attendance confirmation.
  * F5b (A14): refused (409) when the event has matches or the player is MOTM.
+ * Keuangan: refused (409) for a paid participant while the rekap is posted.
  */
 async function adminRemoveParticipant(eventIdParam, participantIdParam, deps = {}) {
   const eventId = parseIntId(eventIdParam, "Participant not found");
@@ -586,6 +592,10 @@ async function adminRemoveParticipant(eventIdParam, participantIdParam, deps = {
     }
     // Lazy require: pointService depends on this module.
     await require("./pointService").assertBolehHapusPeserta(tx, event, participant);
+    // Keuangan (reviewer F1): a paid participant counts in the posted HTM.
+    if (participant.sudahBayar === true) {
+      await require("./keuanganService").assertTidakAdaPostingAktif(tx, eventId);
+    }
     // F5b (A14): not once the event has matches or the player is its MOTM.
     // Lazy require: pertandinganService depends on this module.
     await require("./pertandinganService").assertBolehHapusPesertaPertandingan(tx, eventId, participant.playerId);

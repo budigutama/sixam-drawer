@@ -27,6 +27,7 @@ const registrationService = require("./services/registrationService");
 const pointService = require("./services/pointService");
 const pertandinganService = require("./services/pertandinganService");
 const dokumentasiService = require("./services/dokumentasiService");
+const keuanganService = require("./services/keuanganService");
 const pembayaranService = require("./services/pembayaranService");
 const potEventService = require("./services/potEventService");
 const merchandiseService = require("./services/merchandiseService");
@@ -761,6 +762,89 @@ app.delete("/api/events/:id/dokumentasi/:dokumentasiId", adminOnly, async (req, 
     res.json({ data });
   } catch (error) {
     sendServiceError(res, error, "Error deleting documentation link:");
+  }
+});
+
+// ============================================
+// KEUANGAN EVENT + JURNAL (rencana 2026-12-21-keuangan-event-dan-jurnal.md)
+// Admin only. Rekap rows are editable until posted (409 after). Posting and
+// batal-posting answer with the same body as GET /api/events/:id/keuangan.
+// ============================================
+
+app.get("/api/events/:id/keuangan", adminOnly, async (req, res) => {
+  try {
+    const data = await keuanganService.ambilKeuangan(req.params.id);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error fetching event finances:");
+  }
+});
+
+// Body { kategori, jumlah, keterangan? }
+app.post("/api/events/:id/keuangan", adminOnly, async (req, res) => {
+  try {
+    const data = await keuanganService.tambahBaris(req.user, req.params.id, req.body);
+    res.status(201).json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error adding finance row:");
+  }
+});
+
+// Registered before /:barisId (different method, so they never collide).
+app.post("/api/events/:id/keuangan/posting", adminOnly, async (req, res) => {
+  try {
+    const data = await keuanganService.posting(req.user, req.params.id);
+    res.status(201).json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error posting event journal:");
+  }
+});
+
+app.post("/api/events/:id/keuangan/batal-posting", adminOnly, async (req, res) => {
+  try {
+    const data = await keuanganService.batalPosting(req.user, req.params.id);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error reversing event journal:");
+  }
+});
+
+// Body any of { kategori, jumlah, keterangan }
+app.put("/api/events/:id/keuangan/:barisId", adminOnly, async (req, res) => {
+  try {
+    const data = await keuanganService.ubahBaris(req.user, req.params.id, req.params.barisId, req.body);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error updating finance row:");
+  }
+});
+
+app.delete("/api/events/:id/keuangan/:barisId", adminOnly, async (req, res) => {
+  try {
+    await keuanganService.hapusBaris(req.user, req.params.id, req.params.barisId);
+    res.status(204).end();
+  } catch (error) {
+    sendServiceError(res, error, "Error deleting finance row:");
+  }
+});
+
+// ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD (WIB days, inclusive, both optional)
+app.get("/api/keuangan/ringkasan", adminOnly, async (req, res) => {
+  try {
+    const data = await keuanganService.ringkasan(req.query || {});
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error building finance summary:");
+  }
+});
+
+// ?dari=&sampai=&page=1&pageSize=20 (pageSize max 100)
+app.get("/api/keuangan/jurnal", adminOnly, async (req, res) => {
+  try {
+    const data = await keuanganService.daftarJurnal(req.query || {});
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error listing journals:");
   }
 });
 

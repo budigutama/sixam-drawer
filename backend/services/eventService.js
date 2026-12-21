@@ -8,6 +8,7 @@ const formationService = require('./formationService');
 const registrationService = require('./registrationService');
 const pointService = require('./pointService');
 const pertandinganService = require('./pertandinganService');
+const keuanganService = require('./keuanganService');
 const { htmUntukPeserta } = require('./pembayaranService');
 const { validationError, notFoundError, conflictError, TX_OPTIONS } = require('./errors');
 const { isAdmin } = require('./roles');
@@ -680,6 +681,8 @@ class EventService {
    * - F5b (A13): once the event has matches, jumlahTim / formasi / jenis
    *   cannot change and status cannot go back to draft/open (409). The same
    *   applies when the event has a MOTM without matches (S3, UPDATE_HAS_MOTM).
+   * - Keuangan: while the event has an active posting, htm / htmGk / jenis /
+   *   tglEvent cannot change and status cannot leave completed (409).
    * @param {object|null} actor req.user (recorded as dibuatOleh)
    */
   async updateEvent(id, data, actor = null) {
@@ -723,6 +726,13 @@ class EventService {
         throw conflictError(pointService.MSG.TGL_AFTER_CONFIRM);
       }
 
+      // Keuangan (reviewer F1/F2): while the rekap is posted, htm / htmGk /
+      // jenis / tglEvent cannot change and status must stay completed (409).
+      // The journal is only read when such a change is requested.
+      if (keuanganService.ubahanEventMemengaruhiPosting(existing, updateData)) {
+        await keuanganService.assertTidakAdaPostingAktif(tx, eventId);
+      }
+
       const updated = await tx.event.update({
         where: { id: eventId },
         data: updateData
@@ -741,6 +751,7 @@ class EventService {
    * transaction refers to the event (the FK is ON DELETE RESTRICT as well).
    * F5b (A14): also refused (409) when the event has matches or a MOTM
    * (FKs ON DELETE RESTRICT too; a P2003 is a 409, never a 500).
+   * Keuangan: also refused (409) when the event has any journal.
    */
   async deleteEvent(id) {
     const eventId = parseId(id, 'Event not found');
@@ -750,6 +761,8 @@ class EventService {
       const event = await lockEvent(tx, eventId);
       await pointService.assertTanpaPoin(tx, event);
       await pertandinganService.assertBolehHapusEvent(tx, eventId);
+      // Keuangan: an event with any journal (posting or reversal) is kept.
+      await keuanganService.assertBolehHapusEvent(tx, eventId);
 
       // Delete event (cascade will delete participants and assignments)
       try {

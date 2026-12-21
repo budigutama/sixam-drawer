@@ -16,6 +16,8 @@
  * - Runs in $transaction(..., TX_OPTIONS) with the event row locked first
  *   (lockEvent); the participant must belong to the event in the URL, else
  *   404 (A11). Not locked by attendance confirmation or status completed (A12).
+ * - Changing sudahBayar is refused (409) while the event has an active
+ *   keuangan posting (keuanganService.assertBolehUbahBayar); catatan is not.
  *
  * DB functions take `deps = { prisma, now }` for tests.
  */
@@ -170,6 +172,12 @@ async function ubahPembayaran(actor, eventIdParam, participantIdParam, body, dep
         throw notFoundError(MSG.PARTICIPANT_NOT_FOUND);
       }
       const data = susunDataUpdate(participant, input, actorId, now);
+      // Keuangan (rencana 2026-12-21, P3): sudahBayar is locked while the
+      // event's rekap is posted (HTM in the journal must match). catatan
+      // alone is still allowed. Lazy require: keuanganService uses this module.
+      if (data.sudahBayar !== undefined) {
+        await require("./keuanganService").assertBolehUbahBayar(tx, eventId);
+      }
       if (Object.keys(data).length > 0) {
         await tx.eventParticipant.update({ where: { id: participantId }, data });
       }
