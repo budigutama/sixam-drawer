@@ -25,6 +25,7 @@ const userService = require("./services/userService");
 const memberService = require("./services/memberService");
 const registrationService = require("./services/registrationService");
 const pointService = require("./services/pointService");
+const leaderboardStatistikService = require("./services/leaderboardStatistikService");
 const pertandinganService = require("./services/pertandinganService");
 const dokumentasiService = require("./services/dokumentasiService");
 const keuanganService = require("./services/keuanganService");
@@ -553,6 +554,21 @@ app.get("/api/points/leaderboard", memberOnly, async (req, res) => {
     res.json({ data });
   } catch (error) {
     sendServiceError(res, error, "Error fetching leaderboard:");
+  }
+});
+
+// Leaderboard per kategori (member + admin):
+// ?kategori=gol|assist|motm|kartu_kuning|kartu_merah&periode=semua|tahun&tahun=YYYY
+app.get("/api/leaderboard/statistik", memberOnly, async (req, res) => {
+  try {
+    const data = await leaderboardStatistikService.getLeaderboardStatistik(
+      req.query,
+      {},
+      { sembunyikanUnverified: !isAdmin(req.user) },
+    );
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error fetching statistics leaderboard:");
   }
 });
 

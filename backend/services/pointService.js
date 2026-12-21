@@ -606,6 +606,7 @@ module.exports = {
   parseLeaderboardQuery,
   tahunWib,
   rentangTahun,
+  bandingNama,
   susunLeaderboard,
   susunKehadiran,
   rekonsiliasiPoinEvent,

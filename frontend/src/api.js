@@ -873,6 +873,18 @@ export async function getLeaderboard(periode = "semua", tahun) {
   return res?.data || null;
 }
 
+/**
+ * GET /leaderboard/statistik. kategori: gol | assist | motm | kartu_kuning | kartu_merah.
+ * periode "semua" (tanpa tahun) atau "tahun" (+ tahun YYYY), sama dengan getLeaderboard.
+ * @returns {Promise<{kategori, periode, tahun, peringkat: Array<{rank, playerId, nama, jumlah, jumlahEvent}>}>}
+ */
+export async function getLeaderboardStatistik(kategori, periode = "semua", tahun) {
+  const params = new URLSearchParams({ kategori: String(kategori), periode });
+  if (periode === "tahun" && tahun) params.set("tahun", String(tahun));
+  const res = await apiJson(`/leaderboard/statistik?${params}`);
+  return res?.data || null;
+}
+
 // --- Drawing & hasil tim per event (F5a) ---
 
 /** GET /config/colors -> [{colorName, hexCode, ...}] warna jersey aktif (publik). */
