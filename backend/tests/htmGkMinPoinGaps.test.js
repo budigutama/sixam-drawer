@@ -362,6 +362,8 @@ describe("updateEvent / createEvent (transaction fake) with htmGk ''", () => {
       pertandingan: { count: vi.fn(async () => 0) },
       kejadianPertandingan: { findMany: vi.fn(async () => []) },
       motmEvent: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
+      // Keuangan: no active posting, so event changes are not locked.
+      jurnal: { findFirst: vi.fn(async () => null), count: vi.fn(async () => 0) },
       pointTransaction: { count: vi.fn(async () => 0), groupBy: vi.fn(async () => []), createMany: vi.fn() },
     };
     return { db: { ...tx, $transaction: vi.fn(async (fn) => fn(tx)) }, tx };

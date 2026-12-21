@@ -84,6 +84,9 @@ model Event {
   motm            MotmEvent?
   // Documentation links (separate table, no new columns on events)
   dokumentasi     DokumentasiEvent[]
+  // Keuangan event (rencana 2026-12-21): rekap rows and journals
+  rekapKeuangan   RekapKeuanganEvent[]
+  jurnal          Jurnal[]
 
   @@index([tglEvent])
   @@index([status])
@@ -405,4 +408,90 @@ model PesananMerchandise {
   @@index([merchandiseId, ukuran])
   @@index([playerId, createdAt])
   @@map("pesanan_merchandise")
+}
+
+// Keuangan event (rencana 2026-12-21-keuangan-event-dan-jurnal.md): chart of
+// accounts. Rows are inserted by the migration (7 accounts) and never changed
+// from the API. tipe 'aset' | 'pendapatan' | 'beban' (CHECK in the migration).
+// The rekap category -> account mapping lives in services/keuanganService.js.
+model AkunKeuangan {
+  id   Int    @id @default(autoincrement())
+  kode String @unique @db.VarChar(10) // e.g. '1-100'
+  nama String @db.VarChar(100)
+  tipe String @db.VarChar(16)
+
+  barisJurnal JurnalBaris[]
+
+  @@map("akun_keuangan")
+}
+
+// Rekap keuangan per event: income / expense rows, editable until posted.
+// HTM from paid participants is not stored here (computed by the service);
+// kategori 'htm' rows are extra HTM (e.g. guests). CHECK constraints
+// (kategori, jumlah 1..1000000000, keterangan) are added by hand in the
+// migration.
+model RekapKeuanganEvent {
+  id         Int      @id @default(autoincrement())
+  eventId    Int      @map("event_id")
+  // 'htm' | 'donasi' | 'sewa_lapang' | 'dokumentasi' | 'logistik' | 'lain_lain'
+  kategori   String   @db.VarChar(16)
+  jumlah     Int
+  keterangan String?  @db.VarChar(200)
+  dibuatOleh Int?     @map("dibuat_oleh") // users.id (no FK)
+  dibuatPada DateTime @default(now()) @map("dibuat_pada")
+  diubahPada DateTime @updatedAt @map("diubah_pada")
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+  @@map("rekap_keuangan_event")
+}
+
+// Journal header. Written only by the server, never edited (except marking a
+// posting as reversed) or deleted. jenis 'posting' | 'pembalikan'; a
+// pembalikan points to the posting it reverses (membalik_jurnal_id, unique).
+// kunci_posting_aktif = event_id while a posting is active (not reversed),
+// else null; its unique index allows one active posting per event. CHECK
+// constraints (jenis, keterangan, pembalikan <-> membalik_jurnal_id,
+// kunci_posting_aktif consistency) are added by hand in the migration.
+// event_id null is reserved for non-event journals (later).
+model Jurnal {
+  id                Int       @id @default(autoincrement())
+  eventId           Int?      @map("event_id")
+  tanggal           DateTime // = events.tgl_event at posting time
+  keterangan        String    @db.VarChar(200)
+  jenis             String    @db.VarChar(16)
+  membalikJurnalId  Int?      @unique @map("membalik_jurnal_id")
+  kunciPostingAktif Int?      @unique @map("kunci_posting_aktif")
+  dibatalkanPada    DateTime? @map("dibatalkan_pada")
+  dibatalkanOleh    Int?      @map("dibatalkan_oleh") // users.id (no FK)
+  dibuatOleh        Int?      @map("dibuat_oleh") // users.id (no FK)
+  dibuatPada        DateTime  @default(now()) @map("dibuat_pada")
+
+  event          Event?        @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  membalikJurnal Jurnal?       @relation("pembalikan", fields: [membalikJurnalId], references: [id], onDelete: Restrict)
+  dibalikOleh    Jurnal?       @relation("pembalikan")
+  baris          JurnalBaris[]
+
+  @@index([eventId])
+  @@index([tanggal])
+  @@map("jurnal")
+}
+
+// Journal line: exactly one of debit / kredit is > 0 (CHECK in the
+// migration). Each journal balances (checked in the service and tests).
+model JurnalBaris {
+  id         Int     @id @default(autoincrement())
+  jurnalId   Int     @map("jurnal_id")
+  akunId     Int     @map("akun_id")
+  debit      Int     @default(0)
+  kredit     Int     @default(0)
+  keterangan String? @db.VarChar(200)
+
+  jurnal Jurnal       @relation(fields: [jurnalId], references: [id], onDelete: Restrict)
+  akun   AkunKeuangan @relation(fields: [akunId], references: [id], onDelete: Restrict)
+
+  @@index([jurnalId])
+  @@index([akunId])
+  @@map("jurnal_baris")
 }

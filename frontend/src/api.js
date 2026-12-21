@@ -1381,6 +1381,95 @@ export async function getRekapMerchandise(merchandiseId) {
   return res?.data || null;
 }
 
+// --- Keuangan event dan jurnal (admin; rencana 2026-12-21-keuangan-event-dan-jurnal) ---
+
+/** Isi respons: `{ data }` dibuka bila ada, selain itu objek apa adanya (kontrak memakai objek langsung). */
+function isiRespons(res) {
+  if (res && typeof res === "object" && !Array.isArray(res) && Object.prototype.hasOwnProperty.call(res, "data")) {
+    return res.data;
+  }
+  return res ?? null;
+}
+
+/** Parameter kueri keuangan: hanya kunci yang dikenal dan bernilai. */
+function kueriKeuangan(params, kunci) {
+  const qs = new URLSearchParams();
+  for (const k of kunci) {
+    const v = params?.[k];
+    if (v === undefined || v === null) continue;
+    const teks = String(v).trim();
+    if (teks !== "") qs.append(k, teks);
+  }
+  const s = qs.toString();
+  return s ? `?${s}` : "";
+}
+
+/**
+ * GET /events/:id/keuangan (admin) -> { event, kategori, htmOtomatis, baris, total, posting,
+ * bisaPosting, alasanTidakBisaPosting, jurnal }.
+ */
+export async function ambilKeuanganEvent(eventId) {
+  return isiRespons(await apiJson(`/events/${idUrl(eventId)}/keuangan`));
+}
+
+/** POST /events/:id/keuangan (admin). body: { kategori, jumlah, keterangan? } -> baris baru. */
+export async function tambahBarisKeuangan(eventId, { kategori, jumlah, keterangan }) {
+  const res = await apiJson(`/events/${idUrl(eventId)}/keuangan`, {
+    method: "POST",
+    body: { kategori, jumlah, keterangan },
+  });
+  return isiRespons(res);
+}
+
+/** PUT /events/:id/keuangan/:barisId (admin). changes: sebagian dari { kategori, jumlah, keterangan }. */
+export async function ubahBarisKeuangan(eventId, barisId, changes) {
+  const res = await apiJson(`/events/${idUrl(eventId)}/keuangan/${idUrl(barisId)}`, {
+    method: "PUT",
+    body: changes,
+  });
+  return isiRespons(res);
+}
+
+/** DELETE /events/:id/keuangan/:barisId (admin) -> 204. */
+export async function hapusBarisKeuangan(eventId, barisId) {
+  await apiJson(`/events/${idUrl(eventId)}/keuangan/${idUrl(barisId)}`, { method: "DELETE" });
+  return true;
+}
+
+/** POST /events/:id/keuangan/posting (admin) -> keuangan event terbaru (bentuk sama dengan GET). */
+export async function postingJurnalEvent(eventId) {
+  return isiRespons(await apiJson(`/events/${idUrl(eventId)}/keuangan/posting`, { method: "POST" }));
+}
+
+/** POST /events/:id/keuangan/batal-posting (admin) -> keuangan event terbaru (jurnal pembalik ditulis). */
+export async function batalPostingJurnalEvent(eventId) {
+  return isiRespons(await apiJson(`/events/${idUrl(eventId)}/keuangan/batal-posting`, { method: "POST" }));
+}
+
+/**
+ * GET /keuangan/ringkasan?dari=&sampai= (admin; tanggal "YYYY-MM-DD" WIB, opsional) ->
+ * { periode, saldoKas, totalPemasukan, totalPengeluaran, selisih, perAkun, perEvent, belumDiposting }.
+ */
+export async function ambilRingkasanKeuangan({ dari, sampai } = {}, options = {}) {
+  const qs = kueriKeuangan({ dari, sampai }, ["dari", "sampai"]);
+  return isiRespons(await apiJson(`/keuangan/ringkasan${qs}`, options));
+}
+
+/**
+ * GET /keuangan/jurnal?dari=&sampai=&page=&pageSize= (admin; pageSize maks 100) ->
+ * { items, total, page, pageSize }.
+ */
+export async function ambilJurnalKeuangan({ dari, sampai, page, pageSize } = {}, options = {}) {
+  const qs = kueriKeuangan({ dari, sampai, page, pageSize }, ["dari", "sampai", "page", "pageSize"]);
+  const res = isiRespons(await apiJson(`/keuangan/jurnal${qs}`, options));
+  return {
+    items: Array.isArray(res?.items) ? res.items : [],
+    total: Number(res?.total) || 0,
+    page: Number(res?.page) || 1,
+    pageSize: Number(res?.pageSize) || Number(pageSize) || 20,
+  };
+}
+
 // --- Aksi sesi ---
 
 /**

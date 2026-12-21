@@ -261,6 +261,8 @@ function makeDb({ event = storedFootball(), participants = [] } = {}) {
     pertandingan: { count: vi.fn(async () => 0) },
     kejadianPertandingan: { findMany: vi.fn(async () => []) },
     motmEvent: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
+    // Keuangan: no journal, so delete is not locked.
+    jurnal: { findFirst: vi.fn(async () => null), count: vi.fn(async () => 0) },
     // F4: point ledger (empty)
     pointTransaction: {
       count: vi.fn(async () => 0),

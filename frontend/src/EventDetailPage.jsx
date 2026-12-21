@@ -717,6 +717,7 @@ function EventDetailPage() {
             {football && <Link to={`/events/${id}/tim`}>Drawing tim</Link>}
             {football && teams.length > 0 && <Link to={`/events/${id}/pertandingan`}>Kelola pertandingan</Link>}
             <Link to={`/events/${id}/dokumentasi`}>Kelola dokumentasi</Link>
+            <Link to={`/events/${id}/keuangan`}>Keuangan</Link>
           </div>
           <p className="form-hint">
             Halaman ini hanya untuk melihat. Edit event, peserta, dan kehadiran ada di halaman{" "}

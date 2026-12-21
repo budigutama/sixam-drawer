@@ -149,6 +149,8 @@ function makeDb({ event = eventDummy(), participants = [], ledger = [], players 
     pertandingan: { count: vi.fn(async () => 0) },
     kejadianPertandingan: { findMany: vi.fn(async () => []) },
     motmEvent: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
+    // Keuangan: no journal, so delete is not locked.
+    jurnal: { findFirst: vi.fn(async () => null), count: vi.fn(async () => 0) },
     pointTransaction: {
       groupBy: vi.fn(async ({ by, where }) => {
         const key = by[0];

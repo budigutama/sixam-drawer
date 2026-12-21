@@ -721,6 +721,8 @@ function guardDb({ event = eventDummy(), pertandinganCount = 0, motm = null, par
     pointTransaction: { count: vi.fn(async () => 0) },
     pertandingan: { count: vi.fn(async () => pertandinganCount) },
     motmEvent: { findUnique: vi.fn(async () => motm) },
+    // Keuangan: no journal, so delete is not locked.
+    jurnal: { findFirst: vi.fn(async () => null), count: vi.fn(async () => 0) },
   };
   const prisma = { ...tx, $transaction: vi.fn(async (fn) => fn(tx)) };
   return { prisma, tx };

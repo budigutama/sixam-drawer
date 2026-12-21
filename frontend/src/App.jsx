@@ -24,6 +24,8 @@ import EventDetailPage from "./EventDetailPage";
 import EventTeamsPage from "./EventTeamsPage";
 import EventMatchesPage from "./EventMatchesPage";
 import EventDocsPage from "./EventDocsPage";
+import EventKeuanganPage from "./EventKeuanganPage";
+import KeuanganPage from "./KeuanganPage";
 import UserManagementPage from "./UserManagementPage";
 import ProfilePage from "./ProfilePage";
 import LeaderboardPage from "./LeaderboardPage";
@@ -328,6 +330,15 @@ function App() {
           </ProtectedRoute>
         }
       />
+      {/* Keuangan event dan jurnal: hanya admin (server juga menolak non-admin). */}
+      <Route
+        path="/events/:id/keuangan"
+        element={
+          <ProtectedRoute adminOnly>
+            <EventKeuanganPage />
+          </ProtectedRoute>
+        }
+      />
       {/* Bookmark lama: Results kini bagian dari Drawing Tim. */}
       <Route path="/results" element={<Navigate to="/drawing" replace />} />
       <Route
@@ -360,6 +371,14 @@ function App() {
         element={
           <ProtectedRoute adminOnly>
             <MerchandiseOrdersPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/keuangan"
+        element={
+          <ProtectedRoute adminOnly>
+            <KeuanganPage />
           </ProtectedRoute>
         }
       />
@@ -465,6 +484,11 @@ function App() {
               <NavLink to="/merchandise" className={navClass} onClick={onNavClick}>
                 Merchandise
               </NavLink>
+              {isAdmin && (
+                <NavLink to="/keuangan" className={navClass} onClick={onNavClick}>
+                  Keuangan
+                </NavLink>
+              )}
               {isAdmin && (
                 <NavLink to="/users" className={navClass} onClick={onNavClick}>
                   Kelola User

@@ -155,13 +155,12 @@ describe("migration 20261225090000_merchandise_foto_jersey", () => {
     .map((s) => s.trim().replace(/\s+/g, " "))
     .filter(Boolean);
 
-  it("is the newest migration, right after data_warna_tim", () => {
+  it("comes right after data_warna_tim", () => {
     const all = fs
       .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
       .sort();
-    expect(all[all.length - 1]).toBe(name);
     expect(all.indexOf(name)).toBe(all.indexOf("20261224090000_data_warna_tim") + 1);
   });
 

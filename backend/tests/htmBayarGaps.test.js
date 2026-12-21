@@ -952,6 +952,8 @@ function makeRaceDb({ withLock = true, sudahBayar = false } = {}) {
       pointTransaction: { count: async () => 0 },
       pertandingan: { count: async () => 0 },
       motmEvent: { findUnique: async () => null },
+      // Keuangan: no journal, so sudahBayar and delete are not locked.
+      jurnal: { findFirst: async () => null, count: async () => 0 },
     };
   }
 
