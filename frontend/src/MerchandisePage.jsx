@@ -3,11 +3,31 @@ import { Link } from "react-router-dom";
 import {
   buatMerchandise,
   getDaftarMerchandise,
+  hapusFotoMerchandise,
   hapusMerchandise,
   pesanMerchandise,
   ubahMerchandise,
+  unggahFotoMerchandise,
   useCurrentUser,
 } from "./api";
+import FotoMerchandise from "./FotoMerchandise";
+import { ACCEPT_FOTO, kecilkanFoto, teksUkuranByte, urlFotoAman } from "./fotoMerch";
+import {
+  CATATAN_JERSEY_SATU,
+  JENIS_JERSEY,
+  JENIS_LAINNYA,
+  MAKS_JUMLAH,
+  MAKS_KETERANGAN,
+  MAKS_NAMA_SET,
+  MIN_JUMLAH,
+  PILIHAN_JENIS,
+  adalahJersey,
+  angkaJumlah,
+  hurufBesarNamaSet,
+  labelJersey,
+  panjangKarakter,
+  susunBodyPesanan,
+} from "./merchJersey";
 import { formatRupiah, formatTanggalWaktuWib, inputWibKeIso, isoKeInputWib } from "./format";
 import { ALASAN_BELUM_TERVERIFIKASI, PESAN_BELUM_TERVERIFIKASI, belumTerverifikasi } from "./statusAkun";
 
@@ -19,9 +39,6 @@ const MAKS_HARGA = 10000000;
 const MAKS_JUMLAH_UKURAN = 15;
 const MAKS_PANJANG_UKURAN = 10;
 const POLA_UKURAN = /^[A-Za-z0-9 /-]+$/;
-const MIN_JUMLAH = 1;
-const MAKS_JUMLAH = 20;
-const MAKS_KETERANGAN = 100;
 
 const UKURAN_PRESET = ["S", "M", "L", "XL", "XXL", "3XL"];
 
@@ -32,20 +49,6 @@ const FILTER_STATUS = [
 ];
 
 const angka = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
-
-/** Jumlah karakter Unicode (sama dengan hitungan server). */
-const panjangKarakter = (s) => Array.from(s).length;
-
-/** URL https yang aman untuk <img src>, atau null. */
-function urlFotoAman(url) {
-  if (typeof url !== "string" || !url.startsWith("https://")) return null;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:" && parsed.hostname ? parsed.href : null;
-  } catch {
-    return null;
-  }
-}
 
 /** Pesan galat yang ramah dari ApiError / error jaringan. */
 function pesanGalat(err) {
@@ -64,29 +67,6 @@ function useEscape(aktif, onEscape) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [aktif, onEscape]);
-}
-
-/** Foto barang dengan placeholder bila tanpa foto atau gagal dimuat. Pasang key={url} agar status ter-reset. */
-function FotoBarang({ url, nama }) {
-  const [gagal, setGagal] = useState(false);
-  const src = urlFotoAman(url);
-  if (!src || gagal) {
-    return (
-      <div className="merch-foto merch-foto-kosong" role="img" aria-label={`Tanpa foto: ${nama}`}>
-        <span aria-hidden="true">{src ? "Foto tidak dapat dimuat" : "Tanpa foto"}</span>
-      </div>
-    );
-  }
-  return (
-    <img
-      className="merch-foto"
-      src={src}
-      alt={`Foto ${nama}`}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setGagal(true)}
-    />
-  );
 }
 
 /** Pratinjau foto di form admin; key={url} dari induk. */
@@ -135,11 +115,17 @@ function DaftarUkuran({ ukuran }) {
 function KartuBarang({ item, isAdmin, bisaPesan, belumVerifikasi, busy, onPesan, onEdit, onToggleAktif, onHapus }) {
   return (
     <article className="merch-card">
-      <FotoBarang key={item.fotoUrl || "tanpa-foto"} url={item.fotoUrl} nama={item.nama} />
+      <FotoMerchandise item={item} />
       <div className="merch-card-body">
         <h3 className="merch-nama">{item.nama}</h3>
+        {adalahJersey(item) && !isAdmin && (
+          <div className="badge-row">
+            <span className="badge badge-info">Jersey</span>
+          </div>
+        )}
         {isAdmin && (
           <div className="badge-row">
+            {adalahJersey(item) && <span className="badge badge-info">Jersey</span>}
             <span className={`badge ${item.aktif ? "merch-badge-aktif" : "merch-badge-nonaktif"}`}>
               {item.aktif ? "Aktif" : "Nonaktif"}
             </span>
@@ -203,25 +189,15 @@ function KartuBarang({ item, isAdmin, bisaPesan, belumVerifikasi, busy, onPesan,
 // Form pesan (member)
 // ---------------------------------------------------------------------------
 
-function cekPesanan(item, { ukuran, jumlah, keterangan }) {
-  if (item.ukuran?.length && !item.ukuran.includes(ukuran)) return "Pilih ukuran terlebih dahulu.";
-  const teksJumlah = String(jumlah).trim();
-  const n = /^\d+$/.test(teksJumlah) ? Number(teksJumlah) : NaN;
-  if (!Number.isInteger(n) || n < MIN_JUMLAH || n > MAKS_JUMLAH) {
-    return `Jumlah harus bilangan bulat ${MIN_JUMLAH} sampai ${MAKS_JUMLAH}.`;
-  }
-  if (/[\r\n\t]/.test(keterangan)) return "Keterangan harus satu baris.";
-  if (panjangKarakter(keterangan.trim()) > MAKS_KETERANGAN) {
-    return `Keterangan maksimal ${MAKS_KETERANGAN} karakter.`;
-  }
-  return "";
-}
-
 function PesanModal({ item, onClose, onBerhasil, onPerluMuatUlang }) {
+  const jersey = adalahJersey(item);
   const [ukuran, setUkuran] = useState(item.ukuran?.length === 1 ? item.ukuran[0] : "");
   const [jumlah, setJumlah] = useState("1");
   const [keterangan, setKeterangan] = useState("");
+  const [nomorPunggung, setNomorPunggung] = useState("");
+  const [namaSet, setNamaSet] = useState("");
   const [langkah, setLangkah] = useState("isi"); // "isi" | "konfirmasi"
+  const [bodySiap, setBodySiap] = useState(null);
   const [mengirim, setMengirim] = useState(false);
   const [galat, setGalat] = useState("");
   const kirimRef = useRef(false);
@@ -231,29 +207,27 @@ function PesanModal({ item, onClose, onBerhasil, onPerluMuatUlang }) {
   }, [onClose]);
   useEscape(true, tutup);
 
-  const n = /^\d+$/.test(jumlah.trim()) ? Number(jumlah.trim()) : NaN;
-  const jumlahValid = Number.isInteger(n) && n >= MIN_JUMLAH && n <= MAKS_JUMLAH;
-  const total = jumlahValid ? item.harga * n : null;
+  // Jersey: jumlah selalu 1 (satu nomor + nama set per pesanan).
+  const n = jersey ? 1 : angkaJumlah(jumlah);
+  const total = Number.isNaN(n) ? null : item.harga * n;
   const punyaUkuran = Boolean(item.ukuran?.length);
 
   const lanjut = (e) => {
     e.preventDefault();
-    const pesan = cekPesanan(item, { ukuran, jumlah, keterangan });
-    setGalat(pesan);
-    if (!pesan) setLangkah("konfirmasi");
+    const { body, error } = susunBodyPesanan(item, { ukuran, jumlah, keterangan, nomorPunggung, namaSet });
+    setGalat(error || "");
+    if (error) return;
+    setBodySiap(body);
+    setLangkah("konfirmasi");
   };
 
   const kirim = async () => {
-    if (kirimRef.current) return;
+    if (kirimRef.current || !bodySiap) return;
     kirimRef.current = true;
     setMengirim(true);
     setGalat("");
     try {
-      const pesanan = await pesanMerchandise(item.id, {
-        ukuran: punyaUkuran ? ukuran : null,
-        jumlah: n,
-        keterangan: keterangan.trim() || undefined,
-      });
+      const pesanan = await pesanMerchandise(item.id, bodySiap);
       kirimRef.current = false;
       onBerhasil(item, pesanan);
     } catch (err) {
@@ -276,8 +250,12 @@ function PesanModal({ item, onClose, onBerhasil, onPerluMuatUlang }) {
         onClick={(e) => e.stopPropagation()}
       >
         <h3 id="pesan-judul">Pesan {item.nama}</h3>
+        <div className="merch-pesan-foto">
+          <FotoMerchandise item={item} />
+        </div>
         <p className="merch-baris">
           Harga satuan: <strong>{formatRupiah(item.harga)}</strong>
+          {jersey && <span className="badge badge-info">Jersey</span>}
         </p>
         <p className="form-hint mt-0">
           Pre-order ditutup {formatTanggalWaktuWib(item.batasPesan)}
@@ -298,29 +276,74 @@ function PesanModal({ item, onClose, onBerhasil, onPerluMuatUlang }) {
                 </select>
               </div>
             )}
-            <div className="form-group">
-              <label htmlFor="pesan-jumlah">
-                Jumlah * ({MIN_JUMLAH}-{MAKS_JUMLAH})
-              </label>
-              <input
-                id="pesan-jumlah"
-                type="number"
-                inputMode="numeric"
-                min={MIN_JUMLAH}
-                max={MAKS_JUMLAH}
-                step="1"
-                value={jumlah}
-                onChange={(e) => setJumlah(e.target.value)}
-                required
-              />
-            </div>
+            {jersey ? (
+              <>
+                <div className="form-row">
+                  <div className="form-group">
+                    <label htmlFor="pesan-nomor">Nomor punggung * (0-99)</label>
+                    <input
+                      id="pesan-nomor"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={2}
+                      autoComplete="off"
+                      placeholder="mis. 10"
+                      value={nomorPunggung}
+                      onChange={(e) => setNomorPunggung(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="pesan-nama-set">Nama set * (nama di punggung)</label>
+                    <input
+                      id="pesan-nama-set"
+                      type="text"
+                      maxLength={MAKS_NAMA_SET}
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      placeholder="mis. BUDI"
+                      value={namaSet}
+                      onChange={(e) => setNamaSet(hurufBesarNamaSet(e.target.value))}
+                      required
+                    />
+                    <span className="form-hint">
+                      Maksimal {MAKS_NAMA_SET} karakter: huruf, angka, spasi, titik, atau tanda hubung (
+                      {panjangKarakter(namaSet.trim())}/{MAKS_NAMA_SET}).
+                    </span>
+                  </div>
+                </div>
+                <div className="form-group">
+                  <span className="merch-label">Jumlah</span> 1
+                  <span className="form-hint">{CATATAN_JERSEY_SATU}</span>
+                </div>
+              </>
+            ) : (
+              <div className="form-group">
+                <label htmlFor="pesan-jumlah">
+                  Jumlah * ({MIN_JUMLAH}-{MAKS_JUMLAH})
+                </label>
+                <input
+                  id="pesan-jumlah"
+                  type="number"
+                  inputMode="numeric"
+                  min={MIN_JUMLAH}
+                  max={MAKS_JUMLAH}
+                  step="1"
+                  value={jumlah}
+                  onChange={(e) => setJumlah(e.target.value)}
+                  required
+                />
+              </div>
+            )}
             <div className="form-group">
               <label htmlFor="pesan-keterangan">Keterangan (opsional)</label>
               <input
                 id="pesan-keterangan"
                 type="text"
                 maxLength={MAKS_KETERANGAN}
-                placeholder="mis. nama dan nomor punggung"
+                placeholder={jersey ? "mis. lengan panjang" : "mis. warna atau catatan lain"}
                 value={keterangan}
                 onChange={(e) => setKeterangan(e.target.value)}
               />
@@ -354,20 +377,26 @@ function PesanModal({ item, onClose, onBerhasil, onPerluMuatUlang }) {
               {punyaUkuran && (
                 <>
                   <dt>Ukuran</dt>
-                  <dd>{ukuran}</dd>
+                  <dd>{bodySiap?.ukuran}</dd>
+                </>
+              )}
+              {jersey && (
+                <>
+                  <dt>Nomor &amp; nama set</dt>
+                  <dd className="merch-jersey-label">{labelJersey(bodySiap)}</dd>
                 </>
               )}
               <dt>Jumlah</dt>
-              <dd>{n}</dd>
-              {keterangan.trim() && (
+              <dd>{bodySiap?.jumlah}</dd>
+              {bodySiap?.keterangan && (
                 <>
                   <dt>Keterangan</dt>
-                  <dd>{keterangan.trim()}</dd>
+                  <dd>{bodySiap.keterangan}</dd>
                 </>
               )}
               <dt>Total</dt>
               <dd>
-                <strong>{formatRupiah(total)}</strong>
+                <strong>{formatRupiah(item.harga * (bodySiap?.jumlah || 0))}</strong>
               </dd>
             </dl>
             <p className="form-hint">
@@ -440,6 +469,8 @@ function susunBodyBarang(form) {
   const batasPesan = inputWibKeIso(form.batasPesan);
   if (!batasPesan) return { error: "Batas pesan (tanggal dan jam WIB) wajib diisi." };
 
+  const jenis = form.jenis === JENIS_JERSEY ? JENIS_JERSEY : JENIS_LAINNYA;
+
   return {
     body: {
       nama,
@@ -449,6 +480,7 @@ function susunBodyBarang(form) {
       ukuran: [...form.ukuran],
       batasPesan,
       aktif: form.aktif === true,
+      jenis,
     },
   };
 }
@@ -467,6 +499,7 @@ function normalisasiAwal(awal) {
     harga: /^\d+$/.test(hargaTeks) ? Number(hargaTeks) : null,
     ukuran: [...awal.ukuran],
     aktif: awal.aktif === true,
+    jenis: awal.jenis === JENIS_JERSEY ? JENIS_JERSEY : JENIS_LAINNYA,
   };
 }
 
@@ -488,12 +521,22 @@ function bodyPerubahanBarang(body, form, awal) {
   if (!samaUkuran(body.ukuran, n.ukuran)) hasil.ukuran = body.ukuran;
   if (form.batasPesan.trim() !== awal.batasPesan) hasil.batasPesan = body.batasPesan;
   if (body.aktif !== n.aktif) hasil.aktif = body.aktif;
+  if (body.jenis !== n.jenis) hasil.jenis = body.jenis;
   return hasil;
 }
 
 function formAwal(item) {
   if (!item) {
-    return { nama: "", deskripsi: "", fotoUrl: "", harga: "", ukuran: [], batasPesan: "", aktif: false };
+    return {
+      nama: "",
+      deskripsi: "",
+      fotoUrl: "",
+      harga: "",
+      ukuran: [],
+      batasPesan: "",
+      aktif: false,
+      jenis: JENIS_LAINNYA,
+    };
   }
   return {
     nama: item.nama || "",
@@ -503,17 +546,142 @@ function formAwal(item) {
     ukuran: Array.isArray(item.ukuran) ? [...item.ukuran] : [],
     batasPesan: isoKeInputWib(item.batasPesan),
     aktif: item.aktif === true,
+    jenis: item.jenis === JENIS_JERSEY ? JENIS_JERSEY : JENIS_LAINNYA,
   };
 }
 
-function BarangFormModal({ item, onClose, onSimpan }) {
+/**
+ * Unggah foto barang (admin): pilih file / kamera HP, dikecilkan di browser (fotoMerch.kecilkanFoto),
+ * pratinjau, dan hapus. Perubahan baru dikirim saat form disimpan.
+ */
+function UnggahFotoBarang({ item, fotoBaru, onFotoBaru, hapusLama, onHapusLama, disabled }) {
+  const [memproses, setMemproses] = useState(false);
+  const [galat, setGalat] = useState("");
+  const inputRef = useRef(null);
+  const nomorRef = useRef(0);
+  const punyaLama = Boolean(item?.fotoVersi);
+
+  const pilihFile = async (e) => {
+    const file = e.target.files?.[0];
+    // Kosongkan agar file yang sama bisa dipilih lagi.
+    e.target.value = "";
+    if (!file) return;
+    const nomor = ++nomorRef.current;
+    setGalat("");
+    setMemproses(true);
+    try {
+      const hasil = await kecilkanFoto(file);
+      if (nomor !== nomorRef.current) return;
+      onFotoBaru(hasil);
+    } catch (err) {
+      if (nomor !== nomorRef.current) return;
+      setGalat(err?.message || "Foto tidak bisa diproses.");
+    } finally {
+      if (nomor === nomorRef.current) setMemproses(false);
+    }
+  };
+
+  const nonaktif = disabled || memproses;
+  let pratinjau = null;
+  if (fotoBaru) {
+    pratinjau = (
+      <>
+        <img className="merch-foto" src={fotoBaru.url} alt="Pratinjau foto baru" />
+        <span className="form-hint">
+          Foto baru {fotoBaru.lebar}x{fotoBaru.tinggi} px, {teksUkuranByte(fotoBaru.blob.size)}. Diunggah saat
+          disimpan.
+        </span>
+      </>
+    );
+  } else if (punyaLama && !hapusLama) {
+    pratinjau = (
+      <>
+        <FotoMerchandise item={{ id: item.id, nama: item.nama, fotoVersi: item.fotoVersi }} />
+        <span className="form-hint">Foto unggahan saat ini.</span>
+      </>
+    );
+  } else if (punyaLama && hapusLama) {
+    pratinjau = <p className="merch-peringatan">Foto unggahan akan dihapus saat disimpan.</p>;
+  }
+
+  return (
+    <fieldset className="merch-unggah-foto" disabled={disabled}>
+      <legend>Foto barang (opsional)</legend>
+      {pratinjau && <div className="merch-unggah-pratinjau">{pratinjau}</div>}
+      <div className="merch-unggah-aksi">
+        <input
+          ref={inputRef}
+          id="barang-foto-file"
+          className="merch-sr-only"
+          tabIndex={-1}
+          type="file"
+          accept={ACCEPT_FOTO}
+          onChange={pilihFile}
+          disabled={nonaktif}
+        />
+        <button type="button" onClick={() => inputRef.current?.click()} disabled={nonaktif}>
+          {memproses ? "Memproses foto..." : fotoBaru || (punyaLama && !hapusLama) ? "Ganti foto" : "Pilih foto"}
+        </button>
+        {fotoBaru && (
+          <button type="button" onClick={() => onFotoBaru(null)} disabled={nonaktif}>
+            Batalkan foto baru
+          </button>
+        )}
+        {!fotoBaru && punyaLama && !hapusLama && (
+          <button type="button" className="merch-hapus" onClick={() => onHapusLama(true)} disabled={nonaktif}>
+            Hapus foto
+          </button>
+        )}
+        {!fotoBaru && punyaLama && hapusLama && (
+          <button type="button" onClick={() => onHapusLama(false)} disabled={nonaktif}>
+            Batal hapus
+          </button>
+        )}
+      </div>
+      {memproses && (
+        <p className="form-hint" role="status">
+          Mengecilkan foto...
+        </p>
+      )}
+      {galat && (
+        <p className="login-error" role="alert">
+          {galat}
+        </p>
+      )}
+      <span className="form-hint">
+        Dari galeri atau kamera HP (JPEG, PNG, WebP). Foto otomatis dikecilkan (maks. 1200 px, di bawah 1 MB).
+      </span>
+    </fieldset>
+  );
+}
+
+function BarangFormModal({ item, onClose, onSelesai }) {
   const [awal] = useState(() => formAwal(item));
   const [form, setForm] = useState(awal);
   const [ukuranManual, setUkuranManual] = useState("");
   const [galatUkuran, setGalatUkuran] = useState("");
   const [galat, setGalat] = useState("");
   const [menyimpan, setMenyimpan] = useState(false);
+  const [langkahSimpan, setLangkahSimpan] = useState("");
+  // Foto baru hasil kecilkanFoto + object URL pratinjau; hapusFotoLama = hapus foto unggahan saat simpan.
+  const [fotoBaru, setFotoBaruState] = useState(null);
+  const [hapusFotoLama, setHapusFotoLama] = useState(false);
   const simpanRef = useRef(false);
+  const urlPratinjauRef = useRef(null);
+  const jenisTerkunci = Boolean(item) && (item.jumlahPesananAktif ?? 0) > 0;
+
+  const setFotoBaru = (hasil) => {
+    if (urlPratinjauRef.current) URL.revokeObjectURL(urlPratinjauRef.current);
+    urlPratinjauRef.current = hasil ? URL.createObjectURL(hasil.blob) : null;
+    setFotoBaruState(hasil ? { ...hasil, url: urlPratinjauRef.current } : null);
+  };
+
+  useEffect(
+    () => () => {
+      if (urlPratinjauRef.current) URL.revokeObjectURL(urlPratinjauRef.current);
+    },
+    []
+  );
 
   const tutup = useCallback(() => {
     if (!simpanRef.current) onClose();
@@ -555,20 +723,59 @@ function BarangFormModal({ item, onClose, onSimpan }) {
     if (error) return;
     // Tambah: kirim semua field. Edit: hanya field yang berubah.
     const body = item ? bodyPerubahanBarang(bodyLengkap, form, awal) : bodyLengkap;
-    if (item && Object.keys(body).length === 0) {
+    const adaUbahData = !item || Object.keys(body).length > 0;
+    const unggah = fotoBaru?.blob || null;
+    const hapus = Boolean(item?.fotoVersi) && hapusFotoLama && !unggah;
+    if (!adaUbahData && !unggah && !hapus) {
       setGalat("Tidak ada perubahan untuk disimpan.");
       return;
     }
     simpanRef.current = true;
     setMenyimpan(true);
-    try {
-      await onSimpan(body);
-      simpanRef.current = false;
-    } catch (err) {
+
+    // 1) Data barang (buat dulu agar id tersedia untuk unggah foto).
+    let hasil = item;
+    if (adaUbahData) {
+      setLangkahSimpan(item ? "Menyimpan perubahan..." : "Menyimpan barang...");
+      try {
+        hasil = item ? await ubahMerchandise(item.id, body) : await buatMerchandise(body);
+      } catch (err) {
+        simpanRef.current = false;
+        setMenyimpan(false);
+        setLangkahSimpan("");
+        setGalat(pesanGalat(err));
+        return;
+      }
+    }
+
+    // 2) Foto (terpisah). Gagal di sini: data barang sudah tersimpan.
+    const id = hasil?.id ?? item?.id;
+    let galatFoto = "";
+    if (id !== undefined && id !== null && (unggah || hapus)) {
+      setLangkahSimpan(unggah ? "Mengunggah foto..." : "Menghapus foto...");
+      try {
+        if (unggah) await unggahFotoMerchandise(id, unggah);
+        else await hapusFotoMerchandise(id);
+      } catch (err) {
+        galatFoto = pesanGalat(err);
+      }
+    }
+
+    if (galatFoto && !adaUbahData) {
+      // Hanya foto yang diubah dan gagal: form tetap terbuka agar bisa dicoba lagi.
       simpanRef.current = false;
       setMenyimpan(false);
-      setGalat(pesanGalat(err));
+      setLangkahSimpan("");
+      setGalat(`Foto gagal ${unggah ? "diunggah" : "dihapus"}: ${galatFoto}`);
+      return;
     }
+    simpanRef.current = false;
+    onSelesai({
+      baru: !item,
+      nama: hasil?.nama || body.nama || item?.nama || "",
+      aktif: hasil?.aktif ?? body.aktif,
+      galatFoto: galatFoto ? `Foto gagal ${unggah ? "diunggah" : "dihapus"}: ${galatFoto}` : "",
+    });
   };
 
   const fotoTeks = form.fotoUrl.trim();
@@ -614,7 +821,41 @@ function BarangFormModal({ item, onClose, onSimpan }) {
             </span>
           </div>
           <div className="form-group">
-            <label htmlFor="barang-foto">URL foto (opsional, https)</label>
+            <label htmlFor="barang-jenis">Jenis *</label>
+            <select
+              id="barang-jenis"
+              value={form.jenis}
+              onChange={(e) => set("jenis", e.target.value)}
+              disabled={menyimpan || jenisTerkunci}
+              aria-describedby="barang-jenis-hint"
+            >
+              {PILIHAN_JENIS.map((j) => (
+                <option key={j.value} value={j.value}>
+                  {j.label}
+                </option>
+              ))}
+            </select>
+            <span id="barang-jenis-hint" className="form-hint">
+              {jenisTerkunci
+                ? "Jenis tidak bisa diubah karena barang sudah punya pesanan aktif."
+                : form.jenis === JENIS_JERSEY
+                  ? "Jersey: member wajib mengisi nomor punggung dan nama set; satu jersey per pesanan."
+                  : "Barang biasa: member memilih ukuran (bila ada) dan jumlah."}
+            </span>
+          </div>
+          <UnggahFotoBarang
+            item={item}
+            fotoBaru={fotoBaru}
+            onFotoBaru={(hasil) => {
+              setFotoBaru(hasil);
+              if (hasil) setHapusFotoLama(false);
+            }}
+            hapusLama={hapusFotoLama}
+            onHapusLama={setHapusFotoLama}
+            disabled={menyimpan}
+          />
+          <div className="form-group">
+            <label htmlFor="barang-foto">Atau tempel link foto (opsional, https)</label>
             <input
               id="barang-foto"
               type="text"
@@ -627,8 +868,8 @@ function BarangFormModal({ item, onClose, onSimpan }) {
               disabled={menyimpan}
             />
             <span className="form-hint">
-              Tempel link langsung ke file gambar. Link berbagi Google Drive atau Instagram biasanya tidak tampil
-              sebagai gambar; unggah foto ke layanan yang memberi link gambar langsung.
+              Dipakai bila tidak ada foto unggahan. Tempel link langsung ke file gambar; link berbagi Google Drive
+              atau Instagram biasanya tidak tampil sebagai gambar.
             </span>
             {fotoTeks && !urlFotoAman(fotoTeks) && (
               <p className="merch-peringatan" role="alert">
@@ -776,7 +1017,7 @@ function BarangFormModal({ item, onClose, onSimpan }) {
           )}
           {menyimpan && (
             <p className="form-hint" role="status">
-              Menyimpan...
+              {langkahSimpan || "Menyimpan..."}
             </p>
           )}
           <div className="modal-actions">
@@ -867,16 +1108,14 @@ function MerchandisePage() {
     run(() => hapusMerchandise(item.id), `"${item.nama}" dihapus.`);
   };
 
-  const handleSimpanBarang = async (body) => {
-    const edit = formItem;
-    const hasil = edit ? await ubahMerchandise(edit.id, body) : await buatMerchandise(body);
+  const handleSelesaiForm = ({ baru, nama, aktif, galatFoto }) => {
     setFormItem(undefined);
-    setError("");
     setMessage(
-      edit
-        ? `"${hasil?.nama || body.nama || edit.nama}" disimpan.`
-        : `"${hasil?.nama || body.nama}" ditambahkan${body.aktif ? "" : " (nonaktif, belum terlihat member)"}.`
+      baru
+        ? `"${nama}" ditambahkan${aktif ? "" : " (nonaktif, belum terlihat member)"}.`
+        : `"${nama}" disimpan.`
     );
+    setError(galatFoto ? `${galatFoto} Data barang sudah tersimpan; buka Edit untuk mencoba lagi.` : "");
     load();
   };
 
@@ -884,8 +1123,9 @@ function MerchandisePage() {
     setPesanItem(null);
     setError("");
     const ukuran = pesanan?.ukuran ? `, ukuran ${pesanan.ukuran}` : "";
+    const jersey = labelJersey(pesanan) ? `, ${labelJersey(pesanan)}` : "";
     setMessage(
-      `Pesanan "${item.nama}"${ukuran}, jumlah ${pesanan?.jumlah ?? "-"} (${formatRupiah(pesanan?.totalHarga)}) berhasil dibuat.`
+      `Pesanan "${item.nama}"${ukuran}${jersey}, jumlah ${pesanan?.jumlah ?? "-"} (${formatRupiah(pesanan?.totalHarga)}) berhasil dibuat.`
     );
   };
 
@@ -1023,7 +1263,7 @@ function MerchandisePage() {
           key={formItem ? formItem.id : "baru"}
           item={formItem}
           onClose={tutupForm}
-          onSimpan={handleSimpanBarang}
+          onSelesai={handleSelesaiForm}
         />
       )}
     </div>

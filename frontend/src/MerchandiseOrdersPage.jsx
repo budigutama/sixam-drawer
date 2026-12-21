@@ -10,11 +10,12 @@ import {
 import {
   LABEL_STATUS_PESANAN,
   URUTAN_STATUS_PESANAN,
-  buatCsv,
   formatRupiah,
   formatTanggalWaktuWib,
   labelStatusPesanan,
 } from "./format";
+import { adalahJersey, labelJersey } from "./merchJersey";
+import { MODE_VENDOR, csvRekap, jumlahVendor, labelUkuran, teksVendor, totalHargaVendor } from "./rekapMerch";
 
 // Sama dengan server (pesananMerchandiseService).
 const MAKS_CATATAN_ADMIN = 200;
@@ -29,11 +30,6 @@ const SEMUA_STATUS = [...URUTAN_STATUS_PESANAN, STATUS_DIBATALKAN];
 const KARAKTER_TERLARANG = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff]/;
 const SURROGATE_TUNGGAL = /\p{Cs}/u;
 
-const MODE_VENDOR = {
-  sudahBayar: "Hanya sudah bayar ke atas (Dibayar, Diproduksi, Siap diambil, Selesai)",
-  semua: "Semua yang belum batal",
-};
-
 /** Pesan galat yang ramah dari ApiError / error jaringan. */
 function pesanGalat(err) {
   const status = typeof err?.status === "number" ? err.status : 0;
@@ -44,10 +40,6 @@ function pesanGalat(err) {
 /** Rupiah untuk total (0 -> "Rp 0", bukan "Gratis"). */
 function rupiahTotal(n) {
   return Number(n) === 0 ? "Rp 0" : formatRupiah(n);
-}
-
-function labelUkuran(ukuran) {
-  return ukuran === null || ukuran === undefined || ukuran === "" ? "Tanpa ukuran" : ukuran;
 }
 
 function statusBerikut(status) {
@@ -173,7 +165,7 @@ function CatatanAdminInput({ pesanan, disabled, onSimpan }) {
 // Tab Pesanan
 // ---------------------------------------------------------------------------
 
-function TabPesanan({ merchandiseId }) {
+function TabPesanan({ merchandiseId, jersey }) {
   const [filter, setFilter] = useState("");
   const [pesanan, setPesanan] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -211,6 +203,8 @@ function TabPesanan({ merchandiseId }) {
   }, [load]);
 
   const daftar = useMemo(() => pesanan || [], [pesanan]);
+  // Kolom nomor & nama set: barang jersey, atau bila ada pesanan yang membawanya.
+  const tampilJersey = jersey || daftar.some((p) => labelJersey(p) !== "");
 
   const terpilih = useMemo(() => daftar.filter((p) => dipilih.has(p.id)), [daftar, dipilih]);
   const statusTerpilih = useMemo(() => [...new Set(terpilih.map((p) => p.status))], [terpilih]);
@@ -267,7 +261,8 @@ function TabPesanan({ merchandiseId }) {
     if (catatanBerjalanRef.current.has(p.id)) return;
     const nama = p.pemain?.nama || "pemesan";
     const ukuran = p.ukuran ? ` ukuran ${p.ukuran}` : "";
-    const ringkas = `pesanan ${nama}${ukuran} (${p.jumlah})`;
+    const kaos = labelJersey(p) ? ` ${labelJersey(p)}` : "";
+    const ringkas = `pesanan ${nama}${ukuran}${kaos} (${p.jumlah})`;
     if (konfirmasi) {
       const teks =
         ke === STATUS_DIBATALKAN
@@ -437,6 +432,7 @@ function TabPesanan({ merchandiseId }) {
                     <th>Nama</th>
                     <th>No. HP</th>
                     <th>Ukuran</th>
+                    {tampilJersey && <th>Nomor &amp; nama set</th>}
                     <th>Jumlah</th>
                     <th>Total</th>
                     <th>Keterangan</th>
@@ -467,6 +463,7 @@ function TabPesanan({ merchandiseId }) {
                         <td>{nama}</td>
                         <td>{p.pemain?.noHp || "-"}</td>
                         <td>{labelUkuran(p.ukuran)}</td>
+                        {tampilJersey && <td className="merch-jersey-label">{labelJersey(p) || "-"}</td>}
                         <td>{p.jumlah}</td>
                         <td>
                           {rupiahTotal(p.totalHarga)}
@@ -535,86 +532,6 @@ function TabPesanan({ merchandiseId }) {
 // ---------------------------------------------------------------------------
 // Tab Rekap
 // ---------------------------------------------------------------------------
-
-function jumlahVendor(baris, mode) {
-  return mode === "semua" ? baris.jumlah : baris.jumlahSudahBayar;
-}
-
-function totalHargaVendor(baris, mode) {
-  return mode === "semua" ? baris.totalHarga : baris.totalHargaSudahBayar;
-}
-
-/** Teks "Salin" untuk vendor: CSV aman (R5) lewat buatCsv, sel berawalan formula diberi prefiks "'". */
-function teksVendor(rekap, mode, waktu) {
-  const rows = [
-    ["Rekap pesanan", rekap.merchandise?.nama || "-"],
-    ["Dihitung", MODE_VENDOR[mode]],
-    ["Per", formatTanggalWaktuWib(waktu)],
-    [],
-    ["Ukuran", "Jumlah"],
-  ];
-  const adaIsi = rekap.perUkuran.filter((b) => jumlahVendor(b, mode) > 0);
-  if (adaIsi.length === 0) rows.push(["(belum ada pesanan)"]);
-  for (const b of adaIsi) rows.push([labelUkuran(b.ukuran), jumlahVendor(b, mode)]);
-  rows.push(["Total", jumlahVendor(rekap.total, mode)]);
-  return buatCsv(rows);
-}
-
-function csvRekap(rekap, mode, waktu) {
-  const rows = [];
-  rows.push(["Rekap pesanan", rekap.merchandise?.nama || ""]);
-  rows.push(["Diunduh", formatTanggalWaktuWib(waktu)]);
-  rows.push([]);
-  rows.push(["Rekap per ukuran (unit)"]);
-  rows.push([
-    "Ukuran",
-    ...URUTAN_STATUS_PESANAN.map(labelStatusPesanan),
-    "Total jumlah",
-    "Total (Rp)",
-    "Dibatalkan (unit)",
-  ]);
-  for (const b of rekap.perUkuran) {
-    rows.push([
-      labelUkuran(b.ukuran),
-      ...URUTAN_STATUS_PESANAN.map((s) => b.perStatus?.[s] ?? 0),
-      b.jumlah,
-      b.totalHarga,
-      b.dibatalkan?.jumlah ?? 0,
-    ]);
-  }
-  const t = rekap.total;
-  rows.push([
-    "Total",
-    ...URUTAN_STATUS_PESANAN.map((s) => t.perStatus?.[s] ?? 0),
-    t.jumlah,
-    t.totalHarga,
-    t.dibatalkan?.jumlah ?? 0,
-  ]);
-  rows.push([]);
-  rows.push(["Ringkasan vendor", MODE_VENDOR[mode]]);
-  rows.push(["Ukuran", "Jumlah", "Total (Rp)"]);
-  for (const b of rekap.perUkuran) {
-    rows.push([labelUkuran(b.ukuran), jumlahVendor(b, mode), totalHargaVendor(b, mode)]);
-  }
-  rows.push(["Total", jumlahVendor(t, mode), totalHargaVendor(t, mode)]);
-  rows.push([]);
-  rows.push(["Daftar pemesan (tanpa yang dibatalkan)"]);
-  rows.push(["No", "Nama", "No. HP", "Ukuran", "Jumlah", "Keterangan", "Status", "Harga satuan (Rp)", "Total (Rp)"]);
-  rekap.daftarPemesan.forEach((d, i) => {
-    rows.push([
-      i + 1,
-      d.pemain?.nama || "",
-      d.pemain?.noHp || "",
-      labelUkuran(d.ukuran),
-      d.jumlah,
-      d.keterangan || "",
-      labelStatusPesanan(d.status),
-      d.hargaSatuan,
-      d.totalHarga,
-    ]);
-  });
-  return buatCsv(rows);
-}
 
 function TabRekap({ merchandiseId, namaBarang }) {
   const [rekap, setRekap] = useState(null);
@@ -702,6 +619,7 @@ function TabRekap({ merchandiseId, namaBarang }) {
   if (!rekap) return null;
 
   const { perUkuran, total, daftarPemesan } = rekap;
+  const jersey = adalahJersey(rekap.merchandise);
   const adaBatal = (total.dibatalkan?.jumlahPesanan ?? 0) > 0;
 
   return (
@@ -876,6 +794,7 @@ function TabRekap({ merchandiseId, namaBarang }) {
                 <th>Nama</th>
                 <th>No. HP</th>
                 <th>Ukuran</th>
+                {jersey && <th>Nomor &amp; nama set</th>}
                 <th>Jumlah</th>
                 <th>Keterangan</th>
                 <th>Status</th>
@@ -888,6 +807,7 @@ function TabRekap({ merchandiseId, namaBarang }) {
                   <td>{d.pemain?.nama || "-"}</td>
                   <td>{d.pemain?.noHp || "-"}</td>
                   <td>{labelUkuran(d.ukuran)}</td>
+                  {jersey && <td className="merch-jersey-label">{labelJersey(d) || "-"}</td>}
                   <td>{d.jumlah}</td>
                   <td className="pesanan-keterangan">{d.keterangan || "-"}</td>
                   <td>
@@ -983,7 +903,10 @@ function MerchandiseOrdersPage() {
     <div className="merch-orders-page">
       {header}
       <div className="page-header">
-        <h2>Pesanan: {barang.nama}</h2>
+        <h2>
+          Pesanan: {barang.nama}
+          {adalahJersey(barang) && <span className="badge badge-info merch-badge-jersey">Jersey</span>}
+        </h2>
         <div className="header-actions">
           <span className="form-hint">
             Harga {formatRupiah(barang.harga)} &middot; batas pesan {formatTanggalWaktuWib(barang.batasPesan)}
@@ -1013,7 +936,7 @@ function MerchandiseOrdersPage() {
 
       <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === "pesanan" ? (
-          <TabPesanan merchandiseId={id} />
+          <TabPesanan merchandiseId={id} jersey={adalahJersey(barang)} />
         ) : (
           <TabRekap merchandiseId={id} namaBarang={barang.nama} />
         )}

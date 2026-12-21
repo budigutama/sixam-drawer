@@ -528,6 +528,7 @@ describe("K7 aktif and body parsing", () => {
       ukuran: ["S", "M"],
       batasPesan: new Date("2026-12-30T17:00:00.000Z"),
       aktif: false,
+      jenis: "lainnya",
     });
   });
 
@@ -539,7 +540,7 @@ describe("K7 aktif and body parsing", () => {
       ),
     );
     const data = svc.parseBodyBuat(body);
-    expect(Object.keys(data).sort()).toEqual(["aktif", "batasPesan", "deskripsi", "fotoUrl", "harga", "nama", "ukuran"]);
+    expect(Object.keys(data).sort()).toEqual(["aktif", "batasPesan", "deskripsi", "fotoUrl", "harga", "jenis", "nama", "ukuran"]);
     expect(data.aktif).toBe(false);
     expect({}.aktif).toBeUndefined();
   });

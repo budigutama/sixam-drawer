@@ -28,13 +28,12 @@ const WARNA = [
 ];
 
 describe("migration data_warna_tim", () => {
-  it("is the newest migration, right after status_unverified_email", () => {
+  it("comes right after status_unverified_email", () => {
     const all = fs
       .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
       .sort();
-    expect(all[all.length - 1]).toBe(name);
     expect(all.indexOf(name)).toBe(all.indexOf("20261223090000_status_unverified_email") + 1);
   });
 

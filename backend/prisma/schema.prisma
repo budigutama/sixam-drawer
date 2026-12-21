@@ -337,14 +337,38 @@ model Merchandise {
   ukuran          String[]  @default([])
   batasPesan      DateTime  @map("batas_pesan")
   aktif           Boolean   @default(false)
+  // 'jersey' | 'lainnya' (CHECK in the migration). Jersey orders carry
+  // nomor_punggung + nama_set and always jumlah 1.
+  jenis           String    @default("lainnya") @db.VarChar(16)
   dibuatOleh      Int?      @map("dibuat_oleh") // users.id (no FK), admin only
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
   pesanan         PesananMerchandise[]
+  foto            FotoMerchandise?
 
   @@index([aktif, batasPesan])
   @@map("merchandise")
+}
+
+// Uploaded photo of a merchandise item (rencana 2026-12-21), one per item.
+// data is the raw image (max 1 MB), never selected in list/detail queries;
+// only GET /api/merchandise/:id/foto reads it. versi = first 16 hex chars of
+// the sha256 of data (used as ETag). CHECK constraints (tipe, ukuran_byte,
+// octet_length(data) = ukuran_byte, versi) are added by hand in the migration.
+model FotoMerchandise {
+  merchandiseId   Int       @id @map("merchandise_id")
+  // 'image/jpeg' | 'image/png' | 'image/webp'
+  tipe            String    @db.VarChar(16)
+  data            Bytes
+  ukuranByte      Int       @map("ukuran_byte")
+  versi           String    @db.VarChar(16)
+  diunggahOleh    Int?      @map("diunggah_oleh") // users.id (no FK), admin only
+  diunggahPada    DateTime  @default(now()) @map("diunggah_pada")
+
+  merchandise     Merchandise @relation(fields: [merchandiseId], references: [id], onDelete: Cascade)
+
+  @@map("foto_merchandise")
 }
 
 // Merchandise pre-order: one row = one item + one size + jumlah. harga_satuan
@@ -361,6 +385,10 @@ model PesananMerchandise {
   hargaSatuan     Int       @map("harga_satuan")
   totalHarga      Int       @map("total_harga")
   keterangan      String?   @db.VarChar(100)
+  // Jersey only (rencana 2026-12-21): both null or both set (CHECK). The
+  // jenis rule (jersey -> required, lainnya -> null) is checked in the service.
+  nomorPunggung   Int?      @map("nomor_punggung") // 0..99
+  namaSet         String?   @map("nama_set") @db.VarChar(15) // upper case
   // 'dipesan' | 'dibayar' | 'diproduksi' | 'siap_diambil' | 'selesai' | 'dibatalkan'
   status          String    @default("dipesan") @db.VarChar(16)
   catatanAdmin    String?   @map("catatan_admin") @db.VarChar(200) // admin only

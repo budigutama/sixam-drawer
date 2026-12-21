@@ -2464,6 +2464,63 @@ a.doc-link-title:focus-visible {
     border: 0;
 }
 
+/* Foto unggahan dan jersey (rencana 2026-12-21) */
+.merch-unggah-foto {
+    margin: 0 0 1rem;
+    padding: 0.75rem;
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-sedang);
+    min-width: 0;
+}
+
+.merch-unggah-foto legend {
+    padding: 0 0.3rem;
+    color: var(--warna-teks);
+    font-weight: 500;
+}
+
+.merch-unggah-pratinjau {
+    max-width: 320px;
+    margin-bottom: 0.6rem;
+}
+
+.merch-unggah-pratinjau .merch-foto {
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-sedang);
+    object-fit: contain;
+}
+
+.merch-unggah-aksi {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.merch-pesan-foto {
+    max-width: 280px;
+    margin: 0 auto 0.75rem;
+    border-radius: var(--radius-sedang);
+    overflow: hidden;
+    border: 1px solid var(--warna-garis);
+}
+
+.merch-pesan-foto .merch-foto {
+    object-fit: contain;
+}
+
+.merch-baris .badge,
+.merch-orders-page h2 .merch-badge-jersey {
+    margin-left: 0.4rem;
+    vertical-align: middle;
+}
+
+.merch-jersey-label {
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
 /* Badge status pesanan merchandise: warna di bagian Badge (.badge-pesanan-*). */
 
 .pesanan-keterangan {

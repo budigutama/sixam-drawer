@@ -21,6 +21,7 @@ pasangDiRequireCache(require, fake.prisma);
 
 const merchSvc = require("../services/merchandiseService.js");
 const pesananSvc = require("../services/pesananMerchandiseService.js");
+const fotoSvc = require("../services/fotoMerchandiseService.js");
 const { db } = fake;
 
 const scalarFields = (model) =>
@@ -34,9 +35,20 @@ const scalarFields = (model) =>
 // ---------------------------------------------------------------------------
 // Merchandise: what a member may receive. `aktif` is selected for members only
 // to compute `dibuka` (and members only ever see aktif items), never sent.
-const MERCH_MEMBER_VISIBLE = Object.freeze(["id", "nama", "deskripsi", "fotoUrl", "harga", "ukuran", "batasPesan"]);
+const MERCH_MEMBER_VISIBLE = Object.freeze(["id", "nama", "deskripsi", "fotoUrl", "harga", "ukuran", "batasPesan", "jenis"]);
 const MERCH_ADMIN_ONLY = Object.freeze(["aktif", "dibuatOleh", "createdAt", "updatedAt"]);
 const MERCH_MEMBER_SELECT_COMPUTE_ONLY = Object.freeze(["aktif"]);
+// Computed response keys (not columns): dibuka, fotoVersi (= foto.versi).
+const MERCH_MEMBER_COMPUTED = Object.freeze(["dibuka", "fotoVersi"]);
+
+// FotoMerchandise (rencana 2026-12-21): only GET /api/merchandise/:id/foto
+// sends anything from this table: the bytes (data) with tipe as Content-Type
+// and versi as ETag. The rest is never sent (merchandiseId is the URL id).
+const FOTO_DIKIRIM = Object.freeze(["tipe", "data", "versi"]);
+const FOTO_TIDAK_DIKIRIM = Object.freeze(["merchandiseId", "ukuranByte", "diunggahOleh", "diunggahPada"]);
+
+// Jersey fields: visible to the member who placed the order (and admin).
+const PESANAN_JERSEY = ["nomorPunggung", "namaSet"];
 
 const PESANAN_MEMBER_VISIBLE = pesananSvc.KOLOM_PESANAN_MEMBER;
 const PESANAN_ADMIN_ONLY = pesananSvc.KOLOM_PESANAN_ADMIN_SAJA;
@@ -59,6 +71,14 @@ function cekKlasifikasi(model, member, admin) {
 describe("classification from the Prisma DMMF", () => {
   cekKlasifikasi("Merchandise", MERCH_MEMBER_VISIBLE, MERCH_ADMIN_ONLY);
   cekKlasifikasi("PesananMerchandise", PESANAN_MEMBER_VISIBLE, PESANAN_ADMIN_ONLY);
+  cekKlasifikasi("FotoMerchandise", FOTO_DIKIRIM, FOTO_TIDAK_DIKIRIM);
+
+  it("jersey order fields are visible to the ordering member, not admin only", () => {
+    for (const f of PESANAN_JERSEY) {
+      expect(PESANAN_ADMIN_ONLY).not.toContain(f);
+      expect(PESANAN_MEMBER_VISIBLE).toContain(f);
+    }
+  });
 
   it("plan admin-only order columns are admin only", () => {
     for (const f of PESANAN_WAJIB_ADMIN) {
@@ -73,11 +93,33 @@ describe("classification from the Prisma DMMF", () => {
 // White-list selects
 // ---------------------------------------------------------------------------
 describe("white-list selects", () => {
-  it("Merchandise SELECT_MEMBER: member-visible columns (+ aktif for dibuka) only", () => {
+  it("Merchandise SELECT_MEMBER: member-visible columns (+ aktif for dibuka, foto.versi) only", () => {
     for (const k of Object.keys(merchSvc.SELECT_MEMBER)) {
+      if (k === "foto") continue;
       expect([...MERCH_MEMBER_VISIBLE, ...MERCH_MEMBER_SELECT_COMPUTE_ONLY]).toContain(k);
     }
     expect(merchSvc.SELECT_MEMBER).not.toHaveProperty("dibuatOleh");
+  });
+
+  it("catalog selects read only foto.versi, never the image bytes", () => {
+    expect(merchSvc.SELECT_MEMBER.foto).toEqual({ select: { versi: true } });
+    expect(merchSvc.SELECT_ADMIN.foto).toEqual({ select: { versi: true } });
+    expect(JSON.stringify(merchSvc.SELECT_ADMIN)).not.toContain("data");
+  });
+
+  it("source: only fotoMerchandiseService reads foto data, and only in ambilFoto", async () => {
+    const fs = await import("fs");
+    const path = await import("path");
+    const dir = path.join(__dirname, "..", "services");
+    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".js"))) {
+      const src = fs.readFileSync(path.join(dir, f), "utf8");
+      if (f === "fotoMerchandiseService.js") continue;
+      expect(src, f).not.toMatch(/fotoMerchandise\s*\.\s*find/);
+    }
+    const src = fs.readFileSync(path.join(dir, "fotoMerchandiseService.js"), "utf8");
+    expect(src.match(/data: true/g)).toHaveLength(1);
+    const start = src.indexOf("async function ambilFoto(");
+    expect(src.indexOf("data: true")).toBeGreaterThan(start);
   });
 
   it("PesananMerchandise member select: member columns + merchandise {id,nama,fotoUrl,batasPesan}, no player", () => {
@@ -104,9 +146,12 @@ describe("response builders", () => {
     row.aktif = true;
     row.ukuran = ["M"];
     row.batasPesan = new Date("2999-01-01T00:00:00Z");
+    row.foto = { versi: "0123456789abcdef", data: "BYTES-RAHASIA", diunggahOleh: 1 };
     const out = merchSvc.susunItem(row, { id: 2, role: "user" }, NOW);
+    expect(out.fotoVersi).toBe("0123456789abcdef");
+    expect(JSON.stringify(out)).not.toContain("BYTES-RAHASIA");
     for (const f of MERCH_ADMIN_ONLY) expect(out).not.toHaveProperty(f);
-    for (const k of Object.keys(out)) expect([...MERCH_MEMBER_VISIBLE, "dibuka"]).toContain(k);
+    for (const k of Object.keys(out)) expect([...MERCH_MEMBER_VISIBLE, ...MERCH_MEMBER_COMPUTED]).toContain(k);
   });
 
   it("PesananMerchandise member view drops admin columns, player and noHp", () => {

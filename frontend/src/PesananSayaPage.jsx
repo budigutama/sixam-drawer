@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { batalkanPesananSaya, getPesananSaya, useCurrentUser } from "./api";
 import { formatRupiah, formatTanggalWaktuWib, labelStatusPesanan } from "./format";
+import { labelJersey } from "./merchJersey";
 
 /** Pesan galat yang ramah dari ApiError / error jaringan. */
 function pesanGalat(err) {
@@ -53,7 +54,8 @@ function PesananSayaPage() {
   const handleBatal = async (p) => {
     if (runningRef.current) return;
     const nama = p.merchandise?.nama || "barang ini";
-    const ukuran = p.ukuran ? ` ukuran ${p.ukuran}` : "";
+    const jersey = labelJersey(p);
+    const ukuran = `${p.ukuran ? ` ukuran ${p.ukuran}` : ""}${jersey ? ` (${jersey})` : ""}`;
     if (!window.confirm(`Batalkan pesanan "${nama}"${ukuran} sebanyak ${p.jumlah}?`)) return;
     runningRef.current = true;
     setBatalId(p.id);
@@ -150,7 +152,10 @@ function PesananSayaPage() {
                 <tbody>
                   {pesanan.map((p) => (
                     <tr key={p.id}>
-                      <td>{p.merchandise?.nama || "-"}</td>
+                      <td>
+                        {p.merchandise?.nama || "-"}
+                        {labelJersey(p) && <span className="form-hint merch-jersey-label">{labelJersey(p)}</span>}
+                      </td>
                       <td>{p.ukuran || "-"}</td>
                       <td>{p.jumlah}</td>
                       <td>

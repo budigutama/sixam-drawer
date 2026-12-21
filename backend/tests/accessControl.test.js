@@ -259,6 +259,8 @@ const ROUTES = [
   { method: "get", path: "/api/merchandise", access: "member" },
   { method: "get", path: "/api/merchandise?status=buka", access: "member" },
   { method: "get", path: "/api/merchandise/1", access: "member" },
+  // Uploaded photo bytes (member + admin; inactive items 404 for members).
+  { method: "get", path: "/api/merchandise/1/foto", access: "member" },
   // Merchandise pesanan (member, own orders only; playerId from the account).
   // The dummy member has no player, so the service answers 400 NOT_LINKED.
   { method: "post", path: "/api/merchandise/1/pesanan", access: "member", body: { ukuran: "M", jumlah: 1 } },
@@ -313,6 +315,10 @@ const ROUTES = [
   { method: "post", path: "/api/merchandise", access: "admin", body: { nama: "Kaos Dummy", harga: 100000, ukuran: ["M"], batasPesan: "2999-01-01" } },
   { method: "put", path: "/api/merchandise/1", access: "admin", body: { nama: "Kaos Dummy" } },
   { method: "delete", path: "/api/merchandise/1", access: "admin" },
+  // Photo upload / delete (admin). Without an image body admin gets 400, and
+  // the delete finds no item (404); never 401/403.
+  { method: "put", path: "/api/merchandise/1/foto", access: "admin" },
+  { method: "delete", path: "/api/merchandise/1/foto", access: "admin" },
   // Merchandise pesanan (admin): list, per-order change, bulk status, rekap.
   { method: "get", path: "/api/merchandise/1/pesanan", access: "admin" },
   { method: "get", path: "/api/merchandise/1/pesanan?status=dibayar", access: "admin" },
