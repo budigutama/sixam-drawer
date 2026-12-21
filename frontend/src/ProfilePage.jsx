@@ -7,6 +7,7 @@ import BayarBadge from "./BayarBadge";
 import { PilihTema } from "./PilihTema";
 import { formatRupiah, htmBerlaku } from "./format";
 import { belumTerverifikasi } from "./statusAkun";
+import { STATISTIK_FIELDS, STATISTIK_TOTAL_FIELDS, nilaiStatistik } from "./statistikPemain";
 
 const POSITION_LABELS = {
   GK: "Goalkeeper (GK)",
@@ -70,14 +71,8 @@ function TeamCell({ tim }) {
   );
 }
 
-// Statistik pertandingan (F5b) dari /me/profile: statistik per event dan statistikTotal.
-const STATISTIK_FIELDS = [
-  { key: "gol", label: "Gol" },
-  { key: "assist", label: "Assist" },
-  { key: "golBunuhDiri", label: "Gol bunuh diri" },
-  { key: "kartuKuning", label: "Kartu kuning" },
-  { key: "kartuMerah", label: "Kartu merah" },
-];
+// Statistik pertandingan (F5b) dari /me/profile: statistik per event dan statistikTotal
+// (daftar kolom di statistikPemain.js, dipakai juga di Beranda).
 
 /** Ringkasan statistik satu event, mis. "2 gol, 1 assist, MOTM"; "-" bila kosong. */
 function StatistikCell({ statistik }) {
@@ -229,16 +224,12 @@ function ProfilePage() {
             <h3>Statistik Pertandingan</h3>
           </legend>
           <div className="stat-grid">
-            {STATISTIK_FIELDS.map((f) => (
+            {STATISTIK_TOTAL_FIELDS.map((f) => (
               <div key={f.key} className="stat-item">
-                <span className="stat-item-value">{profile.statistikTotal?.[f.key] ?? 0}</span>
+                <span className="stat-item-value">{nilaiStatistik(profile.statistikTotal, f.key)}</span>
                 <span className="stat-item-label">{f.label}</span>
               </div>
             ))}
-            <div className="stat-item">
-              <span className="stat-item-value">{profile.statistikTotal?.motm ?? 0}</span>
-              <span className="stat-item-label">MOTM</span>
-            </div>
           </div>
           <p className="form-hint">Total dari semua event fun football. Rincian per event ada di Riwayat Event.</p>
         </fieldset>
