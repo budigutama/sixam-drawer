@@ -11,6 +11,20 @@ import {
   ubahJumlahTimEvent,
   useIsAdmin,
 } from "./api";
+import {
+  bacaAcakKe,
+  bacaDisimpanDari,
+  bacaPotDilipat,
+  bagikanTeks,
+  catatDisimpanDari,
+  kurangiGerak,
+  naikkanAcakKe,
+  resetAcakKe,
+  ringkasanPot,
+  simpanPotDilipat,
+  tautanWhatsApp,
+  teksBagikanTim,
+} from "./drawingTimUx";
 
 const POSISI_LIST = ["GK", "DEF", "MID", "FW"];
 const POSISI_LABEL = {
@@ -38,6 +52,11 @@ const PESAN_PRATINJAU_BASI = "Pengaturan berubah sejak pratinjau dibuat. Klik Ac
 // Pesan mentah server (potEventService.MSG) yang berarti daftar peserta berubah sejak halaman dimuat.
 const POT_MSG_PESERTA_TIDAK_ADA = "Participant not found";
 const POT_MSG_TERLALU_BANYAK = "The list has too many items (at most 500).";
+// Animasi acak: durasi minimal (walau API lebih cepat) dan selang pergantian nama.
+const DURASI_ANIMASI_MS = 1500;
+const SELANG_NAMA_MS = 110;
+const NAMA_PER_KARTU = 4;
+const PESAN_BELUM_ADA_HASIL = "Belum ada hasil tersimpan untuk dibagikan";
 
 /** Kapasitas per tim per posisi dari formasi "DEF-MID-FW" (GK selalu 1), sama dengan server; null bila rusak. */
 function kapasitasPerTim(formasi) {
@@ -141,6 +160,55 @@ function TeamCard({ team, colorMap, showPot }) {
   );
 }
 
+/**
+ * Overlay "Mengacak tim...": kartu tim berwarna jersey, nama peserta berganti cepat masuk ke
+ * kartu acak. Satu setInterval saja, dibersihkan saat overlay hilang/halaman ditutup.
+ * Hanya dipakai bila pengguna tidak meminta gerak dikurangi (prefers-reduced-motion).
+ */
+function AnimasiAcak({ tim, nama }) {
+  const [isi, setIsi] = useState(() => tim.map(() => []));
+
+  useEffect(() => {
+    if (tim.length === 0 || nama.length === 0) return undefined;
+    let nomor = 0;
+    const interval = setInterval(() => {
+      const kartu = Math.floor(Math.random() * tim.length);
+      const pemain = nama[Math.floor(Math.random() * nama.length)];
+      nomor += 1;
+      const item = { id: nomor, nama: pemain };
+      setIsi((lama) =>
+        lama.map((daftar, i) => (i === kartu ? [item, ...daftar].slice(0, NAMA_PER_KARTU) : daftar))
+      );
+    }, SELANG_NAMA_MS);
+    return () => clearInterval(interval);
+  }, [tim, nama]);
+
+  return (
+    <div className="modal-overlay acak-overlay">
+      <div className="acak-panel" role="status" aria-live="polite" aria-busy="true">
+        <h3 className="acak-judul">Mengacak tim...</h3>
+        <div className="acak-grid" aria-hidden="true">
+          {tim.map((t, i) => (
+            <div key={t.nomor} className="acak-kartu" style={{ borderTopColor: t.warna }}>
+              <div className="acak-kartu-judul">
+                <span className="profile-color-dot" style={{ backgroundColor: t.warna }} />
+                Tim {t.nomor}
+              </div>
+              <ul className="acak-nama-daftar">
+                {(isi[i] || []).map((item) => (
+                  <li key={item.id} className="acak-nama">
+                    {item.nama}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const alasanCadangan = (p) =>
   p.posisiUntukEvent ? `kuota posisi ${p.posisiUntukEvent} penuh` : "belum memilih posisi";
 
@@ -187,6 +255,64 @@ function EventTeamsPage() {
   // Penjaga klik ganda: setState belum tentu sudah dirender saat klik kedua datang.
   const prosesRef = useRef(false);
 
+  // Section Pot Pemain dilipat (diingat per perangkat di localStorage); default terbuka.
+  const [potDilipat, setPotDilipat] = useState(() => bacaPotDilipat());
+  // Overlay animasi acak: {tim:[{nomor, warna}], nama:[...]} selama mengacak, null bila tidak.
+  const [animasi, setAnimasi] = useState(null);
+  // Naik tiap acak beranimasi selesai; dipakai sebagai key agar efek masuk per tim diputar ulang.
+  const [munculKe, setMunculKe] = useState(0);
+  // Counter "Acak ke-N" (sessionStorage per event) dan nomor acak hasil yang terakhir disimpan.
+  const [acakKe, setAcakKe] = useState(() => bacaAcakKe(id));
+  const [disimpanDari, setDisimpanDari] = useState(() => bacaDisimpanDari(id));
+  // Bagikan hasil tersimpan: pesan + tautan WhatsApp bila teks disalin (fallback).
+  const [bagikanInfo, setBagikanInfo] = useState(null);
+  const [membagikan, setMembagikan] = useState(false);
+  // Timer tunggu animasi yang masih berjalan (dibersihkan saat halaman ditutup).
+  const timerRef = useRef(new Map());
+  const mountedRef = useRef(true);
+  // Setelah acak berhasil, gulir ke pratinjau (di HP pratinjau ada di bawah section Pot Pemain).
+  const pratinjauRef = useRef(null);
+  const gulirKePratinjauRef = useRef(false);
+
+  useEffect(() => {
+    setAcakKe(bacaAcakKe(id));
+    setDisimpanDari(bacaDisimpanDari(id));
+    setBagikanInfo(null);
+  }, [id]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const timers = timerRef.current;
+    return () => {
+      mountedRef.current = false;
+      for (const [t, selesai] of timers) {
+        clearTimeout(t);
+        selesai();
+      }
+      timers.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!preview || !gulirKePratinjauRef.current) return;
+    gulirKePratinjauRef.current = false;
+    pratinjauRef.current?.scrollIntoView?.({ behavior: kurangiGerak() ? "auto" : "smooth", block: "start" });
+  }, [preview]);
+
+  /** Tunggu ms milidetik; selesai lebih cepat bila halaman ditutup. */
+  const tunggu = (ms) =>
+    new Promise((resolve) => {
+      const t = setTimeout(() => {
+        timerRef.current.delete(t);
+        resolve();
+      }, ms);
+      timerRef.current.set(t, resolve);
+    });
+
+  const togglePot = () => {
+    setPotDilipat(simpanPotDilipat(!potDilipat));
+  };
+
   const adaPertandingan = (jumlahPertandingan ?? 0) > 0;
   // Status pertandingan belum/tidak bisa diketahui: perlakukan sebagai terkunci, bukan sebagai 0 pertandingan.
   const pertandinganTakDiketahui = pertandinganGagal || memuatPertandingan;
@@ -198,7 +324,7 @@ function EventTeamsPage() {
       : memuatPertandingan
         ? PESAN_PERTANDINGAN_MEMUAT
         : undefined;
-  const busy = loading || randomizing || saving || savingJumlahTim || savingPot;
+  const busy = loading || randomizing || saving || savingJumlahTim || savingPot || Boolean(animasi);
 
   /** Ambil jumlah pertandingan; hasil null = gagal dimuat (status tidak diketahui). */
   const ambilJumlahPertandingan = useCallback(async () => {
@@ -308,6 +434,18 @@ function EventTeamsPage() {
     .filter((ep) => potEdits[ep.id] !== undefined && potEdits[ep.id] !== potAwal(ep))
     .map((ep) => ({ participantId: ep.id, pot: potEdits[ep.id] === "" ? null : Number(potEdits[ep.id]) }));
   const potBelumDisimpan = potPerubahan.length > 0;
+  // Peserta yang pot efektif untuk event ini berbeda dari skill pot master (termasuk yang belum disimpan).
+  const jumlahPotDiubah = participants.filter((ep) => {
+    const nilai = potEdits[ep.id] ?? potAwal(ep);
+    return nilai !== "" && Number(nilai) !== (ep.player?.skillPot ?? null);
+  }).length;
+
+  // Data overlay animasi: kartu per tim dengan warna jersey yang akan dipakai, dan nama peserta.
+  const timAnimasi = Array.from({ length: jumlahTim }, (_, i) => ({
+    nomor: i + 1,
+    warna: resolveColor(warnaCukup ? warnaTim[i] : daftarWarna[i]?.nama, colorMap),
+  }));
+  const namaAnimasi = participants.map((ep) => ep.player?.nama || `Pemain #${ep.playerId}`);
 
   // Kunci pengaturan saat ini (termasuk pot yang belum disimpan dan warna yang sedang dipilih).
   const kunciSekarang = kunciPengaturan({
@@ -420,6 +558,8 @@ function EventTeamsPage() {
           setEvent((ev) => (ev ? { ...ev, jumlahTim: n } : ev));
         }
         setJumlahTimInput(null);
+        // Hitungan acak dimulai lagi dari 0 untuk jumlah tim yang baru.
+        setAcakKe(resetAcakKe(id));
         let info = `Jumlah tim disimpan: ${n} tim.`;
         if (preview) {
           setPreview(null);
@@ -457,14 +597,26 @@ function EventTeamsPage() {
       if (potBelumDisimpan && !(await simpanPot())) return;
       // Pengaturan yang dipakai pratinjau ini: keadaan saat klik (pot yang berubah baru saja disimpan).
       const kunci = kunciSekarang;
+      // Animasi hanya bila pengguna tidak meminta gerak dikurangi; minimal DURASI_ANIMASI_MS,
+      // lebih lama bila API lebih lambat, dan langsung berhenti bila API gagal.
+      const beranimasi = !kurangiGerak();
       setRandomizing(true);
+      if (beranimasi) setAnimasi({ tim: timAnimasi, nama: namaAnimasi });
+      const minimal = beranimasi ? tunggu(DURASI_ANIMASI_MS) : null;
       try {
         const hasil = await randomizeEventTeams(id, { warna });
+        if (minimal) await minimal;
+        if (!mountedRef.current) return;
+        setAcakKe(naikkanAcakKe(id));
+        gulirKePratinjauRef.current = true;
         setPreview(hasil);
         setKunciPreview(kunci);
+        if (beranimasi) setMunculKe((n) => n + 1);
       } catch (err) {
+        if (!mountedRef.current) return;
         setError(err.message);
       }
+      setAnimasi(null);
       setRandomizing(false);
     });
 
@@ -481,6 +633,10 @@ function EventTeamsPage() {
         setPreview(null);
         setKunciPreview(null);
         setShowConfirm(false);
+        // "Disimpan dari acak ke-N" (sampai halaman ditutup), lalu hitungan acak mulai dari 0.
+        setDisimpanDari(catatDisimpanDari(id, acakKe));
+        setAcakKe(resetAcakKe(id));
+        setBagikanInfo(null);
         let info = "Hasil tim berhasil disimpan.";
         if (STATUS_DITUTUP_SAAT_SIMPAN.includes(statusSebelum)) {
           info += ' Status event berubah menjadi "Ditutup"; pendaftaran tidak bisa lagi diubah.';
@@ -510,6 +666,28 @@ function EventTeamsPage() {
     if (previewKedaluwarsa || kontrolTerkunci) return;
     if (perluKonfirmasi) setShowConfirm(true);
     else doSave();
+  };
+
+  /** Bagikan hasil TERSIMPAN: Web Share API, atau salin teks + tautan WhatsApp. */
+  const handleBagikan = async () => {
+    if (saved.length === 0 || membagikan) return;
+    setMembagikan(true);
+    setBagikanInfo(null);
+    const teks = teksBagikanTim({ event, tim: saved, acakKe: disimpanDari });
+    const hasil = await bagikanTeks({ title: `Tim - ${event?.judul || "Event"}`, text: teks });
+    if (!mountedRef.current) return;
+    if (hasil === "disalin") {
+      setBagikanInfo({
+        pesan: "Teks hasil tim sudah disalin. Tempel di grup WhatsApp, atau buka WhatsApp langsung.",
+        waUrl: tautanWhatsApp(teks),
+      });
+    } else if (hasil === "gagal") {
+      setBagikanInfo({
+        pesan: "Teks tidak bisa disalin otomatis di browser ini. Bagikan lewat WhatsApp.",
+        waUrl: tautanWhatsApp(teks),
+      });
+    }
+    setMembagikan(false);
   };
 
   const header = (
@@ -578,49 +756,6 @@ function EventTeamsPage() {
       {header}
       <div className="page-header">
         <h2>Tim - {event?.judul}</h2>
-        {isAdmin && football && (
-          <div className="header-actions">
-            <button
-              type="button"
-              onClick={handleRandomize}
-              disabled={busy || kontrolTerkunci}
-              title={
-                kontrolTerkunci
-                  ? alasanKunci
-                  : potBelumDisimpan
-                    ? "Pot yang berubah disimpan dulu, lalu tim diacak"
-                    : undefined
-              }
-            >
-              {savingPot && !randomizing
-                ? "Menyimpan pot..."
-                : randomizing
-                  ? "Mengacak..."
-                  : preview
-                    ? "Acak ulang"
-                    : "Acak"}
-            </button>
-            {preview && (
-              <button
-                type="button"
-                className="primary-action"
-                onClick={handleSave}
-                disabled={busy || previewKosong || kontrolTerkunci || previewKedaluwarsa}
-                title={
-                  kontrolTerkunci
-                    ? alasanKunci
-                    : previewKedaluwarsa
-                      ? PESAN_PRATINJAU_BASI
-                      : previewKosong
-                        ? "Belum ada pemain di tim"
-                        : undefined
-                }
-              >
-                {saving ? "Menyimpan..." : "Simpan hasil"}
-              </button>
-            )}
-          </div>
-        )}
       </div>
 
       {event && (
@@ -761,122 +896,194 @@ function EventTeamsPage() {
       )}
 
       {isAdmin && football && (
-        <fieldset className="config-section">
+        <fieldset className={`config-section pot-section${potDilipat ? " pot-dilipat" : ""}`}>
           <legend>
-            <h3>
-              Pot Pemain
+            <h3 className="pot-judul">
+              <button
+                type="button"
+                className="pot-lipat-tombol"
+                aria-expanded={!potDilipat}
+                aria-controls="pot-pemain-isi"
+                onClick={togglePot}
+                title={potDilipat ? "Tampilkan daftar pot pemain" : "Lipat daftar pot pemain"}
+              >
+                <span className="pot-chevron" aria-hidden="true" />
+                Pot Pemain
+              </button>
               {potBelumDisimpan && <span className="badge-warning">Ada perubahan belum disimpan</span>}
             </h3>
           </legend>
-          <p className="form-hint mt-0">
-            Pot diisi dari peserta yang mendaftar. Ubah pot hanya untuk event ini; skill pot master pemain tidak
-            berubah. "Ikut master" memakai skill pot master pemain.
-          </p>
-          {participants.length === 0 ? (
-            <p className="registration-muted">Belum ada peserta terdaftar.</p>
-          ) : (
-            <>
-              <div className="table-wrapper">
-                <table className="data-table pot-table">
-                  <thead>
-                    <tr>
-                      <th>Nama</th>
-                      <th>Posisi</th>
-                      <th className="num">Pot master</th>
-                      <th>Pot event</th>
-                    </tr>
-                  </thead>
-                  {[...POSISI_LIST, null].map((pos) => {
-                    const rows = participants
-                      .filter((ep) =>
-                        pos ? ep.posisiUntukEvent === pos : !POSISI_LIST.includes(ep.posisiUntukEvent)
-                      )
-                      .sort((a, b) => String(a.player?.nama || "").localeCompare(String(b.player?.nama || "")));
-                    if (rows.length === 0) return null;
-                    const kap = pos ? kapasitasPerTim(event?.formasi) : null;
-                    const tempat = kap && jumlahTim ? kap[pos] * jumlahTim : null;
-                    return (
-                      <tbody key={pos || "tanpa-posisi"}>
-                        <tr className="pot-group-row">
-                          <td colSpan={4}>
-                            {pos ? (
-                              <>
-                                {POSISI_LABEL[pos]}: {rows.length}
-                                {tempat != null && ` / ${tempat} tempat`}
-                                {tempat != null && rows.length > tempat && " (kelebihan menjadi cadangan)"}
-                              </>
-                            ) : (
-                              <>Tanpa posisi valid: {rows.length} (akan menjadi cadangan, tidak masuk tim)</>
-                            )}
-                          </td>
-                        </tr>
-                        {rows.map((ep) => {
-                          const nilai = potEdits[ep.id] ?? potAwal(ep);
-                          const berubah = nilai !== potAwal(ep);
-                          const master = ep.player?.skillPot ?? null;
-                          return (
-                            <tr key={ep.id} className={berubah ? "pot-row-changed" : undefined}>
-                              <td>{ep.player?.nama || `Pemain #${ep.playerId}`}</td>
-                              <td>{ep.posisiUntukEvent || "-"}</td>
-                              <td className="num">{master ?? "-"}</td>
-                              <td>
-                                <select
-                                  value={nilai}
-                                  onChange={(e) => setPotEdits((prev) => ({ ...prev, [ep.id]: e.target.value }))}
-                                  disabled={busy || kontrolTerkunci}
-                                  title={alasanKunci}
-                                  aria-label={`Pot event ${ep.player?.nama || ep.playerId}`}
-                                >
-                                  <option value="">Ikut master ({master ?? "-"})</option>
-                                  {POT_LIST.map((n) => (
-                                    <option key={n} value={String(n)}>
-                                      Pot {n}
-                                    </option>
-                                  ))}
-                                </select>
-                                {berubah && <span className="pot-changed-mark"> diubah</span>}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    );
-                  })}
-                </table>
-              </div>
-              <div className="modal-actions pot-actions">
-                {potBelumDisimpan && (
-                  <button
-                    type="button"
-                    onClick={() => setPotEdits({})}
-                    disabled={busy || kontrolTerkunci}
-                    title={alasanKunci}
-                  >
-                    Batalkan perubahan
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="primary-action"
-                  onClick={handleSimpanPot}
-                  disabled={busy || kontrolTerkunci || !potBelumDisimpan}
-                  title={alasanKunci}
-                >
-                  {savingPot ? "Menyimpan..." : `Simpan pot${potBelumDisimpan ? ` (${potPerubahan.length})` : ""}`}
-                </button>
-              </div>
-            </>
+          {potDilipat && (
+            <p className="form-hint mt-0 pot-ringkasan">
+              {ringkasanPot({
+                jumlahPemain: participants.length,
+                jumlahDiubah: jumlahPotDiubah,
+                jumlahBelumDisimpan: potPerubahan.length,
+              })}
+            </p>
           )}
+          <div id="pot-pemain-isi" hidden={potDilipat}>
+            <p className="form-hint mt-0">
+              Pot diisi dari peserta yang mendaftar. Ubah pot hanya untuk event ini; skill pot master pemain tidak
+              berubah. "Ikut master" memakai skill pot master pemain.
+            </p>
+            {participants.length === 0 ? (
+              <p className="registration-muted">Belum ada peserta terdaftar.</p>
+            ) : (
+              <>
+                <div className="table-wrapper">
+                  <table className="data-table pot-table">
+                    <thead>
+                      <tr>
+                        <th>Nama</th>
+                        <th>Posisi</th>
+                        <th className="num">Pot master</th>
+                        <th>Pot event</th>
+                      </tr>
+                    </thead>
+                    {[...POSISI_LIST, null].map((pos) => {
+                      const rows = participants
+                        .filter((ep) =>
+                          pos ? ep.posisiUntukEvent === pos : !POSISI_LIST.includes(ep.posisiUntukEvent)
+                        )
+                        .sort((a, b) => String(a.player?.nama || "").localeCompare(String(b.player?.nama || "")));
+                      if (rows.length === 0) return null;
+                      const kap = pos ? kapasitasPerTim(event?.formasi) : null;
+                      const tempat = kap && jumlahTim ? kap[pos] * jumlahTim : null;
+                      return (
+                        <tbody key={pos || "tanpa-posisi"}>
+                          <tr className="pot-group-row">
+                            <td colSpan={4}>
+                              {pos ? (
+                                <>
+                                  {POSISI_LABEL[pos]}: {rows.length}
+                                  {tempat != null && ` / ${tempat} tempat`}
+                                  {tempat != null && rows.length > tempat && " (kelebihan menjadi cadangan)"}
+                                </>
+                              ) : (
+                                <>Tanpa posisi valid: {rows.length} (akan menjadi cadangan, tidak masuk tim)</>
+                              )}
+                            </td>
+                          </tr>
+                          {rows.map((ep) => {
+                            const nilai = potEdits[ep.id] ?? potAwal(ep);
+                            const berubah = nilai !== potAwal(ep);
+                            const master = ep.player?.skillPot ?? null;
+                            return (
+                              <tr key={ep.id} className={berubah ? "pot-row-changed" : undefined}>
+                                <td>{ep.player?.nama || `Pemain #${ep.playerId}`}</td>
+                                <td>{ep.posisiUntukEvent || "-"}</td>
+                                <td className="num">{master ?? "-"}</td>
+                                <td>
+                                  <select
+                                    value={nilai}
+                                    onChange={(e) => setPotEdits((prev) => ({ ...prev, [ep.id]: e.target.value }))}
+                                    disabled={busy || kontrolTerkunci}
+                                    title={alasanKunci}
+                                    aria-label={`Pot event ${ep.player?.nama || ep.playerId}`}
+                                  >
+                                    <option value="">Ikut master ({master ?? "-"})</option>
+                                    {POT_LIST.map((n) => (
+                                      <option key={n} value={String(n)}>
+                                        Pot {n}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  {berubah && <span className="pot-changed-mark"> diubah</span>}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      );
+                    })}
+                  </table>
+                </div>
+                {potBelumDisimpan && (
+                  <div className="pot-actions">
+                    <button
+                      type="button"
+                      className="tombol-teks"
+                      onClick={() => setPotEdits({})}
+                      disabled={busy || kontrolTerkunci}
+                      title={alasanKunci}
+                    >
+                      Batalkan perubahan pot
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+          {/* Baris aksi: tetap terlihat walau section dilipat; di HP menempel di bawah layar. */}
+          <div className="pot-bar">
+            <button
+              type="button"
+              className="pot-bar-simpan"
+              onClick={handleSimpanPot}
+              disabled={busy || kontrolTerkunci || !potBelumDisimpan}
+              title={alasanKunci}
+            >
+              {savingPot && !randomizing
+                ? "Menyimpan..."
+                : `Simpan pot${potBelumDisimpan ? ` (${potPerubahan.length})` : ""}`}
+            </button>
+            <button
+              type="button"
+              className="primary-action pot-bar-acak"
+              onClick={handleRandomize}
+              disabled={busy || kontrolTerkunci}
+              title={
+                kontrolTerkunci
+                  ? alasanKunci
+                  : potBelumDisimpan
+                    ? "Pot yang berubah disimpan dulu, lalu tim diacak"
+                    : undefined
+              }
+            >
+              {savingPot && !randomizing
+                ? "Menyimpan pot..."
+                : randomizing
+                  ? "Mengacak..."
+                  : preview
+                    ? "Acak ulang"
+                    : "Acak"}
+            </button>
+          </div>
         </fieldset>
       )}
 
       {isAdmin && preview && (
-        <fieldset className="config-section">
+        <fieldset className="config-section pratinjau-section" ref={pratinjauRef}>
           <legend>
             <h3>
               Pratinjau <span className="badge-warning">Belum disimpan</span>
             </h3>
           </legend>
+          <div className="pratinjau-kepala">
+            {acakKe > 0 && (
+              <span className="badge acak-ke" aria-live="polite">
+                Acak ke-{acakKe}
+              </span>
+            )}
+            <button
+              type="button"
+              className="primary-action"
+              onClick={handleSave}
+              disabled={busy || previewKosong || kontrolTerkunci || previewKedaluwarsa}
+              title={
+                kontrolTerkunci
+                  ? alasanKunci
+                  : previewKedaluwarsa
+                    ? PESAN_PRATINJAU_BASI
+                    : previewKosong
+                      ? "Belum ada pemain di tim"
+                      : undefined
+              }
+            >
+              {saving ? "Menyimpan..." : "Simpan hasil"}
+            </button>
+          </div>
           <p className="form-hint mt-0">
             Hasil ini belum disimpan. Klik "Simpan hasil" untuk mengumumkan tim ke member, atau "Acak ulang"
             untuk mengacak lagi.
@@ -894,7 +1101,7 @@ function EventTeamsPage() {
               Warna jersey aktif kurang dari jumlah tim. Hubungi pengelola aplikasi untuk menambah warna jersey.
             </p>
           )}
-          <div className="teams-grid">
+          <div key={munculKe} className={munculKe > 0 ? "teams-grid acak-muncul" : "teams-grid"}>
             {preview.teams.map((team) => (
               <TeamCard key={team.teamId} team={team} colorMap={colorMap} showPot />
             ))}
@@ -930,6 +1137,41 @@ function EventTeamsPage() {
           <legend>
             <h3>{isAdmin ? "Hasil tersimpan" : "Tim"}</h3>
           </legend>
+          {isAdmin && (
+            <div className="hasil-tersimpan-kepala">
+              {saved.length > 0 && disimpanDari && (
+                <span className="badge">Disimpan dari acak ke-{disimpanDari}</span>
+              )}
+              <span className="tombol-bagikan-wadah" title={saved.length === 0 ? PESAN_BELUM_ADA_HASIL : undefined}>
+                <button
+                  type="button"
+                  onClick={handleBagikan}
+                  disabled={saved.length === 0 || membagikan}
+                  aria-describedby={saved.length === 0 ? "bagikan-keterangan" : undefined}
+                >
+                  {membagikan ? "Membagikan..." : "Bagikan"}
+                </button>
+              </span>
+              {saved.length === 0 && (
+                <span id="bagikan-keterangan" className="sr-only">
+                  {PESAN_BELUM_ADA_HASIL}
+                </span>
+              )}
+            </div>
+          )}
+          {isAdmin && bagikanInfo && (
+            <p className="registration-info bagikan-info" role="status">
+              {bagikanInfo.pesan}
+              {bagikanInfo.waUrl && (
+                <>
+                  {" "}
+                  <a href={bagikanInfo.waUrl} target="_blank" rel="noopener noreferrer">
+                    Buka WhatsApp
+                  </a>
+                </>
+              )}
+            </p>
+          )}
           {saved.length > 0 ? (
             <div className="teams-grid">
               {saved.map((team) => (
@@ -964,6 +1206,8 @@ function EventTeamsPage() {
           )}
         </fieldset>
       )}
+
+      {animasi && <AnimasiAcak tim={animasi.tim} nama={animasi.nama} />}
 
       {showConfirm && (
         <div
