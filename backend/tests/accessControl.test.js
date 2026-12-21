@@ -251,6 +251,8 @@ const ROUTES = [
   { method: "delete", path: "/api/events/1/registration", access: "member" },
   // F4: leaderboard (member + admin)
   { method: "get", path: "/api/points/leaderboard", access: "member" },
+  // Leaderboard per kategori statistik (member + admin)
+  { method: "get", path: "/api/leaderboard/statistik?kategori=gol", access: "member" },
   // F5b: matches overview (member read)
   { method: "get", path: "/api/events/1/pertandingan", access: "member" },
   // Dokumentasi: links per event (member read)
