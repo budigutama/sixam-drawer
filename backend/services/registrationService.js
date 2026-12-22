@@ -324,6 +324,20 @@ async function assertTanpaPoinPeserta(tx, event, playerId) {
   await pointService.assertTanpaPoin(tx, event, playerId, pointService.MSG.PARTICIPANT_HAS_POINTS);
 }
 
+/**
+ * Daftar tunggu (rencana 2026-12-22): fills free slots from the waiting list
+ * in the same transaction (after lockEvent). Lazy require: daftarTungguService
+ * depends on this module.
+ */
+async function isiDariDaftarTunggu(tx, event, now) {
+  return require("./daftarTungguService").isiDariDaftarTunggu(tx, event, now);
+}
+
+/** Removes the player's waiting entry (same tx); true when one existed. */
+async function hapusEntriDaftarTunggu(tx, eventId, playerId) {
+  return require("./daftarTungguService").hapusEntriPemain(tx, eventId, playerId);
+}
+
 /** Removes the player's saved team assignment for this event (same tx). */
 async function hapusPenugasanTim(tx, eventId, playerId) {
   await tx.teamAssignment.deleteMany({ where: { eventId, playerId } });
@@ -395,8 +409,10 @@ async function registerSelf(user, eventIdParam, body = {}, deps = {}) {
     }
     const posisi = resolvePosisi(event, requested, player);
     assertKuotaTersedia(event, participants, posisi);
+    // Daftar tunggu: never participant and waiting at once (same tx).
+    const dariDaftarTunggu = await hapusEntriDaftarTunggu(tx, eventId, playerId);
     return tx.eventParticipant.create({
-      data: { eventId, playerId, posisiUntukEvent: posisi, didaftarkanOleh: DIDAFTARKAN_OLEH.SELF },
+      data: { eventId, playerId, posisiUntukEvent: posisi, didaftarkanOleh: DIDAFTARKAN_OLEH.SELF, ...(dariDaftarTunggu ? { dariDaftarTunggu: true } : {}) },
       include: { player: true },
     });
   });
@@ -431,6 +447,8 @@ async function cancelSelf(user, eventIdParam, deps = {}) {
     // Normally a no-op (cancelling is refused once teams are saved); kept so a
     // former participant can never stay in the saved teams.
     await hapusPenugasanTim(tx, eventId, playerId);
+    // Daftar tunggu (P1): the freed slot goes to the first in the queue.
+    await isiDariDaftarTunggu(tx, event, now);
     return { success: true };
   });
 }
@@ -463,6 +481,12 @@ async function getQuota(user, eventIdParam, deps = {}) {
   }
   const participants = event.participants || [];
   const hasAssignments = Boolean(event._count && event._count.assignments > 0);
+  // Daftar tunggu: own entry (with urutan) and counts per queue, no names.
+  const entriTunggu = await prisma.daftarTungguEvent.findMany({
+    where: { eventId: event.id },
+    select: { id: true, playerId: true, posisi: true, dibuatPada: true },
+  });
+  const tunggu = require("./daftarTungguService").ringkasanUntukQuota(user, event, entriTunggu);
   const playerId = user && user.playerId;
   const linked = Number.isInteger(playerId);
   const mine = linked ? participants.find((p) => p.playerId === playerId) : undefined;
@@ -488,6 +512,8 @@ async function getQuota(user, eventIdParam, deps = {}) {
           htmSaya: htmUntukPeserta(event, mine.posisiUntukEvent),
         }
       : null,
+    daftarTungguSaya: tunggu.daftarTungguSaya,
+    daftarTunggu: tunggu.daftarTunggu,
   };
 }
 
@@ -519,8 +545,11 @@ async function adminAddParticipant(eventIdParam, playerIdParam, posisiParam, dep
     const posisi = resolvePosisi(event, posisiParam, player);
     const participants = await loadParticipants(tx, eventId);
     assertKuotaTersedia(event, participants, posisi);
+    // Daftar tunggu: a waiting player added by the admin leaves the queue
+    // (same tx) and is marked dariDaftarTunggu.
+    const dariDaftarTunggu = await hapusEntriDaftarTunggu(tx, eventId, playerId);
     return tx.eventParticipant.create({
-      data: { eventId, playerId, posisiUntukEvent: posisi, didaftarkanOleh: DIDAFTARKAN_OLEH.ADMIN },
+      data: { eventId, playerId, posisiUntukEvent: posisi, didaftarkanOleh: DIDAFTARKAN_OLEH.ADMIN, ...(dariDaftarTunggu ? { dariDaftarTunggu: true } : {}) },
       include: { player: true },
     });
   });
@@ -553,11 +582,16 @@ async function adminUpdateParticipant(eventIdParam, participantIdParam, posisi, 
       const others = (await loadParticipants(tx, eventId)).filter((p) => p.id !== participantId);
       assertKuotaTersedia(event, others, posisi);
     }
-    return tx.eventParticipant.update({
+    const updated = await tx.eventParticipant.update({
       where: { id: participantId },
       data: { posisiUntukEvent: posisi },
       include: { player: true },
     });
+    // Daftar tunggu (P1): the old position may now have a free slot.
+    if (posisi !== participant.posisiUntukEvent) {
+      await isiDariDaftarTunggu(tx, event, nowOf(deps));
+    }
+    return updated;
   });
 }
 
@@ -608,6 +642,9 @@ async function adminRemoveParticipant(eventIdParam, participantIdParam, deps = {
       throw err;
     }
     await hapusPenugasanTim(tx, eventId, participant.playerId);
+    // Daftar tunggu (P1): no-op once teams are saved, closed/completed or
+    // past the registration deadline.
+    await isiDariDaftarTunggu(tx, event, nowOf(deps));
     return { success: true };
   }, TX_OPTIONS);
 }
@@ -630,6 +667,7 @@ module.exports = {
   assertPenguranganKuota,
   isHiddenFor,
   lockEvent,
+  hasSavedTeams,
   minPoinEvent,
   TX_OPTIONS,
   registerSelf,

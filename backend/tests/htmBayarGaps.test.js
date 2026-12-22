@@ -23,6 +23,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import { createRequire } from "module";
 import request from "supertest";
+import fakeDaftarTunggu from "./helpers/fakeDaftarTunggu.js";
+const { daftarTungguKosong } = fakeDaftarTunggu;
 
 const require = createRequire(import.meta.url);
 
@@ -168,6 +170,7 @@ const overrides = {
       return { ...ev };
     },
   },
+  daftarTungguEvent: daftarTungguKosong(),
   eventParticipant: {
     findUnique: async ({ where, include } = {}) => {
       const p = findParticipant(where);
@@ -947,6 +950,7 @@ function makeRaceDb({ withLock = true, sudahBayar = false } = {}) {
           return st.event && st.event.id === where.id ? { ...st.event } : null;
         },
       },
+      daftarTungguEvent: daftarTungguKosong(),
       eventParticipant: participant,
       teamAssignment: { count: async () => 0, deleteMany: async () => ({ count: 0 }) },
       pointTransaction: { count: async () => 0 },

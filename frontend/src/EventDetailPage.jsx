@@ -2,11 +2,14 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
   cancelEventRegistration,
+  getDaftarTunggu,
   getEventDetail,
   getEventDokumentasi,
   getEventPertandingan,
   getEventQuota,
   getTeamColors,
+  keluarDaftarTunggu,
+  masukDaftarTunggu,
   registerForEvent,
   useCurrentUser,
   useIsAdmin,
@@ -16,6 +19,14 @@ import { DokumentasiList } from "./EventDocsPage";
 import RingkasanPertandingan from "./RingkasanPertandingan";
 import { formatRupiah, htmBerlaku, htmGkBerbeda, minPoinEvent, teksHtmEvent } from "./format";
 import { ALASAN_BELUM_TERVERIFIKASI, PESAN_BELUM_TERVERIFIKASI, belumTerverifikasi } from "./statusAkun";
+import {
+  entriPemain,
+  jumlahAntre,
+  posisiBerkuota,
+  slotPenuh,
+  teksDaftarTungguSaya,
+  urutkanDaftarTunggu,
+} from "./daftarTunggu";
 
 const STATUS_LABEL = {
   draft: "Draft",
@@ -199,7 +210,12 @@ function PesertaEvent({ event, isAdmin }) {
               <tbody>
                 {peserta.map((p) => (
                   <tr key={p.id ?? p.playerId}>
-                    <td>{namaPeserta(p)}</td>
+                    <td>
+                      {namaPeserta(p)}
+                      {p.dariDaftarTunggu === true && (
+                        <span className="badge-warning badge-daftar-tunggu">naik dari daftar tunggu</span>
+                      )}
+                    </td>
                     {football && <td>{p.posisiUntukEvent || "-"}</td>}
                     {dikonfirmasi && (
                       <td>
@@ -222,6 +238,63 @@ function PesertaEvent({ event, isAdmin }) {
           {!dikonfirmasi && (
             <p className="form-hint">Kehadiran ditampilkan setelah admin mengonfirmasi kehadiran.</p>
           )}
+        </>
+      )}
+    </fieldset>
+  );
+}
+
+/**
+ * Daftar tunggu event (di bawah peserta): urutan, nama, posisi. Tanpa noHp (server hanya kirim {id, nama}).
+ * Baca saja; tombol "Keluar dari daftar tunggu" hanya ada di panel pendaftaran (PendaftaranDetail).
+ */
+function DaftarTungguEvent({ event, antre, myPlayerId }) {
+  if (!antre) return null;
+  const daftar = urutkanDaftarTunggu(antre.items);
+  if (!antre.error && daftar.length === 0) return null;
+  const football = isFootball(event);
+  return (
+    <fieldset className="config-section">
+      <legend>
+        <h3>Daftar tunggu ({daftar.length})</h3>
+      </legend>
+      {antre.error ? (
+        <p className="login-error" role="alert">
+          Gagal memuat daftar tunggu: {antre.error}
+        </p>
+      ) : (
+        <>
+          <div className="table-wrapper">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Urutan</th>
+                  <th>Nama</th>
+                  {football && <th>Posisi</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {daftar.map((e) => {
+                  const milikSaya =
+                    myPlayerId !== null && myPlayerId !== undefined && Number(e.player?.id) === Number(myPlayerId);
+                  return (
+                    <tr key={e.id}>
+                      <td>#{e.urutan}</td>
+                      <td>
+                        {e.player?.nama || "-"}
+                        {milikSaya && <span className="badge-success badge-daftar-tunggu">Anda</span>}
+                      </td>
+                      {football && <td>{e.posisi || "-"}</td>}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="form-hint">
+            Orang pertama di daftar tunggu{football ? " posisi itu" : ""} otomatis menjadi peserta bila ada slot
+            sebelum tim disimpan.
+          </p>
         </>
       )}
     </fieldset>
@@ -302,7 +375,7 @@ function TimEvent({ teams, colorMap, isAdmin, eventId }) {
  * Panel hanya tampil bila server menyatakan pendaftaran dibuka (statusPendaftaran.terbuka).
  * Di layar sempit baris tombol menempel di bawah, di atas navigasi bawah (CSS).
  */
-function PendaftaranDetail({ event, user, onChanged }) {
+function PendaftaranDetail({ event, user, onChanged, adaAntreSaya = false }) {
   const [quota, setQuota] = useState(null);
   const [quotaError, setQuotaError] = useState("");
   const [mengirim, setMengirim] = useState(false);
@@ -328,10 +401,12 @@ function PendaftaranDetail({ event, user, onChanged }) {
     }
   }, [eventId]);
 
-  // Pendaftaran hanya mungkin untuk event "open"; event lain tidak memanggil /quota.
+  // Pendaftaran hanya mungkin untuk event "open"; event lain memanggil /quota hanya bila saya masih
+  // di daftar tunggu (supaya bisa keluar kapan saja).
+  const perluPanel = statusOpen || adaAntreSaya;
   useEffect(() => {
-    if (linked && statusOpen) loadQuota();
-  }, [linked, statusOpen, loadQuota]);
+    if (linked && perluPanel) loadQuota();
+  }, [linked, perluPanel, loadQuota]);
 
   // Pesan galat/sukses ada di panel (bukan di baris tombol yang menempel di HP),
   // jadi gulir ke pesan itu bila berada di luar layar.
@@ -340,7 +415,7 @@ function PendaftaranDetail({ event, user, onChanged }) {
     pesanRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [error, info]);
 
-  if (!statusOpen) return null;
+  if (!perluPanel) return null;
 
   if (!linked) {
     return (
@@ -380,8 +455,10 @@ function PendaftaranDetail({ event, user, onChanged }) {
     );
   }
 
-  const { statusPendaftaran, terdaftarSaya } = quota;
-  if (!statusPendaftaran?.terbuka) return null;
+  const { statusPendaftaran, terdaftarSaya, daftarTungguSaya } = quota;
+  // Pendaftaran ditutup: panel hanya tampil untuk member yang masih di daftar tunggu (boleh keluar kapan saja).
+  if (!statusPendaftaran?.terbuka && !daftarTungguSaya) return null;
+  const terbuka = Boolean(statusPendaftaran?.terbuka);
   // Syarat minimum poin dari /quota (server tetap penentu akhir saat mendaftar).
   const poinKurang = quota.memenuhiMinPoin === false;
   // HTM sesuai posisi pendaftaran saya (htmSaya), fallback HTM event.
@@ -392,10 +469,14 @@ function PendaftaranDetail({ event, user, onChanged }) {
     const p = perPosisi?.[pos];
     return Boolean(p && p.kuota !== null && p.sisa > 0);
   };
-  const posisiDipilih = posisi && posisiTersedia(posisi) ? posisi : POSISI_LIST.find(posisiTersedia) || "";
+  // Posisi penuh tetap bisa dipilih untuk masuk daftar tunggu (asal posisi itu punya kuota).
+  const posisiDipilih =
+    posisi && posisiBerkuota(quota, posisi) ? posisi : POSISI_LIST.find(posisiTersedia) || "";
   const kuotaTotal = quota.kuota?.total;
   const nonFootballPenuh =
     !football && kuotaTotal !== null && kuotaTotal !== undefined && quota.kuota?.sisa <= 0;
+  // Slot pilihan penuh -> tombol "Masuk daftar tunggu".
+  const keDaftarTunggu = football ? Boolean(posisiDipilih) && slotPenuh(quota, posisiDipilih) : nonFootballPenuh;
 
   const jalankan = async (aksi, pesanSukses) => {
     // Penjaga klik ganda (pola inFlight di LoginPage): state `mengirim` baru
@@ -419,7 +500,18 @@ function PendaftaranDetail({ event, user, onChanged }) {
   };
 
   const handleDaftar = () =>
-    jalankan(() => registerForEvent(eventId, football ? posisiDipilih : undefined), "Berhasil mendaftar.");
+    keDaftarTunggu
+      ? jalankan(
+          () => masukDaftarTunggu(eventId, football ? posisiDipilih : undefined),
+          "Anda masuk daftar tunggu. Anda otomatis menjadi peserta bila ada slot."
+        )
+      : jalankan(() => registerForEvent(eventId, football ? posisiDipilih : undefined), "Berhasil mendaftar.");
+
+  const handleKeluarDaftarTunggu = () => {
+    if (inFlight.current) return;
+    if (!confirm(`Keluar dari daftar tunggu "${event.judul}"?`)) return;
+    jalankan(() => keluarDaftarTunggu(eventId), "Anda keluar dari daftar tunggu.");
+  };
 
   const handleBatal = () => {
     if (inFlight.current) return;
@@ -436,7 +528,8 @@ function PendaftaranDetail({ event, user, onChanged }) {
   return (
     <section className="registration-panel pendaftaran-detail" aria-labelledby="pendaftaran-detail-judul">
       <h3 id="pendaftaran-detail-judul" className="pendaftaran-detail-judul">
-        Pendaftaran <span className="text-open">dibuka</span>
+        Pendaftaran{" "}
+        {terbuka ? <span className="text-open">dibuka</span> : <span className="text-closed">ditutup</span>}
       </h3>
       {quota.batasDaftar && (
         <p>
@@ -463,26 +556,35 @@ function PendaftaranDetail({ event, user, onChanged }) {
         </p>
       )}
 
-      {!terdaftarSaya && football && (
+      {!terdaftarSaya && !daftarTungguSaya && terbuka && football && (
         <div className="pilih-posisi" role="group" aria-label="Pilih posisi">
           {POSISI_LIST.map((pos) => {
             const tersedia = posisiTersedia(pos);
             const p = perPosisi?.[pos];
+            const antre = jumlahAntre(quota, pos);
             return (
               <button
                 key={pos}
                 type="button"
                 className={`pilih-posisi-tombol${posisiDipilih === pos ? " dipilih" : ""}`}
                 aria-pressed={posisiDipilih === pos}
-                disabled={!tersedia || mengirim}
+                disabled={!posisiBerkuota(quota, pos) || mengirim}
                 onClick={() => setPosisi(pos)}
               >
                 <span className="pilih-posisi-kode">{pos}</span>
-                <span className="pilih-posisi-sisa">{tersedia ? `sisa ${p.sisa}` : "penuh"}</span>
+                <span className="pilih-posisi-sisa">
+                  {tersedia ? `sisa ${p.sisa}` : antre > 0 ? `penuh, antre ${antre}` : "penuh"}
+                </span>
               </button>
             );
           })}
         </div>
+      )}
+      {!terdaftarSaya && !daftarTungguSaya && terbuka && keDaftarTunggu && (
+        <p className="form-hint">
+          {football ? `Posisi ${posisiDipilih}` : "Kuota event"} sudah penuh. Masuk daftar tunggu: Anda otomatis
+          menjadi peserta bila ada slot sebelum tim disimpan.
+        </p>
       )}
 
       {/*
@@ -507,8 +609,10 @@ function PendaftaranDetail({ event, user, onChanged }) {
       {terdaftarSaya?.sudahBayar && (
         <p className="registration-muted">Pembayaran sudah tercatat; hubungi admin untuk membatalkan.</p>
       )}
-      {!terdaftarSaya && belumVerifikasi && <p className="teks-peringatan">{PESAN_BELUM_TERVERIFIKASI}</p>}
-      {!terdaftarSaya && poinKurang && (
+      {!terdaftarSaya && !daftarTungguSaya && belumVerifikasi && (
+        <p className="teks-peringatan">{PESAN_BELUM_TERVERIFIKASI}</p>
+      )}
+      {!terdaftarSaya && !daftarTungguSaya && poinKurang && (
         <p className="teks-peringatan">
           Butuh minimal {quota.minPoin} poin (poin Anda {quota.poinSaya ?? 0}).
         </p>
@@ -528,26 +632,37 @@ function PendaftaranDetail({ event, user, onChanged }) {
               </button>
             )}
           </>
+        ) : daftarTungguSaya ? (
+          <>
+            <span className="pendaftaran-aksi-status">
+              <span className="badge-warning badge-daftar-tunggu">{teksDaftarTungguSaya(daftarTungguSaya)}</span>
+            </span>
+            <button type="button" className="tombol-batal" onClick={handleKeluarDaftarTunggu} disabled={mengirim}>
+              {mengirim ? "Memproses..." : "Keluar dari daftar tunggu"}
+            </button>
+          </>
         ) : (
           <button
             type="button"
             className="primary-action"
             onClick={handleDaftar}
-            disabled={mengirim || belumVerifikasi || poinKurang || (football ? !posisiDipilih : nonFootballPenuh)}
+            disabled={mengirim || belumVerifikasi || poinKurang || (football && !posisiDipilih)}
           >
             {mengirim
-              ? "Mendaftar..."
+              ? "Memproses..."
               : belumVerifikasi
                 ? ALASAN_BELUM_TERVERIFIKASI
                 : poinKurang
                 ? "Poin belum cukup"
+                : keDaftarTunggu
+                ? football
+                  ? `Masuk daftar tunggu (${posisiDipilih})`
+                  : "Masuk daftar tunggu"
                 : football
                 ? posisiDipilih
                   ? `Daftar sebagai ${posisiDipilih}`
-                  : "Semua posisi penuh"
-                : nonFootballPenuh
-                  ? "Kuota penuh"
-                  : "Daftar"}
+                  : "Pilih posisi"
+                : "Daftar"}
           </button>
         )}
       </div>
@@ -576,6 +691,8 @@ function EventDetailPage() {
   const [loadError, setLoadError] = useState("");
   // Dokumentasi: { items } | { error }
   const [docs, setDocs] = useState(null);
+  // Daftar tunggu: { items } | { error }
+  const [antre, setAntre] = useState(null);
   // Pertandingan: null = tidak dimuat; { loading } | { data } | { error }
   const [matches, setMatches] = useState(null);
   const [colorMap, setColorMap] = useState({});
@@ -591,13 +708,18 @@ function EventDetailPage() {
     setNotFound(false);
     setMatches(null);
 
-    const [eventRes, docsRes] = await Promise.allSettled([getEventDetail(id), getEventDokumentasi(id)]);
+    const [eventRes, docsRes, antreRes] = await Promise.allSettled([
+      getEventDetail(id),
+      getEventDokumentasi(id),
+      getDaftarTunggu(id),
+    ]);
     if (!masihBerlaku()) return;
 
     if (eventRes.status === "rejected" || !eventRes.value) {
       const err = eventRes.status === "rejected" ? eventRes.reason : null;
       setEvent(null);
       setDocs(null);
+      setAntre(null);
       if (err?.status === 404) setNotFound(true);
       else setLoadError(err ? pesanGalat(err) : "Data event kosong.");
       setLoading(false);
@@ -608,6 +730,9 @@ function EventDetailPage() {
     setEvent(ev);
     setDocs(
       docsRes.status === "fulfilled" ? { items: docsRes.value } : { error: pesanGalat(docsRes.reason) }
+    );
+    setAntre(
+      antreRes.status === "fulfilled" ? { items: antreRes.value } : { error: pesanGalat(antreRes.reason) }
     );
     setLoading(false);
 
@@ -709,7 +834,15 @@ function EventDetailPage() {
         <span className={`badge badge-status-${event.status}`}>{STATUS_LABEL[event.status] || event.status}</span>
       </div>
 
-      {!isAdmin && <PendaftaranDetail key={event.id} event={event} user={user} onChanged={load} />}
+      {!isAdmin && (
+        <PendaftaranDetail
+          key={event.id}
+          event={event}
+          user={user}
+          onChanged={load}
+          adaAntreSaya={Boolean(entriPemain(antre?.items, user?.playerId))}
+        />
+      )}
 
       {isAdmin && (
         <div className="detail-admin-actions">
@@ -730,6 +863,12 @@ function EventDetailPage() {
         <InfoEvent event={event} jumlahPeserta={jumlahPeserta} />
         <PesertaEvent event={event} isAdmin={isAdmin} />
       </div>
+
+      <DaftarTungguEvent
+        event={event}
+        antre={antre}
+        myPlayerId={user?.playerId ?? null}
+      />
 
       {football && <TimEvent teams={teams} colorMap={colorMap} isAdmin={isAdmin} eventId={id} />}
 

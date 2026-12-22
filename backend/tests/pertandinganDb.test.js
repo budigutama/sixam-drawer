@@ -5,6 +5,8 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import { createRequire } from "module";
+import fakeDaftarTunggu from "./helpers/fakeDaftarTunggu.js";
+const { daftarTungguKosong } = fakeDaftarTunggu;
 
 const require = createRequire(import.meta.url);
 // Same CommonJS instances as the services use.
@@ -125,6 +127,7 @@ function makeDb({
           .map((a) => applySelect({ ...a, player: players.get(a.playerId) }, select)),
       ),
     },
+    daftarTungguEvent: daftarTungguKosong(),
     eventParticipant: {
       findMany: vi.fn(async ({ where, select }) =>
         state.participants.filter((p) => p.eventId === where.eventId).map((p) => applySelect(p, select)),
@@ -712,6 +715,7 @@ function guardDb({ event = eventDummy(), pertandinganCount = 0, motm = null, par
       update: vi.fn(async ({ data }) => ({ ...event, ...data })),
       delete: vi.fn(async () => ({})),
     },
+    daftarTungguEvent: daftarTungguKosong(),
     eventParticipant: {
       findMany: vi.fn(async () => (participant ? [participant] : [])),
       findUnique: vi.fn(async () => participant),
@@ -911,6 +915,7 @@ describe("getMyProfile statistics", () => {
           assignments: [],
         })),
       },
+      daftarTungguEvent: daftarTungguKosong(),
       pointTransaction: { groupBy: vi.fn(async () => []) },
       kejadianPertandingan: {
         findMany: vi.fn(async () => [

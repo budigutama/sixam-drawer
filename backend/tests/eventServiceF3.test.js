@@ -6,6 +6,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import eventService from "../services/eventService";
 import randomizerService from "../services/randomizerService";
+import fakeDaftarTunggu from "./helpers/fakeDaftarTunggu.js";
+const { daftarTungguKosong } = fakeDaftarTunggu;
 
 const { normalizeEventInput } = eventService;
 
@@ -256,6 +258,7 @@ function makeDb({ event = storedFootball(), participants = [] } = {}) {
       create: vi.fn(async ({ data }) => ({ id: 9, ...data })),
       update: vi.fn(async ({ data }) => ({ ...event, ...data })),
     },
+    daftarTungguEvent: daftarTungguKosong(),
     eventParticipant: { findMany: vi.fn(async () => participants) },
     // F5b: no matches / goals / MOTM in these tests
     pertandingan: { count: vi.fn(async () => 0) },
@@ -443,6 +446,7 @@ describe("randomizer: non-football events", () => {
       state,
       event: { findUnique: track("event.findUnique", async () => event), update: track("event.update", async () => ({})) },
       teamColor: { findMany: vi.fn(async () => [{ colorName: "Merah" }, { colorName: "Hitam" }]) },
+      daftarTungguEvent: daftarTungguKosong(),
       eventParticipant: {
         findMany: track("eventParticipant.findMany", async () => [
           { playerId: 1, player: { id: 1, nama: "Pemain Dummy", skillPot: 1 } },
@@ -537,6 +541,7 @@ describe("randomizer: saveTeamAssignments locks the event", () => {
     const tx = {
       $queryRaw: track("$queryRaw", async () => []),
       event: { findUnique: track("event.findUnique", async () => event), update: track("event.update", async () => ({})) },
+      daftarTungguEvent: daftarTungguKosong(),
       eventParticipant: {
         findMany: track("eventParticipant.findMany", async () => [
           { playerId: 1, player: { id: 1, nama: "Pemain Dummy", skillPot: 1 } },

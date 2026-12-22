@@ -21,6 +21,11 @@
  * htmSaya (plan 2026-12-18): the HTM for the member's own registration
  * position in that event (htmUntukPeserta: htmGk ?? htm for GK at a football
  * event, else htm). htm is kept as the event's player price.
+ *
+ * Daftar tunggu (rencana 2026-12-22): daftarTunggu lists the member's own
+ * waiting entries for events not past and not draft:
+ * [{ eventId, judul, tglEvent, status, posisi, urutan }], soonest first.
+ * Other waiting players are only counted (urutan), never returned.
  */
 
 const { cekPendaftaranTerbuka } = require("./registrationService");
@@ -64,6 +69,12 @@ const PROFILE_SELECT = Object.freeze({
     select: { eventId: true, teamNumber: true, teamColor: true, posisi: true },
   },
 });
+
+function nowOf(deps) {
+  const n = deps && deps.now;
+  if (typeof n === "function") return n();
+  return n instanceof Date ? n : new Date();
+}
 
 function timeOf(value) {
   const t = value instanceof Date ? value.getTime() : new Date(value).getTime();
@@ -153,6 +164,8 @@ async function getMyProfile(user, deps = {}) {
     prisma.motmEvent.findMany({ where: { playerId }, select: { eventId: true } }),
   ]);
   const statistik = hitungStatistikPemain(playerId, kejadianRows, motmRows);
+  // Lazy require: daftarTungguService -> registrationService (loaded above).
+  const daftarTunggu = await require("./daftarTungguService").daftarTungguPemain(prisma, playerId, nowOf(deps));
   const { participants, assignments, ...profile } = player;
   const events = buildEventHistory(participants, assignments, new Date(), poinPerEvent).map((e) => ({
     ...e,
@@ -163,6 +176,7 @@ async function getMyProfile(user, deps = {}) {
     totalPoin,
     statistikTotal: statistik.total,
     events,
+    daftarTunggu,
   };
 }
 

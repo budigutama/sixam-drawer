@@ -30,6 +30,8 @@ import {
   htmBerlaku,
   minPoinEvent as feMinPoinEvent,
 } from "../../frontend/src/format.js";
+import fakeDaftarTunggu from "./helpers/fakeDaftarTunggu.js";
+const { daftarTungguKosong } = fakeDaftarTunggu;
 
 const require = createRequire(import.meta.url);
 const fs = require("fs");
@@ -144,6 +146,7 @@ const overrides = {
       return { ...ev };
     },
   },
+  daftarTungguEvent: daftarTungguKosong(),
   eventParticipant: {
     findUnique: async ({ where } = {}) => {
       if (where.id !== undefined) return S.participants.find((p) => p.id === where.id) || null;
@@ -357,6 +360,7 @@ describe("updateEvent / createEvent (transaction fake) with htmGk ''", () => {
         create: vi.fn(async ({ data }) => ({ id: 9, ...data })),
         update: vi.fn(async ({ data }) => ({ ...event, ...data })),
       },
+      daftarTungguEvent: daftarTungguKosong(),
       eventParticipant: { findMany: vi.fn(async () => []), count: vi.fn(async () => 0) },
       teamAssignment: { count: vi.fn(async () => 0) },
       pertandingan: { count: vi.fn(async () => 0) },
@@ -364,6 +368,7 @@ describe("updateEvent / createEvent (transaction fake) with htmGk ''", () => {
       motmEvent: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
       // Keuangan: no active posting, so event changes are not locked.
       jurnal: { findFirst: vi.fn(async () => null), count: vi.fn(async () => 0) },
+      daftarTungguEvent: daftarTungguKosong(),
       pointTransaction: { count: vi.fn(async () => 0), groupBy: vi.fn(async () => []), createMany: vi.fn() },
     };
     return { db: { ...tx, $transaction: vi.fn(async (fn) => fn(tx)) }, tx };
@@ -425,6 +430,7 @@ function makeRegDb({ event, poin = 0, player = pemain(), participants = [], assi
     event: { findUnique: vi.fn(async () => event) },
     player: { findUnique: vi.fn(async () => player) },
     teamAssignment: { count: vi.fn(async () => assignments) },
+    daftarTungguEvent: daftarTungguKosong(),
     eventParticipant: {
       findMany: vi.fn(async () => participants),
       create: vi.fn(async ({ data }) => ({ id: 99, ...data, player })),
@@ -527,6 +533,7 @@ describe("getQuota: own points only, unlinked accounts", () => {
     const prisma = {
       event: { findUnique: vi.fn(async () => ({ ...event, participants, _count: { assignments: 0 } })) },
       pointTransaction: { aggregate: vi.fn(async () => ({ _sum: { poin } })) },
+      daftarTungguEvent: daftarTungguKosong(),
     };
     return { prisma, now: NOW };
   };

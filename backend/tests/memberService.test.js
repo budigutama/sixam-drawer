@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import memberService from "../services/memberService";
+import fakeDaftarTunggu from "./helpers/fakeDaftarTunggu.js";
+const { daftarTungguKosong } = fakeDaftarTunggu;
 
 const { getMyProfile, buildEventHistory, PROFILE_SELECT } = memberService;
 
@@ -56,6 +58,7 @@ describe("getMyProfile", () => {
       player: { findUnique: vi.fn(async () => playerRow) },
       kejadianPertandingan: { findMany: vi.fn(async () => []) },
       motmEvent: { findMany: vi.fn(async () => []) },
+      daftarTungguEvent: daftarTungguKosong(),
       pointTransaction: { groupBy: vi.fn(async () => []) },
     };
     const profile = await getMyProfile({ id: 9, playerId: 4 }, { prisma });
@@ -135,6 +138,7 @@ describe("F4: points and attendance in the profile", () => {
       player: { findUnique: vi.fn(async () => playerRow) },
       kejadianPertandingan: { findMany: vi.fn(async () => []) },
       motmEvent: { findMany: vi.fn(async () => []) },
+      daftarTungguEvent: daftarTungguKosong(),
       pointTransaction: {
         groupBy: vi.fn(async () => [
           { eventId: 1, _sum: { poin: 10 } },
@@ -198,6 +202,7 @@ describe("HTM + status bayar in the profile (A13, Q10)", () => {
       },
       kejadianPertandingan: { findMany: vi.fn(async () => []) },
       motmEvent: { findMany: vi.fn(async () => []) },
+      daftarTungguEvent: daftarTungguKosong(),
       pointTransaction: { groupBy: vi.fn(async () => []) },
     };
     const profile = await getMyProfile({ id: 9, playerId: 4 }, { prisma });

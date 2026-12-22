@@ -824,6 +824,55 @@ export function cancelEventRegistration(eventId) {
   return apiJson(`/events/${eventId}/registration`, { method: "DELETE" });
 }
 
+// --- Daftar tunggu event (rencana 2026-12-22) ---
+// entri: { id, urutan, posisi, player: { id, nama }, didaftarkanOleh: "self"|"admin", dibuatPada }
+
+/** GET /events/:id/daftar-tunggu (member + admin) -> entri urut posisi lalu urutan. */
+export async function getDaftarTunggu(eventId) {
+  const res = await apiJson(`/events/${idUrl(eventId)}/daftar-tunggu`);
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+/** POST /events/:id/daftar-tunggu (member sendiri). posisi hanya untuk fun football. -> entri */
+export async function masukDaftarTunggu(eventId, posisi) {
+  const res = await apiJson(`/events/${idUrl(eventId)}/daftar-tunggu`, {
+    method: "POST",
+    body: posisi ? { posisi } : {},
+  });
+  return res?.data || null;
+}
+
+/** DELETE /events/:id/daftar-tunggu (member sendiri): keluar dari daftar tunggu. */
+export async function keluarDaftarTunggu(eventId) {
+  const res = await apiJson(`/events/${idUrl(eventId)}/daftar-tunggu`, { method: "DELETE" });
+  return res?.data || null;
+}
+
+/** POST /events/:id/daftar-tunggu/admin (admin) body { playerId, posisi? } -> entri */
+export async function tambahDaftarTungguAdmin(eventId, playerId, posisi) {
+  const body = { playerId: Number(playerId) };
+  if (posisi) body.posisi = posisi;
+  const res = await apiJson(`/events/${idUrl(eventId)}/daftar-tunggu/admin`, { method: "POST", body });
+  return res?.data || null;
+}
+
+/** DELETE /events/:id/daftar-tunggu/:entriId (admin). */
+export async function hapusDaftarTunggu(eventId, entriId) {
+  const res = await apiJson(`/events/${idUrl(eventId)}/daftar-tunggu/${idUrl(entriId)}`, {
+    method: "DELETE",
+  });
+  return res?.data || null;
+}
+
+/** POST /events/:id/daftar-tunggu/:entriId/jadikan-peserta (admin) -> peserta baru (409 bila tidak ada slot). */
+export async function jadikanPesertaDariDaftarTunggu(eventId, entriId) {
+  const res = await apiJson(
+    `/events/${idUrl(eventId)}/daftar-tunggu/${idUrl(entriId)}/jadikan-peserta`,
+    { method: "POST" }
+  );
+  return res?.data || null;
+}
+
 // --- Status bayar & catatan peserta (admin) ---
 
 /**

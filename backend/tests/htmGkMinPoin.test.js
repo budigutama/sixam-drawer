@@ -16,6 +16,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRequire } from "module";
 import fs from "fs";
 import path from "path";
+import fakeDaftarTunggu from "./helpers/fakeDaftarTunggu.js";
+const { daftarTungguKosong } = fakeDaftarTunggu;
 
 const require = createRequire(import.meta.url);
 const eventService = require("../services/eventService");
@@ -231,6 +233,7 @@ function makeEventDb({ event = storedFootball(), participants = [] } = {}) {
       create: vi.fn(async ({ data }) => ({ id: 9, ...data })),
       update: vi.fn(async ({ data }) => ({ ...event, ...data })),
     },
+    daftarTungguEvent: daftarTungguKosong(),
     eventParticipant: { findMany: vi.fn(async () => participants) },
     pertandingan: { count: vi.fn(async () => 0) },
     kejadianPertandingan: { findMany: vi.fn(async () => []) },
@@ -348,6 +351,7 @@ function makeRegDb({ event = storedFootball(), poin = 0, player = pemain(), part
     event: { findUnique: vi.fn(async () => event) },
     player: { findUnique: vi.fn(async () => player) },
     teamAssignment: { count: vi.fn(async () => 0) },
+    daftarTungguEvent: daftarTungguKosong(),
     eventParticipant: {
       findMany: vi.fn(async () => participants),
       findUnique: vi.fn(async () => null),
@@ -439,6 +443,7 @@ describe("getQuota: new fields", () => {
     const prisma = {
       event: { findUnique: vi.fn(async () => ({ ...event, participants, _count: { assignments: 0 } })) },
       pointTransaction: { aggregate: vi.fn(async () => ({ _sum: { poin } })) },
+      daftarTungguEvent: daftarTungguKosong(),
     };
     return { prisma, now: NOW };
   };
@@ -521,6 +526,7 @@ describe("getMyProfile: htmSaya per event", () => {
     };
     const prisma = {
       player: { findUnique: vi.fn(async () => playerRow) },
+      daftarTungguEvent: daftarTungguKosong(),
       pointTransaction: { groupBy: vi.fn(async () => []) },
       kejadianPertandingan: { findMany: vi.fn(async () => []) },
       motmEvent: { findMany: vi.fn(async () => []) },

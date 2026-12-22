@@ -37,6 +37,7 @@ const fotoMerchandiseService = require("./services/fotoMerchandiseService");
 const loginRateLimit = require("./services/loginRateLimitService");
 const rateLimitPublik = require("./services/rateLimitPublikService");
 const daftarService = require("./services/daftarService");
+const daftarTungguService = require("./services/daftarTungguService");
 const { toHttpError } = require("./services/errors");
 
 // Access levels (see CLAUDE.md, F1):
@@ -508,6 +509,77 @@ app.delete("/api/events/:id/registration", memberOnly, async (req, res) => {
     res.json({ success: true });
   } catch (error) {
     sendServiceError(res, error, "Error cancelling registration:");
+  }
+});
+
+// ============================================
+// DAFTAR TUNGGU (rencana 2026-12-22): member own entry; admin manages all.
+// The player always comes from req.user.playerId for member routes.
+// ============================================
+
+// Waiting list of an event (member + admin; drafts 404 for members, no noHp)
+app.get("/api/events/:id/daftar-tunggu", memberOnly, async (req, res) => {
+  try {
+    const data = await daftarTungguService.getDaftarTunggu(req.user, req.params.id);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error fetching waiting list:");
+  }
+});
+
+// Join the waiting list (self): body { posisi? } (football only)
+app.post("/api/events/:id/daftar-tunggu", memberOnly, async (req, res) => {
+  try {
+    const entri = await daftarTungguService.masukSendiri(req.user, req.params.id, {
+      posisi: (req.body || {}).posisi,
+    });
+    res.status(201).json({ data: entri });
+  } catch (error) {
+    sendServiceError(res, error, "Error joining waiting list:");
+  }
+});
+
+// Leave the waiting list (self)
+app.delete("/api/events/:id/daftar-tunggu", memberOnly, async (req, res) => {
+  try {
+    const data = await daftarTungguService.keluarSendiri(req.user, req.params.id);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error leaving waiting list:");
+  }
+});
+
+// Admin: put a player on the waiting list: body { playerId, posisi? }
+app.post("/api/events/:id/daftar-tunggu/admin", adminOnly, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const entri = await daftarTungguService.masukOlehAdmin(req.params.id, {
+      playerId: body.playerId,
+      posisi: body.posisi,
+    });
+    res.status(201).json({ data: entri });
+  } catch (error) {
+    sendServiceError(res, error, "Error adding to waiting list:");
+  }
+});
+
+// Admin: remove a waiting entry
+app.delete("/api/events/:id/daftar-tunggu/:entriId", adminOnly, async (req, res) => {
+  try {
+    const data = await daftarTungguService.hapusOlehAdmin(req.params.id, req.params.entriId);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error removing waiting entry:");
+  }
+});
+
+// Admin: promote a waiting entry manually (quota still enforced)
+app.post("/api/events/:id/daftar-tunggu/:entriId/jadikan-peserta", adminOnly, async (req, res) => {
+  try {
+    const participant = await daftarTungguService.jadikanPeserta(req.params.id, req.params.entriId);
+    res.status(201).json({ data: participant });
+  } catch (error) {
+    sendServiceError(res, error, "Error promoting waiting entry:");
   }
 });
 

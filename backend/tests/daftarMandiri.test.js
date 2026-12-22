@@ -882,6 +882,7 @@ describe("daftarService.tolakPendaftaran", () => {
       ["kejadianPertandingan", { OR: [{ playerId: 10 }, { assistPlayerId: 10 }] }],
       ["motmEvent", { playerId: 10 }],
       ["pesananMerchandise", { playerId: 10 }],
+      ["daftarTungguEvent", { playerId: 10 }],
     ]);
   });
 
@@ -892,7 +893,7 @@ describe("daftarService.tolakPendaftaran", () => {
     expect(prisma.player.deleteMany).not.toHaveBeenCalled();
   });
 
-  it.each([["eventParticipant"], ["teamAssignment"], ["pointTransaction"], ["kejadianPertandingan"], ["motmEvent"], ["pesananMerchandise"]])(
+  it.each([["eventParticipant"], ["teamAssignment"], ["pointTransaction"], ["kejadianPertandingan"], ["motmEvent"], ["pesananMerchandise"], ["daftarTungguEvent"]])(
     "related %s -> 409, nothing deleted",
     async (model) => {
       db.jumlahRelasi[model] = 1;

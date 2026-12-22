@@ -16,6 +16,8 @@ import registrationService from "../services/registrationService";
 import eventService from "../services/eventService";
 import pointService from "../services/pointService";
 import { forViewer } from "../services/playerPrivacy";
+import fakeDaftarTunggu from "./helpers/fakeDaftarTunggu.js";
+const { daftarTungguKosong } = fakeDaftarTunggu;
 
 const SAVE_MSG = randomizerService.SAVE_MSG;
 const REG_MSG = registrationService.MSG;
@@ -112,6 +114,7 @@ function makeStore({ event = baseEvent(), participants = [], players = [], assig
           return p ? { ...p } : null;
         },
       },
+      daftarTungguEvent: daftarTungguKosong(),
       eventParticipant: {
         findMany: async ({ where }) => {
           await tick();

@@ -9,6 +9,7 @@ const registrationService = require('./registrationService');
 const pointService = require('./pointService');
 const pertandinganService = require('./pertandinganService');
 const keuanganService = require('./keuanganService');
+const daftarTungguService = require('./daftarTungguService');
 const { htmUntukPeserta } = require('./pembayaranService');
 const { validationError, notFoundError, conflictError, TX_OPTIONS } = require('./errors');
 const { isAdmin } = require('./roles');
@@ -208,6 +209,15 @@ function buildEventListQuery(options = {}, viewer = null, now = new Date()) {
     where: and.length > 0 ? { AND: and } : {},
     orderBy: [{ tglEvent: dir }, { id: dir }]
   };
+}
+
+const MSG_JENIS_DAFTAR_TUNGGU = 'Event type (jenis) cannot be changed while the event has a waiting list.';
+
+/** Pure. Whether an update changes a capacity field (kuota, formasi, jumlahTim). */
+function kapasitasBerubah(existing, updateData) {
+  return ['kuota', 'formasi', 'jumlahTim'].some(
+    (k) => updateData[k] !== undefined && updateData[k] !== existing[k]
+  );
 }
 
 function parseId(id, notFoundMessage) {
@@ -703,9 +713,19 @@ class EventService {
 
       const { data: updateData, effective } = normalizeEventInput(body, existing);
 
+
       await pertandinganService.assertBolehUbahEvent(tx, eventId, existing, updateData, effective.jenis);
 
       assertPenguranganKuota(existing, effective, participants);
+
+      // Daftar tunggu: waiting entries are per posisi (football) or per event,
+      // so jenis cannot change while the event has a waiting list.
+      if (updateData.jenis !== undefined && updateData.jenis !== oldJenis) {
+        const menunggu = await tx.daftarTungguEvent.count({ where: { eventId } });
+        if (menunggu > 0) {
+          throw conflictError(MSG_JENIS_DAFTAR_TUNGGU);
+        }
+      }
 
       const dikonfirmasi = pointService.sudahDikonfirmasi(existing);
       if (
@@ -740,6 +760,14 @@ class EventService {
 
       if (dikonfirmasi && updateData.nilaiPoin !== undefined && updateData.nilaiPoin !== existing.nilaiPoin) {
         await pointService.rekonsiliasiPoinEvent(tx, { ...existing, ...updated }, actor);
+      }
+
+      // Daftar tunggu (P1): a raised kuota / formasi / jumlahTim (or a status
+      // change, e.g. closed -> open) fills free slots from the waiting list in
+      // the same transaction (no-op once teams are saved or the event is
+      // closed/completed).
+      if (kapasitasBerubah(existing, updateData) || (updateData.status !== undefined && updateData.status !== existing.status)) {
+        await daftarTungguService.isiDariDaftarTunggu(tx, { ...existing, ...updated }, this.now());
       }
 
       return updated;
@@ -827,5 +855,7 @@ eventService.MAX_MIN_POIN = MAX_MIN_POIN;
 eventService.MSG_HTM_GK = MSG_HTM_GK;
 eventService.MSG_HTM_GK_NON_FOOTBALL = MSG_HTM_GK_NON_FOOTBALL;
 eventService.MSG_MIN_POIN = MSG_MIN_POIN;
+eventService.MSG_JENIS_DAFTAR_TUNGGU = MSG_JENIS_DAFTAR_TUNGGU;
+eventService.kapasitasBerubah = kapasitasBerubah;
 
 module.exports = eventService;

@@ -62,6 +62,7 @@ const RELASI_TERKAIT = Object.freeze([
   ["kejadianPertandingan", (playerId) => ({ OR: [{ playerId }, { assistPlayerId: playerId }] })],
   ["motmEvent", (playerId) => ({ playerId })],
   ["pesananMerchandise", (playerId) => ({ playerId })],
+  ["daftarTungguEvent", (playerId) => ({ playerId })],
 ]);
 
 function getPrisma(deps) {
