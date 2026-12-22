@@ -16,6 +16,7 @@ import { formatRupiah, htmBerlaku, minPoinEvent } from "./format";
 import { hitungPerluVerifikasi } from "./saringUser";
 import { ALASAN_BELUM_TERVERIFIKASI, belumTerverifikasi } from "./statusAkun";
 import { gabungEventSaya, labelDaftarTunggu } from "./daftarTunggu";
+import { STATISTIK_TOTAL_FIELDS, nilaiStatistik } from "./statistikPemain";
 
 /**
  * Beranda (/) untuk semua yang login; isi berbeda untuk admin dan member.
@@ -474,6 +475,33 @@ function KartuSapaan({ user, profil, papan }) {
  * Event mendatang yang sudah saya daftar (riwayat event di /me/profile), ditambah event yang
  * sedang saya tunggu (profil.daftarTunggu) dengan label "Daftar tunggu #N".
  */
+/** Statistik pertandingan saya (total semua event fun football), dari /me/profile. */
+function KartuStatistikSaya({ profil }) {
+  // Tanpa data pemain: kartu Poin saya sudah menjelaskannya, kartu ini tidak ditampilkan.
+  if (!profil.memuat && !profil.galat && !profil.data) return null;
+  return (
+    <Kartu
+      judul="Statistik Pertandingan"
+      tautan={<Link to="/leaderboard?kategori=gol">Leaderboard</Link>}
+      sumber={profil}
+      className="beranda-kartu-lebar"
+    >
+      <div className="stat-grid">
+        {STATISTIK_TOTAL_FIELDS.map((f) => (
+          <div key={f.key} className="stat-item">
+            <span className="stat-item-value">{nilaiStatistik(profil.data?.statistikTotal, f.key)}</span>
+            <span className="stat-item-label">{f.label}</span>
+          </div>
+        ))}
+      </div>
+      <p className="form-hint">
+        Total dari semua event fun football. Rincian per event ada di <Link to="/profile">Profil Saya</Link>.
+      </p>
+    </Kartu>
+  );
+}
+
+/** Event mendatang yang sudah saya daftar, dari riwayat event di /me/profile. */
 function KartuEventSaya({ profil }) {
   // Event hari ini tetap tampil sampai akhir hari WIB walau jam mulainya sudah lewat.
   const awalHari = awalHariWib(Date.now());
@@ -645,6 +673,7 @@ function BerandaMember({ user }) {
       {belumVerifikasi && <BannerBelumTerverifikasi />}
       <div className="beranda-grid">
         <KartuSapaan user={user} profil={profil} papan={papan} />
+        <KartuStatistikSaya profil={profil} />
         <KartuEventSaya profil={profil} />
         <KartuEventTerbuka sumber={terbuka} profil={profil} belumVerifikasi={belumVerifikasi} />
         <KartuHasilTerakhir sumber={hasil} />
