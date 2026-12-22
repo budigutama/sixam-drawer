@@ -12,6 +12,7 @@ Terakhir diperbarui: 2026-12-14
 | [progres/LOG.md](progres/LOG.md) | Log kronologis pekerjaan agen (terbaru di atas) |
 | [progres/PER-FITUR.md](progres/PER-FITUR.md) | Progres per sub-fitur dan per modul (metode M/S/E/U/T), branch belum di-merge, temuan terbuka, keputusan terbuka, URL per fitur (**v8 parsial, 2026-12-14: Peta fitur `CLAUDE.md` baru (disetujui pemilik, belum di-commit, ikut PR B), 29 sub-fitur, 3.4 HTM + status bayar = 100, modul 3 = 96%, total 84%**; v7 parsial dari `main` = `67753a6`, 2026-12-14: HTM/status bayar (BR-24/BR-25) di kode `main`, prod belum terverifikasi, tidak dinilai karena belum bernomor di Peta fitur; total tetap 83%**; v6 parsial dari `main` = `64d4cfd`, 2026-12-14, total 83%, modul 1 = 100% (1.6 rate limit di kode, prod belum terverifikasi); v5 dari `origin/main` = `c2260bc`, 2026-12-14, total 80%, modul 3 = 96%; v4 dari `8eb8ca7`, 2026-12-13, total 65%, modul 3 = 63%; v3 dari `8dab262`; v2 dari `f5d80a4`; v1 dari `94c705d`) |
 | [keputusan/](keputusan/README.md) | Catatan keputusan penting / ADR singkat (`YYYY-MM-DD-<slug>.md`) |
+| [panduan/panduan-pengguna.html](panduan/panduan-pengguna.html) | Panduan pengguna bergambar untuk member dan admin (buka di browser). Salinan juga ada sebagai artifact claude.ai milik pemilik |
 
 ## Ringkasan status fitur
 
