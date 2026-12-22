@@ -22,6 +22,8 @@ const MEMBER_VISIBLE = Object.freeze([
   "didaftarkanOleh",
   "createdAt",
   "hadir",
+  // Daftar tunggu (rencana 2026-12-22): origin of the registration, shown to members.
+  "dariDaftarTunggu",
 ]);
 
 const scalarFields = Prisma.dmmf.datamodel.models

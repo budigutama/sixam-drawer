@@ -20,6 +20,8 @@ import { describe, it, expect, vi } from "vitest";
 import { createRequire } from "module";
 import fs from "fs";
 import path from "path";
+import fakeDaftarTunggu from "./helpers/fakeDaftarTunggu.js";
+const { daftarTungguKosong } = fakeDaftarTunggu;
 
 const require = createRequire(import.meta.url);
 const { Prisma } = require("@prisma/client");
@@ -367,6 +369,7 @@ describe("email privacy", () => {
     expect(memberService.PROFILE_SELECT.email).toBe(true);
     const prisma = {
       player: { findUnique: vi.fn(async () => ({ ...pemain, tglBergabung: new Date("2026-01-01"), participants: [], assignments: [] })) },
+      daftarTungguEvent: daftarTungguKosong(),
       pointTransaction: { groupBy: vi.fn(async () => []) },
       kejadianPertandingan: { findMany: vi.fn(async () => []) },
       motmEvent: { findMany: vi.fn(async () => []) },

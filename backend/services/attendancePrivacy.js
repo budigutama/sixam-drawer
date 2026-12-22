@@ -11,6 +11,8 @@
  *   event.htmGk and event.minPoin (event price / rule, not personal data)
  *   are public to logged-in viewers and are not hidden.
  * - potUntukEvent (pot for this event only, B9) is never sent here.
+ * - dariDaftarTunggu (row came from the waiting list) is member-visible on
+ *   purpose (rencana 2026-12-22), so it is not in the admin-only list.
  * - participant.player is reduced to id, nama, posisiDefault, skillPot, and
  *   the raw event.assignments table is not sent (members use event.teams).
  * Admins get the data unchanged. noHp is stripped by playerPrivacy.forViewer.

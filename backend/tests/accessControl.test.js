@@ -249,6 +249,11 @@ const ROUTES = [
   { method: "get", path: "/api/events/1/quota", access: "member" },
   { method: "post", path: "/api/events/1/registration", access: "member", body: { posisi: "DEF" } },
   { method: "delete", path: "/api/events/1/registration", access: "member" },
+  // Daftar tunggu (rencana 2026-12-22): list (member + admin), own join/leave.
+  // The dummy member has no player, so join/leave answer 400 NOT_LINKED.
+  { method: "get", path: "/api/events/1/daftar-tunggu", access: "member" },
+  { method: "post", path: "/api/events/1/daftar-tunggu", access: "member", body: { posisi: "DEF" } },
+  { method: "delete", path: "/api/events/1/daftar-tunggu", access: "member" },
   // F4: leaderboard (member + admin)
   { method: "get", path: "/api/points/leaderboard", access: "member" },
   // Leaderboard per kategori statistik (member + admin)
@@ -283,6 +288,11 @@ const ROUTES = [
   { method: "post", path: "/api/events/1/participants", access: "admin", body: { playerId: 1, posisiUntukEvent: "GK" } },
   { method: "put", path: "/api/events/1/participants/1", access: "admin", body: { posisiUntukEvent: "DEF" } },
   { method: "delete", path: "/api/events/1/participants/1", access: "admin" },
+  // Daftar tunggu (admin). The dummy event still has slots and no entries, so
+  // admin gets 409 / 404 from the service (never 401/403) and nothing is written.
+  { method: "post", path: "/api/events/1/daftar-tunggu/admin", access: "admin", body: { playerId: 2, posisi: "DEF" } },
+  { method: "delete", path: "/api/events/1/daftar-tunggu/1", access: "admin" },
+  { method: "post", path: "/api/events/1/daftar-tunggu/1/jadikan-peserta", access: "admin" },
   // HTM + status bayar (A7): admin only. The fake has no participant row, so
   // admin gets a 404 from the service (never 401/403) and nothing is written.
   { method: "put", path: "/api/events/1/participants/1/pembayaran", access: "admin", body: { sudahBayar: true } },

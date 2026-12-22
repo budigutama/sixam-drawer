@@ -4440,3 +4440,122 @@ a.doc-link-title:focus-visible {
         flex: 1 1 100%;
     }
 }
+
+/* --- Cari pemain (combobox) dan daftar tunggu event (rencana 2026-12-22) --- */
+.pilih-pemain-cari {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* Daftar hasil di dalam alur halaman (bukan melayang), jadi tidak terpotong di modal dan nyaman di HP. */
+.pilih-pemain-daftar {
+    list-style: none;
+    margin: 0.25rem 0 0;
+    padding: 0.25rem;
+    max-height: 16rem;
+    overflow-y: auto;
+    border: 1px solid var(--warna-garis-kuat);
+    border-radius: var(--radius-kecil);
+    background-color: var(--warna-permukaan);
+    box-shadow: var(--bayangan-1);
+}
+
+.pilih-pemain-daftar[hidden] {
+    display: none;
+}
+
+.pilih-pemain-opsi {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0.35rem 0.6rem;
+    border-radius: var(--radius-kecil);
+    cursor: pointer;
+    color: var(--warna-teks);
+}
+
+.pilih-pemain-opsi:hover {
+    background-color: var(--warna-hover);
+}
+
+.pilih-pemain-opsi.aktif {
+    background-color: var(--warna-aksen-lembut);
+    box-shadow: inset 0 0 0 1px var(--warna-aksen-garis);
+    color: var(--warna-teks-kuat);
+}
+
+.pilih-pemain-opsi[aria-selected="true"] .pilih-pemain-nama {
+    text-decoration: underline;
+}
+
+.pilih-pemain-nama {
+    font-weight: 600;
+}
+
+.pilih-pemain-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.85em;
+    color: var(--warna-teks-lemah);
+}
+
+.pilih-pemain-info .badge-warning {
+    margin-left: 0;
+}
+
+.pilih-pemain-catatan {
+    color: var(--warna-peringatan);
+    font-weight: 600;
+}
+
+.pilih-pemain-status p {
+    margin: 0.25rem 0 0;
+}
+
+.pilih-pemain-terpilih {
+    margin-top: 0.2rem;
+}
+
+.badge-daftar-tunggu {
+    margin-left: 0.35rem;
+}
+
+.daftar-tunggu-bagian {
+    margin-top: 1rem;
+}
+
+.daftar-tunggu-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.daftar-tunggu-urutan {
+    font-weight: 700;
+    color: var(--warna-teks-lemah);
+}
+
+.daftar-tunggu-aksi {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    justify-content: flex-end;
+}
+
+@media (max-width: 480px) {
+    .daftar-tunggu-row .peserta-row-main {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .daftar-tunggu-aksi {
+        justify-content: stretch;
+    }
+    .daftar-tunggu-aksi button {
+        flex: 1 1 auto;
+    }
+}

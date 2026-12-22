@@ -12,6 +12,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import { createRequire } from "module";
 import request from "supertest";
+import fakeDaftarTunggu from "./helpers/fakeDaftarTunggu.js";
+const { daftarTungguKosong } = fakeDaftarTunggu;
 
 const require = createRequire(import.meta.url);
 
@@ -185,6 +187,7 @@ function makeDb({
       },
       createMany: async () => ({}),
     },
+    daftarTungguEvent: daftarTungguKosong(),
     eventParticipant: {
       findMany: async ({ where }) =>
         s.participants.filter((p) => p.eventId === where.eventId).map((p) => ({ ...p, player: players.get(p.playerId) })),
@@ -935,6 +938,7 @@ describe("profile statistics use only the account's player", () => {
         assignments: [],
       })),
     },
+    daftarTungguEvent: daftarTungguKosong(),
     pointTransaction: { groupBy: vi.fn(async () => []) },
     kejadianPertandingan: {
       findMany: vi.fn(async () => [

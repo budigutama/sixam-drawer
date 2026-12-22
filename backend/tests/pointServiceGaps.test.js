@@ -20,6 +20,8 @@ import pointService from "../services/pointService";
 import eventService from "../services/eventService";
 import registrationService from "../services/registrationService";
 import memberService from "../services/memberService";
+import fakeDaftarTunggu from "./helpers/fakeDaftarTunggu.js";
+const { daftarTungguKosong } = fakeDaftarTunggu;
 
 const { tandaiKehadiran, konfirmasiKehadiran, getKehadiran, getLeaderboard, MSG, ALASAN } = pointService;
 
@@ -208,6 +210,7 @@ function makeDb({ events = [eventDummy()], participants = [], ledger = [], playe
           return {};
         }),
       },
+      daftarTungguEvent: daftarTungguKosong(),
       eventParticipant: {
         findMany: vi.fn(async ({ where }) => {
           await y();

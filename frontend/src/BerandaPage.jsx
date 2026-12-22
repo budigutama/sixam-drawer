@@ -15,6 +15,7 @@ import BannerBelumTerverifikasi from "./BannerBelumTerverifikasi";
 import { formatRupiah, htmBerlaku, minPoinEvent } from "./format";
 import { hitungPerluVerifikasi } from "./saringUser";
 import { ALASAN_BELUM_TERVERIFIKASI, belumTerverifikasi } from "./statusAkun";
+import { gabungEventSaya, labelDaftarTunggu } from "./daftarTunggu";
 import { STATISTIK_TOTAL_FIELDS, nilaiStatistik } from "./statistikPemain";
 
 /**
@@ -470,6 +471,10 @@ function KartuSapaan({ user, profil, papan }) {
   );
 }
 
+/**
+ * Event mendatang yang sudah saya daftar (riwayat event di /me/profile), ditambah event yang
+ * sedang saya tunggu (profil.daftarTunggu) dengan label "Daftar tunggu #N".
+ */
 /** Statistik pertandingan saya (total semua event fun football), dari /me/profile. */
 function KartuStatistikSaya({ profil }) {
   // Tanpa data pemain: kartu Poin saya sudah menjelaskannya, kartu ini tidak ditampilkan.
@@ -500,12 +505,7 @@ function KartuStatistikSaya({ profil }) {
 function KartuEventSaya({ profil }) {
   // Event hari ini tetap tampil sampai akhir hari WIB walau jam mulainya sudah lewat.
   const awalHari = awalHariWib(Date.now());
-  const mendatang = (profil.data?.events || [])
-    .filter((e) => {
-      const t = waktuOf(e.tglEvent);
-      return t !== null && t >= awalHari && e.status !== "completed" && e.status !== "draft";
-    })
-    .sort((a, b) => waktuOf(a.tglEvent) - waktuOf(b.tglEvent));
+  const mendatang = gabungEventSaya(profil.data?.events, profil.data?.daftarTunggu, awalHari);
   const berikut = mendatang[0];
 
   // Akun tanpa data pemain: sudah dijelaskan di kartu Poin saya.
@@ -523,16 +523,29 @@ function KartuEventSaya({ profil }) {
           <div className="beranda-item-judul">
             <strong>{berikut.judul}</strong>
             <BadgeStatus status={berikut.status} />
+            {berikut.menunggu && (
+              <span className="badge-warning badge-daftar-tunggu">{labelDaftarTunggu(berikut.urutan)}</span>
+            )}
           </div>
           <p className="beranda-item-info">{formatTanggal(berikut.tglEvent)}</p>
           {berikut.posisiUntukEvent && <p className="beranda-item-info">Posisi: {berikut.posisiUntukEvent}</p>}
+          {berikut.menunggu && berikut.posisi && (
+            <p className="beranda-item-info">Menunggu posisi: {berikut.posisi}</p>
+          )}
+          {berikut.menunggu && (
+            <p className="beranda-item-info">
+              {berikut.status === "open"
+                ? "Anda otomatis menjadi peserta bila ada slot."
+                : "Menunggu keputusan admin."}
+            </p>
+          )}
           {berikut.tim && (
             <p className="beranda-item-info">
               Tim {berikut.tim.teamNumber}
               {berikut.tim.teamColor ? ` (${berikut.tim.teamColor})` : ""}
             </p>
           )}
-          {Number(htmBerlaku(berikut)) > 0 && (
+          {!berikut.menunggu && Number(htmBerlaku(berikut)) > 0 && (
             <p className="beranda-item-info">
               HTM {formatRupiah(htmBerlaku(berikut))} -{" "}
               {berikut.sudahBayar ? (
@@ -547,7 +560,7 @@ function KartuEventSaya({ profil }) {
           </div>
           {mendatang.length > 1 && (
             <p className="form-hint">
-              Dan {mendatang.length - 1} event lain yang sudah Anda daftar. Lihat di{" "}
+              Dan {mendatang.length - 1} event lain yang sudah Anda daftar atau tunggu. Lihat di{" "}
               <Link to="/profile">Profil Saya</Link>.
             </p>
           )}
@@ -559,6 +572,7 @@ function KartuEventSaya({ profil }) {
 
 function KartuEventTerbuka({ sumber, profil, belumVerifikasi }) {
   const terdaftar = new Set((profil.data?.events || []).map((e) => e.eventId));
+  const antreSaya = new Map((profil.data?.daftarTunggu || []).map((e) => [e.eventId, e]));
   const sekarang = Date.now();
   // Poin saya dari profil yang sudah dimuat (tanpa /quota per event); null bila belum ada.
   const poinSaya = profil.data ? Number(profil.data.totalPoin ?? 0) : null;
@@ -575,9 +589,10 @@ function KartuEventTerbuka({ sumber, profil, belumVerifikasi }) {
         <ul className="beranda-daftar">
           {sumber.data.events.map((event) => {
             const sudahDaftar = terdaftar.has(event.id);
+            const antre = sudahDaftar ? null : antreSaya.get(event.id);
             const minPoin = minPoinEvent(event);
             const poinKurang = !sudahDaftar && minPoin !== null && poinSaya !== null && poinSaya < minPoin;
-            const alasan = sudahDaftar
+            const alasan = sudahDaftar || antre
               ? null
               : alasanTidakBisaDaftar(event, sekarang) ||
                 (belumVerifikasi ? ALASAN_BELUM_TERVERIFIKASI : null) ||
@@ -587,13 +602,14 @@ function KartuEventTerbuka({ sumber, profil, belumVerifikasi }) {
                 <div className="beranda-item-judul">
                   <strong>{event.judul}</strong>
                   {sudahDaftar && <span className="badge-success">Terdaftar</span>}
+                  {antre && <span className="badge-warning">{labelDaftarTunggu(antre.urutan)}</span>}
                   {alasan && <span className="badge-warning">{alasan}</span>}
                 </div>
                 <span className="beranda-item-info">
                   {formatTanggal(event.tglEvent)} - Peserta {kuotaRingkas(event)}
                 </span>
                 <div className="beranda-aksi">
-                  <Link to={`/events/${event.id}`}>{sudahDaftar || alasan ? "Lihat" : "Lihat / Daftar"}</Link>
+                  <Link to={`/events/${event.id}`}>{sudahDaftar || antre || alasan ? "Lihat" : "Lihat / Daftar"}</Link>
                 </div>
               </li>
             );

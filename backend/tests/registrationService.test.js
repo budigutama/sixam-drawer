@@ -5,6 +5,8 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import registrationService from "../services/registrationService";
+import fakeDaftarTunggu from "./helpers/fakeDaftarTunggu.js";
+const { daftarTungguKosong } = fakeDaftarTunggu;
 
 const {
   hitungKuota,
@@ -86,6 +88,7 @@ function makeDb({
     },
     player: { findUnique: vi.fn(async () => player) },
     teamAssignment: { count: vi.fn(async () => assignments), deleteMany: vi.fn(async () => ({ count: 0 })) },
+    daftarTungguEvent: daftarTungguKosong(),
     eventParticipant: {
       findMany: vi.fn(async () => participants),
       findUnique: vi.fn(async ({ where }) => {
@@ -534,6 +537,7 @@ describe("getQuota", () => {
         findUnique: vi.fn(async () => ({ ...event, participants, _count: { assignments } })),
       },
       pointTransaction: { aggregate: vi.fn(async () => ({ _sum: { poin: null } })) },
+      daftarTungguEvent: daftarTungguKosong(),
     },
     now: NOW,
   });

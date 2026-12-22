@@ -30,6 +30,8 @@ model Player {
   motm              MotmEvent[]            @relation("motm")
   // Merchandise pre-order (relation only, no new columns on players)
   pesananMerchandise PesananMerchandise[]
+  // Daftar tunggu event (relation only, no new columns on players)
+  daftarTunggu      DaftarTungguEvent[]
 
   @@index([posisiDefault])
   @@index([isActive])
@@ -87,6 +89,8 @@ model Event {
   // Keuangan event (rencana 2026-12-21): rekap rows and journals
   rekapKeuangan   RekapKeuanganEvent[]
   jurnal          Jurnal[]
+  // Daftar tunggu (rencana 2026-12-22, separate table, no new columns on events)
+  daftarTunggu    DaftarTungguEvent[]
 
   @@index([tglEvent])
   @@index([status])
@@ -118,6 +122,10 @@ model EventParticipant {
   // null = use players.skill_pot. CHECK 1..5 is added by hand in the migration.
   potUntukEvent       Int?      @map("pot_untuk_event")
 
+  // true = this row replaced a waiting-list entry (daftar_tunggu_event).
+  // Member-visible (see attendancePrivacy / participantPrivacyGuard test).
+  dariDaftarTunggu    Boolean   @default(false) @map("dari_daftar_tunggu")
+
   event               Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
   player              Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
@@ -125,6 +133,29 @@ model EventParticipant {
   @@index([eventId])
   @@index([playerId])
   @@map("event_participants")
+}
+
+// Daftar tunggu event (rencana 2026-12-22-cari-pemain-dan-daftar-tunggu.md).
+// Separate from event_participants, so the waiting list never counts for
+// quota, drawing, attendance, points, payment or keuangan. Queue order:
+// dibuatPada, then id; one queue per posisi (football) or per event
+// (non-football, posisi null). CHECKs on posisi and didaftarkanOleh are added
+// by hand in the migration.
+model DaftarTungguEvent {
+  id              Int       @id @default(autoincrement())
+  eventId         Int       @map("event_id")
+  playerId        Int       @map("player_id")
+  posisi          String?   // 'GK' | 'DEF' | 'MID' | 'FW'; null for non-football
+  didaftarkanOleh String    @map("didaftarkan_oleh") // 'self' | 'admin'
+  dibuatPada      DateTime  @default(now()) @map("dibuat_pada")
+
+  event           Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  player          Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, playerId])
+  @@index([eventId, dibuatPada, id])
+  @@index([playerId])
+  @@map("daftar_tunggu_event")
 }
 
 model TeamAssignment {
