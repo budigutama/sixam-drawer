@@ -393,10 +393,11 @@ describe("nomorHp.bentukSetara / uraiNoHp", () => {
 // 2. rateLimitPublikService (pure + fake client)
 // ---------------------------------------------------------------------------
 describe("rateLimitPublikService", () => {
-  it("rules: 5 daftar and 20 cek per hour", () => {
+  it("rules: 5 daftar and 20 cek per hour (plus 5 lupa_pw, tests/lupaPassword.test.js)", () => {
     expect(rl.ATURAN_PUBLIK).toEqual({
       daftar: { batas: 5, jendelaDetik: 3600 },
       cek_hp: { batas: 20, jendelaDetik: 3600 },
+      lupa_pw: { batas: 5, jendelaDetik: 3600 },
     });
   });
 
@@ -487,10 +488,11 @@ describe("rateLimitPublikService", () => {
 describe("rateLimitPublikService global cap", () => {
   const jawab = (terkunci, retryAfter = 0) => [{ terkunci, retryAfter }];
 
-  it("rules: 30 daftar and 300 cek per hour for all clients together", () => {
+  it("rules: 30 daftar and 300 cek per hour for all clients together (plus 30 lupa_pw)", () => {
     expect(rl.ATURAN_GLOBAL).toEqual({
       daftar: { batas: 30, jendelaDetik: 3600 },
       cek_hp: { batas: 300, jendelaDetik: 3600 },
+      lupa_pw: { batas: 30, jendelaDetik: 3600 },
     });
   });
 
@@ -987,7 +989,21 @@ describe("daftarService.RELASI_TERKAIT covers every relation to Player and User"
     );
   });
 
-  it.each(fk.map((r) => [`${r.model}.${r.kolom.join(",")} -> ${r.target}`, r]))("%s is checked", (_n, r) => {
+  // Account-only rows that are deleted with the user (ON DELETE CASCADE).
+  const ikutTerhapus = new Set(daftarService.RELASI_IKUT_TERHAPUS);
+
+  it.each(fk.filter((r) => ikutTerhapus.has(r.model)).map((r) => [r.model, r]))(
+    "%s is exempt only because it is a User relation with ON DELETE CASCADE",
+    (_n, r) => {
+      expect(r.target).toBe("User");
+      const model = models.find((m) => camel(m.name) === r.model);
+      const relasiUser = model.fields.find((f) => f.kind === "object" && f.type === "User");
+      expect(relasiUser.relationOnDelete).toBe("Cascade");
+      expect(relasi.has(r.model)).toBe(false);
+    },
+  );
+
+  it.each(fk.filter((r) => !ikutTerhapus.has(r.model)).map((r) => [`${r.model}.${r.kolom.join(",")} -> ${r.target}`, r]))("%s is checked", (_n, r) => {
     expect(relasi.has(r.model)).toBe(true);
     const where = JSON.stringify(relasi.get(r.model)(7001, 9001));
     for (const k of r.kolom) {
@@ -1949,11 +1965,12 @@ describe("migration 20261222090000_daftar_mandiri", () => {
     );
   });
 
-  it("widens the login_attempts jenis CHECK with exactly the login + public jenis", () => {
+  it("widens the login_attempts jenis CHECK with exactly the login + public jenis of that time", () => {
     expect(sql).toContain('ALTER TABLE "login_attempts" DROP CONSTRAINT "login_attempts_jenis_check";');
     const m = /ADD CONSTRAINT "login_attempts_jenis_check" CHECK \("jenis" IN \(([^)]*)\)\);/.exec(sql);
     expect(m).not.toBeNull();
     const nilai = m[1].split(",").map((s) => s.trim().replace(/'/g, ""));
-    expect(nilai.sort()).toEqual([...loginRateLimit.JENIS, ...rl.JENIS_PUBLIK].sort());
+    // 'lupa_pw' was added later (migration 20261228090000_permintaan_reset_password).
+    expect(nilai.sort()).toEqual([...loginRateLimit.JENIS, ...rl.JENIS_PUBLIK.filter((j) => j !== "lupa_pw")].sort());
   });
 });

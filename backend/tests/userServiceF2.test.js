@@ -17,9 +17,13 @@ function makeDb({ players = [], users = [] } = {}) {
           ? u.username === where.username
           : u.playerId === where.playerId,
     ) || null;
-  return {
+  const db = {
     // Login rate limit unlock after resetPassword (A12): 0 rows deleted.
     $executeRaw: vi.fn(async () => 0),
+    // resetPassword / deactivation run in a transaction (lupa password,
+    // rencana 2026-12-23): the fake runs the callback on itself.
+    $transaction: vi.fn(async (fn) => fn(db)),
+    permintaanResetPassword: { updateMany: vi.fn(async () => ({ count: 0 })) },
     player: {
       findUnique: vi.fn(async ({ where }) => players.find((p) => p.id === where.id) || null),
     },
@@ -30,6 +34,7 @@ function makeDb({ players = [], users = [] } = {}) {
       update: vi.fn(async ({ where, data }) => ({ ...findUser(where), ...data })),
     },
   };
+  return db;
 }
 
 const PLAYERS = [
@@ -173,6 +178,7 @@ describe("resetPassword (admin)", () => {
       passwordHash: "hashed:password-dummy-9",
       mustChangePassword: true,
       tokenVersion: { increment: 1 },
+      passwordSementaraSampai: null, // manual password: no expiry
     });
   });
 

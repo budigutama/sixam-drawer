@@ -175,9 +175,19 @@ describe("F2 auth", () => {
   const fastBcrypt = { compare: (a, b) => bcrypt.compare(a, b), hash: (pw) => bcrypt.hash(pw, 4) };
 
   function fakePrisma(dbUser) {
-    const calls = { update: [] };
-    return {
+    const calls = { update: [], batal: [], tx: 0 };
+    const prisma = {
       calls,
+      $transaction: async (fn) => {
+        calls.tx++;
+        return fn(prisma);
+      },
+      permintaanResetPassword: {
+        updateMany: async (args) => {
+          calls.batal.push(args);
+          return { count: 0 };
+        },
+      },
       user: {
         findUnique: async () => dbUser,
         update: async (args) => {
@@ -187,6 +197,7 @@ describe("F2 auth", () => {
         },
       },
     };
+    return prisma;
   }
   const member = {
     id: 9, username: "dummy_member", role: "user", isActive: true,
@@ -209,6 +220,15 @@ describe("F2 auth", () => {
     expect(data.mustChangePassword).toBe(false);
     expect(data.tokenVersion).toEqual({ increment: 1 });
     expect(await bcrypt.compare("new-password-1", data.passwordHash)).toBe(true);
+    // lupa password (rencana 2026-12-23): expiry cleared, waiting request closed by the user, one transaction
+    expect(data.passwordSementaraSampai).toBeNull();
+    expect(prisma.calls.tx).toBe(1);
+    expect(prisma.calls.batal).toEqual([
+      {
+        where: { userId: 9, status: "menunggu" },
+        data: { status: "dibatalkan", kunciMenunggu: null, diprosesPada: expect.any(Date), diprosesOleh: 9 },
+      },
+    ]);
     expect(result.user.mustChangePassword).toBe(false);
     expect(result.user).not.toHaveProperty("passwordHash");
     expect(result.user).not.toHaveProperty("tokenVersion");

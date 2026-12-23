@@ -230,6 +230,8 @@ const ROUTES = [
   // Daftar member mandiri (rencana 2026-12-19): public, rate limited per IP.
   { method: "post", path: "/api/daftar/cek-nohp", access: "public", body: { noHp: "081200000099" } },
   { method: "post", path: "/api/daftar", access: "public", body: { noHp: "081200000098", nama: "Calon Dummy", posisiDefault: "MID", password: "password-dummy-9" } },
+  // Lupa password (rencana 2026-12-23): public, rate limited per IP, same answer for every valid number.
+  { method: "post", path: "/api/lupa-password", access: "public", body: { noHp: "081200000097" } },
 
   // member read
   { method: "get", path: "/api/me", access: "member" },
@@ -360,6 +362,14 @@ const ROUTES = [
   // Reject a waiting self-registered account (deletes it). User 2 is not
   // self-registered: admin gets 409, nothing is deleted.
   { method: "post", path: "/api/users/2/tolak", access: "admin" },
+  // Lupa password requests (rencana 2026-12-23). The fake has no request rows:
+  // admin gets 404 from the service for setujui/tolak (never 401/403).
+  { method: "get", path: "/api/permintaan-reset-password", access: "admin" },
+  { method: "post", path: "/api/permintaan-reset-password/1/setujui", access: "admin" },
+  { method: "post", path: "/api/permintaan-reset-password/1/tolak", access: "admin" },
+  // Admin reset with { acak: true }: the server makes a 6-digit temporary password
+  // (a body without password and without acak is 400, see tests/lupaPassword.test.js).
+  { method: "post", path: "/api/users/2/reset-password", access: "admin", body: { acak: true } },
 ];
 
 function call(route, token) {

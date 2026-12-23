@@ -219,10 +219,43 @@ model User {
   disetujuiPada       DateTime? @map("disetujui_pada")
   disetujuiOleh       Int?      @map("disetujui_oleh") // users.id (no FK)
 
+  // Lupa password (rencana 2026-12-23): expiry of a 6-digit temporary
+  // password made by the server (approved request or random admin reset),
+  // now + 48 hours. NULL for any other password (set manually by an admin or
+  // chosen by the user). Login refuses an expired one. Internal: never sent
+  // to anybody (tests/userPrivacyGuard.test.js).
+  passwordSementaraSampai DateTime? @map("password_sementara_sampai")
+
   pointTransactionsDibuat PointTransaction[] // F4: ledger rows created by this user
+  permintaanResetPassword PermintaanResetPassword[] // lupa password (rencana 2026-12-23)
 
   @@index([username])
   @@map("users")
+}
+
+// Lupa password (rencana 2026-12-23): a member asks for a password reset from
+// the login page; an admin approves (6-digit temporary password) or rejects.
+// At most one 'menunggu' request per user: kunci_menunggu = user_id exactly
+// while status = 'menunggu' (unique index; NULLs never collide; CHECK in the
+// migration), same idea as jurnal.kunci_posting_aktif. Admin only.
+// 'dibatalkan': closed without an admin decision because the password changed
+// another way (admin reset, own password change) or the account was
+// deactivated. Processed rows older than 90 days are deleted on a new request.
+model PermintaanResetPassword {
+  id            Int       @id @default(autoincrement())
+  userId        Int       @map("user_id")
+  dibuatPada    DateTime  @default(now()) @map("dibuat_pada")
+  ipHash        String?   @map("ip_hash") @db.VarChar(64) // hex HMAC of the client IP (rateLimitPublikService.kunciPublik), never the raw IP
+  status        String    @default("menunggu") @db.VarChar(16) // 'menunggu' | 'disetujui' | 'ditolak' | 'dibatalkan'
+  diprosesPada  DateTime? @map("diproses_pada")
+  diprosesOleh  Int?      @map("diproses_oleh") // users.id (no FK)
+  kunciMenunggu Int?      @unique @map("kunci_menunggu")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status, dibuatPada])
+  @@map("permintaan_reset_password")
 }
 
 // F4: point ledger. A player's total is SUM(poin); nothing is cached.
@@ -337,14 +370,14 @@ model DokumentasiEvent {
 // hex HMAC-SHA256 of [jenis, username?, ip?], so no raw IP or username is
 // stored. jenis 'ui' = username+IP, 'ip' = IP, 'u' = username; the public
 // self-registration limiter (services/rateLimitPublikService.js) adds
-// 'daftar' and 'cek_hp' (per IP, username_hash NULL). No relation
+// 'daftar', 'cek_hp' and 'lupa_pw' (per IP, username_hash NULL). No relation
 // to users: unknown usernames are counted too. Rows are written with raw SQL
 // (INSERT ... ON CONFLICT), so diperbaruiPada is set in SQL. CHECK
 // constraints (kunci length, jenis, jumlah_gagal >= 0, username_hash length)
 // are added by hand in the migration.
 model LoginAttempt {
   kunci           String    @id @db.VarChar(64)
-  jenis           String    @db.VarChar(8) // 'ui' | 'ip' | 'u' | 'daftar' | 'cek_hp'
+  jenis           String    @db.VarChar(8) // 'ui' | 'ip' | 'u' | 'daftar' | 'cek_hp' | 'lupa_pw'
   usernameHash    String?   @map("username_hash") @db.VarChar(64) // null for 'ip'
   jumlahGagal     Int       @map("jumlah_gagal")
   jendelaMulai    DateTime  @map("jendela_mulai") @db.Timestamp(3)

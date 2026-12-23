@@ -826,6 +826,8 @@ describe("tanpa JWT_SECRET", () => {
     const userService = require("../services/userService.js");
     const prisma = {
       $executeRaw: vi.fn(async () => 0),
+      $transaction: vi.fn(async (fn) => fn(prisma)),
+      permintaanResetPassword: { updateMany: vi.fn(async () => ({ count: 0 })) },
       user: {
         findUnique: vi.fn(async () => ({ id: 2, username: "member_dummy" })),
         update: vi.fn(async () => ({ id: 2 })),

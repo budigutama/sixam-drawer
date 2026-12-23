@@ -65,6 +65,14 @@ const RELASI_TERKAIT = Object.freeze([
   ["daftarTungguEvent", (playerId) => ({ playerId })],
 ]);
 
+/**
+ * Relations to a user that do NOT block a rejection: their rows are only
+ * about the account itself and are removed with it (FK ON DELETE CASCADE,
+ * checked in tests/daftarMandiri.test.js). [prisma model]
+ * - permintaanResetPassword: lupa password requests (rencana 2026-12-23).
+ */
+const RELASI_IKUT_TERHAPUS = Object.freeze(["permintaanResetPassword"]);
+
 function getPrisma(deps) {
   return (deps && deps.prisma) || require("./database");
 }
@@ -331,5 +339,6 @@ module.exports = {
   daftar,
   setujuiPendaftaran,
   RELASI_TERKAIT,
+  RELASI_IKUT_TERHAPUS,
   tolakPendaftaran,
 };

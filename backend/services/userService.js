@@ -5,9 +5,11 @@
  * tested without a database.
  */
 
+const crypto = require("node:crypto");
 const bcrypt = require("bcryptjs");
 const { ROLES, VALID_ROLES, isValidRole } = require("./roles");
-const { ServiceError, validationError, notFoundError, conflictError } = require("./errors");
+const { ServiceError, validationError, notFoundError, conflictError, TX_OPTIONS } = require("./errors");
+const { batasPasswordSementara, batalkanPermintaanMenunggu } = require("./permintaanResetPassword");
 const loginRateLimit = require("./loginRateLimitService");
 const { belumDiverifikasi, statusAkun } = require("./statusAkun");
 
@@ -19,6 +21,12 @@ const MIN_USERNAME_LENGTH = 3;
 const MAX_USERNAME_LENGTH = 32;
 const USERNAME_PATTERN = /^[A-Za-z0-9._-]+$/;
 const BCRYPT_ROUNDS = 10;
+// Temporary password made by the server (admin reset without a password, or
+// an approved "lupa password" request, rencana 2026-12-23): 6 digits. Only
+// for these paths; passwords chosen by a user still need MIN_PASSWORD_LENGTH.
+// Safe because mustChangePassword is set at the same time (the account can
+// only change its password) and login is rate limited.
+const PANJANG_PASSWORD_SEMENTARA = 6;
 
 // Never select passwordHash when returning users.
 const PUBLIC_USER_SELECT = Object.freeze({
@@ -32,14 +40,30 @@ const PUBLIC_USER_SELECT = Object.freeze({
   mustChangePassword: true,
 });
 
-// For the admin user list: also the linked player's name and the
-// self-registration state (admin only, rencana 2026-12-19).
+// For the admin user list: also the linked player's name, the
+// self-registration state (admin only, rencana 2026-12-19) and the number of
+// waiting password reset requests (0 or 1, rencana 2026-12-23).
 const USER_LIST_SELECT = Object.freeze({
   ...PUBLIC_USER_SELECT,
   daftarMandiri: true,
   disetujuiPada: true,
   player: { select: { id: true, nama: true } },
+  _count: { select: { permintaanResetPassword: { where: { status: "menunggu" } } } },
 });
+
+/**
+ * A new temporary password: 6 random digits ("000000".."999999") from
+ * crypto.randomInt. Never stored or logged in plain text.
+ * @param {(min:number, max:number) => number} [randomInt] injectable for tests
+ */
+function buatPasswordSementara(randomInt = crypto.randomInt) {
+  const batas = 10 ** PANJANG_PASSWORD_SEMENTARA;
+  const n = randomInt(0, batas);
+  if (!Number.isInteger(n) || n < 0 || n >= batas) {
+    throw new Error("temporary password: bad random value");
+  }
+  return String(n).padStart(PANJANG_PASSWORD_SEMENTARA, "0");
+}
 
 function validatePassword(password) {
   if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
@@ -171,7 +195,7 @@ const PESAN_BELUM_DIVERIFIKASI =
  * ('unverified' | 'aktif' | 'nonaktif', services/statusAkun.js).
  */
 function toListUser(user) {
-  const { player, ...rest } = user;
+  const { player, _count, ...rest } = user;
   const daftarMandiri = rest.daftarMandiri === true;
   const disetujuiPada = rest.disetujuiPada ?? null;
   return {
@@ -181,6 +205,7 @@ function toListUser(user) {
     disetujuiPada,
     status: statusAkun({ ...rest, daftarMandiri, disetujuiPada }),
     player: player || null,
+    permintaanResetMenunggu: Boolean(_count && _count.permintaanResetPassword > 0),
   };
 }
 
@@ -309,45 +334,38 @@ async function updateUser(actor, id, patch, deps) {
     await assertPlayerLinkable(prisma, data.playerId, targetId);
   }
   try {
-    return await prisma.user.update({
-      where: { id: targetId },
-      data,
-      select: PUBLIC_USER_SELECT,
-    });
+    if (data.isActive !== false) {
+      return await prisma.user.update({
+        where: { id: targetId },
+        data,
+        select: PUBLIC_USER_SELECT,
+      });
+    }
+    // Deactivating: the waiting lupa password request is closed in the same
+    // transaction ('dibatalkan', rencana 2026-12-23).
+    const now = (deps && deps.now) || new Date();
+    return await prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { id: targetId },
+        data,
+        select: PUBLIC_USER_SELECT,
+      });
+      await batalkanPermintaanMenunggu(tx, { userId: targetId }, actor && actor.id, now);
+      return user;
+    }, TX_OPTIONS);
   } catch (err) {
     return rethrowUniqueConflict(err);
   }
 }
 
 /**
- * Admin sets a new password. Old tokens are revoked (tokenVersion + 1) and
- * the user must change the password at next login.
- * An admin cannot reset their own password here (400): they change it
- * with POST /api/me/password, which checks the current password.
+ * A12 (rate limit login): unlock this username after a password reset. Best
+ * effort: the reset has already succeeded, so a failure here (e.g. table not
+ * migrated yet) is only logged inside hapusUntukUsername. Never throws.
  */
-async function resetPassword(actor, id, password, deps) {
-  const prisma = getPrisma(deps);
-  const targetId = parseUserId(id);
-  if (actor && actor.id === targetId) {
-    throw validationError("Use your profile to change your own password.");
-  }
-  validatePassword(password);
-
-  const existing = await prisma.user.findUnique({ where: { id: targetId } });
-  if (!existing) {
-    throw notFoundError("User not found.");
-  }
-  const passwordHash = await getHasher(deps).hash(password, BCRYPT_ROUNDS);
-  await prisma.user.update({
-    where: { id: targetId },
-    data: { passwordHash, mustChangePassword: true, tokenVersion: { increment: 1 } },
-    select: { id: true },
-  });
-  // A12 (rate limit login): unlock this username. Best effort: the reset has
-  // already succeeded, so a failure here (e.g. table not migrated yet) is
-  // only logged inside hapusUntukUsername.
+async function bukaKunciLogin(prisma, username, deps) {
   try {
-    await loginRateLimit.hapusUntukUsername(existing.username, {
+    await loginRateLimit.hapusUntukUsername(username, {
       prisma,
       ...(deps && deps.secret !== undefined ? { secret: deps.secret } : {}),
       ...(deps && deps.logger ? { logger: deps.logger } : {}),
@@ -357,16 +375,104 @@ async function resetPassword(actor, id, password, deps) {
   }
 }
 
+const PESAN_ACAK_UNTUK_ADMIN =
+  "Password acak 6 digit tidak bisa dipakai untuk akun admin. Isi password baru secara manual.";
+
+/**
+ * Shared part of resetPassword / resetPasswordAcak. In one transaction: set
+ * the hash, mustChangePassword true, tokenVersion + 1 (all sessions
+ * revoked), passwordSementaraSampai (now + 48 h for a random password, NULL
+ * for a manual one), and close the account's waiting lupa password request
+ * ('dibatalkan'). The random variant updates only a non-admin row
+ * (conditional updateMany), so a role change in between gives 409.
+ */
+async function tulisResetPassword(prisma, actor, existing, passwordHash, acak, deps) {
+  const now = (deps && deps.now) || new Date();
+  const data = {
+    passwordHash,
+    mustChangePassword: true,
+    tokenVersion: { increment: 1 },
+    passwordSementaraSampai: acak ? batasPasswordSementara(now) : null,
+  };
+  await prisma.$transaction(async (tx) => {
+    if (acak) {
+      const hasil = await tx.user.updateMany({ where: { id: existing.id, role: { not: ROLES.ADMIN } }, data });
+      if (!hasil || hasil.count !== 1) throw conflictError(PESAN_ACAK_UNTUK_ADMIN);
+    } else {
+      await tx.user.update({ where: { id: existing.id }, data, select: { id: true } });
+    }
+    await batalkanPermintaanMenunggu(tx, { userId: existing.id }, actor && actor.id, now);
+  }, TX_OPTIONS);
+  await bukaKunciLogin(prisma, existing.username, deps);
+}
+
+/** Own id 400, unknown 404. @returns {Promise<object>} the user row */
+async function cariTargetReset(prisma, actor, targetId) {
+  if (actor && actor.id === targetId) {
+    throw validationError("Use your profile to change your own password.");
+  }
+  const existing = await prisma.user.findUnique({ where: { id: targetId } });
+  if (!existing) {
+    throw notFoundError("User not found.");
+  }
+  return existing;
+}
+
+/**
+ * Admin sets a new password (typed by the admin). Old tokens are revoked
+ * (tokenVersion + 1) and the user must change the password at next login.
+ * An admin cannot reset their own password here (400): they change it
+ * with POST /api/me/password, which checks the current password.
+ * A missing or short password is 400 (validatePassword). Also for admin
+ * accounts. No expiry (passwordSementaraSampai NULL).
+ * @returns {Promise<undefined>}
+ */
+async function resetPassword(actor, id, password, deps) {
+  const prisma = getPrisma(deps);
+  const targetId = parseUserId(id);
+  if (actor && actor.id === targetId) {
+    throw validationError("Use your profile to change your own password.");
+  }
+  validatePassword(password);
+  const existing = await cariTargetReset(prisma, actor, targetId);
+  const passwordHash = await getHasher(deps).hash(password, BCRYPT_ROUNDS);
+  await tulisResetPassword(prisma, actor, existing, passwordHash, false, deps);
+  return undefined;
+}
+
+/**
+ * Admin reset with { acak: true } (rencana 2026-12-23, Q2): the server makes
+ * a 6-digit temporary password (buatPasswordSementara), valid 48 hours, and
+ * returns it once. Not for admin accounts (409 PESAN_ACAK_UNTUK_ADMIN): a
+ * 6-digit password is too weak for them. deps.randomInt / deps.now are
+ * injectable for tests.
+ * @returns {Promise<{passwordSementara:string}>}
+ */
+async function resetPasswordAcak(actor, id, deps) {
+  const prisma = getPrisma(deps);
+  const targetId = parseUserId(id);
+  const existing = await cariTargetReset(prisma, actor, targetId);
+  if (existing.role === ROLES.ADMIN) {
+    throw conflictError(PESAN_ACAK_UNTUK_ADMIN);
+  }
+  const passwordSementara = buatPasswordSementara(deps && deps.randomInt);
+  const passwordHash = await getHasher(deps).hash(passwordSementara, BCRYPT_ROUNDS);
+  await tulisResetPassword(prisma, actor, existing, passwordHash, true, deps);
+  return { passwordSementara };
+}
+
 module.exports = {
   MIN_PASSWORD_LENGTH,
   MAX_PASSWORD_BYTES,
   MIN_USERNAME_LENGTH,
   MAX_USERNAME_LENGTH,
   BCRYPT_ROUNDS,
+  PANJANG_PASSWORD_SEMENTARA,
   PUBLIC_USER_SELECT,
   PESAN_BELUM_DIVERIFIKASI,
   ServiceError,
   validatePassword,
+  buatPasswordSementara,
   validateUsername,
   validateRole,
   validateNewUser,
@@ -378,4 +484,7 @@ module.exports = {
   createAccountForPlayer,
   updateUser,
   resetPassword,
+  resetPasswordAcak,
+  PESAN_ACAK_UNTUK_ADMIN,
+  bukaKunciLogin,
 };

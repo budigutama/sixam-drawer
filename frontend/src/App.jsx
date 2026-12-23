@@ -18,6 +18,7 @@ import BerandaPage from "./BerandaPage";
 import DrawingTimPage from "./DrawingTimPage";
 import LoginPage from "./LoginPage";
 import DaftarPage from "./DaftarPage";
+import LupaPasswordPage from "./LupaPasswordPage";
 import PlayerManagementPage from "./PlayerManagementPage";
 import EventManagementPage from "./EventManagementPage";
 import EventDetailPage from "./EventDetailPage";
@@ -131,8 +132,9 @@ function App() {
   const navigate = useNavigate();
   const user = useCurrentUser();
   const isAdmin = user?.role === "admin";
-  // Halaman publik (login dan daftar member): tanpa sidebar/navigasi.
-  const isLoginPage = location.pathname === "/login" || location.pathname === "/daftar";
+  // Halaman publik (login, daftar member, lupa password): tanpa sidebar/navigasi.
+  const isLoginPage =
+    location.pathname === "/login" || location.pathname === "/daftar" || location.pathname === "/lupa-password";
   const mustChangePassword = Boolean(user?.mustChangePassword);
 
   const isMobile = useIsMobile();
@@ -263,6 +265,17 @@ function App() {
             <Navigate to={landingFor(user)} replace />
           ) : (
             <DaftarPage />
+          )
+        }
+      />
+      {/* Lupa password (publik, rencana 2026-12-23). User yang sudah login diarahkan ke halaman awalnya. */}
+      <Route
+        path="/lupa-password"
+        element={
+          user && getToken() ? (
+            <Navigate to={landingFor(user)} replace />
+          ) : (
+            <LupaPasswordPage />
           )
         }
       />

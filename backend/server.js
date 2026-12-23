@@ -38,6 +38,7 @@ const loginRateLimit = require("./services/loginRateLimitService");
 const rateLimitPublik = require("./services/rateLimitPublikService");
 const daftarService = require("./services/daftarService");
 const daftarTungguService = require("./services/daftarTungguService");
+const lupaPasswordService = require("./services/lupaPasswordService");
 const { toHttpError } = require("./services/errors");
 
 // Access levels (see CLAUDE.md, F1):
@@ -118,6 +119,11 @@ app.post("/api/login", async (req, res) => {
     const berhasil = Boolean(result && result.token);
     if (berhasil) await loginRateLimit.catatSukses(keys);
     await loginRateLimit.bersihkan();
+    if (!berhasil && result && result.kedaluwarsa) {
+      // Right password, but an expired 6-digit temporary password (only
+      // reported when the password matched; counted as a failed attempt).
+      return res.status(401).json({ success: false, error: result.pesan });
+    }
     if (!berhasil) {
       return res.json({ success: false });
     }
@@ -175,6 +181,21 @@ app.post("/api/daftar", async (req, res) => {
     res.status(201).json({ data });
   } catch (error) {
     sendDaftarError(res, error, "Error registering member:");
+  }
+});
+
+// Lupa password (public, rencana 2026-12-23). { noHp } -> 200
+// { data: { pesan } }, the same answer for every valid number (registered or
+// not, inactive, admin, already waiting); 400 for a bad format; 5 per IP per
+// hour (rate limit jenis 'lupa_pw'). Nothing changes on the account until an
+// admin approves.
+app.post("/api/lupa-password", async (req, res) => {
+  try {
+    if (!(await lolosRateLimitPublik(req, res, "lupa_pw"))) return;
+    const data = await lupaPasswordService.ajukan((req.body || {}).noHp, loginRateLimit.clientIp(req));
+    res.json({ data });
+  } catch (error) {
+    sendDaftarError(res, error, "Error saving password reset request:");
   }
 });
 
@@ -1193,12 +1214,54 @@ app.post("/api/users/:id/tolak", adminOnly, async (req, res) => {
   }
 });
 
+// { password } -> { success: true } (unchanged; missing/short password 400).
+// { acak: true } (exactly true): the server makes a 6-digit temporary
+// password (valid 48 hours) and returns it once:
+// { success: true, data: { passwordSementara } }; 409 for an admin account.
 app.post("/api/users/:id/reset-password", adminOnly, async (req, res) => {
   try {
-    await userService.resetPassword(req.user, req.params.id, (req.body || {}).password);
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    if (body.acak === true) {
+      const hasil = await userService.resetPasswordAcak(req.user, req.params.id);
+      return res.json({ success: true, data: { passwordSementara: hasil.passwordSementara } });
+    }
+    await userService.resetPassword(req.user, req.params.id, body.password);
     res.json({ success: true });
   } catch (error) {
     sendServiceError(res, error, "Error resetting password:");
+  }
+});
+
+// Lupa password requests (admin, rencana 2026-12-23).
+// Waiting requests, oldest first:
+// { data: [{ id, dibuatPada, user: { id, username }, pemain: { id, nama, noHp } | null }] }
+app.get("/api/permintaan-reset-password", adminOnly, async (req, res) => {
+  try {
+    const data = await lupaPasswordService.daftarMenunggu();
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error listing password reset requests:");
+  }
+});
+
+// -> { data: { passwordSementara, username, nama, noHp } } (shown once).
+// 404 unknown; 409 not waiting or the account is inactive / an admin.
+app.post("/api/permintaan-reset-password/:id/setujui", adminOnly, async (req, res) => {
+  try {
+    const data = await lupaPasswordService.setujui(req.user, req.params.id);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error approving password reset request:");
+  }
+});
+
+// -> { data: { id, status: "ditolak" } }. 404 unknown; 409 not waiting.
+app.post("/api/permintaan-reset-password/:id/tolak", adminOnly, async (req, res) => {
+  try {
+    const data = await lupaPasswordService.tolak(req.user, req.params.id);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error rejecting password reset request:");
   }
 });
 

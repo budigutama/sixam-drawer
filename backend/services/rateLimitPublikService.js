@@ -1,21 +1,28 @@
 /**
- * Rate limit for the public self-registration routes (rencana 2026-12-19,
- * Q4): per client IP, a fixed window of one hour.
+ * Rate limit for the public routes without a login (self-registration,
+ * rencana 2026-12-19 Q4; lupa password, rencana 2026-12-23): per client IP,
+ * a fixed window of one hour.
  * - 'daftar': POST /api/daftar, 5 requests per hour
  * - 'cek_hp': POST /api/daftar/cek-nohp, 20 requests per hour
- * Every request counts (not only failures). The 6th / 21st request in the
- * window is refused until the window ends (429 + Retry-After).
+ * - 'lupa_pw': POST /api/lupa-password, 5 requests per hour (rencana
+ *   2026-12-23-lupa-password, "lupa_password"; the stored jenis must fit
+ *   login_attempts.jenis varchar(8), CHECK widened in migration
+ *   20261228090000_permintaan_reset_password)
+ * Every request counts (not only failures). The 6th ('daftar', 'lupa_pw') /
+ * 21st ('cek_hp') request in the window is refused until the window ends
+ * (429 + Retry-After).
  *
  * Global cap (review T4): the client IP can be spoofed on some hosts (e.g.
  * X-Forwarded-For on Render), so there is also ONE bucket per jenis for all
- * clients together: 'daftar' 30 per hour, 'cek_hp' 300 per hour. It is only
+ * clients together: 'daftar' 30, 'cek_hp' 300, 'lupa_pw' 30 per hour. It is only
  * counted when the per-IP bucket let the request through, so one client
  * that keeps hammering from a single IP cannot use up the global quota by
  * itself. Exceeding it gives the same 429 + Retry-After.
  *
  * Storage: the existing login_attempts table (one row per key), with its own
- * jenis values ('daftar', 'cek_hp'; the CHECK is widened in migration
- * 20261222090000_daftar_mandiri). The login limiter is not changed: its keys
+ * jenis values ('daftar', 'cek_hp', 'lupa_pw'; the CHECK is widened in
+ * migrations 20261222090000_daftar_mandiri and
+ * 20261228090000_permintaan_reset_password). The login limiter is not changed: its keys
  * are HMACs of a different domain and jenis, so its upsert never touches
  * these rows; its occasional cleanup (bersihkan) also removes old rows of
  * these kinds. username_hash is always NULL here, so an admin password reset
@@ -29,6 +36,8 @@
  * global trust proxy) and is normalised the same way (IPv6 per /64). When no
  * IP can be found, all such requests share one bucket ("tanpa-ip"): unlike
  * login, these routes create data, so "no IP" must not mean "no limit".
+ * lupaPasswordService stores kunciPublik('lupa_pw', ip).kunci as the
+ * request's ip_hash, so the raw IP is not stored there either.
  *
  * Failure handling: no secret -> the caller answers 500 (configuration
  * error, fail-closed). A DB error while counting -> fail-open with a log
@@ -45,6 +54,7 @@ const JAM = 60 * 60;
 const ATURAN_PUBLIK = Object.freeze({
   daftar: Object.freeze({ batas: 5, jendelaDetik: JAM }),
   cek_hp: Object.freeze({ batas: 20, jendelaDetik: JAM }),
+  lupa_pw: Object.freeze({ batas: 5, jendelaDetik: JAM }),
 });
 
 const JENIS_PUBLIK = Object.freeze(Object.keys(ATURAN_PUBLIK));
@@ -53,6 +63,7 @@ const JENIS_PUBLIK = Object.freeze(Object.keys(ATURAN_PUBLIK));
 const ATURAN_GLOBAL = Object.freeze({
   daftar: Object.freeze({ batas: 30, jendelaDetik: JAM }),
   cek_hp: Object.freeze({ batas: 300, jendelaDetik: JAM }),
+  lupa_pw: Object.freeze({ batas: 30, jendelaDetik: JAM }),
 });
 const BUCKET_TANPA_IP = "tanpa-ip";
 const MAKS_JUMLAH = 1000000; // the counter stops here (no overflow)
@@ -78,7 +89,7 @@ function kunciHmac(secret) {
 }
 
 /**
- * @param {'daftar'|'cek_hp'} jenis
+ * @param {'daftar'|'cek_hp'|'lupa_pw'} jenis
  * @param {string|null} ip raw client IP (from clientIp) or null
  * @param {string} secret
  * @returns {{kunci:string, jenis:string, aturan:{batas:number, jendelaDetik:number}}}

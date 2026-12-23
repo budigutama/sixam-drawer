@@ -6,6 +6,7 @@
 const prisma = require('./database');
 const { validationError, notFoundError } = require('./errors');
 const { belumDiverifikasi, FILTER_PEMAIN_TERVERIFIKASI } = require('./statusAkun');
+const { batalkanPermintaanMenunggu } = require('./permintaanResetPassword');
 const { normalisasiEmail, emailValid, PESAN_EMAIL_TIDAK_VALID, POLA_KARAKTER_KONTROL } = require('./emailPemain');
 
 /**
@@ -61,16 +62,20 @@ function assertNotOwnPlayer(actor, playerId) {
  * reactivate the account (owner decision, F2).
  * @param {object} db Prisma client (or a fake in tests)
  */
-async function writePlayerUpdate(db, playerId, data) {
+async function writePlayerUpdate(db, playerId, data, actor) {
   if (data.isActive !== false) {
     return db.player.update({ where: { id: playerId }, data });
   }
+  const now = new Date();
   return db.$transaction(async (tx) => {
     const player = await tx.player.update({ where: { id: playerId }, data });
     await tx.user.updateMany({
       where: { playerId, isActive: true },
       data: { isActive: false },
     });
+    // Lupa password (rencana 2026-12-23): the linked account's waiting
+    // request is closed too ('dibatalkan').
+    await batalkanPermintaanMenunggu(tx, { user: { is: { playerId } } }, actor && actor.id, now);
     return player;
   });
 }
@@ -197,7 +202,7 @@ class PlayerService {
     if (update.isActive === false) {
       assertNotOwnPlayer(actor, playerId);
     }
-    return writePlayerUpdate(prisma, playerId, update);
+    return writePlayerUpdate(prisma, playerId, update, actor);
   }
 
   /**
@@ -210,7 +215,7 @@ class PlayerService {
     const playerId = parsePlayerId(id);
     assertNotOwnPlayer(actor, playerId);
     // Soft delete by setting isActive to false
-    return writePlayerUpdate(prisma, playerId, { isActive: false });
+    return writePlayerUpdate(prisma, playerId, { isActive: false }, actor);
   }
 
   /**
