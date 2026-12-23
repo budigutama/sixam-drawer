@@ -13,7 +13,7 @@ import {
 } from "./api";
 import BannerBelumTerverifikasi from "./BannerBelumTerverifikasi";
 import { formatRupiah, htmBerlaku, minPoinEvent } from "./format";
-import { hitungPerluVerifikasi } from "./saringUser";
+import { hitungPerluVerifikasi, hitungPermintaanReset } from "./saringUser";
 import { ALASAN_BELUM_TERVERIFIKASI, belumTerverifikasi } from "./statusAkun";
 import { gabungEventSaya, labelDaftarTunggu } from "./daftarTunggu";
 import { STATISTIK_TOTAL_FIELDS, nilaiStatistik } from "./statistikPemain";
@@ -171,12 +171,14 @@ async function muatPerluTindakan() {
 }
 
 /**
- * Perlu tindakan (admin): jumlah akun daftar mandiri yang belum diverifikasi
- * (helper sama dengan saring Unverified di Kelola User), dari GET /users (admin).
+ * Perlu tindakan (admin), dari satu GET /users (admin), helper sama dengan saring Kelola User:
+ * - belumVerifikasi: akun daftar mandiri yang belum diverifikasi;
+ * - mintaReset: akun dengan permintaan reset password menunggu (rencana 2026-12-23).
  * Gagal memuat -> bagian ini tidak ditampilkan.
  */
 async function muatBelumDiverifikasi() {
-  return hitungPerluVerifikasi(await getUsers());
+  const users = await getUsers();
+  return { belumVerifikasi: hitungPerluVerifikasi(users), mintaReset: hitungPermintaanReset(users) };
 }
 
 async function muatLeaderboard() {
@@ -288,7 +290,8 @@ function BerandaAdmin({ user }) {
   const pendaftar = useMuat(muatBelumDiverifikasi);
   const papan = useMuat(muatLeaderboard);
   // Hanya tampil bila berhasil dimuat dan ada yang belum diverifikasi; galat diabaikan di sini.
-  const jumlahPendaftar = pendaftar.data || 0;
+  const jumlahPendaftar = pendaftar.data?.belumVerifikasi || 0;
+  const jumlahMintaReset = pendaftar.data?.mintaReset || 0;
 
   return (
     <>
@@ -348,15 +351,29 @@ function BerandaAdmin({ user }) {
           judul="Perlu tindakan"
           sumber={tindakan}
           sebelum={
-            jumlahPendaftar > 0 && (
-              <div className="beranda-pendaftar" role="status">
-                <span className="beranda-item-judul">
-                  <strong>{jumlahPendaftar} member belum diverifikasi</strong>
-                </span>
-                <div className="beranda-aksi">
-                  <Link to="/users?filter=unverified">Verifikasi member</Link>
-                </div>
-              </div>
+            (jumlahPendaftar > 0 || jumlahMintaReset > 0) && (
+              <>
+                {jumlahPendaftar > 0 && (
+                  <div className="beranda-pendaftar" role="status">
+                    <span className="beranda-item-judul">
+                      <strong>{jumlahPendaftar} member belum diverifikasi</strong>
+                    </span>
+                    <div className="beranda-aksi">
+                      <Link to="/users?filter=unverified">Verifikasi member</Link>
+                    </div>
+                  </div>
+                )}
+                {jumlahMintaReset > 0 && (
+                  <div className="beranda-pendaftar" role="status">
+                    <span className="beranda-item-judul">
+                      <strong>{jumlahMintaReset} permintaan reset password</strong>
+                    </span>
+                    <div className="beranda-aksi">
+                      <Link to="/users?filter=reset-password">Tinjau permintaan</Link>
+                    </div>
+                  </div>
+                )}
+              </>
             )
           }
         >

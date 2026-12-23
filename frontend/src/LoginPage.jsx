@@ -61,6 +61,9 @@ function LoginPage() {
       // 429 dicek sebelum cabang "password salah".
       if (status === 429) {
         setError(tooManyAttemptsMessage(data, headers));
+      } else if (status === 401 && data?.error) {
+        // Password sementara (lupa password) sudah lewat 48 jam: pesan dari server.
+        setError(data.error);
       } else if (status >= 500) {
         setError(translateError(data?.error) || "Terjadi kesalahan pada server.");
       } else {
@@ -128,6 +131,9 @@ function LoginPage() {
             {submitting ? "Memproses..." : "Masuk"}
           </button>
         </form>
+        <p className="login-tautan-daftar login-tautan-lupa">
+          <Link to="/lupa-password">Lupa password?</Link>
+        </p>
         <p className="login-petunjuk">Username member = nomor HP (untuk akun yang didaftarkan sendiri).</p>
         <p className="login-tautan-daftar">
           Belum punya akun? <Link to="/daftar">Daftar sebagai member</Link>

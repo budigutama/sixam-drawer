@@ -20,8 +20,9 @@ const SESSION = Object.freeze(["id", "username", "role", "playerId", "mustChange
 const SESSION_TURUNAN = Object.freeze(["terverifikasi"]);
 // Admin only (user management).
 const ADMIN_ONLY = Object.freeze(["isActive", "createdAt", "lastLogin", "daftarMandiri", "disetujuiPada", "disetujuiOleh"]);
-// Never sent to anybody.
-const RAHASIA = Object.freeze(["passwordHash", "tokenVersion"]);
+// Never sent to anybody. passwordSementaraSampai: expiry of a 6-digit
+// temporary password (lupa password, rencana 2026-12-23), internal to login.
+const RAHASIA = Object.freeze(["passwordHash", "tokenVersion", "passwordSementaraSampai"]);
 
 const kolom = Prisma.dmmf.datamodel.models
   .find((m) => m.name === "User")

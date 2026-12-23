@@ -8,7 +8,12 @@ const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const { BCRYPT_ROUNDS, validatePassword } = require("./userService");
-const { validationError, notFoundError } = require("./errors");
+const { validationError, notFoundError, TX_OPTIONS } = require("./errors");
+const {
+  PESAN_PASSWORD_SEMENTARA_KEDALUWARSA,
+  passwordSementaraKedaluwarsa,
+  batalkanPermintaanMenunggu,
+} = require("./permintaanResetPassword");
 const { belumDiverifikasi } = require("./statusAkun");
 
 const TOKEN_EXPIRES_IN = "7d";
@@ -103,8 +108,14 @@ function verifyToken(token) {
  * Unverified self-registered accounts (active, not verified yet) log in like
  * any other account; what they may not do is checked per action
  * (statusAkun.assertTerverifikasi).
- * @returns {Promise<null | {user:{id,username,role,playerId,mustChangePassword,terverifikasi}, token:string}>}
- *   null when credentials are wrong or the user is inactive.
+ * A 6-digit temporary password (users.password_sementara_sampai set) only
+ * works until it expires (48 h, rencana 2026-12-23). Checked only AFTER the
+ * password matched, so a wrong password never learns about the expiry.
+ * @returns {Promise<null | {kedaluwarsa:true, pesan:string} |
+ *   {user:{id,username,role,playerId,mustChangePassword,terverifikasi}, token:string}>}
+ *   null when credentials are wrong or the user is inactive;
+ *   { kedaluwarsa, pesan } (no token) when the password is right but an
+ *   expired temporary password. Both are failed attempts for the caller.
  * @throws AuthConfigError when JWT_SECRET is missing (checked before any DB work)
  */
 async function login(username, password, deps = {}) {
@@ -124,6 +135,9 @@ async function login(username, password, deps = {}) {
   const isValid = await hasher.compare(password, user.passwordHash);
   if (!isValid) {
     return null;
+  }
+  if (passwordSementaraKedaluwarsa(user.passwordSementaraSampai, deps.now || new Date())) {
+    return { kedaluwarsa: true, pesan: PESAN_PASSWORD_SEMENTARA_KEDALUWARSA };
   }
 
   const token = signToken(user);
@@ -165,7 +179,9 @@ function toSessionUser(user) {
  * The logged-in user changes their own password. Checks the current password,
  * validates the new one, clears mustChangePassword and bumps tokenVersion (so
  * every older token stops working), then returns a fresh token so this
- * session stays logged in.
+ * session stays logged in. A temporary password expiry is cleared and a
+ * waiting lupa password request is closed ('dibatalkan', by the user
+ * themself) in the same transaction (rencana 2026-12-23).
  * @returns {Promise<{user:object, token:string}>}
  */
 async function changeOwnPassword(userId, currentPassword, newPassword, deps = {}) {
@@ -191,10 +207,15 @@ async function changeOwnPassword(userId, currentPassword, newPassword, deps = {}
   }
 
   const passwordHash = await hasher.hash(newPassword, BCRYPT_ROUNDS);
-  const updated = await prisma.user.update({
-    where: { id: user.id },
-    data: { passwordHash, mustChangePassword: false, tokenVersion: { increment: 1 } },
-  });
+  const now = deps.now || new Date();
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.user.update({
+      where: { id: user.id },
+      data: { passwordHash, mustChangePassword: false, tokenVersion: { increment: 1 }, passwordSementaraSampai: null },
+    });
+    await batalkanPermintaanMenunggu(tx, { userId: user.id }, user.id, now);
+    return row;
+  }, TX_OPTIONS);
   return { user: toSessionUser(updated), token: signToken(updated) };
 }
 

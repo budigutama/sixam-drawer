@@ -17,6 +17,9 @@ function fakeDb() {
   const tx = {
     player: { update: vi.fn(async (args) => { log.push(["player.update", args]); return { id: args.where.id, ...args.data }; }) },
     user: { updateMany: vi.fn(async (args) => { log.push(["user.updateMany", args]); return { count: 1 }; }) },
+    permintaanResetPassword: {
+      updateMany: vi.fn(async (args) => { log.push(["permintaanResetPassword.updateMany", args]); return { count: 1 }; }),
+    },
   };
   const db = {
     log,
@@ -31,11 +34,19 @@ function fakeDb() {
 describe("writePlayerUpdate", () => {
   it("isActive=false: player and linked account deactivated in one transaction", async () => {
     const db = fakeDb();
-    await writePlayerUpdate(db, 7, { isActive: false });
+    await writePlayerUpdate(db, 7, { isActive: false }, { id: 3 });
     expect(db.$transaction).toHaveBeenCalledOnce();
     expect(db.log).toEqual([
       ["player.update", { where: { id: 7 }, data: { isActive: false } }],
       ["user.updateMany", { where: { playerId: 7, isActive: true }, data: { isActive: false } }],
+      // lupa password (rencana 2026-12-23): the account's waiting request is closed in the same transaction
+      [
+        "permintaanResetPassword.updateMany",
+        {
+          where: { user: { is: { playerId: 7 } }, status: "menunggu" },
+          data: { status: "dibatalkan", kunciMenunggu: null, diprosesPada: expect.any(Date), diprosesOleh: 3 },
+        },
+      ],
     ]);
     expect(db.user.updateMany).not.toHaveBeenCalled();
   });
@@ -45,6 +56,7 @@ describe("writePlayerUpdate", () => {
     await writePlayerUpdate(db, 7, { isActive: true });
     expect(db.$transaction).not.toHaveBeenCalled();
     expect(db.tx.user.updateMany).not.toHaveBeenCalled();
+    expect(db.tx.permintaanResetPassword.updateMany).not.toHaveBeenCalled();
     expect(db.user.updateMany).not.toHaveBeenCalled();
   });
 
@@ -88,6 +100,7 @@ describe("deletePlayer / updatePlayer (service, Prisma spied)", () => {
     tx = {
       player: { update: vi.fn(async (a) => ({ id: a.where.id, ...a.data })) },
       user: { updateMany: vi.fn(async () => ({ count: 1 })) },
+      permintaanResetPassword: { updateMany: vi.fn(async () => ({ count: 0 })) },
     };
     vi.spyOn(prisma.player, "findUnique").mockImplementation(async ({ where }) => ({ id: where.id, isActive: true }));
     vi.spyOn(prisma.player, "update").mockImplementation(async (a) => ({ id: a.where.id, ...a.data }));
@@ -110,6 +123,10 @@ describe("deletePlayer / updatePlayer (service, Prisma spied)", () => {
     await playerService.deletePlayer("6", admin);
     expect(tx.player.update).toHaveBeenCalledWith({ where: { id: 6 }, data: { isActive: false } });
     expect(tx.user.updateMany).toHaveBeenCalledWith({ where: { playerId: 6, isActive: true }, data: { isActive: false } });
+    expect(tx.permintaanResetPassword.updateMany).toHaveBeenCalledWith({
+      where: { user: { is: { playerId: 6 } }, status: "menunggu" },
+      data: { status: "dibatalkan", kunciMenunggu: null, diprosesPada: expect.any(Date), diprosesOleh: admin.id },
+    });
   });
 
   it("PUT isActive=false deactivates the linked account in a transaction", async () => {

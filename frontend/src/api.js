@@ -296,11 +296,14 @@ function resolveUrl(input) {
  * - fetch gagal karena jaringan (TypeError): melempar ApiError status 0, code "NETWORK",
  *   pesan NETWORK_ERROR_MESSAGE. Sesi TIDAK dihapus. AbortError dilempar apa adanya.
  */
-export async function apiFetch(input, options = {}) {
+export async function apiFetch(input, opsi = {}) {
+  // `tanpaToken` (endpoint publik, mis. /lupa-password): Authorization tidak dipasang, jadi
+  // 401/403 tidak pernah menghapus sesi atau memicu logout. Tidak diteruskan ke fetch.
+  const { tanpaToken = false, ...options } = opsi;
   // Resolve dulu: URL di luar API_URL melempar error sebelum token dipasang.
   const url = resolveUrl(input);
   const headers = new Headers(options.headers || {});
-  const token = getToken();
+  const token = tanpaToken ? null : getToken();
   if (token && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${token}`);
   }
@@ -1626,6 +1629,53 @@ export async function daftarMember({ noHp, nama, posisiDefault, password, email 
   if (email) body.email = email;
   const data = await apiJson("/daftar", { method: "POST", body });
   return data?.data || null;
+}
+
+// --- Lupa password (rencana 2026-12-23) ---
+
+/**
+ * POST /lupa-password (publik, tanpa token) -> { pesan }. Jawaban selalu sama apa pun
+ * nomornya. 400 (format nomor) dan 429 (err.retryAfter) dilempar sebagai ApiError.
+ */
+export async function ajukanLupaPassword(noHp) {
+  const data = await apiJson("/lupa-password", { method: "POST", body: { noHp }, tanpaToken: true });
+  return { pesan: typeof data?.data?.pesan === "string" ? data.data.pesan : "" };
+}
+
+/**
+ * GET /permintaan-reset-password (admin) -> permintaan menunggu, terlama dulu:
+ * [{ id, dibuatPada, user: { id, username }, pemain: { id, nama, noHp } | null }]
+ */
+export async function getPermintaanResetPassword() {
+  const data = await apiJson("/permintaan-reset-password");
+  return Array.isArray(data?.data) ? data.data : [];
+}
+
+/**
+ * POST /permintaan-reset-password/:id/setujui (admin)
+ * -> { passwordSementara, username, nama, noHp } (hanya sekali; tidak disimpan server).
+ */
+export async function setujuiPermintaanReset(id) {
+  const data = await apiJson(`/permintaan-reset-password/${encodeURIComponent(id)}/setujui`, { method: "POST" });
+  return data?.data || null;
+}
+
+/** POST /permintaan-reset-password/:id/tolak (admin) -> { id, status: "ditolak" } */
+export async function tolakPermintaanReset(id) {
+  const data = await apiJson(`/permintaan-reset-password/${encodeURIComponent(id)}/tolak`, { method: "POST" });
+  return data?.data || null;
+}
+
+/**
+ * POST /users/:id/reset-password (admin).
+ * - `password` diisi: password ketikan admin -> { passwordSementara: null }.
+ * - `password` kosong: body `{ acak: true }` (tanpa password), server membuat 6 digit
+ *   -> { passwordSementara }.
+ */
+export async function resetPasswordUser(id, password) {
+  const body = password ? { password } : { acak: true };
+  const data = await apiJson(`/users/${encodeURIComponent(id)}/reset-password`, { method: "POST", body });
+  return { passwordSementara: data?.data?.passwordSementara ?? null };
 }
 
 // --- Kelola User (admin) ---

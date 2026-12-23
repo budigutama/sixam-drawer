@@ -375,12 +375,14 @@ describe("BerandaPage.jsx: cabang member hanya memakai endpoint terlihat-member"
     for (const s of ADMIN_ONLY) {
       const kemunculan = BERANDA.split(s).length - 1;
       if (s === "/users") {
-        // Pintasan "Kelola user" + tautan "Verifikasi member" (rencana 2026-12-19/20), keduanya di BerandaAdmin.
-        expect(kemunculan).toBe(2);
+        // Pintasan "Kelola user" + tautan "Verifikasi member" (rencana 2026-12-19/20) + "Tinjau permintaan"
+        // reset password (rencana 2026-12-23), semuanya di BerandaAdmin.
+        expect(kemunculan).toBe(3);
         expect(BERANDA).toMatch(/<Link to="\/users">/);
         const admin = blokFungsi(BERANDA, "BerandaAdmin");
         expect(admin).toContain('to="/users"');
         expect(admin).toContain('to="/users?filter=unverified"');
+        expect(admin).toContain('to="/users?filter=reset-password"');
       } else {
         expect(kemunculan, s).toBe(0);
       }
@@ -408,12 +410,15 @@ describe("BerandaPage.jsx: cabang member hanya memakai endpoint terlihat-member"
 
   it("getUsers (admin-only) hanya dipanggil muatBelumDiverifikasi, dan itu hanya dimuat BerandaAdmin", () => {
     expect([...BERANDA.matchAll(/getUsers\(/g)].length).toBe(1);
-    expect(blokFungsi(BERANDA, "muatBelumDiverifikasi")).toContain("hitungPerluVerifikasi(await getUsers())");
+    const muat = blokFungsi(BERANDA, "muatBelumDiverifikasi");
+    expect(muat).toContain("const users = await getUsers();");
+    expect(muat).toContain("belumVerifikasi: hitungPerluVerifikasi(users)");
+    expect(muat).toContain("mintaReset: hitungPermintaanReset(users)");
     expect(BERANDA.split("useMuat(muatBelumDiverifikasi)").length - 1).toBe(1);
     expect(blokFungsi(BERANDA, "BerandaAdmin")).toContain("useMuat(muatBelumDiverifikasi)");
     expect(blokFungsi(BERANDA, "BerandaAdmin")).toContain("member belum diverifikasi");
     const member = BLOK_MEMBER().join("\n");
-    expect(member).not.toMatch(/getUsers|muatBelumDiverifikasi|hitungPerluVerifikasi/);
+    expect(member).not.toMatch(/getUsers|muatBelumDiverifikasi|hitungPerluVerifikasi|hitungPermintaanReset/);
   });
 
   it("BerandaPage memilih cabang dari user.role === 'admin'", () => {

@@ -57,7 +57,30 @@ export function hitungPerluVerifikasi(users) {
  * Saring Kelola User: kata kunci (lihat saringUser) lalu, bila `hanyaUnverified`,
  * hanya akun yang perlu diverifikasi. Urutan dipertahankan.
  */
-export function saringUserLengkap(users, cari, hanyaUnverified = false) {
-  const hasil = saringUser(users, cari);
-  return hanyaUnverified ? hasil.filter(perluVerifikasi) : hasil;
+export function saringUserLengkap(users, cari, hanyaUnverified = false, hanyaMintaReset = false) {
+  let hasil = saringUser(users, cari);
+  if (hanyaUnverified) hasil = hasil.filter(perluVerifikasi);
+  // Fungsi dideklarasikan di bawah (hoisting), aman dipakai di sini.
+  if (hanyaMintaReset) hasil = hasil.filter(mintaResetPassword);
+  return hasil;
+}
+
+// --- Permintaan reset password (rencana 2026-12-23) ---
+
+/** Nilai ?filter=... untuk saring akun yang meminta reset password. */
+export const FILTER_MINTA_RESET = "reset-password";
+
+/** true bila nilai query ?filter=... berarti saring permintaan reset password. */
+export function filterMintaReset(nilai) {
+  return nilai === FILTER_MINTA_RESET;
+}
+
+/** true bila akun punya permintaan reset password berstatus menunggu (dari GET /users). */
+export function mintaResetPassword(user) {
+  return Boolean(user) && user.permintaanResetMenunggu === true;
+}
+
+/** Jumlah akun dengan permintaan reset password menunggu. Null-safe. */
+export function hitungPermintaanReset(users) {
+  return Array.isArray(users) ? users.filter(mintaResetPassword).length : 0;
 }

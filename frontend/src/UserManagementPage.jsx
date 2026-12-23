@@ -1,13 +1,30 @@
 import { useState, useEffect, useCallback, useId, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { MIN_PASSWORD, apiJson, getUsers, setujuiUser, tolakUser, useCurrentUser } from "./api";
-import { IkonAksi } from "./ikonAksi";
 import {
+  MIN_PASSWORD,
+  apiJson,
+  getPermintaanResetPassword,
+  getUsers,
+  resetPasswordUser,
+  setujuiPermintaanReset,
+  setujuiUser,
+  tolakPermintaanReset,
+  tolakUser,
+  useCurrentUser,
+} from "./api";
+import { salinTeks } from "./drawingTimUx";
+import { IkonAksi } from "./ikonAksi";
+import { noHpAkun, tautanWhatsAppKe, teksPesanPasswordSementara } from "./lupaPassword";
+import {
+  FILTER_MINTA_RESET,
   FILTER_UNVERIFIED,
   LABEL_STATUS_USER,
   STATUS_USER,
+  filterMintaReset,
   filterUnverified,
   hitungPerluVerifikasi,
+  hitungPermintaanReset,
+  mintaResetPassword,
   perluVerifikasi,
   saringUserLengkap,
   statusUser,
@@ -54,6 +71,8 @@ function UserManagementPage() {
   // diterima) agar bisa ditautkan dari Beranda admin.
   const [searchParams, setSearchParams] = useSearchParams();
   const hanyaUnverified = filterUnverified(searchParams.get("filter"));
+  // Saring "Minta reset password" (?filter=reset-password), ditautkan dari Beranda admin.
+  const hanyaMintaReset = filterMintaReset(searchParams.get("filter"));
 
   const [formData, setFormData] = useState(emptyForm);
   const [formError, setFormError] = useState("");
@@ -62,6 +81,13 @@ function UserManagementPage() {
   const [resetTarget, setResetTarget] = useState(null);
   const [resetPassword, setResetPassword] = useState("");
   const [resetError, setResetError] = useState("");
+
+  // Permintaan reset password menunggu (GET /permintaan-reset-password), per user.id.
+  const [permintaanReset, setPermintaanReset] = useState([]);
+  // Password sementara yang baru dibuat: { username, nama, noHp, passwordSementara }.
+  // Hanya di state (tidak disimpan di mana pun); hilang saat modal ditutup.
+  const [sandiSementara, setSandiSementara] = useState(null);
+  const [statusSalin, setStatusSalin] = useState("");
 
   // Pemain (untuk menghubungkan akun ke pemain).
   const [players, setPlayers] = useState([]);
@@ -91,10 +117,29 @@ function UserManagementPage() {
     }
   }, []);
 
+  const fetchPermintaanReset = useCallback(async () => {
+    try {
+      setPermintaanReset(await getPermintaanResetPassword());
+    } catch (err) {
+      console.error("Gagal memuat permintaan reset password:", err);
+      setPermintaanReset([]);
+    }
+  }, []);
+
   useEffect(() => {
     fetchUsers();
     fetchPlayers();
-  }, [fetchUsers, fetchPlayers]);
+    fetchPermintaanReset();
+  }, [fetchUsers, fetchPlayers, fetchPermintaanReset]);
+
+  /** Permintaan menunggu per id user (string), untuk tombol Setujui/Tolak di baris user. */
+  const permintaanPerUser = useMemo(() => {
+    const peta = new Map();
+    for (const p of permintaanReset) {
+      if (p?.user?.id != null) peta.set(String(p.user.id), p);
+    }
+    return peta;
+  }, [permintaanReset]);
 
   // Pemain aktif yang belum punya akun, urut nama.
   const availablePlayers = players
@@ -103,16 +148,99 @@ function UserManagementPage() {
 
   /** Cari username atau nama pemain terhubung (abaikan aksen dan huruf besar/kecil), di browser. */
   const hasil = useMemo(
-    () => saringUserLengkap(users, cari, hanyaUnverified),
-    [users, cari, hanyaUnverified],
+    () => saringUserLengkap(users, cari, hanyaUnverified, hanyaMintaReset),
+    [users, cari, hanyaUnverified, hanyaMintaReset],
   );
   const jumlahUnverified = useMemo(() => hitungPerluVerifikasi(users), [users]);
+  const jumlahMintaReset = useMemo(() => hitungPermintaanReset(users), [users]);
 
   const toggleUnverified = () => {
     const next = new URLSearchParams(searchParams);
     if (hanyaUnverified) next.delete("filter");
     else next.set("filter", FILTER_UNVERIFIED);
     setSearchParams(next, { replace: true });
+  };
+
+  const toggleMintaReset = () => {
+    const next = new URLSearchParams(searchParams);
+    if (hanyaMintaReset) next.delete("filter");
+    else next.set("filter", FILTER_MINTA_RESET);
+    setSearchParams(next, { replace: true });
+  };
+
+  /** No. HP pemain terhubung (dari daftar pemain admin), untuk tautan WhatsApp. */
+  const noHpPemainUser = (user) =>
+    players.find((p) => user.playerId != null && String(p.id) === String(user.playerId))?.noHp || null;
+
+  const tampilkanSandiSementara = (info) => {
+    setStatusSalin("");
+    setSandiSementara(info);
+  };
+
+  const tutupSandiSementara = () => {
+    setSandiSementara(null);
+    setStatusSalin("");
+  };
+
+  const handleSalinSandi = async () => {
+    if (!sandiSementara) return;
+    const ok = await salinTeks(sandiSementara.passwordSementara);
+    setStatusSalin(ok ? "Password disalin." : "Gagal menyalin. Salin manual.");
+  };
+
+  const handleSetujuiReset = async (user, permintaan) => {
+    const nama = user.player?.nama ? ` (${user.player.nama})` : "";
+    if (
+      !confirm(
+        `Setujui permintaan reset password "${user.username}"${nama}? ` +
+          "Password lama langsung tidak berlaku dan semua sesinya keluar. " +
+          "Pastikan permintaan ini benar dari pemilik akun (mis. cek lewat WhatsApp).",
+      )
+    ) {
+      return;
+    }
+    setError("");
+    setMessage("");
+    setSaving(true);
+    try {
+      const data = await setujuiPermintaanReset(permintaan.id);
+      if (!data?.passwordSementara) throw new Error("Respons server tidak berisi password sementara.");
+      setMessage(`Permintaan reset password "${user.username}" disetujui.`);
+      tampilkanSandiSementara({
+        username: data.username || user.username,
+        nama: data.nama ?? user.player?.nama ?? null,
+        noHp: noHpAkun(data.noHp, data.username || user.username),
+        passwordSementara: data.passwordSementara,
+      });
+    } catch (err) {
+      setError(`Gagal menyetujui reset password "${user.username}": ${err.message}`);
+    }
+    setSaving(false);
+    // Muat ulang juga saat 404/409 (mis. sudah diproses admin lain).
+    fetchUsers();
+    fetchPermintaanReset();
+  };
+
+  const handleTolakReset = async (user, permintaan) => {
+    if (
+      !confirm(
+        `Tolak permintaan reset password "${user.username}"? Password lama tetap berlaku.`,
+      )
+    ) {
+      return;
+    }
+    setError("");
+    setMessage("");
+    setSaving(true);
+    try {
+      await tolakPermintaanReset(permintaan.id);
+      setMessage(`Permintaan reset password "${user.username}" ditolak.`);
+    } catch (err) {
+      setError(`Gagal menolak reset password "${user.username}": ${err.message}`);
+    }
+    setSaving(false);
+    fetchUsers();
+    fetchPermintaanReset();
   };
 
   const isSelf = (user) => currentUser && String(user.id) === String(currentUser.id);
@@ -313,12 +441,42 @@ function UserManagementPage() {
     }
     setSaving(true);
     try {
-      await apiJson(`/users/${resetTarget.id}/reset-password`, {
-        method: "POST",
-        body: { password: resetPassword },
-      });
+      await resetPasswordUser(resetTarget.id, resetPassword);
       setMessage(`Password "${resetTarget.username}" berhasil di-reset.`);
       closeReset();
+      fetchUsers();
+      fetchPermintaanReset();
+    } catch (err) {
+      setResetError(err.message);
+    }
+    setSaving(false);
+  };
+
+  /** Reset dengan password acak 6 digit buatan server (body tanpa password). */
+  const handleResetAcak = async () => {
+    setResetError("");
+    const target = resetTarget;
+    if (
+      !confirm(
+        `Buat password acak untuk "${target.username}"? Password lama langsung tidak berlaku dan semua sesinya keluar.`
+      )
+    ) {
+      return;
+    }
+    setSaving(true);
+    try {
+      const { passwordSementara } = await resetPasswordUser(target.id);
+      if (!passwordSementara) throw new Error("Respons server tidak berisi password sementara.");
+      setMessage(`Password "${target.username}" berhasil di-reset dengan password acak.`);
+      closeReset();
+      tampilkanSandiSementara({
+        username: target.username,
+        nama: target.player?.nama ?? null,
+        noHp: noHpAkun(noHpPemainUser(target), target.username),
+        passwordSementara,
+      });
+      fetchUsers();
+      fetchPermintaanReset();
     } catch (err) {
       setResetError(err.message);
     }
@@ -407,6 +565,17 @@ function UserManagementPage() {
             {jumlahUnverified}
           </span>
         </button>
+        <button
+          type="button"
+          className="tombol-sekunder saring-menunggu"
+          aria-pressed={hanyaMintaReset}
+          onClick={toggleMintaReset}
+        >
+          Minta reset password
+          <span className="saring-menunggu-jumlah" aria-label={`${jumlahMintaReset} akun`}>
+            {jumlahMintaReset}
+          </span>
+        </button>
       </div>
 
       {/* Jumlah hanya bila ada data: tidak bersama "Belum ada user." atau saat gagal memuat. */}
@@ -416,12 +585,19 @@ function UserManagementPage() {
             ? `${users.length} user`
             : `Menampilkan ${hasil.length} dari ${users.length} user`}
           {hanyaUnverified && " (hanya yang belum diverifikasi)"}
+          {hanyaMintaReset && " (hanya yang meminta reset password)"}
         </p>
       ) : null}
 
       {!gagalMuat && jumlahUnverified > 0 && (
         <p className="form-hint petunjuk-menunggu">
           Pastikan nomor HP benar milik pendaftar (mis. cek lewat WhatsApp) sebelum memverifikasi.
+        </p>
+      )}
+      {!gagalMuat && jumlahMintaReset > 0 && (
+        <p className="form-hint petunjuk-menunggu">
+          Permintaan reset password bisa dikirim siapa saja yang tahu nomor HP. Pastikan pemilik akun yang meminta
+          sebelum menyetujui.
         </p>
       )}
 
@@ -448,6 +624,8 @@ function UserManagementPage() {
                 const self = isSelf(user);
                 const belumVerifikasi = perluVerifikasi(user);
                 const status = statusUser(user);
+                const mintaReset = mintaResetPassword(user);
+                const permintaan = permintaanPerUser.get(String(user.id)) || null;
                 const toggleLabel = user.isActive
                   ? `Nonaktifkan ${user.username}${self ? " (tidak bisa untuk akun sendiri)" : ""}`
                   : `Aktifkan ${user.username}`;
@@ -506,7 +684,41 @@ function UserManagementPage() {
                             Wajib ganti password
                           </span>
                         )}
+                        {(mintaReset || permintaan) && (
+                          <span
+                            className="badge badge-peringatan"
+                            title={
+                              permintaan?.dibuatPada
+                                ? `Diminta ${formatDateTime(permintaan.dibuatPada)} lewat halaman Lupa password`
+                                : "Diminta lewat halaman Lupa password"
+                            }
+                          >
+                            Minta reset password
+                          </span>
+                        )}
                       </span>
+                      {permintaan && (
+                        <div className="aksi-minta-reset">
+                          <button
+                            type="button"
+                            className="tombol-sekunder"
+                            onClick={() => handleSetujuiReset(user, permintaan)}
+                            disabled={saving}
+                            aria-label={`Setujui permintaan reset password ${user.username}`}
+                          >
+                            Setujui
+                          </button>
+                          <button
+                            type="button"
+                            className="tombol-sekunder tombol-tolak-reset"
+                            onClick={() => handleTolakReset(user, permintaan)}
+                            disabled={saving}
+                            aria-label={`Tolak permintaan reset password ${user.username}`}
+                          >
+                            Tolak
+                          </button>
+                        </div>
+                      )}
                     </td>
                     <td>{formatDateTime(user.createdAt)}</td>
                     <td>{formatDateTime(user.lastLogin)}</td>
@@ -606,7 +818,9 @@ function UserManagementPage() {
             ? "Belum ada user."
             : hanyaUnverified && jumlahUnverified === 0
               ? "Tidak ada akun yang belum diverifikasi."
-              : "Tidak ada user yang cocok dengan pencarian."}
+              : hanyaMintaReset && jumlahMintaReset === 0
+                ? "Tidak ada permintaan reset password."
+                : "Tidak ada user yang cocok dengan pencarian."}
         </p>
       )}
 
@@ -661,6 +875,15 @@ function UserManagementPage() {
         <div className="modal-overlay" onClick={closeReset}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h3>Reset Password - {resetTarget.username}</h3>
+            {resetTarget.role !== "admin" && <div className="reset-acak">
+              <button type="button" className="tombol-sekunder" onClick={handleResetAcak} disabled={saving}>
+                Buat password acak 6 digit
+              </button>
+              <p className="form-hint">
+                Server membuat password sementara 6 angka (berlaku 48 jam) dan menampilkannya sekali untuk dikirim lewat WhatsApp.
+              </p>
+            </div>}
+            {resetTarget.role !== "admin" && <p className="form-hint reset-atau">atau ketik password sendiri:</p>}
             <form onSubmit={handleResetPassword}>
               <div className="form-group">
                 <label>Password baru * (min. {MIN_PASSWORD} karakter)</label>
@@ -684,6 +907,60 @@ function UserManagementPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {sandiSementara && (
+        <div className="modal-overlay">
+          <div
+            className="modal modal-sempit"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="judul-sandi-sementara"
+          >
+            <h3 id="judul-sandi-sementara">Password sementara - {sandiSementara.username}</h3>
+            <p className="form-hint">
+              Password ini hanya ditampilkan sekali. Kirim ke pemilik akun; ia wajib membuat password baru setelah
+              login.
+            </p>
+            <p className="sandi-sementara" aria-label="Password sementara">
+              {sandiSementara.passwordSementara}
+            </p>
+            <div className="sandi-sementara-aksi">
+              <button type="button" className="tombol-sekunder" onClick={handleSalinSandi}>
+                Salin
+              </button>
+              <a
+                className="tombol-utama tombol-tautan-wa"
+                href={tautanWhatsAppKe(
+                  sandiSementara.noHp,
+                  teksPesanPasswordSementara({
+                    nama: sandiSementara.nama,
+                    username: sandiSementara.username,
+                    passwordSementara: sandiSementara.passwordSementara,
+                    linkAplikasi: window.location.origin,
+                  }),
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Kirim via WhatsApp
+              </a>
+            </div>
+            {statusSalin && (
+              <p className="pesan-status" role="status">
+                {statusSalin}
+              </p>
+            )}
+            {!sandiSementara.noHp && (
+              <p className="form-hint">Nomor HP tidak diketahui: pilih kontak sendiri di WhatsApp.</p>
+            )}
+            <div className="modal-actions">
+              <button type="button" onClick={tutupSandiSementara} autoFocus>
+                Tutup
+              </button>
+            </div>
           </div>
         </div>
       )}

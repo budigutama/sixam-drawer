@@ -1011,13 +1011,12 @@ describe("migration 20261227090000_daftar_tunggu_event", () => {
     .map((s) => s.trim().replace(/\s+/g, " "))
     .filter(Boolean);
 
-  it("is the newest migration, right after keuangan_jurnal", () => {
+  it("comes right after keuangan_jurnal", () => {
     const all = fs
       .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
       .sort();
-    expect(all[all.length - 1]).toBe(name);
     expect(all.indexOf(name)).toBe(all.indexOf("20261226090000_keuangan_jurnal") + 1);
   });
 

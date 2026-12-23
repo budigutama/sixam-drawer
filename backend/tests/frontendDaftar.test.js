@@ -406,7 +406,7 @@ describe("Kelola User: status, saring Unverified, tombol Verifikasi", () => {
   it("chip saring Unverified dengan jumlah dari hitungPerluVerifikasi", () => {
     expect(USER).toMatch(/aria-pressed=\{hanyaUnverified\}\s+onClick=\{toggleUnverified\}\s*>\s*Unverified/);
     expect(USER).toContain("hitungPerluVerifikasi(users)");
-    expect(USER).toContain("saringUserLengkap(users, cari, hanyaUnverified)");
+    expect(USER).toContain("saringUserLengkap(users, cari, hanyaUnverified, hanyaMintaReset)");
   });
 
   it("kolom Status: badge dari statusUser + LABEL_STATUS_USER", () => {
