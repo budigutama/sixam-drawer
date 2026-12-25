@@ -26,11 +26,17 @@
  * waiting entries for events not past and not draft:
  * [{ eventId, judul, tglEvent, status, posisi, urutan }], soonest first.
  * Other waiting players are only counted (urutan), never returned.
+ *
+ * Edit mandiri (rencana 2026-12-26): ubahProfilSaya lets the member change nama, email and
+ * posisiDefault of their own player (PUT /api/me/profile); noHp (= login username),
+ * skillPot, tglBergabung and isActive stay admin-only.
  */
 
 const { cekPendaftaranTerbuka } = require("./registrationService");
 const { hitungStatistikPemain } = require("./pertandinganService");
 const { htmUntukPeserta } = require("./pembayaranService");
+const { ServiceError, validationError, notFoundError } = require("./errors");
+const { normalisasiEmail } = require("./emailPemain");
 
 const STATISTIK_KOSONG = Object.freeze({ gol: 0, assist: 0, golBunuhDiri: 0, kartuKuning: 0, kartuMerah: 0, motm: false });
 
@@ -180,4 +186,67 @@ async function getMyProfile(user, deps = {}) {
   };
 }
 
-module.exports = { getMyProfile, buildEventHistory, PROFILE_SELECT };
+// --- Edit data pemain mandiri (rencana docs/rencana/2026-12-26-edit-profil-mandiri.md) ---
+
+/** Fields a member may change on their own player. Anything else in the body is refused (400). */
+const KOLOM_PROFIL_SAYA = Object.freeze(["nama", "email", "posisiDefault"]);
+
+const PESAN_PROFIL = Object.freeze({
+  TIDAK_TERHUBUNG: "Akun Anda tidak terhubung ke data pemain.",
+  NONAKTIF: "Data pemain Anda nonaktif. Hubungi admin.",
+  KOSONG: "Tidak ada data yang diubah.",
+  BODY_TIDAK_VALID: "Data tidak valid.",
+  KOLOM_TERLARANG: (kolom) =>
+    `Kolom berikut tidak bisa diubah sendiri: ${kolom.join(", ")}. No. HP, skill pot, tanggal bergabung, dan status hanya bisa diubah admin.`,
+});
+
+/**
+ * Pure. Validates and normalises the body of PUT /api/me/profile into Prisma `data`.
+ * nama: required text (daftarService.validasiNama); email: optional, ''/null clears it
+ * (emailPemain.normalisasiEmail); posisiDefault: GK/DEF/MID/FW (daftarService.validasiPosisi).
+ * @throws 400 for a non-object body, unknown/forbidden fields, no fields, or invalid values
+ */
+function dataUbahProfilSaya(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw validationError(PESAN_PROFIL.BODY_TIDAK_VALID);
+  }
+  const kunci = Object.keys(body);
+  const terlarang = kunci.filter((k) => !KOLOM_PROFIL_SAYA.includes(k));
+  if (terlarang.length > 0) throw validationError(PESAN_PROFIL.KOLOM_TERLARANG(terlarang));
+  if (kunci.length === 0) throw validationError(PESAN_PROFIL.KOSONG);
+  // Lazy require: daftarService -> userService (keeps this module light for its read-only users).
+  const { validasiNama, validasiPosisi } = require("./daftarService");
+  const data = {};
+  if (body.nama !== undefined) data.nama = validasiNama(body.nama);
+  if (body.email !== undefined) data.email = normalisasiEmail(body.email);
+  if (body.posisiDefault !== undefined) data.posisiDefault = validasiPosisi(body.posisiDefault);
+  return data;
+}
+
+/**
+ * PUT /api/me/profile: the member changes nama / email / posisiDefault of their OWN player.
+ * The player id always comes from req.user.playerId, never from the body. Event registrations
+ * (posisiUntukEvent) are not touched. Returns the fresh profile (same shape as GET).
+ * @throws 404 when the account has no linked player, 403 when that player is inactive, 400 (dataUbahProfilSaya)
+ */
+async function ubahProfilSaya(user, body, deps = {}) {
+  const data = dataUbahProfilSaya(body);
+  const playerId = user && user.playerId;
+  if (!Number.isInteger(playerId)) throw notFoundError(PESAN_PROFIL.TIDAK_TERHUBUNG);
+  const prisma = deps.prisma || require("./database");
+  const player = await prisma.player.findUnique({ where: { id: playerId }, select: { id: true, isActive: true } });
+  if (!player) throw notFoundError(PESAN_PROFIL.TIDAK_TERHUBUNG);
+  if (player.isActive !== true) throw new ServiceError(PESAN_PROFIL.NONAKTIF, 403);
+  await prisma.player.update({ where: { id: playerId }, data });
+  return getMyProfile(user, deps);
+}
+
+module.exports = {
+  getMyProfile,
+  buildEventHistory,
+  PROFILE_SELECT,
+  ubahProfilSaya,
+  dataUbahProfilSaya,
+  KOLOM_PROFIL_SAYA,
+  PESAN_PROFIL,
+};

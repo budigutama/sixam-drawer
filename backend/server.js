@@ -227,6 +227,17 @@ app.get("/api/me/profile", memberOnly, async (req, res) => {
   }
 });
 
+// Own player data, self-edit (rencana 2026-12-26): body { nama?, email?, posisiDefault? } only;
+// any other field -> 400. playerId comes from the account. { data: profile }
+app.put("/api/me/profile", memberOnly, async (req, res) => {
+  try {
+    const profile = await memberService.ubahProfilSaya(req.user, req.body);
+    res.json({ data: profile });
+  } catch (error) {
+    sendServiceError(res, error, "Error updating profile:");
+  }
+});
+
 // Logout: revokes every token of this user (tokenVersion + 1).
 app.post("/api/logout", requireAuth, async (req, res) => {
   try {

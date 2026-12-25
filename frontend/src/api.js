@@ -1426,6 +1426,20 @@ export async function getMyProfile() {
 }
 
 /**
+ * PUT /me/profile (rencana 2026-12-26): ubah data pemain milik sendiri. Hanya field yang diizinkan dikirim:
+ * { nama?, email? (""/null = hapus), posisiDefault? }; server menolak field lain (400).
+ * @returns {Promise<object|null>} profil terbaru (bentuk sama dengan getMyProfile)
+ */
+export async function ubahProfilSaya({ nama, email, posisiDefault } = {}) {
+  const body = {};
+  if (nama !== undefined) body.nama = nama;
+  if (email !== undefined) body.email = email;
+  if (posisiDefault !== undefined) body.posisiDefault = posisiDefault;
+  const res = await apiJson("/me/profile", { method: "PUT", body });
+  return res?.data || null;
+}
+
+/**
  * PUT /merchandise/:id/pesanan/:pesananId (admin).
  * changes: { status?, dari? (wajib bila status dikirim), catatanAdmin? (null = hapus) }.
  * @returns {Promise<object|null>} pesanan admin terbaru
