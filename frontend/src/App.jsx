@@ -23,6 +23,7 @@ import PlayerManagementPage from "./PlayerManagementPage";
 import EventManagementPage from "./EventManagementPage";
 import EventDetailPage from "./EventDetailPage";
 import EventTeamsPage from "./EventTeamsPage";
+import KelolaPesertaPage from "./KelolaPesertaPage";
 import EventMatchesPage from "./EventMatchesPage";
 import EventDocsPage from "./EventDocsPage";
 import EventKeuanganPage from "./EventKeuanganPage";
@@ -316,6 +317,14 @@ function App() {
         element={
           <ProtectedRoute>
             <EventDetailPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/events/:id/peserta"
+        element={
+          <ProtectedRoute>
+            <KelolaPesertaPage />
           </ProtectedRoute>
         }
       />

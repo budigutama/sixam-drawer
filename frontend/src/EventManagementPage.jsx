@@ -2,24 +2,16 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AttendancePanel from "./AttendancePanel";
 import BayarBadge from "./BayarBadge";
-import PilihPemainCari from "./PilihPemainCari";
 
 import {
   apiJson,
   cancelEventRegistration,
   cariEvent,
-  getDaftarTunggu,
   getEventQuota,
-  getLeaderboard,
-  getUsers,
-  hapusDaftarTunggu,
-  jadikanPesertaDariDaftarTunggu,
   keluarDaftarTunggu,
   masukDaftarTunggu,
   registerForEvent,
-  tambahDaftarTungguAdmin,
   translateError,
-  ubahPembayaranPeserta,
   useCurrentUser,
   useIsAdmin,
 } from "./api";
@@ -29,25 +21,17 @@ import {
   formatRupiah,
   htmBerlaku,
   htmGkBerbeda,
-  htmPesertaDari,
   minPoinEvent,
   parseHtmInput,
   parseMinPoinInput,
-  ringkasanHtm,
   teksHtmEvent,
 } from "./format";
 import { ALASAN_BELUM_TERVERIFIKASI, PESAN_BELUM_TERVERIFIKASI, belumTerverifikasi } from "./statusAkun";
-import { idPemainBelumTerverifikasi, kandidatPemain } from "./cariPemain";
 import {
-  LABEL_AKSI_TAMBAH,
-  aksiTambahAdmin,
-  entriPemain,
   jumlahAntre,
-  labelDaftarTunggu,
   posisiBerkuota,
   slotPenuh,
   teksDaftarTungguSaya,
-  urutkanDaftarTunggu,
 } from "./daftarTunggu";
 
 const JENIS_OPTIONS = [
@@ -70,16 +54,6 @@ const MAX_KUOTA = 10000;
 const MIN_JUMLAH_TIM = 2;
 const MAX_JUMLAH_TIM = 10;
 const DEFAULT_JUMLAH_TIM = 2;
-// Catatan peserta: sama dengan server (pembayaranService), maks. 200 karakter, teks biasa.
-const MAKS_CATATAN = 200;
-// Karakter kontrol yang ditolak server (newline boleh).
-// eslint-disable-next-line no-control-regex
-const KARAKTER_TERLARANG = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
-// Sama dengan server: catatan yang hanya berisi karakter tak terlihat = kosong,
-// dan surrogate tunggal ditolak.
-const TAK_TERLIHAT = /[\s\p{Cf}\u034f\u115f\u1160\u3164\uffa0]/gu;
-const SURROGATE_TUNGGAL = /\p{Cs}/u;
-
 const jenisLabel = (jenis) =>
   JENIS_OPTIONS.find((o) => o.value === (jenis || "football"))?.label || jenis;
 const statusLabel = (status) => STATUS_OPTIONS.find((o) => o.value === status)?.label || status || "-";
@@ -617,122 +591,6 @@ function QuotaSummary({ quota }) {
   );
 }
 
-/** Catatan: "\r\n" -> "\n" dan di-trim, sama seperti server. */
-const normalisasiCatatan = (text) => {
-  const t = String(text ?? "").replace(/\r\n/g, "\n").trim();
-  return t.replace(TAK_TERLIHAT, "") === "" ? "" : t;
-};
-
-/** Validasi catatan sisi klien; "" bila valid. */
-const validasiCatatan = (text) => {
-  if (KARAKTER_TERLARANG.test(text) || SURROGATE_TUNGGAL.test(text)) {
-    return "Catatan hanya boleh berisi teks biasa (tanpa tab atau karakter kontrol).";
-  }
-  if (Array.from(text).length > MAKS_CATATAN) return `Catatan maksimal ${MAKS_CATATAN} karakter.`;
-  return "";
-};
-
-/**
- * Status bayar + catatan satu peserta (admin). Checkbox langsung disimpan;
- * catatan disimpan saat blur atau tombol Simpan, hanya bila berubah.
- */
-function PembayaranPeserta({ eventId, participant, onUpdated }) {
-  const [sudahBayar, setSudahBayar] = useState(participant.sudahBayar === true);
-  const [catatan, setCatatan] = useState(participant.catatan || "");
-  const [savingBayar, setSavingBayar] = useState(false);
-  const [savingCatatan, setSavingCatatan] = useState(false);
-  const [error, setError] = useState("");
-  // Ref: cegah klik ganda sebelum state "menyimpan" sempat dirender.
-  const bayarBusy = useRef(false);
-  const catatanBusy = useRef(false);
-
-  const catatanTersimpan = participant.catatan || "";
-  const catatanBerubah = normalisasiCatatan(catatan) !== catatanTersimpan;
-
-  const handleBayar = async (e) => {
-    if (bayarBusy.current) return;
-    const next = e.target.checked;
-    const prev = sudahBayar;
-    bayarBusy.current = true;
-    setSavingBayar(true);
-    setSudahBayar(next);
-    setError("");
-    try {
-      const row = await ubahPembayaranPeserta(eventId, participant.id, { sudahBayar: next });
-      if (row) {
-        setSudahBayar(row.sudahBayar === true);
-        onUpdated(row);
-      }
-    } catch (err) {
-      setSudahBayar(prev);
-      setError(`Gagal menyimpan status bayar: ${err.message}`);
-    } finally {
-      bayarBusy.current = false;
-      setSavingBayar(false);
-    }
-  };
-
-  const handleSimpanCatatan = async () => {
-    if (catatanBusy.current || !catatanBerubah) return;
-    const value = normalisasiCatatan(catatan);
-    const invalid = validasiCatatan(value);
-    if (invalid) {
-      setError(invalid);
-      return;
-    }
-    catatanBusy.current = true;
-    setSavingCatatan(true);
-    setError("");
-    try {
-      const row = await ubahPembayaranPeserta(eventId, participant.id, {
-        catatan: value === "" ? null : value,
-      });
-      if (row) {
-        setCatatan(row.catatan || "");
-        onUpdated(row);
-      }
-    } catch (err) {
-      setError(`Gagal menyimpan catatan: ${err.message}`);
-    } finally {
-      catatanBusy.current = false;
-      setSavingCatatan(false);
-    }
-  };
-
-  return (
-    <div className="pembayaran-peserta">
-      <label className="pembayaran-check">
-        <input
-          type="checkbox"
-          checked={sudahBayar}
-          onChange={handleBayar}
-          disabled={savingBayar}
-        />
-        {savingBayar ? "Menyimpan..." : "Sudah bayar"}
-      </label>
-      <div className="pembayaran-catatan">
-        <textarea
-          rows="1"
-          value={catatan}
-          placeholder="Catatan (opsional)"
-          aria-label={`Catatan untuk ${participant.player?.nama || "peserta"}`}
-          onChange={(e) => setCatatan(e.target.value)}
-          onBlur={handleSimpanCatatan}
-          disabled={savingCatatan}
-        />
-        <button
-          type="button"
-          onClick={handleSimpanCatatan}
-          disabled={savingCatatan || !catatanBerubah}
-        >
-          {savingCatatan ? "Menyimpan..." : "Simpan catatan"}
-        </button>
-      </div>
-      {error && <p className="login-error pembayaran-error">{error}</p>}
-    </div>
-  );
-}
-
 /** Panel pendaftaran member di kartu event (T6). */
 function MemberRegistration({ event, user, onChanged }) {
   const [quota, setQuota] = useState(null);
@@ -1237,34 +1095,11 @@ function EventManagementPage() {
   // Panel filter di layar sempit: mulai terlipat agar daftar event langsung terlihat.
   const [filterTerbuka, setFilterTerbuka] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
-  const [showParticipantsModal, setShowParticipantsModal] = useState(false);
-  const [selectedEvent, setSelectedEvent] = useState(null);
-  const [selectedQuota, setSelectedQuota] = useState(null);
-  const [availablePlayers, setAvailablePlayers] = useState([]);
-  const [participants, setParticipants] = useState([]);
-  // Daftar tunggu event terpilih (GET /events/:id/daftar-tunggu); galat tidak memblokir modal.
-  const [daftarTunggu, setDaftarTunggu] = useState([]);
-  const [daftarTungguGalat, setDaftarTungguGalat] = useState("");
-  // Id pemain akun daftar mandiri yang belum diverifikasi (dari GET /users, admin); tidak ditawarkan.
-  const [pemainBelumVerifikasi, setPemainBelumVerifikasi] = useState(() => new Set());
   const [loading, setLoading] = useState(false);
   // Pesan status: { teks, galat } (bukan menebak dari awalan "Gagal").
   const [pesan, setPesan] = useState({ teks: "", galat: false });
-  const [pesanModal, setPesanModal] = useState({ teks: "", galat: false });
-  // Galat muat ulang isi modal setelah aksi; terpisah dari pesan hasil aksi (pesanModal).
-  const [galatMuatUlang, setGalatMuatUlang] = useState("");
   const setMessage = (teks, galat = false) => setPesan({ teks, galat });
-  const setModalMessage = (teks, galat = false) => setPesanModal({ teks, galat });
   const [attendanceEvent, setAttendanceEvent] = useState(null);
-  // Poin pemain (leaderboard "semua") untuk peringatan minimum poin di modal tambah peserta.
-  // null = belum/tidak dimuat; gagal memuat tidak memblokir penambahan peserta.
-  const [poinPemain, setPoinPemain] = useState(null);
-  const [poinPemainGagal, setPoinPemainGagal] = useState(false);
-  const poinPemainRef = useRef(0);
-  const [participantFormData, setParticipantFormData] = useState({
-    playerId: "",
-    posisiUntukEvent: "DEF",
-  });
 
   // Filter dan halaman disimpan di URL (tahan tombol Kembali/refresh, bisa dibagikan).
   const queryString = searchParams.toString();
@@ -1353,29 +1188,9 @@ function EventManagementPage() {
     window.scrollTo({ top: 0 });
   };
 
-  const fetchPlayers = useCallback(async () => {
-    try {
-      const data = await apiJson("/players?isActive=true");
-      setAvailablePlayers(data?.data || []);
-    } catch (err) {
-      console.error("Failed to fetch players:", err);
-    }
-    // Status verifikasi tidak ada di data pemain; diambil dari daftar user. Gagal -> tanpa saringan ini
-    // (server tetap menolak pendaftaran mandiri akun yang belum diverifikasi).
-    try {
-      setPemainBelumVerifikasi(idPemainBelumTerverifikasi(await getUsers()));
-    } catch (err) {
-      console.error("Gagal memuat status verifikasi akun:", err);
-    }
-  }, []);
-
   useEffect(() => {
     fetchEvents();
   }, [fetchEvents]);
-
-  useEffect(() => {
-    if (isAdmin) fetchPlayers();
-  }, [isAdmin, fetchPlayers]);
 
   const handleFormSaved = () => {
     setView("list");
@@ -1420,171 +1235,6 @@ function EventManagementPage() {
     setLoading(false);
   };
 
-  /** Muat ulang peserta, kuota, dan daftar tunggu (setelah setiap perubahan). */
-  const reloadParticipants = async (eventId) => {
-    const [data, quota, antre] = await Promise.all([
-      apiJson(`/events/${eventId}/participants`),
-      getEventQuota(eventId),
-      getDaftarTunggu(eventId).then(
-        (list) => ({ list }),
-        (err) => ({ galat: err.message })
-      ),
-    ]);
-    setParticipants(data?.data || []);
-    setSelectedQuota(quota);
-    setDaftarTunggu(antre.list || []);
-    setDaftarTungguGalat(antre.galat ? `Gagal memuat daftar tunggu. ${antre.galat}` : "");
-  };
-
-  /** Muat poin semua pemain (leaderboard "semua"); pemain yang tidak tercantum = 0 poin. */
-  const muatPoinPemain = async (event) => {
-    const id = ++poinPemainRef.current;
-    setPoinPemain(null);
-    setPoinPemainGagal(false);
-    if (!isAdmin || !minPoinEvent(event)) return;
-    try {
-      const res = await getLeaderboard("semua");
-      if (id !== poinPemainRef.current) return;
-      const peta = new Map();
-      for (const row of Array.isArray(res?.peringkat) ? res.peringkat : []) {
-        peta.set(row.playerId, Number(row.totalPoin) || 0);
-      }
-      setPoinPemain(peta);
-    } catch (err) {
-      if (id !== poinPemainRef.current) return;
-      console.error("Gagal memuat poin pemain:", err);
-      setPoinPemainGagal(true);
-    }
-  };
-
-  const handleManageParticipants = async (event) => {
-    setSelectedEvent(event);
-    setSelectedQuota(null);
-    setDaftarTunggu([]);
-    setDaftarTungguGalat("");
-    setParticipantFormData((f) => ({ ...f, playerId: "" }));
-    setModalMessage("");
-    setGalatMuatUlang("");
-    // Tidak ditunggu: peringatan poin hanya informasi tambahan.
-    muatPoinPemain(event);
-    setLoading(true);
-    try {
-      await reloadParticipants(event.id);
-      setShowParticipantsModal(true);
-    } catch (err) {
-      setMessage(`Gagal memuat peserta. ${err.message}`, true);
-    }
-    setLoading(false);
-  };
-
-  const closeParticipantsModal = () => {
-    setShowParticipantsModal(false);
-    // Jumlah peserta di kartu bisa berubah.
-    fetchEvents();
-  };
-
-  const handleAddParticipant = async (e) => {
-    e.preventDefault();
-    if (!participantFormData.playerId) {
-      setModalMessage("Gagal: Pilih pemain terlebih dahulu.", true);
-      return;
-    }
-    const football = isFootball(selectedEvent);
-    const posisi = football ? participantFormData.posisiUntukEvent : undefined;
-    const antre = entriPemain(daftarTunggu, participantFormData.playerId);
-    const aksi = aksiTambahAdmin({ quota: selectedQuota, football, posisi, antre });
-    if (aksi === "sudah-antre") {
-      setModalMessage("Gagal: Pemain ini sudah ada di daftar tunggu.", true);
-      return;
-    }
-    setLoading(true);
-    setModalMessage("");
-    try {
-      if (aksi === "tunggu") {
-        await tambahDaftarTungguAdmin(selectedEvent.id, participantFormData.playerId, posisi);
-        setModalMessage("Pemain dimasukkan ke daftar tunggu.");
-      } else if (aksi === "jadikan") {
-        // Pemain sudah antre di posisi yang sama: jadikan peserta dari antreannya.
-        await jadikanPesertaDariDaftarTunggu(selectedEvent.id, antre.id);
-        setModalMessage("Peserta ditambahkan dari daftar tunggu.");
-      } else {
-        const body = { playerId: Number(participantFormData.playerId) };
-        if (football) body.posisiUntukEvent = posisi;
-        await apiJson(`/events/${selectedEvent.id}/participants`, { method: "POST", body });
-        setModalMessage("Peserta ditambahkan.");
-      }
-      setParticipantFormData((f) => ({ ...f, playerId: "" }));
-    } catch (err) {
-      setModalMessage(`Gagal: ${err.message}`, true);
-    }
-    await muatUlangModal();
-    setLoading(false);
-  };
-
-  /** Muat ulang isi modal; galat dilaporkan terpisah (galatMuatUlang) tanpa menimpa pesan sukses/galat aksi. */
-  const muatUlangModal = async () => {
-    setGalatMuatUlang("");
-    try {
-      await reloadParticipants(selectedEvent.id);
-    } catch (err) {
-      setGalatMuatUlang(`Gagal memuat ulang data peserta. ${err.message}`);
-    }
-  };
-
-  const handleJadikanPeserta = async (entri) => {
-    setLoading(true);
-    setModalMessage("");
-    try {
-      await jadikanPesertaDariDaftarTunggu(selectedEvent.id, entri.id);
-      setModalMessage(`${entri.player?.nama || "Pemain"} dijadikan peserta.`);
-    } catch (err) {
-      setModalMessage(`Gagal: ${err.message}`, true);
-    }
-    await muatUlangModal();
-    setLoading(false);
-  };
-
-  const handleHapusDaftarTunggu = async (entri) => {
-    if (!confirm(`Hapus ${entri.player?.nama || "pemain ini"} dari daftar tunggu?`)) return;
-    setLoading(true);
-    setModalMessage("");
-    try {
-      await hapusDaftarTunggu(selectedEvent.id, entri.id);
-      setModalMessage("Dihapus dari daftar tunggu.");
-    } catch (err) {
-      setModalMessage(`Gagal: ${err.message}`, true);
-    }
-    await muatUlangModal();
-    setLoading(false);
-  };
-
-  const handleRemoveParticipant = async (participant) => {
-    const participantId = participant.id;
-    const pesan = participant.sudahBayar
-      ? "Peserta ini sudah bayar. Hapus tetap? Urus pengembalian dana secara manual."
-      : "Hapus peserta ini?";
-    if (!confirm(pesan)) return;
-    setLoading(true);
-    setModalMessage("");
-    try {
-      await apiJson(`/events/${selectedEvent.id}/participants/${participantId}`, {
-        method: "DELETE",
-      });
-    } catch (err) {
-      setModalMessage(`Gagal: ${err.message}`, true);
-    }
-    // Slot terbuka bisa membuat orang pertama di daftar tunggu naik: muat ulang semuanya.
-    await muatUlangModal();
-    setLoading(false);
-  };
-
-  /** Gabungkan baris peserta terbaru dari endpoint pembayaran (player lama dipertahankan bila tidak ada). */
-  const handleParticipantUpdated = (row) => {
-    setParticipants((list) =>
-      list.map((p) => (p.id === row.id ? { ...p, ...row, player: row.player || p.player } : p))
-    );
-  };
-
   // Drawing & hasil tim per event (F5a) ada di halaman /events/:id/tim.
   const openTeamsPage = (eventId) => navigate(`/events/${eventId}/tim`);
   // Jadwal, skor, statistik & MOTM (F5b) ada di halaman /events/:id/pertandingan.
@@ -1601,35 +1251,6 @@ function EventManagementPage() {
       />
     );
   }
-
-  const selectedFootball = isFootball(selectedEvent);
-  // Ringkasan pembayaran (admin): dihitung dari status yang sudah tersimpan.
-  const jumlahSudahBayar = participants.filter((p) => p.sudahBayar === true).length;
-  // HTM per peserta (htmPeserta dari server, sesuai posisi pendaftaran), lihat format.js.
-  const { terkumpul, belumTerkumpul, adaHtm } = ringkasanHtm(participants, selectedEvent);
-  // Minimum poin event terpilih (admin boleh menambah pemain di bawahnya, hanya diberi peringatan).
-  const minPoinTerpilih = minPoinEvent(selectedEvent);
-  const poinKurangDari = (playerId) => {
-    if (!minPoinTerpilih || !poinPemain) return null;
-    const poin = poinPemain.get(Number(playerId)) ?? 0;
-    return poin < minPoinTerpilih ? poin : null;
-  };
-  const poinKurangTerpilih = participantFormData.playerId ? poinKurangDari(participantFormData.playerId) : null;
-  const sisaPosisi = (pos) => selectedQuota?.kuota?.perPosisi?.[pos]?.sisa;
-  // Kotak cari pemain: aktif, terverifikasi, bukan peserta; pemain di daftar tunggu diberi label.
-  const kandidat = kandidatPemain(availablePlayers, {
-    peserta: participants,
-    daftarTunggu,
-    belumTerverifikasi: pemainBelumVerifikasi,
-  });
-  const antrePemainTerpilih = entriPemain(daftarTunggu, participantFormData.playerId);
-  const aksiTambah = aksiTambahAdmin({
-    quota: selectedQuota,
-    football: selectedFootball,
-    posisi: participantFormData.posisiUntukEvent,
-    antre: antrePemainTerpilih,
-  });
-  const daftarTungguUrut = urutkanDaftarTunggu(daftarTunggu);
 
   return (
     <div>
@@ -1716,7 +1337,15 @@ function EventManagementPage() {
                   Detail
                 </button>
                 {isAdmin && <button onClick={() => { setEditingEvent(event); setView("form"); }}>Edit</button>}
-                <button onClick={() => handleManageParticipants(event)}>Peserta</button>
+                <button
+                  onClick={() =>
+                    navigate(`/events/${event.id}/peserta`, {
+                      state: { kembaliKe: `/events${location.search}` },
+                    })
+                  }
+                >
+                  {isAdmin ? "Kelola Peserta" : "Peserta"}
+                </button>
                 {football && punyaTim(event) && (
                   <button onClick={() => openTeamsPage(event.id)}>Lihat tim</button>
                 )}
@@ -1787,223 +1416,6 @@ function EventManagementPage() {
         />
       )}
 
-      {/* Manage Participants Modal */}
-      {showParticipantsModal && selectedEvent && (
-        <div className="modal-overlay" onClick={closeParticipantsModal}>
-          <div className="modal modal-lebar" onClick={(e) => e.stopPropagation()}>
-            <h3>{isAdmin ? "Kelola Peserta" : "Peserta"} - {selectedEvent.judul}</h3>
-
-            {isAdmin && <fieldset className="config-section bagian-rapat">
-              <legend><h4>Tambah Peserta</h4></legend>
-              <form onSubmit={handleAddParticipant}>
-                <div className="baris-isian">
-                  <div className="form-group isian-lebar">
-                    <PilihPemainCari
-                      label="Pemain"
-                      kandidat={kandidat}
-                      value={participantFormData.playerId}
-                      onChange={(playerId) => setParticipantFormData((f) => ({ ...f, playerId }))}
-                      catatanPemain={(player) => {
-                        const kurang = poinKurangDari(player.id);
-                        return kurang !== null ? `di bawah minimum poin (${kurang} poin)` : "";
-                      }}
-                    />
-                  </div>
-                  {selectedFootball && (
-                    <div className="form-group">
-                      <label>Posisi</label>
-                      <select
-                        value={participantFormData.posisiUntukEvent}
-                        onChange={(e) =>
-                          setParticipantFormData({ ...participantFormData, posisiUntukEvent: e.target.value })
-                        }
-                      >
-                        {POSISI_LIST.map((pos) => {
-                          const sisa = sisaPosisi(pos);
-                          return (
-                            <option key={pos} value={pos}>
-                              {pos}
-                              {sisa === null || sisa === undefined
-                                ? ""
-                                : sisa > 0
-                                  ? ` (sisa ${sisa})`
-                                  : ` (penuh, antre ${jumlahAntre(selectedQuota, pos)})`}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
-                  )}
-                  <button
-                    type="submit"
-                    className="primary-action"
-                    disabled={loading || aksiTambah === "sudah-antre"}
-                  >
-                    {LABEL_AKSI_TAMBAH[aksiTambah]}
-                  </button>
-                </div>
-                {aksiTambah === "tunggu" && (
-                  <small className="form-hint form-event-catatan">
-                    {selectedFootball ? `Posisi ${participantFormData.posisiUntukEvent}` : "Kuota event"} sudah
-                    penuh. Pemain akan masuk daftar tunggu dan naik otomatis bila ada slot.
-                  </small>
-                )}
-                {aksiTambah === "sudah-antre" && (
-                  <small className="form-hint form-event-catatan">
-                    Pemain ini sudah di daftar tunggu ({labelDaftarTunggu(antrePemainTerpilih.urutan)}).
-                  </small>
-                )}
-                {minPoinTerpilih && (
-                  <small className="form-hint form-event-catatan">
-                    Min. poin event ini: {minPoinTerpilih}. Admin tetap boleh menambah pemain di bawahnya.
-                    {poinPemainGagal && " Poin pemain gagal dimuat, peringatan tidak ditampilkan."}
-                  </small>
-                )}
-                {poinKurangTerpilih !== null && (
-                  <p className="teks-peringatan" role="status">
-                    Pemain ini di bawah minimum poin ({poinKurangTerpilih} poin, minimal {minPoinTerpilih}).
-                  </p>
-                )}
-              </form>
-            </fieldset>}
-
-            {pesanModal.teks && (
-              <p className={pesanModal.galat ? "pesan-status pesan-galat" : "pesan-status"}>
-                {pesanModal.teks}
-              </p>
-            )}
-            {galatMuatUlang && (
-              <p className="pesan-status pesan-galat" role="alert">
-                {galatMuatUlang}
-              </p>
-            )}
-
-            <div className="participant-summary">
-              <strong>{selectedFootball ? "Kuota per posisi:" : "Kuota peserta:"}</strong>{" "}
-              {selectedQuota ? <QuotaSummary quota={selectedQuota} /> : "-"}
-              <div className="pembayaran-ringkasan">
-                <span>
-                  <strong>HTM:</strong> {teksHtmEvent(selectedEvent)}
-                </span>
-                {isAdmin && (
-                  <span>
-                    <strong>Sudah bayar:</strong> {jumlahSudahBayar} / {participants.length}
-                  </span>
-                )}
-                {isAdmin && adaHtm && (
-                  <span>
-                    <strong>Terkumpul (perkiraan):</strong> {formatRupiah(terkumpul)}
-                  </span>
-                )}
-                {isAdmin && adaHtm && (
-                  <span>
-                    <strong>Belum terkumpul:</strong> {formatRupiah(belumTerkumpul)}
-                  </span>
-                )}
-                {isAdmin && (
-                  <small className="teks-lemah">HTM mengikuti posisi saat mendaftar.</small>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <h4>Peserta ({participants.length})</h4>
-              <div className="gulir-modal">
-                {participants.map((p) => (
-                  <div key={p.id} className="peserta-row">
-                  <div className="peserta-row-main">
-                    <div>
-                      <strong>{p.player.nama}</strong>
-                      <span className="teks-lemah peserta-info">
-                        {selectedFootball && <>Posisi: {p.posisiUntukEvent} | </>}
-                        Pot: {p.player.skillPot}
-                        {isAdmin && <> | HTM: {formatRupiah(htmPesertaDari(p, selectedEvent))}</>}
-                      </span>
-                      {p.didaftarkanOleh === "self" && (
-                        <span className="badge-warning">daftar sendiri</span>
-                      )}
-                      {p.dariDaftarTunggu === true && (
-                        <span className="badge-warning badge-daftar-tunggu">naik dari daftar tunggu</span>
-                      )}
-                    </div>
-                    {isAdmin && <button
-                      onClick={() => handleRemoveParticipant(p)}
-                      className="tombol-bahaya"
-                    >
-                      Hapus
-                    </button>}
-                  </div>
-                  {isAdmin && (
-                    <PembayaranPeserta
-                      // Remount saat data server berubah (muat ulang/tab lain), agar
-                      // checkbox dan catatan tidak menampilkan nilai lama.
-                      key={`${p.id}-${p.sudahBayar === true}-${p.catatan ?? ""}`}
-                      eventId={selectedEvent.id}
-                      participant={p}
-                      onUpdated={handleParticipantUpdated}
-                    />
-                  )}
-                  </div>
-                ))}
-              </div>
-              {participants.length === 0 && (
-                <p className="pesan-kosong">
-                  {isAdmin ? "Belum ada peserta. Tambahkan pemain di atas." : "Belum ada peserta."}
-                </p>
-              )}
-            </div>
-
-            <div className="daftar-tunggu-bagian">
-              <h4>Daftar tunggu ({daftarTungguUrut.length})</h4>
-              {daftarTungguGalat && <p className="login-error">{daftarTungguGalat}</p>}
-              {!daftarTungguGalat && daftarTungguUrut.length === 0 && (
-                <p className="registration-muted">Belum ada yang menunggu.</p>
-              )}
-              {daftarTungguUrut.length > 0 && (
-                <ol className="daftar-tunggu-list">
-                  {daftarTungguUrut.map((e) => (
-                    <li key={e.id} className="peserta-row daftar-tunggu-row">
-                      <div className="peserta-row-main">
-                        <div>
-                          <span className="daftar-tunggu-urutan">#{e.urutan}</span>{" "}
-                          <strong>{e.player?.nama || "-"}</strong>
-                          {e.posisi && <span className="teks-lemah peserta-info">Posisi: {e.posisi}</span>}
-                          {e.didaftarkanOleh === "self" && (
-                            <span className="badge-warning">daftar sendiri</span>
-                          )}
-                        </div>
-                        {isAdmin && (
-                          <div className="daftar-tunggu-aksi">
-                            <button
-                              type="button"
-                              onClick={() => handleJadikanPeserta(e)}
-                              disabled={loading || slotPenuh(selectedQuota, selectedFootball ? e.posisi : undefined)}
-                            >
-                              Jadikan peserta
-                            </button>
-                            <button
-                              type="button"
-                              className="tombol-bahaya"
-                              onClick={() => handleHapusDaftarTunggu(e)}
-                              disabled={loading}
-                            >
-                              Hapus
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
-
-            <div className="modal-actions">
-              <button onClick={closeParticipantsModal}>Tutup</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

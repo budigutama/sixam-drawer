@@ -891,6 +891,20 @@ export async function ubahPembayaranPeserta(eventId, participantId, body) {
   return res?.data || null;
 }
 
+/**
+ * PUT /events/:id/participants/:participantId (admin): pindahkan peserta fun football ke posisi lain.
+ * Server mengecek kuota posisi tujuan, menolak 409 bila tim sudah disimpan, dan menaikkan daftar tunggu
+ * posisi lama bila ada slot (rencana 2026-12-25).
+ * @returns {Promise<object|null>} baris peserta terbaru
+ */
+export async function ubahPosisiPeserta(eventId, participantId, posisiUntukEvent) {
+  const res = await apiJson(`/events/${idUrl(eventId)}/participants/${idUrl(participantId)}`, {
+    method: "PUT",
+    body: { posisiUntukEvent },
+  });
+  return res?.data || null;
+}
+
 // --- Kehadiran & poin (F4) ---
 
 /** GET /events/:id/attendance (admin) -> ringkasan kehadiran + peserta. */
