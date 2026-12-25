@@ -510,6 +510,9 @@ describe("EventTeamsPage.jsx: pengundian dan pratinjau melayang (rencana 2026-12
     expect((OVERLAY.match(/role="dialog"/g) || []).length).toBe(2);
     expect(PAGE).toMatch(/nomorOverlayRef\.current \+= 1;/);
     expect(OVERLAY).toMatch(/className="sr-only" role="status"/);
+    // Hasil acak di overlay hanya nama pemain (tanpa pot).
+    expect(OVERLAY).toMatch(/<TeamCard\s+key=\{team\.teamId\}/);
+    expect(OVERLAY).not.toMatch(/showPot/);
     expect(OVERLAY).not.toMatch(/aria-live=\{selesai/);
   });
 
