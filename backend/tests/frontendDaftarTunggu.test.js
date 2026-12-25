@@ -365,7 +365,8 @@ describe("api.js: daftar tunggu", () => {
 // ===========================================================================
 // Bagian 3: pemeriksaan statis
 // ===========================================================================
-const KELOLA = hapusKomentar(baca("EventManagementPage.jsx"));
+// Kelola Peserta pindah dari modal di EventManagementPage ke halaman sendiri (rencana 2026-12-25).
+const KELOLA = hapusKomentar(baca("KelolaPesertaPage.jsx"));
 const DETAIL = hapusKomentar(baca("EventDetailPage.jsx"));
 const BERANDA = hapusKomentar(baca("BerandaPage.jsx"));
 const COMBO = hapusKomentar(baca("PilihPemainCari.jsx"));
@@ -409,9 +410,9 @@ describe("Statis: kotak cari pemain (combobox)", () => {
 
 describe("Statis: daftar tunggu di Kelola Peserta (admin)", () => {
   it("form Tambah Peserta hanya di cabang isAdmin, label tombol dari aksiTambah", () => {
-    const i = KELOLA.indexOf('{isAdmin && <fieldset className="config-section bagian-rapat">');
+    const i = KELOLA.indexOf('{isAdmin && (\n        <form onSubmit={handleAddParticipant} className="kp-tambah">');
     expect(i).toBeGreaterThan(-1);
-    const blok = KELOLA.slice(i, KELOLA.indexOf("</fieldset>}", i));
+    const blok = KELOLA.slice(i, KELOLA.indexOf("</form>", i));
     expect(blok).toMatch(/<PilihPemainCari/);
     expect(blok).toMatch(/\{LABEL_AKSI_TAMBAH\[aksiTambah\]\}/);
   });
@@ -426,21 +427,21 @@ describe("Statis: daftar tunggu di Kelola Peserta (admin)", () => {
   });
 
   it("memanggil fungsi api.js admin dan memuat ulang peserta, kuota, daftar tunggu", () => {
-    expect(KELOLA).toMatch(/tambahDaftarTungguAdmin\(selectedEvent\.id/);
-    expect(KELOLA).toMatch(/jadikanPesertaDariDaftarTunggu\(selectedEvent\.id/);
-    expect(KELOLA).toMatch(/hapusDaftarTunggu\(selectedEvent\.id, entri\.id\)/);
-    const m = KELOLA.match(/const reloadParticipants = async[\s\S]*?\n {2}\};/);
+    expect(KELOLA).toMatch(/tambahDaftarTungguAdmin\(event\.id/);
+    expect(KELOLA).toMatch(/jadikanPesertaDariDaftarTunggu\(event\.id/);
+    expect(KELOLA).toMatch(/hapusDaftarTunggu\(event\.id, entri\.id\)/);
+    const m = KELOLA.match(/const ambilDataPeserta = useCallback\([\s\S]*?\n {4}\[isAdmin\]\n {2}\);/);
     expect(m).not.toBeNull();
     expect(m[0]).toMatch(/\/participants`/);
     expect(m[0]).toMatch(/getEventQuota\(eventId\)/);
     expect(m[0]).toMatch(/getDaftarTunggu\(eventId\)/);
   });
 
-  it("galat muat ulang modal tidak menimpa pesan hasil aksi", () => {
-    const m = KELOLA.match(/const muatUlangModal = async[\s\S]*?\n {2}\};/);
+  it("galat muat ulang halaman tidak menimpa pesan hasil aksi", () => {
+    const m = KELOLA.match(/const muatUlang = async[\s\S]*?\n {2}\};/);
     expect(m).not.toBeNull();
     expect(m[0]).toMatch(/setGalatMuatUlang\(`Gagal memuat ulang/);
-    expect(m[0]).not.toMatch(/setModalMessage/);
+    expect(m[0]).not.toMatch(/setPesanAksi/);
     expect(KELOLA).toMatch(/\{galatMuatUlang && \(/);
   });
 
@@ -490,7 +491,7 @@ describe("Statis: daftar tunggu member", () => {
 });
 
 describe("Statis: API hanya lewat api.js, warna lewat token", () => {
-  it.each(["PilihPemainCari.jsx", "cariPemain.js", "daftarTunggu.js", "EventManagementPage.jsx", "EventDetailPage.jsx", "BerandaPage.jsx"])(
+  it.each(["PilihPemainCari.jsx", "cariPemain.js", "daftarTunggu.js", "EventManagementPage.jsx", "KelolaPesertaPage.jsx", "EventDetailPage.jsx", "BerandaPage.jsx"])(
     "%s tanpa fetch langsung dan tanpa URL API",
     (f) => {
       const src = hapusKomentar(baca(f));
@@ -501,7 +502,7 @@ describe("Statis: API hanya lewat api.js, warna lewat token", () => {
     }
   );
 
-  it.each(["PilihPemainCari.jsx", "cariPemain.js", "daftarTunggu.js", "EventManagementPage.jsx", "BerandaPage.jsx"])(
+  it.each(["PilihPemainCari.jsx", "cariPemain.js", "daftarTunggu.js", "EventManagementPage.jsx", "KelolaPesertaPage.jsx", "BerandaPage.jsx"])(
     "%s tanpa style inline dan tanpa warna hex",
     (f) => {
       const src = hapusKomentar(baca(f));

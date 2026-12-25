@@ -680,6 +680,28 @@ describe("adminUpdateParticipant", () => {
     await expect(adminUpdateParticipant(1, 101, "GK", db.deps)).resolves.toMatchObject({ posisiUntukEvent: "GK" });
   });
 
+  it("teams already saved -> 409, nothing updated (plan 2026-12-25)", async () => {
+    const db = makeDb({ byId: { 101: p() }, participants: [p()], assignments: 6 });
+    await expectError(adminUpdateParticipant(1, 101, "MID", db.deps), 409, MSG.POSITION_TEAMS_SAVED);
+    expect(db.tx.eventParticipant.update).not.toHaveBeenCalled();
+  });
+
+  it("teams saved + paid participant -> 409 before the finance check; no promotion", async () => {
+    const paid = p({ sudahBayar: true });
+    const db = makeDb({ byId: { 101: paid }, participants: [paid], assignments: 6 });
+    db.tx.daftarTungguEvent.findMany = vi.fn(async () => []);
+    // No posting model in this fake: reaching the finance check would throw a TypeError, not this 409.
+    await expectError(adminUpdateParticipant(1, 101, "GK", db.deps), 409, MSG.POSITION_TEAMS_SAVED);
+    expect(db.tx.eventParticipant.update).not.toHaveBeenCalled();
+    expect(db.tx.daftarTungguEvent.findMany).not.toHaveBeenCalled();
+  });
+
+  it("teams saved but same position -> allowed (no change)", async () => {
+    const db = makeDb({ byId: { 101: p() }, participants: [p()], assignments: 6 });
+    await expect(adminUpdateParticipant(1, 101, "DEF", db.deps)).resolves.toMatchObject({ posisiUntukEvent: "DEF" });
+    expect(db.tx.teamAssignment.count).not.toHaveBeenCalled();
+  });
+
   it("invalid position -> 400; non-football -> 400", async () => {
     await expectError(adminUpdateParticipant(1, 101, "ST", makeDb({ byId: { 101: p() } }).deps), 400, MSG.INVALID_POSITION);
     await expectError(adminUpdateParticipant(1, 101, undefined, makeDb({ byId: { 101: p() } }).deps), 400, MSG.INVALID_POSITION);

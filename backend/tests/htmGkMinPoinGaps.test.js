@@ -954,9 +954,11 @@ describe("EventManagementPage.jsx: event form payload", () => {
     expect(v).toMatch(/if \(football\) \{\s*const htmGk = parseHtmInput\(eventData\.htmGk\)/);
   });
 
-  it("participant modal totals come from ringkasanHtm/htmPesertaDari in format.js", () => {
-    expect(SRC_EM).toMatch(/ringkasanHtm\(participants, selectedEvent\)/);
-    expect(SRC_EM).toMatch(/htmPesertaDari\(p, selectedEvent\)/);
+  it("participant page totals come from ringkasanHtm/htmPesertaDari in format.js", () => {
+    // Moved from the modal in EventManagementPage to KelolaPesertaPage (plan 2026-12-25).
+    const SRC_KP = hapusKomentar(baca("KelolaPesertaPage.jsx"));
+    expect(SRC_KP).toMatch(/ringkasanHtm\(participants, event\)/);
+    expect(SRC_KP).toMatch(/htmPesertaDari\(p, event\)/);
   });
 });
 

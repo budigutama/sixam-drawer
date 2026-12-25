@@ -4627,3 +4627,299 @@ p.reset-atau {
 .tombol-tautan-wa:hover {
     text-decoration: none;
 }
+
+/* --- Kelola Peserta (rencana 2026-12-25): halaman /events/:id/peserta, ringkas, tabel per posisi --- */
+/* Tata letak mengikuti lebar konten (sidebar terbuka/tertutup), bukan lebar layar. */
+.kelola-peserta {
+    container-type: inline-size;
+}
+
+.kelola-peserta .kp-judul,
+.kelola-peserta .kp-subjudul {
+    text-align: left;
+}
+
+.kp-judul {
+    margin: 0 0 0.75rem;
+    font-size: 1.25rem;
+}
+
+.kp-subjudul {
+    margin: 1rem 0 0.4rem;
+    font-size: 1rem;
+}
+
+.kp-tambah {
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-kecil);
+    background-color: var(--warna-permukaan);
+    margin-bottom: 0.5rem;
+}
+
+.kp-tambah-baris {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem;
+}
+
+.kp-tambah-baris .form-group {
+    margin-bottom: 0;
+}
+
+.kp-tambah-baris .form-group label {
+    text-align: left;
+    margin-bottom: 0.2rem;
+    font-size: 0.85rem;
+}
+
+.kp-isian-pemain {
+    flex: 1 1 240px;
+}
+
+.kp-isian-posisi {
+    flex: 0 1 190px;
+}
+
+.kp-hint {
+    display: block;
+    margin: 0.3rem 0 0;
+    font-size: 0.8rem;
+}
+
+.kp-ringkasan {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 1rem;
+    padding: 0.45rem 0.75rem;
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-kecil);
+    background-color: var(--warna-permukaan);
+    font-size: 0.9rem;
+}
+
+.kp-ringkasan strong {
+    color: var(--warna-teks-lemah);
+    font-weight: 600;
+    margin-right: 0.2rem;
+}
+
+.kp-tabel {
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-kecil);
+    overflow-x: auto;
+    background-color: var(--warna-permukaan);
+}
+
+.kp-baris {
+    display: grid;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.3rem 0.75rem;
+    border-top: 1px solid var(--warna-garis);
+}
+
+.kp-admin .kp-baris {
+    grid-template-columns: minmax(150px, 1.6fr) 150px 40px 92px 52px minmax(140px, 1.5fr) 72px;
+}
+
+.kp-admin.kp-tanpa-posisi .kp-baris {
+    grid-template-columns: minmax(150px, 1.6fr) 40px 92px 52px minmax(140px, 1.5fr) 72px;
+}
+
+.kp-member .kp-baris {
+    grid-template-columns: minmax(150px, 1fr) 96px 48px;
+}
+
+.kp-member.kp-tanpa-posisi .kp-baris {
+    grid-template-columns: minmax(150px, 1fr) 48px;
+}
+
+.kp-kepala {
+    border-top: none;
+    background-color: var(--warna-permukaan-2);
+    color: var(--warna-teks-lemah);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: left;
+}
+
+.kp-grup {
+    text-align: left;
+    padding: 0.25rem 0.75rem;
+    border-top: 1px solid var(--warna-garis);
+    background-color: var(--warna-cekung);
+    color: var(--warna-teks-lemah);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.kp-sel {
+    min-width: 0;
+}
+
+.kp-nama {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    overflow-wrap: anywhere;
+}
+
+.kp-badge {
+    font-size: 0.7rem;
+    margin-left: 0;
+}
+
+.kp-htm {
+    font-size: 0.9rem;
+    white-space: nowrap;
+}
+
+.kp-bayar {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    cursor: pointer;
+}
+
+.kp-bayar input {
+    width: 18px;
+    height: 18px;
+}
+
+.kp-posisi {
+    display: flex;
+    gap: 0.3rem;
+}
+
+.kp-posisi select {
+    flex: 1;
+    min-width: 0;
+}
+
+.kp-catatan {
+    display: flex;
+    gap: 0.3rem;
+}
+
+.kp-catatan input {
+    flex: 1;
+    min-width: 0;
+}
+
+.kp-aksi {
+    justify-self: end;
+}
+
+.kp-label-hp,
+.kp-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.kp-galat-baris {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 0.85rem;
+}
+
+.kp-tabel select,
+.kp-tabel input:not([type="checkbox"]),
+.kp-antre button,
+.kp-tabel button {
+    min-height: 34px;
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+    font-size: 0.875rem;
+}
+
+.kp-tabel select {
+    padding-left: 0.4rem;
+    padding-right: 0.2rem;
+}
+
+.tombol-kecil {
+    padding-left: 0.65rem;
+    padding-right: 0.65rem;
+}
+
+.kp-antre {
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-kecil);
+    background-color: var(--warna-permukaan);
+}
+
+.kp-antre-baris {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.75rem;
+}
+
+.kp-antre-baris + .kp-antre-baris {
+    border-top: 1px solid var(--warna-garis);
+}
+
+/* Layar sentuh: kembalikan tinggi sentuh penuh. */
+@media (pointer: coarse) {
+    .kp-tabel select,
+    .kp-tabel input:not([type="checkbox"]),
+    .kp-antre button,
+    .kp-tabel button {
+        min-height: var(--tinggi-sentuh);
+    }
+}
+
+/* Konten sempit (HP, atau sidebar terbuka di layar kecil): baris tabel jadi kartu ringkas. */
+@container (max-width: 820px) {
+    .kp-kepala {
+        display: none;
+    }
+    .kp-admin .kp-baris,
+    .kp-admin.kp-tanpa-posisi .kp-baris {
+        grid-template-columns: minmax(92px, auto) auto 1fr auto;
+        grid-template-areas:
+            "nama nama nama aksi"
+            "posisi pot htm bayar"
+            "catatan catatan catatan catatan";
+        row-gap: 0.35rem;
+        padding: 0.5rem 0.75rem;
+    }
+    .kp-admin .kp-nama { grid-area: nama; }
+    .kp-admin .kp-posisi { grid-area: posisi; }
+    .kp-admin .kp-pot { grid-area: pot; }
+    .kp-admin .kp-htm { grid-area: htm; }
+    .kp-admin .kp-bayar { grid-area: bayar; }
+    .kp-admin .kp-catatan { grid-area: catatan; }
+    .kp-admin .kp-aksi { grid-area: aksi; }
+    .kp-admin.kp-tanpa-posisi .kp-baris {
+        grid-template-areas:
+            "nama nama nama aksi"
+            "pot pot htm bayar"
+            "catatan catatan catatan catatan";
+    }
+    .kp-admin .kp-htm {
+        justify-self: end;
+    }
+    .kp-label-hp {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip: auto;
+    }
+    .kp-pot {
+        color: var(--warna-teks-lemah);
+        font-size: 0.9rem;
+    }
+}

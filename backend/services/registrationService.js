@@ -46,6 +46,9 @@ const MSG = Object.freeze({
   PLAYER_INACTIVE: "Inactive players cannot be registered.",
   POSITION_NON_FOOTBALL: "Positions are only used for football events.",
   ALREADY_PARTICIPANT: "Player is already a participant in this event",
+  // Plan 2026-12-25 (C): a saved drawing keeps its own positions; no silent mismatch.
+  POSITION_TEAMS_SAVED:
+    "Tim sudah disimpan. Ganti posisi tidak bisa dilakukan setelah drawing; acak ulang di halaman Drawing tim.",
   // A14 (Q7): a member cannot cancel once the admin recorded the payment.
   ALREADY_PAID: "Your payment is already recorded; contact the admin to cancel.",
   // Minimum points (plan 2026-12-18, Bagian C): self-registration only.
@@ -574,6 +577,9 @@ async function adminUpdateParticipant(eventIdParam, participantIdParam, posisi, 
       throw validationError(MSG.INVALID_POSITION);
     }
     if (posisi !== participant.posisiUntukEvent) {
+      if (await hasSavedTeams(tx, event)) {
+        throw conflictError(MSG.POSITION_TEAMS_SAVED);
+      }
       // Keuangan (reviewer F1): a paid participant's position sets its HTM
       // (HTM GK); not while the rekap is posted. Lazy require (cycle).
       if (participant.sudahBayar === true) {
