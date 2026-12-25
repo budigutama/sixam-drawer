@@ -212,3 +212,72 @@ export async function bagikanTeks({ title, text }, { nav = navAsli(), doc = docA
   }
   return (await salinTeks(text, { nav, doc })) ? "disalin" : "gagal";
 }
+
+// --- Animasi pengundian (rencana 2026-12-25-drawing-tim-ringkas-dan-animasi.md, Bagian D) ---
+
+/** Posisi pemain di tim dalam urutan pengundian: GK, DEF, MID, FW, lalu posisi lain (data lama) urut abjad. */
+function posisiUndian(teams) {
+  const lain = new Set();
+  for (const t of teams) {
+    for (const pos of Object.keys(t?.players || {})) {
+      if (!URUTAN_POSISI_BAGIKAN.includes(pos)) lain.add(pos);
+    }
+  }
+  return [...URUTAN_POSISI_BAGIKAN, ...[...lain].sort()];
+}
+
+/**
+ * Urutan pemain keluar saat animasi pengundian: per posisi (GK, DEF, MID, FW), lalu bergiliran antar tim
+ * (pemain ke-1 tiap tim, pemain ke-2 tiap tim, ...), seperti pengundian pot.
+ * @param {Array<{players?: Record<string, Array<{id:number}>>}>} teams hasil acak
+ * @returns {Array<{tim: number, posisi: string, id: number}>} tim = indeks di `teams`
+ */
+export function urutanPengundian(teams) {
+  const daftar = Array.isArray(teams) ? teams : [];
+  const hasil = [];
+  for (const pos of posisiUndian(daftar)) {
+    const perTim = daftar.map((t) => (Array.isArray(t?.players?.[pos]) ? t.players[pos] : []));
+    const putaran = Math.max(0, ...perTim.map((arr) => arr.length));
+    for (let k = 0; k < putaran; k++) {
+      perTim.forEach((arr, tim) => {
+        if (arr[k]) hasil.push({ tim, posisi: pos, id: arr[k].id });
+      });
+    }
+  }
+  return hasil;
+}
+
+export const SELANG_UNDI_MAKS_MS = 180;
+export const SELANG_UNDI_MIN_MS = 40;
+export const DURASI_UNDI_MAKS_MS = 5000;
+
+/**
+ * Selang antar pemain keluar: min(180 ms, 5000 ms / jumlah), minimal 40 ms; 0 bila tidak ada pemain.
+ * Total sekitar 5 detik sampai 125 pemain; di atas itu lebih lama (ada tombol Lewati).
+ */
+export function selangPengundian(jumlah) {
+  const n = Number(jumlah);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.max(SELANG_UNDI_MIN_MS, Math.min(SELANG_UNDI_MAKS_MS, Math.floor(DURASI_UNDI_MAKS_MS / n)));
+}
+
+/**
+ * Tim dengan hanya `jumlah` pemain pertama dari `urutan` (tahap animasi). Pemain lain disembunyikan;
+ * bentuk data sama dengan hasil acak sehingga kartu tim yang sama bisa dipakai.
+ */
+export function timSebagian(teams, urutan, jumlah) {
+  const daftar = Array.isArray(teams) ? teams : [];
+  const terlihat = daftar.map(() => new Set());
+  (Array.isArray(urutan) ? urutan : []).slice(0, Math.max(0, jumlah)).forEach((u) => {
+    terlihat[u.tim]?.add(u.id);
+  });
+  return daftar.map((t, i) => ({
+    ...t,
+    players: Object.fromEntries(
+      Object.entries(t?.players || {}).map(([pos, arr]) => [
+        pos,
+        (Array.isArray(arr) ? arr : []).filter((p) => terlihat[i].has(p.id)),
+      ])
+    ),
+  }));
+}

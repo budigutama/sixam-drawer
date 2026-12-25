@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   apiJson,
@@ -23,7 +23,10 @@ import {
   ringkasanPot,
   simpanPotDilipat,
   tautanWhatsApp,
+  selangPengundian,
   teksBagikanTim,
+  timSebagian,
+  urutanPengundian,
 } from "./drawingTimUx";
 
 const POSISI_LIST = ["GK", "DEF", "MID", "FW"];
@@ -52,8 +55,8 @@ const PESAN_PRATINJAU_BASI = "Pengaturan berubah sejak pratinjau dibuat. Klik Ac
 // Pesan mentah server (potEventService.MSG) yang berarti daftar peserta berubah sejak halaman dimuat.
 const POT_MSG_PESERTA_TIDAK_ADA = "Participant not found";
 const POT_MSG_TERLALU_BANYAK = "The list has too many items (at most 500).";
-// Animasi acak: durasi minimal (walau API lebih cepat) dan selang pergantian nama.
-const DURASI_ANIMASI_MS = 1500;
+// Animasi acak: durasi minimal tahap kocok (walau API lebih cepat) dan selang pergantian nama.
+const DURASI_ANIMASI_MS = 1000;
 const SELANG_NAMA_MS = 110;
 const NAMA_PER_KARTU = 4;
 const PESAN_BELUM_ADA_HASIL = "Belum ada hasil tersimpan untuk dibagikan";
@@ -122,7 +125,7 @@ const jumlahPemain = (team) =>
 const POLA_WARNA_PENGGANTI = /^Tim \d+$/;
 
 /** Satu kartu tim. team: {teamId|teamNumber, teamColor, players:{GK:[...],...}}. */
-function TeamCard({ team, colorMap, showPot }) {
+function TeamCard({ team, colorMap, showPot, baruId, kosongTeks = "Belum ada pemain." }) {
   const nomor = team.teamNumber ?? team.teamId;
   const warna = resolveColor(team.teamColor, colorMap);
   return (
@@ -143,7 +146,7 @@ function TeamCard({ team, colorMap, showPot }) {
               <h4>{POSISI_LABEL[pos] || pos}</h4>
               <ul>
                 {players.map((p) => (
-                  <li key={p.id}>
+                  <li key={p.id} className={p.id === baruId ? "pemain-baru" : undefined}>
                     {p.nama}
                     {showPot && potPemain(p) != null && (
                       <span className="teks-lemah teks-kecil"> (Pot {potPemain(p)})</span>
@@ -154,22 +157,48 @@ function TeamCard({ team, colorMap, showPot }) {
             </div>
           );
         })}
-        {jumlahPemain(team) === 0 && <p className="registration-muted">Belum ada pemain.</p>}
+        {jumlahPemain(team) === 0 && kosongTeks && <p className="registration-muted">{kosongTeks}</p>}
       </div>
     </div>
   );
 }
 
 /**
- * Overlay "Mengacak tim...": kartu tim berwarna jersey, nama peserta berganti cepat masuk ke
- * kartu acak. Satu setInterval saja, dibersihkan saat overlay hilang/halaman ditutup.
- * Hanya dipakai bila pengguna tidak meminta gerak dikurangi (prefers-reduced-motion).
+ * Overlay acak tiga tahap (rencana 2026-12-25, Bagian D):
+ * 1. kocok: selama menunggu API, nama peserta berganti cepat di kartu tim berwarna jersey;
+ * 2. undi: setelah hasil datang, pemain keluar satu per satu ke tim sebenarnya (urutanPengundian);
+ * 3. selesai: overlay menjadi pratinjau melayang (hasil utuh + cadangan) dengan Simpan / Acak ulang / Tutup.
+ * Tanpa animasi (prefers-reduced-motion) langsung ke tahap selesai. Satu interval per tahap, dibersihkan saat
+ * tahap berganti atau overlay ditutup. Dipasang ulang (key) untuk setiap acak.
  */
-function AnimasiAcak({ tim, nama }) {
+function OverlayAcak({
+  tim,
+  nama,
+  hasil,
+  beranimasi,
+  colorMap,
+  acakKe,
+  onTutup,
+  onSimpan,
+  onAcakUlang,
+  simpanDisabled,
+  simpanTitle,
+  acakDisabled,
+  saving,
+  error,
+  konfirmasiTerbuka,
+}) {
   const [isi, setIsi] = useState(() => tim.map(() => []));
+  const panelRef = useRef(null);
+  const simpanRef = useRef(null);
+  const [tampil, setTampil] = useState(0);
+  const [dilewati, setDilewati] = useState(false);
+  const urutan = useMemo(() => (hasil ? urutanPengundian(hasil.teams) : []), [hasil]);
+  const tahap = !hasil ? "kocok" : !beranimasi || dilewati || tampil >= urutan.length ? "selesai" : "undi";
 
+  // Tahap kocok: nama acak masuk ke kartu acak (tidak bila gerak dikurangi: panel statis).
   useEffect(() => {
-    if (tim.length === 0 || nama.length === 0) return undefined;
+    if (!beranimasi || tahap !== "kocok" || tim.length === 0 || nama.length === 0) return undefined;
     let nomor = 0;
     const interval = setInterval(() => {
       const kartu = Math.floor(Math.random() * tim.length);
@@ -181,28 +210,179 @@ function AnimasiAcak({ tim, nama }) {
       );
     }, SELANG_NAMA_MS);
     return () => clearInterval(interval);
-  }, [tim, nama]);
+  }, [beranimasi, tahap, tim, nama]);
 
-  return (
-    <div className="modal-overlay acak-overlay">
-      <div className="acak-panel" role="status" aria-live="polite" aria-busy="true">
-        <h3 className="acak-judul">Mengacak tim...</h3>
-        <div className="acak-grid" aria-hidden="true">
-          {tim.map((t, i) => (
-            <div key={t.nomor} className="acak-kartu" style={{ borderTopColor: t.warna }}>
-              <div className="acak-kartu-judul">
-                <span className="profile-color-dot" style={{ backgroundColor: t.warna }} />
-                Tim {t.nomor}
+  // Tahap undi: satu pemain keluar per selang sampai semua tampil.
+  useEffect(() => {
+    if (tahap !== "undi") return undefined;
+    const interval = setInterval(() => setTampil((n) => n + 1), selangPengundian(urutan.length));
+    return () => clearInterval(interval);
+  }, [tahap, urutan.length]);
+
+  // Esc menutup hanya setelah hasil utuh tampil, dan tidak saat modal konfirmasi simpan terbuka di atasnya.
+  useEffect(() => {
+    if (tahap !== "selesai" || konfirmasiTerbuka) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape" && !saving) onTutup();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tahap, saving, konfirmasiTerbuka, onTutup]);
+
+  // Fokus: ke panel saat terbuka, ke "Simpan hasil" saat hasil utuh tampil; kembali ke elemen asal saat ditutup.
+  useEffect(() => {
+    const asal = document.activeElement;
+    panelRef.current?.focus();
+    return () => {
+      if (asal && typeof asal.focus === "function" && document.contains(asal)) asal.focus();
+    };
+  }, []);
+  useEffect(() => {
+    if (tahap === "selesai") (simpanRef.current?.disabled ? panelRef.current : simpanRef.current)?.focus();
+    else panelRef.current?.focus();
+  }, [tahap]);
+
+  // Tab tetap di dalam panel (halaman di belakang overlay tidak bisa dijangkau keyboard).
+  const jebakTab = (e) => {
+    if (e.key !== "Tab" || !panelRef.current) return;
+    const fokusable = [...panelRef.current.querySelectorAll("button:not([disabled])")];
+    if (fokusable.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    const pertama = fokusable[0];
+    const terakhir = fokusable[fokusable.length - 1];
+    if (e.shiftKey && (document.activeElement === pertama || document.activeElement === panelRef.current)) {
+      e.preventDefault();
+      terakhir.focus();
+    } else if (!e.shiftKey && document.activeElement === terakhir) {
+      e.preventDefault();
+      pertama.focus();
+    }
+  };
+
+  if (tahap === "kocok") {
+    return (
+      <div className="modal-overlay acak-overlay">
+        <div
+          className="acak-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-busy="true"
+          aria-labelledby="acak-kocok-judul"
+          tabIndex={-1}
+          ref={panelRef}
+          onKeyDown={jebakTab}
+        >
+          <h3 id="acak-kocok-judul" className="acak-judul">
+            Mengacak tim...
+          </h3>
+          <div className="acak-grid" aria-hidden="true">
+            {tim.map((t, i) => (
+              <div key={t.nomor} className="acak-kartu" style={{ borderTopColor: t.warna }}>
+                <div className="acak-kartu-judul">
+                  <span className="profile-color-dot" style={{ backgroundColor: t.warna }} />
+                  Tim {t.nomor}
+                </div>
+                <ul className="acak-nama-daftar">
+                  {(isi[i] || []).map((item) => (
+                    <li key={item.id} className="acak-nama">
+                      {item.nama}
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <ul className="acak-nama-daftar">
-                {(isi[i] || []).map((item) => (
-                  <li key={item.id} className="acak-nama">
-                    {item.nama}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const selesai = tahap === "selesai";
+  const teams = selesai ? hasil.teams : timSebagian(hasil.teams, urutan, tampil);
+  const baruId = selesai ? undefined : urutan[tampil - 1]?.id;
+  return (
+    <div
+      className="modal-overlay acak-overlay"
+      onClick={() => {
+        if (selesai && !saving && !konfirmasiTerbuka) onTutup();
+      }}
+    >
+      <div
+        className="acak-panel acak-panel-hasil"
+        role="dialog"
+        aria-modal="true"
+        aria-busy={!selesai}
+        aria-labelledby="acak-hasil-judul"
+        tabIndex={-1}
+        ref={panelRef}
+        onKeyDown={jebakTab}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="acak-hasil-kepala">
+          <h3 id="acak-hasil-judul" className="acak-judul">
+            {selesai ? "Hasil acak" : "Pengundian tim..."}
+            {selesai && acakKe > 0 && <span className="badge acak-ke">Acak ke-{acakKe}</span>}
+          </h3>
+          {!selesai && (
+            <span className="acak-progres" aria-live="off">
+              {Math.min(tampil, urutan.length)} / {urutan.length}
+            </span>
+          )}
+        </div>
+        <p className="sr-only" role="status">
+          {selesai ? `Hasil acak: ${hasil.teams.length} tim, ${hasil.cadangan.length} cadangan.` : ""}
+        </p>
+        <div className="teams-grid acak-hasil-grid">
+          {teams.map((team) => (
+            <TeamCard
+              key={team.teamId}
+              team={team}
+              colorMap={colorMap}
+              showPot
+              baruId={baruId}
+              kosongTeks={selesai ? undefined : ""}
+            />
           ))}
+        </div>
+        {selesai && hasil.cadangan.length > 0 && (
+          <p className="form-hint acak-cadangan">
+            Cadangan ({hasil.cadangan.length}): {hasil.cadangan.map((p) => p.nama).join(", ")}. Tidak masuk tim dan
+            tidak ikut disimpan.
+          </p>
+        )}
+        {selesai && simpanDisabled && simpanTitle && <p className="badge-warning badge-blok">{simpanTitle}</p>}
+        {error && (
+          <p className="login-error acak-galat" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="acak-aksi">
+          {selesai ? (
+            <>
+              <button type="button" onClick={onTutup} disabled={saving}>
+                Tutup
+              </button>
+              <button type="button" onClick={onAcakUlang} disabled={acakDisabled || saving}>
+                Acak ulang
+              </button>
+              <button
+                ref={simpanRef}
+                type="button"
+                className="primary-action"
+                onClick={onSimpan}
+                disabled={simpanDisabled || saving}
+                title={simpanTitle}
+              >
+                {saving ? "Menyimpan..." : "Simpan hasil"}
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setDilewati(true)}>
+              Lewati
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -257,7 +437,8 @@ function EventTeamsPage() {
 
   // Section Pot Pemain dilipat (diingat per perangkat di localStorage); default terbuka.
   const [potDilipat, setPotDilipat] = useState(() => bacaPotDilipat());
-  // Overlay animasi acak: {tim:[{nomor, warna}], nama:[...]} selama mengacak, null bila tidak.
+  // Overlay acak: {nomor, tim:[{nomor, warna}], nama:[...], beranimasi, hasil} sejak klik Acak sampai ditutup;
+  // hasil null selama menunggu API. null bila overlay tidak tampil.
   const [animasi, setAnimasi] = useState(null);
   // Naik tiap acak beranimasi selesai; dipakai sebagai key agar efek masuk per tim diputar ulang.
   const [munculKe, setMunculKe] = useState(0);
@@ -293,11 +474,13 @@ function EventTeamsPage() {
     };
   }, []);
 
+  // Gulir ke pratinjau setelah overlay acak ditutup (tidak menggulir halaman di belakang overlay).
+  const overlayTerbuka = Boolean(animasi);
   useEffect(() => {
-    if (!preview || !gulirKePratinjauRef.current) return;
+    if (!preview || overlayTerbuka || !gulirKePratinjauRef.current) return;
     gulirKePratinjauRef.current = false;
     pratinjauRef.current?.scrollIntoView?.({ behavior: kurangiGerak() ? "auto" : "smooth", block: "start" });
-  }, [preview]);
+  }, [preview, overlayTerbuka]);
 
   /** Tunggu ms milidetik; selesai lebih cepat bila halaman ditutup. */
   const tunggu = (ms) =>
@@ -308,6 +491,14 @@ function EventTeamsPage() {
       }, ms);
       timerRef.current.set(t, resolve);
     });
+
+  // Nomor overlay (key): naik terus selama halaman terbuka, agar setiap acak memasang overlay baru.
+  const nomorOverlayRef = useRef(0);
+  // Stabil: dipakai di efek tombol Esc overlay. Pratinjau di halaman diberi efek masuk setelah overlay ditutup.
+  const tutupOverlay = useCallback(() => {
+    setAnimasi(null);
+    setMunculKe((n) => n + 1);
+  }, []);
 
   const togglePot = () => {
     setPotDilipat(simpanPotDilipat(!potDilipat));
@@ -324,7 +515,8 @@ function EventTeamsPage() {
       : memuatPertandingan
         ? PESAN_PERTANDINGAN_MEMUAT
         : undefined;
-  const busy = loading || randomizing || saving || savingJumlahTim || savingPot || Boolean(animasi);
+  // Overlay hasil acak yang masih terbuka tidak dihitung sibuk: tombol Simpan/Acak ulang di overlay tetap aktif.
+  const busy = loading || randomizing || saving || savingJumlahTim || savingPot || Boolean(animasi && !animasi.hasil);
 
   /** Ambil jumlah pertandingan; hasil null = gagal dimuat (status tidak diketahui). */
   const ambilJumlahPertandingan = useCallback(async () => {
@@ -439,6 +631,18 @@ function EventTeamsPage() {
     const nilai = potEdits[ep.id] ?? potAwal(ep);
     return nilai !== "" && Number(nilai) !== (ep.player?.skillPot ?? null);
   }).length;
+
+  // Pot Pemain per kolom posisi (GK, DEF, MID, FW selalu tampil; "Tanpa posisi" hanya bila ada), urut nama.
+  const kapasitas = kapasitasPerTim(event?.formasi);
+  const kolomPot = [...POSISI_LIST, null]
+    .map((pos) => ({
+      pos,
+      rows: participants
+        .filter((ep) => (pos ? ep.posisiUntukEvent === pos : !POSISI_LIST.includes(ep.posisiUntukEvent)))
+        .sort((a, b) => String(a.player?.nama || "").localeCompare(String(b.player?.nama || ""))),
+      tempat: pos && kapasitas && jumlahTim ? kapasitas[pos] * jumlahTim : null,
+    }))
+    .filter((k) => k.pos || k.rows.length > 0);
 
   // Data overlay animasi: kartu per tim dengan warna jersey yang akan dipakai, dan nama peserta.
   const timAnimasi = Array.from({ length: jumlahTim }, (_, i) => ({
@@ -597,11 +801,19 @@ function EventTeamsPage() {
       if (potBelumDisimpan && !(await simpanPot())) return;
       // Pengaturan yang dipakai pratinjau ini: keadaan saat klik (pot yang berubah baru saja disimpan).
       const kunci = kunciSekarang;
-      // Animasi hanya bila pengguna tidak meminta gerak dikurangi; minimal DURASI_ANIMASI_MS,
-      // lebih lama bila API lebih lambat, dan langsung berhenti bila API gagal.
+      // Animasi hanya bila pengguna tidak meminta gerak dikurangi: tahap kocok minimal DURASI_ANIMASI_MS
+      // (lebih lama bila API lebih lambat), lalu pengundian; overlay langsung ditutup bila API gagal.
+      // Tanpa animasi, overlay langsung menampilkan hasil utuh (pratinjau melayang).
       const beranimasi = !kurangiGerak();
       setRandomizing(true);
-      if (beranimasi) setAnimasi({ tim: timAnimasi, nama: namaAnimasi });
+      nomorOverlayRef.current += 1;
+      setAnimasi(() => ({
+        nomor: nomorOverlayRef.current,
+        tim: timAnimasi,
+        nama: namaAnimasi,
+        beranimasi,
+        hasil: null,
+      }));
       const minimal = beranimasi ? tunggu(DURASI_ANIMASI_MS) : null;
       try {
         const hasil = await randomizeEventTeams(id, { warna });
@@ -611,12 +823,12 @@ function EventTeamsPage() {
         gulirKePratinjauRef.current = true;
         setPreview(hasil);
         setKunciPreview(kunci);
-        if (beranimasi) setMunculKe((n) => n + 1);
+        setAnimasi((a) => (a ? { ...a, hasil } : a));
       } catch (err) {
         if (!mountedRef.current) return;
         setError(err.message);
+        setAnimasi(null);
       }
-      setAnimasi(null);
       setRandomizing(false);
     });
 
@@ -630,6 +842,7 @@ function EventTeamsPage() {
       try {
         const hasil = await saveEventTeams(id, preview.teams);
         setSaved(hasil);
+        setAnimasi(null);
         setPreview(null);
         setKunciPreview(null);
         setShowConfirm(false);
@@ -752,7 +965,7 @@ function EventTeamsPage() {
       : [];
 
   return (
-    <div>
+    <div className="drawing-tim">
       {header}
       <div className="page-header">
         <h2>Tim - {event?.judul}</h2>
@@ -807,12 +1020,12 @@ function EventTeamsPage() {
       )}
 
       {isAdmin && football && (
-        <fieldset className="config-section">
+        <fieldset className="config-section bagian-ringkas">
           <legend>
             <h3>Pengaturan Tim</h3>
           </legend>
-          <div className="team-settings-row">
-            <div className="form-group team-settings-jumlah">
+          <div className="pengaturan-tim-baris">
+            <div className="pengaturan-isian">
               <label htmlFor="jumlah-tim-drawing">Jumlah tim</label>
               <div className="inline-actions">
                 <input
@@ -828,6 +1041,7 @@ function EventTeamsPage() {
                 />
                 <button
                   type="button"
+                  className="tombol-kecil"
                   onClick={handleSimpanJumlahTim}
                   disabled={
                     busy ||
@@ -837,61 +1051,46 @@ function EventTeamsPage() {
                   }
                   title={alasanKunci}
                 >
-                  {savingJumlahTim ? "Menyimpan..." : "Simpan jumlah tim"}
+                  {savingJumlahTim ? "Menyimpan..." : "Simpan"}
                 </button>
               </div>
-              <span className="form-hint">
-                {MIN_JUMLAH_TIM} sampai {MAX_JUMLAH_TIM} tim. Kuota peserta = formasi x jumlah tim, tidak boleh di
-                bawah jumlah peserta terdaftar ({participants.length}).
-              </span>
             </div>
+            {warnaAktif !== null &&
+              warnaCukup &&
+              warnaTim.map((w, i) => (
+                <label key={i} className="pengaturan-isian team-color-item">
+                  <span className="team-color-label">
+                    <span className="profile-color-dot" style={{ backgroundColor: resolveColor(w, colorMap) }} />
+                    Tim {i + 1}
+                  </span>
+                  <select
+                    value={w}
+                    onChange={(e) => handleWarnaChange(i, e.target.value)}
+                    disabled={busy || kontrolTerkunci}
+                    className={warnaDuplikat.has(w.toLowerCase()) ? "input-invalid" : undefined}
+                    title={alasanKunci}
+                    aria-label={`Warna jersey Tim ${i + 1}`}
+                  >
+                    {!w && <option value="">- pilih warna -</option>}
+                    {daftarWarna.map((c) => (
+                      <option key={c.nama} value={c.nama}>
+                        {c.nama}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
           </div>
-
-          <h4>Warna jersey per tim</h4>
-          {warnaAktif === null ? (
-            <p className="form-hint">
-              Daftar warna jersey belum dimuat; warna akan diacak otomatis dari warna aktif.
-            </p>
-          ) : !warnaCukup ? (
-            <p className="form-hint">
-              Warna jersey aktif ({daftarWarna.length}) kurang dari jumlah tim ({jumlahTim}); warna akan dibagikan
-              otomatis. Hubungi pengelola aplikasi untuk menambah warna jersey agar bisa memilih warna per tim.
-            </p>
-          ) : (
-            <>
-              <div className="team-color-grid">
-                {warnaTim.map((w, i) => (
-                  <label key={i} className="team-color-item">
-                    <span className="team-color-label">
-                      <span className="profile-color-dot" style={{ backgroundColor: resolveColor(w, colorMap) }} />
-                      Tim {i + 1}
-                    </span>
-                    <select
-                      value={w}
-                      onChange={(e) => handleWarnaChange(i, e.target.value)}
-                      disabled={busy || kontrolTerkunci}
-                      className={warnaDuplikat.has(w.toLowerCase()) ? "input-invalid" : undefined}
-                      title={alasanKunci}
-                    >
-                      {!w && <option value="">- pilih warna -</option>}
-                      {daftarWarna.map((c) => (
-                        <option key={c.nama} value={c.nama}>
-                          {c.nama}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ))}
-              </div>
-              {warnaDuplikat.size > 0 && (
-                <p className="login-error">Setiap tim harus memiliki warna yang berbeda.</p>
-              )}
-              <span className="form-hint">
-                Warna diberikan berurutan ke Tim 1 sampai Tim {jumlahTim}; pemain tetap diacak. Warna tidak disimpan
-                di event, hanya dipakai saat "Acak".
-              </span>
-            </>
-          )}
+          {warnaDuplikat.size > 0 && <p className="login-error">Setiap tim harus memiliki warna yang berbeda.</p>}
+          <p className="form-hint kecil">
+            {MIN_JUMLAH_TIM}-{MAX_JUMLAH_TIM} tim; kuota = formasi x jumlah tim, minimal {participants.length} peserta
+            terdaftar.{" "}
+            {warnaAktif === null
+              ? "Daftar warna jersey belum dimuat; warna diacak otomatis dari warna aktif."
+              : !warnaCukup
+                ? `Warna jersey aktif (${daftarWarna.length}) kurang dari jumlah tim (${jumlahTim}); warna dibagikan otomatis.`
+                : 'Warna berurutan ke Tim 1 dst., hanya dipakai saat "Acak" (tidak disimpan di event).'}
+          </p>
         </fieldset>
       )}
 
@@ -922,82 +1121,63 @@ function EventTeamsPage() {
               })}
             </p>
           )}
-          <div id="pot-pemain-isi" hidden={potDilipat}>
-            <p className="form-hint mt-0">
-              Pot diisi dari peserta yang mendaftar. Ubah pot hanya untuk event ini; skill pot master pemain tidak
-              berubah. "Ikut master" memakai skill pot master pemain.
+          <div id="pot-pemain-isi" className="pot-isi" hidden={potDilipat}>
+            <p className="form-hint mt-0 kecil">
+              Pot hanya untuk event ini; skill pot master pemain tidak berubah. "Master (n)" = ikut skill pot master.
             </p>
             {participants.length === 0 ? (
               <p className="registration-muted">Belum ada peserta terdaftar.</p>
             ) : (
               <>
-                <div className="table-wrapper">
-                  <table className="data-table pot-table">
-                    <thead>
-                      <tr>
-                        <th>Nama</th>
-                        <th>Posisi</th>
-                        <th className="num">Pot master</th>
-                        <th>Pot event</th>
-                      </tr>
-                    </thead>
-                    {[...POSISI_LIST, null].map((pos) => {
-                      const rows = participants
-                        .filter((ep) =>
-                          pos ? ep.posisiUntukEvent === pos : !POSISI_LIST.includes(ep.posisiUntukEvent)
-                        )
-                        .sort((a, b) => String(a.player?.nama || "").localeCompare(String(b.player?.nama || "")));
-                      if (rows.length === 0) return null;
-                      const kap = pos ? kapasitasPerTim(event?.formasi) : null;
-                      const tempat = kap && jumlahTim ? kap[pos] * jumlahTim : null;
-                      return (
-                        <tbody key={pos || "tanpa-posisi"}>
-                          <tr className="pot-group-row">
-                            <td colSpan={4}>
-                              {pos ? (
-                                <>
-                                  {POSISI_LABEL[pos]}: {rows.length}
-                                  {tempat != null && ` / ${tempat} tempat`}
-                                  {tempat != null && rows.length > tempat && " (kelebihan menjadi cadangan)"}
-                                </>
-                              ) : (
-                                <>Tanpa posisi valid: {rows.length} (akan menjadi cadangan, tidak masuk tim)</>
-                              )}
-                            </td>
-                          </tr>
+                <div className="pot-grid">
+                  {kolomPot.map(({ pos, rows, tempat }) => (
+                    <section key={pos || "tanpa-posisi"} className="pot-kolom" aria-label={pos ? POSISI_LABEL[pos] : "Tanpa posisi"}>
+                      <h4 className="pot-kolom-judul">
+                        <span>{pos || "Tanpa posisi"}</span>
+                        <span className={`pot-kolom-jumlah${tempat != null && rows.length > tempat ? " pot-lebih" : ""}`}>
+                          {rows.length}
+                          {tempat != null && ` / ${tempat}`}
+                        </span>
+                      </h4>
+                      {!pos && <p className="pot-kolom-catatan">Tanpa posisi valid: menjadi cadangan.</p>}
+                      {pos && tempat != null && rows.length > tempat && (
+                        <p className="pot-kolom-catatan">Kelebihan {rows.length - tempat} menjadi cadangan.</p>
+                      )}
+                      {rows.length === 0 ? (
+                        <p className="pot-kolom-kosong">Belum ada</p>
+                      ) : (
+                        <ul className="pot-daftar">
                           {rows.map((ep) => {
                             const nilai = potEdits[ep.id] ?? potAwal(ep);
                             const berubah = nilai !== potAwal(ep);
                             const master = ep.player?.skillPot ?? null;
+                            const namaEp = ep.player?.nama || `Pemain #${ep.playerId}`;
                             return (
-                              <tr key={ep.id} className={berubah ? "pot-row-changed" : undefined}>
-                                <td>{ep.player?.nama || `Pemain #${ep.playerId}`}</td>
-                                <td>{ep.posisiUntukEvent || "-"}</td>
-                                <td className="num">{master ?? "-"}</td>
-                                <td>
-                                  <select
-                                    value={nilai}
-                                    onChange={(e) => setPotEdits((prev) => ({ ...prev, [ep.id]: e.target.value }))}
-                                    disabled={busy || kontrolTerkunci}
-                                    title={alasanKunci}
-                                    aria-label={`Pot event ${ep.player?.nama || ep.playerId}`}
-                                  >
-                                    <option value="">Ikut master ({master ?? "-"})</option>
-                                    {POT_LIST.map((n) => (
-                                      <option key={n} value={String(n)}>
-                                        Pot {n}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  {berubah && <span className="pot-changed-mark"> diubah</span>}
-                                </td>
-                              </tr>
+                              <li key={ep.id} className={berubah ? "pot-baris pot-row-changed" : "pot-baris"}>
+                                <span className="pot-nama" title={namaEp}>
+                                  {namaEp}
+                                </span>
+                                <select
+                                  value={nilai}
+                                  onChange={(e) => setPotEdits((prev) => ({ ...prev, [ep.id]: e.target.value }))}
+                                  disabled={busy || kontrolTerkunci}
+                                  title={berubah ? "Diubah, belum disimpan" : alasanKunci}
+                                  aria-label={`Pot event ${namaEp}`}
+                                >
+                                  <option value="">Master ({master ?? "-"})</option>
+                                  {POT_LIST.map((n) => (
+                                    <option key={n} value={String(n)}>
+                                      Pot {n}
+                                    </option>
+                                  ))}
+                                </select>
+                              </li>
                             );
                           })}
-                        </tbody>
-                      );
-                    })}
-                  </table>
+                        </ul>
+                      )}
+                    </section>
+                  ))}
                 </div>
                 {potBelumDisimpan && (
                   <div className="pot-actions">
@@ -1016,7 +1196,7 @@ function EventTeamsPage() {
             )}
           </div>
           {/* Baris aksi: tetap terlihat walau section dilipat; di HP menempel di bawah layar. */}
-          <div className="pot-bar">
+          <div className={potBelumDisimpan ? "pot-bar pot-bar-aktif" : "pot-bar"}>
             <button
               type="button"
               className="pot-bar-simpan"
@@ -1028,9 +1208,28 @@ function EventTeamsPage() {
                 ? "Menyimpan..."
                 : `Simpan pot${potBelumDisimpan ? ` (${potPerubahan.length})` : ""}`}
             </button>
+          </div>
+        </fieldset>
+      )}
+
+      {isAdmin && football && (
+        <fieldset className="config-section pratinjau-section bagian-ringkas" ref={pratinjauRef}>
+          <legend>
+            <h3>
+              Pratinjau {preview && <span className="badge-warning">Belum disimpan</span>}
+            </h3>
+          </legend>
+          <div className="pratinjau-kepala">
+            {acakKe > 0 && preview ? (
+              <span className="badge acak-ke" aria-live="polite">
+                Acak ke-{acakKe}
+              </span>
+            ) : (
+              <span className="acak-ke" />
+            )}
             <button
               type="button"
-              className="primary-action pot-bar-acak"
+              className={preview ? "pratinjau-acak" : "primary-action pratinjau-acak"}
               onClick={handleRandomize}
               disabled={busy || kontrolTerkunci}
               title={
@@ -1049,23 +1248,7 @@ function EventTeamsPage() {
                     ? "Acak ulang"
                     : "Acak"}
             </button>
-          </div>
-        </fieldset>
-      )}
-
-      {isAdmin && preview && (
-        <fieldset className="config-section pratinjau-section" ref={pratinjauRef}>
-          <legend>
-            <h3>
-              Pratinjau <span className="badge-warning">Belum disimpan</span>
-            </h3>
-          </legend>
-          <div className="pratinjau-kepala">
-            {acakKe > 0 && (
-              <span className="badge acak-ke" aria-live="polite">
-                Acak ke-{acakKe}
-              </span>
-            )}
+            {preview && (
             <button
               type="button"
               className="primary-action"
@@ -1083,7 +1266,17 @@ function EventTeamsPage() {
             >
               {saving ? "Menyimpan..." : "Simpan hasil"}
             </button>
+            )}
           </div>
+          {!preview && (
+            <p className="registration-muted">
+              {saved.length > 0
+                ? 'Hasil sudah tersimpan (lihat di bawah). Klik "Acak" untuk membuat pembagian baru; hasil tersimpan baru ditimpa setelah "Simpan hasil".'
+                : `Belum diacak. Klik "Acak" untuk membagi ${participants.length} peserta ke ${jumlahTim} tim.`}
+            </p>
+          )}
+          {preview && (
+          <>
           <p className="form-hint mt-0">
             Hasil ini belum disimpan. Klik "Simpan hasil" untuk mengumumkan tim ke member, atau "Acak ulang"
             untuk mengacak lagi.
@@ -1128,6 +1321,8 @@ function EventTeamsPage() {
                 ))}
               </ul>
             </>
+          )}
+          </>
           )}
         </fieldset>
       )}
@@ -1207,7 +1402,26 @@ function EventTeamsPage() {
         </fieldset>
       )}
 
-      {animasi && <AnimasiAcak tim={animasi.tim} nama={animasi.nama} />}
+      {animasi && (
+        <OverlayAcak
+          key={animasi.nomor}
+          tim={animasi.tim}
+          nama={animasi.nama}
+          hasil={animasi.hasil}
+          beranimasi={animasi.beranimasi}
+          colorMap={colorMap}
+          acakKe={acakKe}
+          onTutup={tutupOverlay}
+          onSimpan={handleSave}
+          onAcakUlang={handleRandomize}
+          simpanDisabled={busy || previewKosong || kontrolTerkunci || previewKedaluwarsa}
+          simpanTitle={previewKedaluwarsa ? PESAN_PRATINJAU_BASI : previewKosong ? "Belum ada pemain di tim" : undefined}
+          acakDisabled={busy || kontrolTerkunci}
+          saving={saving}
+          error={error}
+          konfirmasiTerbuka={showConfirm}
+        />
+      )}
 
       {showConfirm && (
         <div
