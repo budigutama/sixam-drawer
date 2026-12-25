@@ -88,9 +88,6 @@ const kunciPengaturan = ({ jumlahTim, warna, peserta }) =>
     peserta: [...peserta].sort((a, b) => a[0] - b[0]),
   });
 
-/** Pot efektif pemain di hasil drawing: pot event bila ada, selain itu skillPot master. */
-const potPemain = (p) => p?.pot ?? p?.skillPot ?? null;
-
 const formatDateTime = (value) =>
   value
     ? new Date(value).toLocaleString("id-ID", {
@@ -126,7 +123,8 @@ const jumlahPemain = (team) =>
 const POLA_WARNA_PENGGANTI = /^Tim \d+$/;
 
 /** Satu kartu tim. team: {teamId|teamNumber, teamColor, players:{GK:[...],...}}. */
-function TeamCard({ team, colorMap, showPot, baruId, kosongTeks = "Belum ada pemain." }) {
+// Kartu tim hanya menampilkan nama pemain (tanpa pot), di overlay, pratinjau, dan hasil tersimpan.
+function TeamCard({ team, colorMap, baruId, kosongTeks = "Belum ada pemain." }) {
   const nomor = team.teamNumber ?? team.teamId;
   const warna = resolveColor(team.teamColor, colorMap);
   return (
@@ -149,9 +147,6 @@ function TeamCard({ team, colorMap, showPot, baruId, kosongTeks = "Belum ada pem
                 {players.map((p) => (
                   <li key={p.id} className={p.id === baruId ? "pemain-baru" : undefined}>
                     {p.nama}
-                    {showPot && potPemain(p) != null && (
-                      <span className="teks-lemah teks-kecil"> (Pot {potPemain(p)})</span>
-                    )}
                   </li>
                 ))}
               </ul>
@@ -1297,7 +1292,7 @@ function EventTeamsPage() {
           )}
           <div key={munculKe} className={munculKe > 0 ? "teams-grid acak-muncul" : "teams-grid"}>
             {preview.teams.map((team) => (
-              <TeamCard key={team.teamId} team={team} colorMap={colorMap} showPot />
+              <TeamCard key={team.teamId} team={team} colorMap={colorMap} />
             ))}
           </div>
           {preview.teams.length === 0 && <p className="registration-muted">Tidak ada tim.</p>}
@@ -1314,10 +1309,7 @@ function EventTeamsPage() {
                 {preview.cadangan.map((p) => (
                   <li key={p.id}>
                     <strong>{p.nama}</strong>
-                    <span className="teks-lemah">
-                      {" "}
-                      (Pot {potPemain(p) ?? "-"}) - {alasanCadangan(p)}
-                    </span>
+                    <span className="teks-lemah"> - {alasanCadangan(p)}</span>
                   </li>
                 ))}
               </ul>
@@ -1371,7 +1363,7 @@ function EventTeamsPage() {
           {saved.length > 0 ? (
             <div className="teams-grid">
               {saved.map((team) => (
-                <TeamCard key={team.teamNumber} team={team} colorMap={colorMap} showPot={isAdmin} />
+                <TeamCard key={team.teamNumber} team={team} colorMap={colorMap} />
               ))}
             </div>
           ) : (
