@@ -4113,10 +4113,6 @@ a.doc-link-title:focus-visible {
     margin-top: 1rem;
 }
 
-.pot-bar-acak {
-    min-width: 9rem;
-}
-
 .pratinjau-kepala,
 .hasil-tersimpan-kepala {
     display: flex;
@@ -4246,10 +4242,10 @@ a.doc-link-title:focus-visible {
 }
 
 @media (max-width: 768px) {
-    /* Baris Simpan pot + Acak menempel di bawah layar selama section Pot Pemain terlihat.
+    /* Baris Simpan pot menempel di bawah layar hanya saat ada pot yang belum disimpan.
        Halaman ini khusus admin (tanpa navigasi bawah member); --nav-bawah-tinggi tetap
        dihormati bila ada. */
-    .pot-bar {
+    .pot-bar.pot-bar-aktif {
         position: sticky;
         bottom: var(--nav-bawah-tinggi, 0px);
         z-index: 30;
@@ -4269,9 +4265,6 @@ a.doc-link-title:focus-visible {
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-    }
-    .pot-bar .pot-bar-acak {
-        flex-grow: 1.4;
     }
     .pratinjau-kepala button,
     .hasil-tersimpan-kepala .tombol-bagikan-wadah {
@@ -4921,5 +4914,285 @@ p.reset-atau {
     .kp-pot {
         color: var(--warna-teks-lemah);
         font-size: 0.9rem;
+    }
+}
+
+/* --- Drawing tim ringkas (rencana 2026-12-25-drawing-tim-ringkas-dan-animasi.md) --- */
+/* Container hanya di isi Pot Pemain: container-type pada pembungkus halaman akan menjadi containing block
+   untuk overlay position: fixed di dalamnya. */
+.pot-isi {
+    container-type: inline-size;
+}
+
+.config-section.bagian-ringkas {
+    padding: 0.6rem 1rem 0.9rem;
+    margin-bottom: 1rem;
+}
+
+.form-hint.kecil {
+    font-size: 0.8rem;
+    margin: 0.35rem 0 0;
+}
+
+.pengaturan-tim-baris {
+    text-align: left;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem 0.75rem;
+}
+
+.config-section .pengaturan-isian {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin-right: 0;
+    font-size: 0.85rem;
+}
+
+.pengaturan-isian select,
+.pengaturan-isian input,
+.pengaturan-isian button,
+.pot-daftar select,
+.pratinjau-kepala button {
+    min-height: 34px;
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+    font-size: 0.875rem;
+}
+
+.config-section .pengaturan-isian input[type="number"] {
+    width: 70px;
+}
+
+.pengaturan-isian.team-color-item select {
+    min-width: 0;
+    width: 120px;
+}
+
+/* Pot Pemain: kolom per posisi */
+.pot-grid {
+    text-align: left;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.6rem;
+    align-items: start;
+}
+
+.pot-grid:has(> .pot-kolom:nth-child(5)) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.pot-kolom {
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-kecil);
+    background-color: var(--warna-permukaan-2);
+    overflow: hidden;
+}
+
+.pot-kolom-judul {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 0;
+    padding: 0.35rem 0.6rem;
+    background-color: var(--warna-cekung);
+    border-bottom: 1px solid var(--warna-garis);
+    font-size: 0.85rem;
+    color: var(--warna-teks-kuat);
+}
+
+.pot-kolom-jumlah {
+    font-weight: 600;
+    color: var(--warna-teks-lemah);
+}
+
+.pot-kolom-jumlah.pot-lebih {
+    color: var(--warna-bahaya);
+}
+
+.pot-kolom-catatan,
+.pot-kolom-kosong {
+    margin: 0;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.75rem;
+    color: var(--warna-teks-lemah);
+}
+
+.pot-daftar {
+    list-style: none;
+    margin: 0;
+    padding: 0.2rem 0;
+}
+
+.pot-baris {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.15rem 0.45rem 0.15rem 0.6rem;
+    border-left: 3px solid transparent;
+}
+
+.pot-baris.pot-row-changed {
+    border-left-color: var(--warna-aksen);
+    background-color: var(--warna-aksen-lembut);
+}
+
+.pot-nama {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.875rem;
+}
+
+.pot-baris.pot-row-changed .pot-nama {
+    color: var(--warna-teks-kuat);
+    font-weight: 600;
+}
+
+.pot-daftar select {
+    flex: 0 0 auto;
+    width: 104px;
+    padding-left: 0.4rem;
+    padding-right: 0.2rem;
+}
+
+.pratinjau-kepala .pratinjau-acak {
+    min-width: 7rem;
+}
+
+@container (max-width: 900px) {
+    .pot-grid,
+    .pot-grid:has(> .pot-kolom:nth-child(5)) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 480px) {
+    .pot-grid,
+    .pot-grid:has(> .pot-kolom:nth-child(5)) {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (pointer: coarse) {
+    .pengaturan-isian select,
+    .pengaturan-isian input,
+    .pengaturan-isian button,
+    .pot-daftar select,
+    .pratinjau-kepala button {
+        min-height: var(--tinggi-sentuh);
+    }
+}
+
+/* Overlay hasil: pengundian lalu pratinjau melayang */
+.acak-panel.acak-panel-hasil {
+    width: min(1100px, calc(100% - 24px));
+    /* Tinggi minimal: panel tidak melompat saat pemain keluar satu per satu. */
+    min-height: min(82vh, 640px);
+    min-height: min(82dvh, 640px);
+    max-height: 90vh;
+    max-height: 90dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.acak-hasil-kepala {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.acak-panel-hasil .acak-judul {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.acak-progres {
+    font-size: 0.85rem;
+    color: var(--warna-teks-lemah);
+    font-variant-numeric: tabular-nums;
+}
+
+.teams-grid.acak-hasil-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 0.6rem;
+    overflow: visible;
+    padding-bottom: 0;
+}
+
+.acak-hasil-grid .team-card {
+    margin-right: 0;
+}
+
+.acak-hasil-grid .team-card:hover {
+    transform: none;
+}
+
+.acak-hasil-grid .player-list li {
+    padding: 4px 8px;
+    margin-bottom: 4px;
+    font-size: 0.875rem;
+}
+
+.player-list li.pemain-baru {
+    border-left-color: var(--warna-aksen);
+    background-color: var(--warna-aksen-lembut);
+    box-shadow: inset 0 0 0 1px var(--warna-aksen);
+    color: var(--warna-teks-kuat);
+    font-weight: 600;
+    animation: pemain-keluar 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes pemain-keluar {
+    from {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.9);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.acak-cadangan,
+.acak-galat,
+.acak-panel-hasil .badge-blok {
+    margin: 0;
+}
+
+.acak-panel-hasil .acak-aksi {
+    margin-top: auto;
+}
+
+.acak-aksi {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    position: sticky;
+    bottom: -1.25rem;
+    margin: 0 -1.25rem -1.25rem;
+    padding: 0.6rem 1.25rem;
+    background: var(--warna-permukaan-kaca);
+    border-top: 1px solid var(--warna-garis);
+}
+
+@media (max-width: 768px) {
+    .acak-aksi button {
+        flex: 1 1 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .player-list li.pemain-baru {
+        animation: none;
     }
 }

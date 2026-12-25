@@ -24,9 +24,12 @@ import {
   resetAcakKe,
   ringkasanPot,
   salinTeks,
+  selangPengundian,
   simpanPotDilipat,
   tautanWhatsApp,
   teksBagikanTim,
+  timSebagian,
+  urutanPengundian,
 } from "../../frontend/src/drawingTimUx.js";
 import { formatTanggalWaktuWib } from "../../frontend/src/format.js";
 
@@ -127,6 +130,53 @@ describe("teksBagikanTim", () => {
       tim: [{ teamId: 1, players: { GK: [{ nama: "Pemain 1" }] } }],
     });
     expect(teks.split("\n")).toEqual(["EVENT DUMMY", "Hasil drawing tim", "", "TIM 1", "GK: Pemain 1"]);
+  });
+});
+
+describe("pengundian: urutanPengundian, selangPengundian, timSebagian", () => {
+  const p = (id) => ({ id, nama: `Pemain ${id}` });
+  const TIM = [
+    { teamId: 1, players: { GK: [p(1)], DEF: [p(2), p(3)], MID: [p(4)], FW: [] } },
+    { teamId: 2, players: { GK: [p(5)], DEF: [p(6)], MID: [p(7), p(8)], FW: [p(9)], LAMA: [p(10)] } },
+  ];
+
+  it("per posisi GK, DEF, MID, FW, lalu posisi lain; bergiliran antar tim", () => {
+    expect(urutanPengundian(TIM).map((u) => `${u.posisi}:${u.tim}:${u.id}`)).toEqual([
+      "GK:0:1",
+      "GK:1:5",
+      "DEF:0:2",
+      "DEF:1:6",
+      "DEF:0:3",
+      "MID:0:4",
+      "MID:1:7",
+      "MID:1:8",
+      "FW:1:9",
+      "LAMA:1:10",
+    ]);
+  });
+
+  it("input kosong/rusak aman", () => {
+    expect(urutanPengundian(null)).toEqual([]);
+    expect(urutanPengundian([{ teamId: 1 }])).toEqual([]);
+  });
+
+  it("selang: min(180, 5000/n), minimal 40, 0 bila kosong", () => {
+    expect(selangPengundian(10)).toBe(180);
+    expect(selangPengundian(30)).toBe(166);
+    expect(selangPengundian(1000)).toBe(40);
+    expect(selangPengundian(0)).toBe(0);
+    expect(selangPengundian(undefined)).toBe(0);
+  });
+
+  it("timSebagian hanya memuat n pemain pertama dari urutan, bentuk data tetap", () => {
+    const urutan = urutanPengundian(TIM);
+    const sebagian = timSebagian(TIM, urutan, 3);
+    expect(sebagian[0].players).toEqual({ GK: [p(1)], DEF: [p(2)], MID: [], FW: [] });
+    expect(sebagian[1].players.GK).toEqual([p(5)]);
+    expect(sebagian[1].players.MID).toEqual([]);
+    expect(sebagian[0].teamId).toBe(1);
+    expect(timSebagian(TIM, urutan, urutan.length)).toEqual(TIM);
+    expect(timSebagian(TIM, urutan, 0).every((t) => Object.values(t.players).every((a) => a.length === 0))).toBe(true);
   });
 });
 
@@ -309,25 +359,31 @@ describe("EventTeamsPage.jsx: tata letak tombol", () => {
     expect(kepala).not.toMatch(/handleRandomize|<button/);
   });
 
-  it("tombol Acak ada di baris aksi section Pot Pemain, setelah Simpan pot, sebagai tombol utama", () => {
+  it("tombol Acak / Acak ulang ada di kepala section Pratinjau (rencana 2026-12-25), bukan di bar Pot", () => {
     const pot = blokKelas(PAGE, "pot-section");
-    expect(pot).toBeTruthy();
     const bar = blokKelas(pot, "pot-bar");
-    expect(bar).toBeTruthy();
-    const iSimpan = bar.indexOf("handleSimpanPot");
-    const iAcak = bar.indexOf("handleRandomize");
-    expect(iSimpan).toBeGreaterThan(-1);
-    expect(iAcak).toBeGreaterThan(iSimpan);
-    expect(bar).toMatch(/className="primary-action pot-bar-acak"/);
-    expect(bar).toMatch(/Acak ulang/);
-    // Hanya satu tombol Acak di halaman.
+    expect(bar).toMatch(/handleSimpanPot/);
+    expect(bar).not.toMatch(/handleRandomize/);
+    const pratinjau = blokKelas(PAGE, "pratinjau-section");
+    expect(pratinjau).toBeTruthy();
+    const kepala = blokKelas(pratinjau, "pratinjau-kepala");
+    const iAcak = kepala.indexOf("onClick={handleRandomize}");
+    const iSimpan = kepala.indexOf("onClick={handleSave}");
+    expect(iAcak).toBeGreaterThan(-1);
+    expect(iSimpan).toBeGreaterThan(iAcak);
+    expect(kepala).toMatch(/\? "Acak ulang"\s*: "Acak"/);
+    // Section Pratinjau selalu tampil untuk admin event football (kosong: "Belum diacak").
+    expect(PAGE).toMatch(/\{isAdmin && football && \(\s*<fieldset className="config-section pratinjau-section/);
+    expect(pratinjau).toMatch(/Belum diacak/);
+    // Satu tombol Acak di halaman; overlay memakai prop onAcakUlang.
     expect(PAGE.match(/onClick=\{handleRandomize\}/g)).toHaveLength(1);
+    expect(PAGE).toMatch(/onAcakUlang=\{handleRandomize\}/);
   });
 
   it("baris aksi berada di luar isi yang dilipat (tetap terlihat saat dilipat)", () => {
     const pot = blokKelas(PAGE, "pot-section");
     const iIsi = pot.indexOf('id="pot-pemain-isi"');
-    const iBar = pot.indexOf('className="pot-bar"');
+    const iBar = pot.indexOf('className={potBelumDisimpan ? "pot-bar');
     expect(iIsi).toBeGreaterThan(-1);
     expect(iBar).toBeGreaterThan(iIsi);
     // div isi (termasuk div di dalamnya) sudah ditutup sebelum baris aksi dimulai.
@@ -342,7 +398,7 @@ describe("EventTeamsPage.jsx: Pot Pemain bisa dilipat", () => {
   it("judul berupa tombol dengan aria-expanded dan aria-controls ke isi", () => {
     expect(PAGE).toMatch(/aria-expanded=\{!potDilipat\}/);
     expect(PAGE).toMatch(/aria-controls="pot-pemain-isi"/);
-    expect(PAGE).toMatch(/id="pot-pemain-isi" hidden=\{potDilipat\}/);
+    expect(PAGE).toMatch(/id="pot-pemain-isi" className="pot-isi" hidden=\{potDilipat\}/);
     expect(PAGE).toMatch(/className="pot-chevron"/);
   });
 
@@ -356,7 +412,7 @@ describe("EventTeamsPage.jsx: Pot Pemain bisa dilipat", () => {
 describe("EventTeamsPage.jsx: animasi acak", () => {
   it("overlay 'Mengacak tim...' dengan durasi minimal dan menghormati prefers-reduced-motion", () => {
     expect(PAGE).toMatch(/Mengacak tim\.\.\./);
-    expect(PAGE).toMatch(/DURASI_ANIMASI_MS = 1500/);
+    expect(PAGE).toMatch(/DURASI_ANIMASI_MS = 1000/);
     expect(PAGE).toMatch(/kurangiGerak\(\)/);
     expect(PAGE).toMatch(/clearInterval\(/);
     expect(PAGE).toMatch(/clearTimeout\(/);
@@ -369,8 +425,76 @@ describe("EventTeamsPage.jsx: animasi acak", () => {
     );
   });
 
-  it("baris aksi menempel di bawah layar di HP dengan safe-area", () => {
-    expect(CSS).toMatch(/\.pot-bar \{\s*position: sticky;[\s\S]*?env\(safe-area-inset-bottom\)/);
+  it("baris Simpan pot menempel di bawah layar di HP (safe-area) hanya saat ada pot belum disimpan", () => {
+    expect(CSS).toMatch(/\.pot-bar\.pot-bar-aktif \{\s*position: sticky;[\s\S]*?env\(safe-area-inset-bottom\)/);
+    expect(PAGE).toMatch(/className=\{potBelumDisimpan \? "pot-bar pot-bar-aktif" : "pot-bar"\}/);
+  });
+});
+
+describe("EventTeamsPage.jsx: pengundian dan pratinjau melayang (rencana 2026-12-25)", () => {
+  const i = PAGE.indexOf("function OverlayAcak(");
+  const OVERLAY = PAGE.slice(i, PAGE.indexOf("const alasanCadangan", i));
+
+  it("tiga tahap: kocok (tanpa hasil), undi (urutanPengundian + timSebagian), selesai", () => {
+    expect(i).toBeGreaterThan(-1);
+    expect(OVERLAY).toMatch(
+      /const tahap = !hasil \? "kocok" : !beranimasi \|\| dilewati \|\| tampil >= urutan\.length \? "selesai" : "undi";/
+    );
+    expect(OVERLAY).toMatch(/urutanPengundian\(hasil\.teams\)/);
+    expect(OVERLAY).toMatch(/timSebagian\(hasil\.teams, urutan, tampil\)/);
+    expect(OVERLAY).toMatch(/setInterval\(\(\) => setTampil\(\(n\) => n \+ 1\), selangPengundian\(urutan\.length\)\)/);
+    expect((OVERLAY.match(/clearInterval\(interval\)/g) || []).length).toBe(2);
+  });
+
+  it("Lewati saat undi; Tutup / Acak ulang / Simpan hasil saat selesai; Esc dan klik luar hanya saat selesai", () => {
+    expect(OVERLAY).toMatch(/onClick=\{\(\) => setDilewati\(true\)\}[\s\S]*?Lewati/);
+    expect(OVERLAY).toMatch(/onClick=\{onTutup\}/);
+    expect(OVERLAY).toMatch(/onClick=\{onAcakUlang\}/);
+    expect(OVERLAY).toMatch(/onClick=\{onSimpan\}/);
+    expect(OVERLAY).toMatch(/if \(tahap !== "selesai" \|\| konfirmasiTerbuka\) return undefined;[\s\S]*?"Escape"/);
+    expect(OVERLAY).toMatch(/role="dialog"/);
+  });
+
+  it("hasil API dimasukkan ke overlay; gagal menutup overlay; simpan berhasil menutup overlay", () => {
+    expect(PAGE).toMatch(/setAnimasi\(\(a\) => \(a \? \{ \.\.\.a, hasil \} : a\)\)/);
+    expect(PAGE).toMatch(/setError\(err\.message\);\s*setAnimasi\(null\);/);
+    expect(PAGE).toMatch(/setSaved\(hasil\);\s*setAnimasi\(null\);/);
+    expect(PAGE).toMatch(/key=\{animasi\.nomor\}/);
+    // Overlay hasil yang terbuka tidak membuat halaman sibuk (tombol di overlay tetap aktif).
+    expect(PAGE).toMatch(/Boolean\(animasi && !animasi\.hasil\)/);
+  });
+
+  it("Pot Pemain berupa kolom per posisi (GK, DEF, MID, FW), tanpa tabel lama", () => {
+    expect(PAGE).toMatch(/const kolomPot = \[\.\.\.POSISI_LIST, null\]/);
+    expect(PAGE).toMatch(/\.filter\(\(k\) => k\.pos \|\| k\.rows\.length > 0\)/);
+    expect(PAGE).toMatch(/className="pot-grid"/);
+    expect(PAGE).not.toMatch(/pot-table/);
+    expect(PAGE).toMatch(/Master \(\{master \?\? "-"\}\)/);
+  });
+
+  it("review: galat tampil di overlay, kocok statis saat gerak dikurangi, Esc/klik luar diabaikan saat konfirmasi", () => {
+    expect(OVERLAY).toMatch(/\{error && \(\s*<p className="login-error acak-galat" role="alert">/);
+    expect(PAGE).toMatch(/error=\{error\}\s*konfirmasiTerbuka=\{showConfirm\}/);
+    expect(OVERLAY).toMatch(/if \(!beranimasi \|\| tahap !== "kocok"/);
+    expect(OVERLAY).toMatch(/if \(tahap !== "selesai" \|\| konfirmasiTerbuka\) return undefined;/);
+    expect(OVERLAY).toMatch(/if \(selesai && !saving && !konfirmasiTerbuka\) onTutup\(\);/);
+  });
+
+  it("review: fokus masuk ke panel, Tab dijebak di panel, fokus kembali saat ditutup, status sr-only", () => {
+    expect(OVERLAY).toMatch(/panelRef\.current\?\.focus\(\)/);
+    expect(OVERLAY).toMatch(/asal\.focus\(\)/);
+    expect((OVERLAY.match(/onKeyDown=\{jebakTab\}/g) || []).length).toBe(2);
+    expect((OVERLAY.match(/role="dialog"/g) || []).length).toBe(2);
+    expect(PAGE).toMatch(/nomorOverlayRef\.current \+= 1;/);
+    expect(OVERLAY).toMatch(/className="sr-only" role="status"/);
+    expect(OVERLAY).not.toMatch(/aria-live=\{selesai/);
+  });
+
+  it("CSS: kolom pot responsif lewat container query di .pot-isi, bukan pembungkus halaman", () => {
+    expect(CSS).toMatch(/\.pot-isi \{\s*container-type: inline-size;/);
+    expect(CSS).not.toMatch(/\.drawing-tim \{\s*container-type/);
+    expect(CSS).toMatch(/@container \(max-width: 900px\)/);
+    expect(CSS).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.player-list li\.pemain-baru \{\s*animation: none;/);
   });
 });
 
