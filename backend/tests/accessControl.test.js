@@ -236,6 +236,8 @@ const ROUTES = [
   // member read
   { method: "get", path: "/api/me", access: "member" },
   { method: "get", path: "/api/me/profile", access: "member" },
+  // Edit data pemain mandiri (rencana 2026-12-26): own player only (playerId from the account).
+  { method: "put", path: "/api/me/profile", access: "member", body: { nama: "Pemain Dummy Baru" } },
   { method: "post", path: "/api/me/password", access: "member", body: { currentPassword: DUMMY_PASSWORD, newPassword: "password-dummy-baru-1" } },
   { method: "post", path: "/api/logout", access: "member" },
   { method: "get", path: "/api/players", access: "member" },
@@ -801,6 +803,37 @@ describe("F2 privacy", () => {
     expect(res.body.data.id).toBe(1);
     expect(JSON.stringify(res.body)).not.toContain("080000000002");
     for (const [arg] of fakePrisma.player.findUnique.mock.calls) expect(arg.where).toEqual({ id: 1 });
+  });
+
+  // Edit data pemain mandiri (rencana 2026-12-26).
+  it("PUT /api/me/profile updates only the caller's own player (1)", async () => {
+    fakePrisma.player.update.mockClear();
+    const res = await as("linkedMember")(request(app).put("/api/me/profile").send({ nama: "Pemain Satu Baru", posisiDefault: "FW" }));
+    expect(res.status).toBe(200);
+    expect(fakePrisma.player.update).toHaveBeenCalledTimes(1);
+    expect(fakePrisma.player.update.mock.calls[0][0]).toEqual({ where: { id: 1 }, data: { nama: "Pemain Satu Baru", posisiDefault: "FW" } });
+    expect(res.body.data.id).toBe(1);
+    expect(JSON.stringify(res.body)).not.toContain("080000000002");
+  });
+
+  it.each([
+    [{ nama: "Pemain Baru", playerId: 2 }],
+    [{ nama: "Pemain Baru", id: 2 }],
+    [{ noHp: "080000000099" }],
+    [{ skillPot: 5 }],
+    [{ isActive: false }],
+  ])("PUT /api/me/profile with forbidden field %j -> 400, nothing written", async (body) => {
+    fakePrisma.player.update.mockClear();
+    const res = await as("linkedMember")(request(app).put("/api/me/profile").send(body));
+    expect(res.status).toBe(400);
+    expect(fakePrisma.player.update).not.toHaveBeenCalled();
+  });
+
+  it("PUT /api/me/profile for an account without a player -> 404", async () => {
+    fakePrisma.player.update.mockClear();
+    const res = await as("member")(request(app).put("/api/me/profile").send({ nama: "Pemain Baru" }));
+    expect(res.status).toBe(404);
+    expect(fakePrisma.player.update).not.toHaveBeenCalled();
   });
 
   it("GET /api/me/profile/2 does not return another player's data", async () => {

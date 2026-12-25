@@ -5196,3 +5196,22 @@ p.reset-atau {
         animation: none;
     }
 }
+
+/* --- Edit data pemain mandiri (rencana 2026-12-26) --- */
+.form-data-pemain {
+    max-width: 420px;
+    margin: 0 auto 0.75rem;
+    text-align: left;
+}
+
+.form-data-pemain-aksi {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin: 0.5rem 0;
+}
+
+.form-data-pemain .form-data-pemain-aksi {
+    justify-content: flex-end;
+}

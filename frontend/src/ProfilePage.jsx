@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import ChangePasswordForm from "./ChangePasswordForm";
-import { apiJson, cancelEventRegistration, logout, useCurrentUser } from "./api";
+import { apiJson, cancelEventRegistration, logout, ubahProfilSaya, useCurrentUser } from "./api";
 import BannerBelumTerverifikasi from "./BannerBelumTerverifikasi";
 import BayarBadge from "./BayarBadge";
 import { PilihTema } from "./PilihTema";
@@ -42,6 +42,105 @@ const JENIS_LABELS = {
 const jenisLabel = (jenis) => JENIS_LABELS[jenis || "football"] || jenis;
 const positionLabel = (posisi) => POSITION_LABELS[posisi] || posisi || "-";
 const statusLabel = (status) => STATUS_LABELS[status] || status || "-";
+
+// Sama dengan server (daftarService.validasiNama): wajib, maks. 100 karakter.
+const MAKS_NAMA = 100;
+
+/**
+ * Form ubah data pemain sendiri (rencana 2026-12-26): nama, email, posisi favorit.
+ * No. HP (username login), skill pot, tanggal bergabung, dan status hanya bisa diubah admin.
+ */
+function FormDataPemain({ profile, onBatal, onTersimpan }) {
+  const [nama, setNama] = useState(profile.nama || "");
+  const [email, setEmail] = useState(profile.email || "");
+  const [posisi, setPosisi] = useState(profile.posisiDefault || "MID");
+  const [menyimpan, setMenyimpan] = useState(false);
+  const [galat, setGalat] = useState("");
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const namaBersih = nama.trim();
+    if (!namaBersih) {
+      setGalat("Nama wajib diisi.");
+      return;
+    }
+    if (Array.from(namaBersih).length > MAKS_NAMA) {
+      setGalat(`Nama maksimal ${MAKS_NAMA} karakter.`);
+      return;
+    }
+    // Hanya field yang berubah yang dikirim.
+    const perubahan = {};
+    if (namaBersih !== profile.nama) perubahan.nama = namaBersih;
+    if (email.trim() !== (profile.email || "")) perubahan.email = email.trim();
+    if (posisi !== profile.posisiDefault) perubahan.posisiDefault = posisi;
+    if (Object.keys(perubahan).length === 0) {
+      onBatal();
+      return;
+    }
+    setMenyimpan(true);
+    setGalat("");
+    try {
+      const baru = await ubahProfilSaya(perubahan);
+      onTersimpan(baru);
+    } catch (err) {
+      setGalat(err.message);
+      setMenyimpan(false);
+    }
+  };
+
+  return (
+    <form className="form-data-pemain" onSubmit={handleSubmit} noValidate>
+      <div className="form-group">
+        <label htmlFor="profil-nama">Nama</label>
+        <input
+          id="profil-nama"
+          type="text"
+          value={nama}
+          maxLength={MAKS_NAMA * 2}
+          onChange={(e) => setNama(e.target.value)}
+          disabled={menyimpan}
+          required
+          autoComplete="name"
+        />
+      </div>
+      <div className="form-group">
+        <label htmlFor="profil-email">Email (opsional)</label>
+        <input
+          id="profil-email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          disabled={menyimpan}
+          autoComplete="email"
+        />
+      </div>
+      <div className="form-group">
+        <label htmlFor="profil-posisi">Posisi favorit</label>
+        <select id="profil-posisi" value={posisi} onChange={(e) => setPosisi(e.target.value)} disabled={menyimpan}>
+          {Object.entries(POSITION_LABELS).map(([kode, label]) => (
+            <option key={kode} value={kode}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <small className="form-hint">Hanya posisi default; posisi di event yang sudah Anda daftar tidak berubah.</small>
+      </div>
+      {galat && (
+        <p className="login-error" role="alert">
+          {galat}
+        </p>
+      )}
+      <div className="form-data-pemain-aksi">
+        <button type="button" onClick={onBatal} disabled={menyimpan}>
+          Batal
+        </button>
+        <button type="submit" className="primary-action" disabled={menyimpan}>
+          {menyimpan ? "Menyimpan..." : "Simpan"}
+        </button>
+      </div>
+    </form>
+  );
+}
 
 /** Kolom kehadiran: hanya pasti setelah admin mengonfirmasi kehadiran event. */
 function KehadiranCell({ ev }) {
@@ -99,6 +198,9 @@ function ProfilePage() {
   const setEventMessage = (teks, galat = false) => setEventPesan({ teks, galat });
   const [cancellingId, setCancellingId] = useState(null);
   const [keluar, setKeluar] = useState(false);
+  // Edit data pemain mandiri (rencana 2026-12-26).
+  const [mengubahData, setMengubahData] = useState(false);
+  const [pesanData, setPesanData] = useState("");
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -173,19 +275,39 @@ function ProfilePage() {
             Akun belum terhubung ke data pemain. Hubungi admin.
           </p>
         )}
+        {pesanData && (
+          <p className="registration-info" role="status">
+            {pesanData}
+          </p>
+        )}
+        {profile && mengubahData && (
+          <FormDataPemain
+            profile={profile}
+            onBatal={() => setMengubahData(false)}
+            onTersimpan={(baru) => {
+              if (baru) setProfile(baru);
+              setMengubahData(false);
+              setPesanData("Data pemain disimpan.");
+            }}
+          />
+        )}
         {profile && (
           <>
-            <p>
-              <strong>Nama:</strong> {profile.nama}
-            </p>
+            {!mengubahData && (
+              <>
+                <p>
+                  <strong>Nama:</strong> {profile.nama}
+                </p>
+                <p>
+                  <strong>Email:</strong> {profile.email || "-"}
+                </p>
+                <p>
+                  <strong>Posisi favorit:</strong> {positionLabel(profile.posisiDefault)}
+                </p>
+              </>
+            )}
             <p>
               <strong>No. HP:</strong> {profile.noHp || "-"}
-            </p>
-            <p>
-              <strong>Email:</strong> {profile.email || "-"}
-            </p>
-            <p>
-              <strong>Posisi favorit:</strong> {positionLabel(profile.posisiDefault)}
             </p>
             <p>
               <strong>Skill pot:</strong> {profile.skillPot}
@@ -199,6 +321,20 @@ function ProfilePage() {
                 {profile.isActive ? "Aktif" : "Nonaktif"}
               </span>
             </p>
+            {!mengubahData && profile.isActive && (
+              <div className="form-data-pemain-aksi">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPesanData("");
+                    setMengubahData(true);
+                  }}
+                >
+                  Ubah data
+                </button>
+              </div>
+            )}
+            <p className="form-hint">No. HP, skill pot, tanggal bergabung, dan status hanya bisa diubah admin.</p>
           </>
         )}
       </fieldset>
