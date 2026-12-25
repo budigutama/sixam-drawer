@@ -13,6 +13,7 @@ import { createRequire } from "module";
 import {
   KUNCI_POT_DILIPAT,
   bacaAcakKe,
+  bandingPotPeserta,
   bacaDisimpanDari,
   bacaPotDilipat,
   bagikanTeks,
@@ -21,6 +22,7 @@ import {
   kunciDisimpanDari,
   kurangiGerak,
   naikkanAcakKe,
+  potTersimpan,
   resetAcakKe,
   ringkasanPot,
   salinTeks,
@@ -177,6 +179,27 @@ describe("pengundian: urutanPengundian, selangPengundian, timSebagian", () => {
     expect(sebagian[0].teamId).toBe(1);
     expect(timSebagian(TIM, urutan, urutan.length)).toEqual(TIM);
     expect(timSebagian(TIM, urutan, 0).every((t) => Object.values(t.players).every((a) => a.length === 0))).toBe(true);
+  });
+});
+
+describe("urutan Pot Pemain: potTersimpan + bandingPotPeserta", () => {
+  const ep = (nama, skillPot, potUntukEvent = null) => ({ potUntukEvent, player: { nama, skillPot } });
+
+  it("pot event menang atas master; tanpa keduanya -> null", () => {
+    expect(potTersimpan(ep("A", 3))).toBe(3);
+    expect(potTersimpan(ep("A", 3, 1))).toBe(1);
+    expect(potTersimpan(ep("A", null))).toBeNull();
+    expect(potTersimpan(null)).toBeNull();
+  });
+
+  it("urut pot naik, tanpa pot di akhir, pot sama urut nama", () => {
+    const list = [ep("Dodi", 2), ep("budi", 1, 3), ep("Andi", 2), ep("Eko", null), ep("Caca", 4, 1)];
+    expect([...list].sort(bandingPotPeserta).map((x) => x.player.nama)).toEqual(["Caca", "Andi", "Dodi", "budi", "Eko"]);
+  });
+
+  it("halaman mengurutkan kolom pot dengan bandingPotPeserta (pot tersimpan, bukan pilihan belum disimpan)", () => {
+    expect(PAGE).toMatch(/\.sort\(bandingPotPeserta\)/);
+    expect(UX).not.toMatch(/potEdits/);
   });
 });
 
