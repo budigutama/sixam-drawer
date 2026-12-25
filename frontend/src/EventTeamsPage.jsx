@@ -341,7 +341,7 @@ function OverlayAcak({
               key={team.teamId}
               team={team}
               colorMap={colorMap}
-              showPot
+              // Hasil acak (overlay) hanya menampilkan nama pemain, tanpa pot.
               baruId={baruId}
               kosongTeks={selesai ? undefined : ""}
             />
