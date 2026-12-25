@@ -513,6 +513,8 @@ describe("EventTeamsPage.jsx: pengundian dan pratinjau melayang (rencana 2026-12
     // Hasil acak di overlay hanya nama pemain (tanpa pot).
     expect(OVERLAY).toMatch(/<TeamCard\s+key=\{team\.teamId\}/);
     expect(OVERLAY).not.toMatch(/showPot/);
+    // Pratinjau, cadangan, dan hasil tersimpan juga tanpa pot.
+    expect(PAGE).not.toMatch(/showPot|potPemain|\(Pot \{/);
     expect(OVERLAY).not.toMatch(/aria-live=\{selesai/);
   });
 
