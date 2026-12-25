@@ -281,3 +281,26 @@ export function timSebagian(teams, urutan, jumlah) {
     ),
   }));
 }
+
+// --- Urutan Pot Pemain (kolom per posisi) ---
+
+/** Pot tersimpan peserta untuk urutan: pot event bila ada, selain itu skill pot master; null bila tidak ada. */
+export function potTersimpan(ep) {
+  if (Number.isInteger(ep?.potUntukEvent)) return ep.potUntukEvent;
+  return Number.isInteger(ep?.player?.skillPot) ? ep.player.skillPot : null;
+}
+
+/**
+ * Pembanding peserta di kolom Pot Pemain: pot tersimpan naik (1 dulu), tanpa pot di akhir, lalu nama.
+ * Memakai pot yang sudah tersimpan, bukan pilihan yang belum disimpan, agar baris tidak melompat saat dropdown diubah.
+ */
+export function bandingPotPeserta(a, b) {
+  const pa = potTersimpan(a);
+  const pb = potTersimpan(b);
+  if (pa !== pb) {
+    if (pa === null) return 1;
+    if (pb === null) return -1;
+    return pa - pb;
+  }
+  return String(a?.player?.nama || "").localeCompare(String(b?.player?.nama || ""), "id", { sensitivity: "base" });
+}

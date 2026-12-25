@@ -13,6 +13,7 @@ import {
 } from "./api";
 import {
   bacaAcakKe,
+  bandingPotPeserta,
   bacaDisimpanDari,
   bacaPotDilipat,
   bagikanTeks,
@@ -632,14 +633,14 @@ function EventTeamsPage() {
     return nilai !== "" && Number(nilai) !== (ep.player?.skillPot ?? null);
   }).length;
 
-  // Pot Pemain per kolom posisi (GK, DEF, MID, FW selalu tampil; "Tanpa posisi" hanya bila ada), urut nama.
+  // Pot Pemain per kolom posisi (GK, DEF, MID, FW selalu tampil; "Tanpa posisi" hanya bila ada), urut pot tersimpan lalu nama.
   const kapasitas = kapasitasPerTim(event?.formasi);
   const kolomPot = [...POSISI_LIST, null]
     .map((pos) => ({
       pos,
       rows: participants
         .filter((ep) => (pos ? ep.posisiUntukEvent === pos : !POSISI_LIST.includes(ep.posisiUntukEvent)))
-        .sort((a, b) => String(a.player?.nama || "").localeCompare(String(b.player?.nama || ""))),
+        .sort(bandingPotPeserta),
       tempat: pos && kapasitas && jumlahTim ? kapasitas[pos] * jumlahTim : null,
     }))
     .filter((k) => k.pos || k.rows.length > 0);
