@@ -374,7 +374,7 @@ describe("privacy: overview only exposes { id, nama } even if the DB returns ful
   it("the event row itself (judul, kuota, batasDaftar ...) is not echoed in the overview", async () => {
     const db = makeDb({ events: [eventDummy({ judul: "Judul Rahasia Dummy", batasDaftar: PAST, nilaiPoin: 7 })] });
     const data = await ambilPertandinganEvent(MEMBER, 1, db.deps);
-    expect(Object.keys(data).sort()).toEqual(["bolehDicatat", "eventId", "jenis", "motm", "pertandingan", "rekapPemain", "status", "tim"]);
+    expect(Object.keys(data).sort()).toEqual(["bolehDicatat", "eventId", "jenis", "klasemen", "motm", "pertandingan", "rekapPemain", "status", "tim"]);
     expect(JSON.stringify(data)).not.toContain("Judul Rahasia Dummy");
   });
 });
@@ -689,7 +689,7 @@ describe("lock is taken before any read in every write", () => {
     // After commit: exactly the three overview reads, nothing else.
     expect(db.log.slice(end + 1).sort()).toEqual(["motmEvent.findUnique", "pertandingan.findMany", "teamAssignment.findMany"]);
     // The overview uses the plain client (not tx) and has the usual shape.
-    expect(Object.keys(data).sort()).toEqual(["bolehDicatat", "eventId", "jenis", "motm", "pertandingan", "rekapPemain", "status", "tim"]);
+    expect(Object.keys(data).sort()).toEqual(["bolehDicatat", "eventId", "jenis", "klasemen", "motm", "pertandingan", "rekapPemain", "status", "tim"]);
     expect(Array.isArray(data.pertandingan)).toBe(true);
   });
 

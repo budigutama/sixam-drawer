@@ -13,6 +13,7 @@ import {
   updatePertandingan,
   useIsAdmin,
 } from "./api";
+import KlasemenPanel from "./KlasemenPanel";
 
 const STATUS_LABEL = {
   draft: "Draft",
@@ -1033,6 +1034,11 @@ function EventMatchesPage() {
               </div>
             )}
           </fieldset>
+
+          <KlasemenPanel
+            data={data}
+            labelTim={(r) => <TeamLabel nomor={r.teamNumber} warna={r.teamColor} colorMap={colorMap} />}
+          />
 
           <MotmPanel
             data={data}
