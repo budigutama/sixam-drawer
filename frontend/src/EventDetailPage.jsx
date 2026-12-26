@@ -17,6 +17,7 @@ import {
 import BayarBadge from "./BayarBadge";
 import { DokumentasiList } from "./EventDocsPage";
 import RingkasanPertandingan from "./RingkasanPertandingan";
+import SectionLipat from "./SectionLipat";
 import { formatRupiah, htmBerlaku, htmGkBerbeda, minPoinEvent, teksHtmEvent } from "./format";
 import { ALASAN_BELUM_TERVERIFIKASI, PESAN_BELUM_TERVERIFIKASI, belumTerverifikasi } from "./statusAkun";
 import {
@@ -158,6 +159,7 @@ function InfoEvent({ event, jumlahPeserta }) {
 
 /** Daftar peserta. Admin juga melihat status bayar (baca saja). */
 function PesertaEvent({ event, isAdmin }) {
+  const [terbuka, setTerbuka] = useState(false);
   const football = isFootball(event);
   const dikonfirmasi = Boolean(event.kehadiranDikonfirmasiPada);
   const peserta = [...(Array.isArray(event.participants) ? event.participants : [])].sort(
@@ -171,32 +173,43 @@ function PesertaEvent({ event, isAdmin }) {
     ? POSISI_LIST.map((pos) => [pos, peserta.filter((p) => p.posisiUntukEvent === pos).length])
     : [];
 
+  const adaPeserta = peserta.length > 0;
+  // Badge-row hanya bila ada minimal satu badge (member di event non-football sebelum konfirmasi: tidak ada).
+  const adaBadge = perPosisi.length > 0 || dikonfirmasi || isAdmin;
+  const ringkasan = adaPeserta && adaBadge ? (
+    <div className="badge-row">
+      {perPosisi.map(([pos, n]) => (
+        <span key={pos} className="badge">
+          {pos}: {n}
+        </span>
+      ))}
+      {dikonfirmasi && (
+        <span className="badge badge-status-open">
+          Hadir {hadir} / {peserta.length}
+        </span>
+      )}
+      {isAdmin && (
+        <span className="badge">
+          Sudah bayar {sudahBayar} / {peserta.length}
+        </span>
+      )}
+    </div>
+  ) : null;
+
+  // Judul + badge ringkasan selalu tampil; tabel dan hint dilipat (default tertutup).
   return (
-    <fieldset className="config-section">
-      <legend>
-        <h3>Peserta ({peserta.length})</h3>
-      </legend>
-      {peserta.length === 0 ? (
+    <SectionLipat
+      id="detail-peserta-isi"
+      judul={`Peserta (${peserta.length})`}
+      terbuka={terbuka}
+      onUbah={setTerbuka}
+      ringkasan={ringkasan}
+      bisaDilipat={adaPeserta}
+    >
+      {!adaPeserta ? (
         <p className="registration-muted">Belum ada peserta.</p>
       ) : (
         <>
-          <div className="badge-row">
-            {perPosisi.map(([pos, n]) => (
-              <span key={pos} className="badge">
-                {pos}: {n}
-              </span>
-            ))}
-            {dikonfirmasi && (
-              <span className="badge badge-status-open">
-                Hadir {hadir} / {peserta.length}
-              </span>
-            )}
-            {isAdmin && (
-              <span className="badge">
-                Sudah bayar {sudahBayar} / {peserta.length}
-              </span>
-            )}
-          </div>
           <div className="table-wrapper">
             <table className="data-table">
               <thead>
@@ -240,7 +253,7 @@ function PesertaEvent({ event, isAdmin }) {
           )}
         </>
       )}
-    </fieldset>
+    </SectionLipat>
   );
 }
 
@@ -301,8 +314,8 @@ function DaftarTungguEvent({ event, antre, myPlayerId }) {
   );
 }
 
-/** Satu kartu tim (baca saja). Pot hanya ditampilkan untuk admin. */
-function TimCard({ team, colorMap, showPot }) {
+/** Satu kartu tim (baca saja): hanya nama pemain per posisi, tanpa pot (pot ada di halaman drawing tim). */
+function TimCard({ team, colorMap }) {
   const warna = resolveColor(team.teamColor, colorMap);
   const players = team.players || {};
   const posisi = [...POSISI_LIST, ...Object.keys(players).filter((pos) => !POSISI_LIST.includes(pos)).sort()];
@@ -325,12 +338,7 @@ function TimCard({ team, colorMap, showPot }) {
               <h4>{POSISI_LABEL[pos] || pos}</h4>
               <ul>
                 {list.map((p) => (
-                  <li key={p.id}>
-                    {p.nama || `Pemain #${p.id}`}
-                    {showPot && p.pot != null && (
-                      <span className="teks-lemah teks-kecil"> (Pot {p.pot})</span>
-                    )}
-                  </li>
+                  <li key={p.id}>{p.nama || `Pemain #${p.id}`}</li>
                 ))}
               </ul>
             </div>
@@ -342,16 +350,35 @@ function TimCard({ team, colorMap, showPot }) {
   );
 }
 
+/** Tim tersimpan. Bisa dilipat (default tertutup); saat tertutup tampil satu badge warna per tim. */
 function TimEvent({ teams, colorMap, isAdmin, eventId }) {
+  const [terbuka, setTerbuka] = useState(false);
+  const adaTim = teams.length > 0;
+  const ringkasan =
+    adaTim && !terbuka ? (
+      <div className="badge-row">
+        {teams.map((team) => (
+          <span key={team.teamNumber} className="badge">
+            <span className="profile-color-dot" style={{ backgroundColor: resolveColor(team.teamColor, colorMap) }} />
+            Tim {team.teamNumber}
+            {team.teamColor ? ` (${team.teamColor})` : ""}
+          </span>
+        ))}
+      </div>
+    ) : null;
   return (
-    <fieldset className="config-section">
-      <legend>
-        <h3>Tim</h3>
-      </legend>
-      {teams.length > 0 ? (
+    <SectionLipat
+      id="detail-tim-isi"
+      judul={adaTim ? `Tim (${teams.length})` : "Tim"}
+      terbuka={terbuka}
+      onUbah={setTerbuka}
+      ringkasan={ringkasan}
+      bisaDilipat={adaTim}
+    >
+      {adaTim ? (
         <div className="teams-grid">
           {teams.map((team) => (
-            <TimCard key={team.teamNumber} team={team} colorMap={colorMap} showPot={isAdmin} />
+            <TimCard key={team.teamNumber} team={team} colorMap={colorMap} />
           ))}
         </div>
       ) : (
@@ -365,7 +392,7 @@ function TimEvent({ teams, colorMap, isAdmin, eventId }) {
           )}
         </p>
       )}
-    </fieldset>
+    </SectionLipat>
   );
 }
 

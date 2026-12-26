@@ -5215,3 +5215,49 @@ p.reset-atau {
 .form-data-pemain .form-data-pemain-aksi {
     justify-content: flex-end;
 }
+
+/* Section yang bisa dilipat (SectionLipat.jsx), pola sama dengan Pot Pemain di drawing tim. */
+.section-lipat-judul {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+}
+
+.section-lipat-tombol {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: var(--tinggi-sentuh);
+    padding: 0 0.5rem;
+    margin-left: -0.5rem;
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--warna-teks-kuat);
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+.section-lipat-tombol:hover:not(:disabled) {
+    border-color: transparent;
+    background-color: var(--warna-hover);
+}
+
+/* Panah: menunjuk ke bawah saat terbuka, ke kanan saat terlipat. */
+.section-lipat-chevron {
+    display: inline-block;
+    width: 0.5em;
+    height: 0.5em;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-0.15em) rotate(45deg);
+    transition: transform 0.2s ease;
+}
+
+.section-lipat-tertutup .section-lipat-chevron {
+    transform: rotate(-45deg);
+}
+
+.section-lipat-tertutup > .badge-row {
+    margin-bottom: 0;
+}
