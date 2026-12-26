@@ -148,6 +148,8 @@ Migrasi database saat deploy:
     `DELETE /api/events/:id/pertandingan/:pertandinganId/kejadian/:kejadianId`, `PUT /api/events/:id/motm`.
   - Admin, dokumentasi (`services/dokumentasiService.js`): `POST /api/events/:id/dokumentasi`,
     `PUT/DELETE /api/events/:id/dokumentasi/:dokumentasiId`.
+  - Admin, kelola peserta (halaman `/events/:id/peserta`, `frontend/src/KelolaPesertaPage.jsx`): ganti posisi peserta lewat
+    `PUT /api/events/:id/participants/:participantId`; ditolak 409 bila tim sudah disimpan (`MSG.POSITION_TEAMS_SAVED`).
   - Admin, pembayaran dan pot: `PUT /api/events/:id/participants/:participantId/pembayaran` (`sudahBayar`, `catatan`),
     `PUT /api/events/:id/pot` (pot per event), dan `warna` opsional di `POST /api/events/:id/randomize`.
   - Member melihat status bayar MILIKNYA SENDIRI saja: `terdaftarSaya.sudahBayar` di `/quota`, serta `htm` dan `sudahBayar`
