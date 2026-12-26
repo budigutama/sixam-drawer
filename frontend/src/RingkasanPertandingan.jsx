@@ -4,6 +4,7 @@
  * Ubah data tetap di halaman /events/:id/pertandingan (EventMatchesPage).
  */
 import KlasemenPanel from "./KlasemenPanel";
+import MotmVoting from "./MotmVoting";
 
 const STATUS_PERTANDINGAN_LABEL = {
   terjadwal: "Terjadwal",
@@ -181,6 +182,7 @@ function RingkasanPertandingan({ data, colorMap }) {
         ) : (
           <p className="registration-muted">Belum ditetapkan.</p>
         )}
+        {data?.eventId != null && <MotmVoting eventId={data.eventId} versi={motm?.id ?? 0} />}
       </fieldset>
 
       <fieldset className="config-section">

@@ -1,0 +1,244 @@
+import { useCallback, useEffect, useState } from "react";
+import { getMotmVoting, pilihMotm, tutupMotmVoting } from "./api";
+
+/**
+ * Voting MOTM oleh peserta event (GET/POST /events/:id/motm/...).
+ * - Semua: status voting, daftar kandidat, dan pilihan sendiri (bila akun punya pemain).
+ * - `kelola` (halaman pertandingan, admin): perolehan suara, daftar pemilih, dan tombol tutup voting.
+ *   Jumlah suara hanya dikirim server ke admin; member hanya melihat pemenang setelah ditutup.
+ * `versi` berubah -> data dimuat ulang (mis. MOTM dihapus admin sehingga voting dibuka lagi).
+ * `onDitutup()` dipanggil setelah voting ditutup agar ringkasan pertandingan ikut diperbarui.
+ */
+
+const ALASAN_LABEL = {
+  BELUM_DIBUKA: "Voting dibuka pada tanggal event setelah tim disimpan.",
+  DITUTUP: "Voting sudah ditutup.",
+  BUKAN_PESERTA: "Hanya pemain yang masuk tim di event ini yang bisa memilih.",
+  TIDAK_HADIR: "Kamu ditandai tidak hadir di event ini sehingga tidak bisa memilih.",
+};
+
+const STATUS_LABEL = {
+  belum_dibuka: "Belum dibuka",
+  dibuka: "Dibuka",
+  ditutup: "Ditutup",
+};
+
+const namaPemain = (p) => (p ? p.nama || `Pemain #${p.id}` : "-");
+
+function MotmVoting({ eventId, kelola = false, versi = 0, onDitutup }) {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [pilihan, setPilihan] = useState("");
+  const [pilihanSeri, setPilihanSeri] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      setData(await getMotmVoting(eventId));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [eventId]);
+
+  useEffect(() => {
+    load();
+  }, [load, versi]);
+
+  const jalankan = async (fn, pesan) => {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const hasil = await fn();
+      if (hasil) setData(hasil);
+      setMessage(pesan);
+      return hasil;
+    } catch (err) {
+      setError(err.message);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const kirimSuara = async (e) => {
+    e.preventDefault();
+    if (!pilihan) return;
+    const ok = await jalankan(() => pilihMotm(eventId, Number(pilihan)), "Suara kamu tersimpan.");
+    if (ok) setPilihan("");
+  };
+
+  const tutup = async (playerId = null) => {
+    if (!window.confirm("Tutup voting dan tetapkan MOTM dari suara terbanyak?")) return;
+    const ok = await jalankan(() => tutupMotmVoting(eventId, playerId), "Voting ditutup. MOTM ditetapkan.");
+    if (ok) {
+      setPilihanSeri("");
+      onDitutup?.();
+    }
+  };
+
+  if (loading && !data) return <p className="registration-muted">Memuat voting MOTM...</p>;
+  if (!data) {
+    return (
+      <p className="login-error">
+        Gagal memuat voting MOTM: {error || "data kosong"}{" "}
+        <button type="button" onClick={load}>
+          Coba lagi
+        </button>
+      </p>
+    );
+  }
+
+  const saya = data.saya;
+  const kandidatLain = data.kandidat.filter((k) => !saya || k.id !== saya.playerId);
+  const tampilAdmin = kelola && Array.isArray(data.perolehan);
+  const seri = tampilAdmin && data.teratas.length > 1;
+
+  return (
+    <div className="motm-voting">
+      <h4 className="mt-0">
+        Voting peserta{" "}
+        <span className={data.status === "dibuka" ? "badge-success" : "badge-warning"}>
+          {STATUS_LABEL[data.status] || data.status}
+        </span>
+      </h4>
+      <p className="form-hint mt-0">
+        MOTM dipilih lewat voting oleh pemain yang masuk tim di event ini. Tidak bisa memilih diri sendiri; suara bisa
+        diubah selama voting dibuka.
+      </p>
+
+      {saya && (
+        <div className="motm-voting-saya">
+          {saya.pilihan && (
+            <p className="mt-0">
+              Pilihan kamu: <strong>{namaPemain(saya.pilihan)}</strong>
+            </p>
+          )}
+          {saya.bolehMemilih ? (
+            <form className="registration-actions" onSubmit={kirimSuara}>
+              <select
+                value={pilihan}
+                onChange={(e) => setPilihan(e.target.value)}
+                aria-label="Pilih pemain untuk MOTM"
+                disabled={busy}
+              >
+                <option value="">-- Pilih pemain --</option>
+                {kandidatLain.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {namaPemain(k)}
+                    {k.teamNumber != null ? ` (Tim ${k.teamNumber})` : ""}
+                  </option>
+                ))}
+              </select>
+              <button type="submit" className="primary-action" disabled={busy || !pilihan}>
+                {busy ? "Menyimpan..." : saya.pilihan ? "Ubah suara" : "Kirim suara"}
+              </button>
+            </form>
+          ) : (
+            saya.alasan !== "DITUTUP" && <p className="registration-muted">{ALASAN_LABEL[saya.alasan] || ""}</p>
+          )}
+        </div>
+      )}
+
+      {tampilAdmin && (
+        <div className="motm-voting-admin">
+          <p>
+            Suara sah: <strong>{data.jumlahSuara}</strong> dari {data.jumlahPemilihLayak} pemilih.
+          </p>
+          {data.perolehan.length > 0 && (
+            <div className="table-wrapper">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Pemain</th>
+                    <th className="num">Tim</th>
+                    <th className="num">Suara</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.perolehan.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        {namaPemain(p)}
+                        {data.teratas.includes(p.id) && <span className="badge-warning">Teratas</span>}
+                      </td>
+                      <td className="num">{p.teamNumber ?? "-"}</td>
+                      <td className="num">{p.suara}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {data.suara.length > 0 && (
+            <details>
+              <summary>Daftar pemilih ({data.suara.length})</summary>
+              <ul className="motm-voting-daftar">
+                {data.suara.map((s) => (
+                  <li key={s.pemilih?.id}>
+                    {namaPemain(s.pemilih)} &rarr; {namaPemain(s.pilihan)}
+                    {!s.dihitung && <span className="registration-muted"> (tidak dihitung)</span>}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {data.status === "dibuka" && (
+            <div className="registration-actions">
+              {seri ? (
+                <>
+                  <select
+                    value={pilihanSeri}
+                    onChange={(e) => setPilihanSeri(e.target.value)}
+                    aria-label="Pilih MOTM dari pemain dengan suara seri"
+                    disabled={busy}
+                  >
+                    <option value="">-- Suara seri, pilih MOTM --</option>
+                    {data.perolehan
+                      .filter((p) => data.teratas.includes(p.id))
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {namaPemain(p)}
+                        </option>
+                      ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="primary-action"
+                    onClick={() => tutup(Number(pilihanSeri))}
+                    disabled={busy || !pilihanSeri}
+                  >
+                    Tutup voting
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="primary-action"
+                  onClick={() => tutup()}
+                  disabled={busy || data.jumlahSuara === 0}
+                >
+                  Tutup voting
+                </button>
+              )}
+            </div>
+          )}
+          {data.status === "ditutup" && (
+            <p className="form-hint">Hapus MOTM di atas untuk membuka voting lagi.</p>
+          )}
+        </div>
+      )}
+
+      {error && <p className="login-error">{error}</p>}
+      {message && <p className="registration-info">{message}</p>}
+    </div>
+  );
+}
+
+export default MotmVoting;

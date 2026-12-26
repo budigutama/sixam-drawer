@@ -14,6 +14,7 @@ import {
   useIsAdmin,
 } from "./api";
 import KlasemenPanel from "./KlasemenPanel";
+import MotmVoting from "./MotmVoting";
 
 const STATUS_LABEL = {
   draft: "Draft",
@@ -686,8 +687,11 @@ function SchedulePanel({ data, busyKey, run, eventId }) {
   );
 }
 
-/** MOTM event: tampil untuk semua, admin bisa menetapkan / menghapus. */
-function MotmPanel({ data, isAdmin, colorMap, pemainPerTim, busyKey, run, eventId }) {
+/**
+ * MOTM event: tampil untuk semua, dipilih lewat voting peserta (MotmVoting).
+ * Admin menutup voting, atau menetapkan / menghapus MOTM secara manual (hapus = voting dibuka lagi).
+ */
+function MotmPanel({ data, isAdmin, colorMap, pemainPerTim, busyKey, run, eventId, onReload }) {
   const [pilihan, setPilihan] = useState("");
   const busy = busyKey !== null;
   const motm = data.motm;
@@ -724,8 +728,11 @@ function MotmPanel({ data, isAdmin, colorMap, pemainPerTim, busyKey, run, eventI
       ) : (
         <p className="registration-muted">Belum ditetapkan.</p>
       )}
+      <MotmVoting eventId={eventId} kelola={isAdmin} versi={motm?.id ?? 0} onDitutup={onReload} />
       {isAdmin && (
         <>
+          <h4>Tetapkan manual</h4>
+          <p className="form-hint mt-0">Untuk kasus khusus, misalnya tidak ada yang memilih. Menetapkan MOTM menutup voting.</p>
           <div className="registration-actions">
             <select
               value={pilihan}
@@ -1048,6 +1055,7 @@ function EventMatchesPage() {
             busyKey={busyKey}
             run={run}
             eventId={id}
+            onReload={load}
           />
 
           <RekapPanel data={data} colorMap={colorMap} />

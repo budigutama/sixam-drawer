@@ -548,6 +548,22 @@ const ERROR_MESSAGES = {
   "playerId must be a positive whole number, or null to remove the MOTM.": "Pemain MOTM tidak valid.",
   "The MOTM must be a player on a team in this event.": "MOTM harus pemain yang masuk tim di event ini.",
   "The MOTM was marked absent for this event.": "Pemain MOTM ditandai tidak hadir di event ini.",
+  // Voting MOTM (services/motmVotingService.js)
+  "MOTM voting is only available for football events.": "Voting MOTM hanya untuk event fun football.",
+  "playerId must be a positive whole number.": "Pilih pemain terlebih dahulu.",
+  "MOTM voting is not open. It opens on the event date once teams are saved, for events with status closed or completed.":
+    "Voting MOTM belum dibuka. Voting dibuka pada tanggal event setelah tim disimpan (event berstatus Ditutup atau Selesai).",
+  "MOTM voting is closed.": "Voting MOTM sudah ditutup.",
+  "Only players on a team in this event can vote.": "Hanya pemain yang masuk tim di event ini yang bisa memilih.",
+  "You were marked absent for this event and cannot vote.": "Kamu ditandai tidak hadir di event ini sehingga tidak bisa memilih.",
+  "You cannot vote for yourself.": "Kamu tidak bisa memilih diri sendiri.",
+  "The chosen player is not on a team in this event or was marked absent.":
+    "Pemain yang dipilih tidak ada di tim event ini atau ditandai tidak hadir.",
+  "There are no valid votes yet. Wait for votes, or set the MOTM manually.":
+    "Belum ada suara yang sah. Tunggu suara masuk, atau tetapkan MOTM secara manual.",
+  "Several players have the most votes. Choose one of them as MOTM.":
+    "Ada beberapa pemain dengan suara terbanyak. Pilih salah satunya sebagai MOTM.",
+  "The chosen player does not have the most votes.": "Pemain yang dipilih bukan peraih suara terbanyak.",
   "Player or match no longer exists. Reload and try again.":
     "Pemain atau pertandingan sudah tidak ada. Muat ulang halaman lalu coba lagi.",
   "The data was changed at the same time. Reload and try again.":
@@ -1087,6 +1103,27 @@ export async function deleteKejadian(eventId, pertandinganId, kejadianId) {
 }
 
 /** PUT /events/:id/motm (admin). playerId angka untuk menetapkan, null untuk menghapus. */
+/** GET /events/:id/motm/voting. Member: kandidat, saya, motm. Admin juga: perolehan, suara, teratas. */
+export async function getMotmVoting(eventId) {
+  const res = await apiJson(`/events/${eventId}/motm/voting`);
+  return res?.data || null;
+}
+
+/** POST /events/:id/motm/vote: pilih (atau ganti) suara sendiri. */
+export async function pilihMotm(eventId, playerId) {
+  const res = await apiJson(`/events/${eventId}/motm/vote`, { method: "POST", body: { playerId } });
+  return res?.data || null;
+}
+
+/** POST /events/:id/motm/voting/tutup (admin). playerId hanya saat suara terbanyak seri. */
+export async function tutupMotmVoting(eventId, playerId = null) {
+  const res = await apiJson(`/events/${eventId}/motm/voting/tutup`, {
+    method: "POST",
+    body: playerId ? { playerId } : {},
+  });
+  return res?.data || null;
+}
+
 export async function setEventMotm(eventId, playerId) {
   const res = await apiJson(`/events/${eventId}/motm`, {
     method: "PUT",

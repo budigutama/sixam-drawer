@@ -27,6 +27,7 @@ const registrationService = require("./services/registrationService");
 const pointService = require("./services/pointService");
 const leaderboardStatistikService = require("./services/leaderboardStatistikService");
 const pertandinganService = require("./services/pertandinganService");
+const motmVotingService = require("./services/motmVotingService");
 const dokumentasiService = require("./services/dokumentasiService");
 const keuanganService = require("./services/keuanganService");
 const pembayaranService = require("./services/pembayaranService");
@@ -833,6 +834,38 @@ app.put("/api/events/:id/motm", adminOnly, async (req, res) => {
     res.json({ data });
   } catch (error) {
     sendServiceError(res, error, "Error saving MOTM:");
+  }
+});
+
+// MOTM voting by the event's participants (services/motmVotingService.js).
+// Members: candidates, own vote and (once closed) the MOTM. Admin: also counts
+// and who voted for whom. The voter is always the account's own player.
+app.get("/api/events/:id/motm/voting", memberOnly, async (req, res) => {
+  try {
+    const data = await motmVotingService.ambilVoting(req.user, req.params.id);
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error fetching MOTM voting:");
+  }
+});
+
+// Cast or change own vote: body { playerId }
+app.post("/api/events/:id/motm/vote", memberOnly, async (req, res) => {
+  try {
+    const data = await motmVotingService.pilihMotm(req.user, req.params.id, req.body || {});
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error saving MOTM vote:");
+  }
+});
+
+// Close voting; the top player becomes MOTM. On a tie body { playerId } picks one of the tied.
+app.post("/api/events/:id/motm/voting/tutup", adminOnly, async (req, res) => {
+  try {
+    const data = await motmVotingService.tutupVoting(req.user, req.params.id, req.body || {});
+    res.json({ data });
+  } catch (error) {
+    sendServiceError(res, error, "Error closing MOTM voting:");
   }
 });
 

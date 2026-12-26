@@ -28,6 +28,9 @@ model Player {
   kejadianPencetak  KejadianPertandingan[] @relation("pencetak")
   kejadianAssist    KejadianPertandingan[] @relation("assist")
   motm              MotmEvent[]            @relation("motm")
+  // MOTM voting: votes cast by this player and votes received
+  suaraMotmDiberikan MotmVote[]            @relation("motmPemilih")
+  suaraMotmDiterima  MotmVote[]            @relation("motmPilihan")
   // Merchandise pre-order (relation only, no new columns on players)
   pesananMerchandise PesananMerchandise[]
   // Daftar tunggu event (relation only, no new columns on players)
@@ -84,6 +87,7 @@ model Event {
   // F5b: matches and MOTM (separate tables, no new columns on events)
   pertandingan    Pertandingan[]
   motm            MotmEvent?
+  suaraMotm       MotmVote[]
   // Documentation links (separate table, no new columns on events)
   dokumentasi     DokumentasiEvent[]
   // Keuangan event (rencana 2026-12-21): rekap rows and journals
@@ -342,6 +346,28 @@ model MotmEvent {
 
   @@index([playerId])
   @@map("motm_event")
+}
+
+// MOTM voting: one vote per participant per event. Voting is open while the
+// event has no motm_event row (closing writes the winner there). A voter
+// cannot vote for themselves (CHECK added by hand in the migration).
+model MotmVote {
+  id              Int       @id @default(autoincrement())
+  eventId         Int       @map("event_id")
+  pemilihPlayerId Int       @map("pemilih_player_id")
+  playerId        Int       @map("player_id") // the player voted for
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  event           Event     @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  pemilih         Player    @relation("motmPemilih", fields: [pemilihPlayerId], references: [id], onDelete: Restrict)
+  player          Player    @relation("motmPilihan", fields: [playerId], references: [id], onDelete: Restrict)
+
+  @@unique([eventId, pemilihPlayerId])
+  @@index([eventId, playerId])
+  @@index([pemilihPlayerId])
+  @@index([playerId])
+  @@map("motm_vote")
 }
 
 // Documentation links (photo/video albums) per event, for football and

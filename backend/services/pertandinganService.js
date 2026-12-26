@@ -1122,4 +1122,18 @@ module.exports = {
   assertBolehUbahEvent,
   assertBolehHapusEvent,
   assertBolehHapusPesertaPertandingan,
+  // Shared with motmVotingService (not route functions).
+  internal: Object.freeze({
+    getPrisma,
+    nowOf,
+    actorId,
+    parseId,
+    toPositiveId,
+    isBody,
+    inTransaction,
+    muatTim,
+    muatHadir,
+    STATUS_JADWAL,
+    PLAYER_PUBLIK,
+  }),
 };

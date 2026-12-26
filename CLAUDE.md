@@ -38,6 +38,8 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
       4. Setelah kuota terpenuhi, admin melakukan drawing tim: menentukan pot pemain dan warna jersey. [ada: halaman `/events/:id/tim` (pratinjau, acak ulang, simpan), `save-teams` tervalidasi; jumlah tim, warna per tim, dan pot per event (`potUntukEvent`, `services/potEventService.js`) diatur di halaman itu, `skillPot` master tidak berubah]
       5. Menentukan jumlah pertandingan dan jadwalnya (misalnya Tim Merah vs Tim Hitam). [ada: `services/pertandinganService.js`]
       6. Input statistik saat event berlangsung: skor, pencetak gol, assist, kartu kuning, kartu merah, dan MOTM. [ada: `services/pertandinganService.js`]
+   6a. Klasemen antar tim (menang 3, seri 1, kalah 0; poin sama: head-to-head, lalu gol dicetak). [ada: `hitungKlasemen`]
+   6b. MOTM dipilih lewat voting peserta. [ada: `services/motmVotingService.js`, migrasi `20261229090000_motm_voting`, verifikasi DB dev tertunda]
       7. Menyimpan link dokumentasi event (foto/video). [ada: `services/dokumentasiService.js`]
       8. Riwayat event dapat dicari dan dilihat kembali: peserta, tim, jadwal, skor, dan statistik. [ada: filter di `GET /api/events` (`buildEventListQuery`), halaman `/events` (cari + paging) dan `/events/:id`; verifikasi DB dev tertunda]
    2. **Event non-football** (misalnya touring motor atau jalan-jalan)
@@ -129,6 +131,11 @@ Migrasi database saat deploy:
   - Member juga boleh `GET /api/points/leaderboard` (tanpa `noHp`, hanya pemain aktif).
   - Member juga boleh melihat pertandingan dan dokumentasi event yang bukan `draft` (data pemain hanya `{id, nama}`):
     `GET /api/events/:id/pertandingan`, `GET /api/events/:id/dokumentasi`.
+  - Voting MOTM (`services/motmVotingService.js`): member `GET /api/events/:id/motm/voting` dan `POST /api/events/:id/motm/vote`
+    (pemilih = pemain akun sendiri, harus masuk tim event, tidak boleh memilih diri sendiri, suara bisa diubah selama dibuka);
+    admin `POST /api/events/:id/motm/voting/tutup` (suara terbanyak jadi `MotmEvent`; seri -> admin memilih di antara yang seri).
+    Voting dibuka bila event `closed`/`completed`, tanggal sudah lewat, tim tersimpan, dan belum ada MOTM. Jumlah suara dan
+    siapa memilih siapa hanya untuk admin. `PUT /api/events/:id/motm` tetap ada sebagai penetapan manual; hapus MOTM membuka voting lagi.
   - Admin: semua perubahan data, pengacakan, `/api/config`, `/api/users`, `POST /api/players/:id/account`,
     dan `GET/PUT /api/events/:id/attendance`, `POST /api/events/:id/attendance/confirm`.
   - Admin, pertandingan (F5b, `services/pertandinganService.js`): `POST /api/events/:id/pertandingan`,
