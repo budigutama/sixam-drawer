@@ -1347,13 +1347,12 @@ describe("migration 20261228090000_permintaan_reset_password", () => {
     .map((s) => s.trim().replace(/\s+/g, " "))
     .filter(Boolean);
 
-  it("is the newest migration, right after daftar_tunggu_event", () => {
+  it("comes right after daftar_tunggu_event", () => {
     const all = fs
       .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
       .sort();
-    expect(all[all.length - 1]).toBe(name);
     expect(all.indexOf(name)).toBe(all.indexOf("20261227090000_daftar_tunggu_event") + 1);
   });
 

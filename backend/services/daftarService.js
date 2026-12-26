@@ -61,6 +61,7 @@ const RELASI_TERKAIT = Object.freeze([
   ["pointTransaction", (playerId, userId) => ({ OR: [{ playerId }, { dibuatOleh: userId }] })],
   ["kejadianPertandingan", (playerId) => ({ OR: [{ playerId }, { assistPlayerId: playerId }] })],
   ["motmEvent", (playerId) => ({ playerId })],
+  ["motmVote", (playerId) => ({ OR: [{ pemilihPlayerId: playerId }, { playerId }] })],
   ["pesananMerchandise", (playerId) => ({ playerId })],
   ["daftarTungguEvent", (playerId) => ({ playerId })],
 ]);

@@ -264,6 +264,9 @@ const ROUTES = [
   { method: "get", path: "/api/leaderboard/statistik?kategori=gol", access: "member" },
   // F5b: matches overview (member read)
   { method: "get", path: "/api/events/1/pertandingan", access: "member" },
+  // MOTM voting: members read and vote for themselves (voter = own player).
+  { method: "get", path: "/api/events/1/motm/voting", access: "member" },
+  { method: "post", path: "/api/events/1/motm/vote", access: "member", body: { playerId: 2 } },
   // Dokumentasi: links per event (member read)
   { method: "get", path: "/api/events/1/dokumentasi", access: "member" },
   // Merchandise katalog (member read; inactive items are 404 for members)
@@ -321,6 +324,7 @@ const ROUTES = [
   { method: "post", path: "/api/events/1/pertandingan/1/kejadian", access: "admin", body: { jenis: "gol", tim: 1 } },
   { method: "delete", path: "/api/events/1/pertandingan/1/kejadian/1", access: "admin" },
   { method: "put", path: "/api/events/1/motm", access: "admin", body: { playerId: 1 } },
+  { method: "post", path: "/api/events/1/motm/voting/tutup", access: "admin", body: {} },
   // Dokumentasi (admin). On the dummy event the fake returns no rows, so admin
   // gets 201/200 or a 4xx from the service (never 401/403).
   { method: "post", path: "/api/events/1/dokumentasi", access: "admin", body: { url: "https://photos.example.com/album" } },
@@ -1940,6 +1944,9 @@ describe("F5b: pertandingan routes", () => {
     ["post", "/api/events/1/pertandingan/1/kejadian", "admin"],
     ["delete", "/api/events/1/pertandingan/1/kejadian/1", "admin"],
     ["put", "/api/events/1/motm", "admin"],
+    ["get", "/api/events/1/motm/voting", "member"],
+    ["post", "/api/events/1/motm/vote", "member"],
+    ["post", "/api/events/1/motm/voting/tutup", "admin"],
   ];
   const PLAYED = () => ({
     ...JSON.parse(JSON.stringify(EVENT)),
