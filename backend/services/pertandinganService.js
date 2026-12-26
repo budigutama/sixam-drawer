@@ -206,6 +206,133 @@ function hitungSkor(pertandingan, kejadian) {
 }
 
 // ---------------------------------------------------------------------------
+// Klasemen (standings)
+// ---------------------------------------------------------------------------
+
+const POIN_MENANG = 3;
+const POIN_SERI = 1;
+const POIN_KALAH = 0;
+
+function barisKlasemenKosong(teamNumber, teamColor = null) {
+  return {
+    teamNumber,
+    teamColor,
+    main: 0,
+    menang: 0,
+    seri: 0,
+    kalah: 0,
+    golDicetak: 0,
+    golKebobolan: 0,
+    selisihGol: 0,
+    poin: 0,
+  };
+}
+
+/** Adds one finished match to rows a (timA) and b (timB). */
+function catatHasil(a, b, skorA, skorB) {
+  a.main += 1;
+  b.main += 1;
+  a.golDicetak += skorA;
+  a.golKebobolan += skorB;
+  b.golDicetak += skorB;
+  b.golKebobolan += skorA;
+  if (skorA > skorB) {
+    a.menang += 1;
+    b.kalah += 1;
+    a.poin += POIN_MENANG;
+    b.poin += POIN_KALAH;
+  } else if (skorA < skorB) {
+    b.menang += 1;
+    a.kalah += 1;
+    b.poin += POIN_MENANG;
+    a.poin += POIN_KALAH;
+  } else {
+    a.seri += 1;
+    b.seri += 1;
+    a.poin += POIN_SERI;
+    b.poin += POIN_SERI;
+  }
+  a.selisihGol = a.golDicetak - a.golKebobolan;
+  b.selisihGol = b.golDicetak - b.golKebobolan;
+}
+
+function skorValid(n) {
+  return Number.isInteger(n) && n >= 0;
+}
+
+/** Only finished matches between two different teams with valid scores count. */
+function pertandinganDihitung(p) {
+  return (
+    p &&
+    p.status === STATUS_PERTANDINGAN.SELESAI &&
+    Number.isInteger(p.timA) &&
+    Number.isInteger(p.timB) &&
+    p.timA !== p.timB &&
+    skorValid(p.skorA) &&
+    skorValid(p.skorB)
+  );
+}
+
+/**
+ * Pure. Standings of the event's teams: win 3, draw 1, loss 0. Only matches
+ * with status 'selesai' count. Order for equal points:
+ *   1. head-to-head among the tied teams (points, then goal difference, from
+ *      only the matches between them),
+ *   2. goals scored (produktivitas gol) in all matches,
+ *   3. goal difference in all matches,
+ *   4. team number (so the order is always fixed).
+ *
+ * @param {{teamNumber:number, teamColor?:string|null}[]} tim teams of the event
+ * @param {{timA:number, timB:number, skorA:number, skorB:number, status:string}[]} pertandingan
+ * @returns {object[]} rows with peringkat 1..n
+ */
+function hitungKlasemen(tim, pertandingan) {
+  const baris = new Map();
+  for (const t of tim || []) {
+    if (t && Number.isInteger(t.teamNumber) && !baris.has(t.teamNumber)) {
+      baris.set(t.teamNumber, barisKlasemenKosong(t.teamNumber, t.teamColor ?? null));
+    }
+  }
+  const selesai = (pertandingan || []).filter(pertandinganDihitung);
+  for (const p of selesai) {
+    if (!baris.has(p.timA)) baris.set(p.timA, barisKlasemenKosong(p.timA));
+    if (!baris.has(p.timB)) baris.set(p.timB, barisKlasemenKosong(p.timB));
+    catatHasil(baris.get(p.timA), baris.get(p.timB), p.skorA, p.skorB);
+  }
+
+  const urutPoin = [...baris.values()].sort((x, y) => y.poin - x.poin);
+  const hasil = [];
+  for (let i = 0; i < urutPoin.length; ) {
+    let j = i + 1;
+    while (j < urutPoin.length && urutPoin[j].poin === urutPoin[i].poin) j += 1;
+    const grup = urutPoin.slice(i, j);
+    if (grup.length > 1) {
+      const nomor = new Set(grup.map((r) => r.teamNumber));
+      const h2h = new Map(grup.map((r) => [r.teamNumber, barisKlasemenKosong(r.teamNumber)]));
+      for (const p of selesai) {
+        if (nomor.has(p.timA) && nomor.has(p.timB)) {
+          catatHasil(h2h.get(p.timA), h2h.get(p.timB), p.skorA, p.skorB);
+        }
+      }
+      grup.sort((x, y) => {
+        const hx = h2h.get(x.teamNumber);
+        const hy = h2h.get(y.teamNumber);
+        return (
+          hy.poin - hx.poin ||
+          hy.selisihGol - hx.selisihGol ||
+          y.golDicetak - x.golDicetak ||
+          y.selisihGol - x.selisihGol ||
+          x.teamNumber - y.teamNumber
+        );
+      });
+    }
+    hasil.push(...grup);
+    i = j;
+  }
+  return hasil.map((r, idx) => ({ peringkat: idx + 1, ...r }));
+}
+
+// ---------------------------------------------------------------------------
 // Kejadian validation
 // ---------------------------------------------------------------------------
 
@@ -667,13 +794,15 @@ async function susunRingkasan(client, event, now) {
     };
   });
 
+  const tim = [...warna.entries()].sort((x, y) => x[0] - y[0]).map(([teamNumber, teamColor]) => ({ teamNumber, teamColor }));
   return {
     eventId,
     jenis: event.jenis || "football",
     status: event.status,
     bolehDicatat: cekSudahMain(event, now),
-    tim: [...warna.entries()].sort((x, y) => x[0] - y[0]).map(([teamNumber, teamColor]) => ({ teamNumber, teamColor })),
+    tim,
     pertandingan: daftar,
+    klasemen: hitungKlasemen(tim, daftar),
     rekapPemain: rekapPemain(semuaKejadian, pemain).map((r) => ({ ...r, teamNumber: timPemain.get(r.playerId) ?? null })),
     motm: motm ? pemainPublik(motm.player) || { id: motm.playerId, nama: null } : null,
   };
@@ -968,6 +1097,10 @@ module.exports = {
   MSG,
   buatJadwalRoundRobin,
   hitungSkor,
+  hitungKlasemen,
+  POIN_MENANG,
+  POIN_SERI,
+  POIN_KALAH,
   validasiKejadian,
   cekBatasPertandingan,
   rekapPemain,

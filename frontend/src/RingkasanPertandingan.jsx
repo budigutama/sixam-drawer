@@ -1,8 +1,9 @@
 /**
- * Ringkasan pertandingan event (baca saja): jadwal & skor, MOTM, dan statistik pemain.
+ * Ringkasan pertandingan event (baca saja): jadwal & skor, klasemen, MOTM, dan statistik pemain.
  * Data dari GET /events/:id/pertandingan (bentuk sama untuk admin dan member; pemain hanya {id, nama}).
  * Ubah data tetap di halaman /events/:id/pertandingan (EventMatchesPage).
  */
+import KlasemenPanel from "./KlasemenPanel";
 
 const STATUS_PERTANDINGAN_LABEL = {
   terjadwal: "Terjadwal",
@@ -157,6 +158,11 @@ function RingkasanPertandingan({ data, colorMap }) {
           </div>
         )}
       </fieldset>
+
+      <KlasemenPanel
+        data={{ ...data, pertandingan }}
+        labelTim={(r) => <TeamLabel nomor={r.teamNumber} warna={r.teamColor} colorMap={colorMap} />}
+      />
 
       <fieldset className="config-section">
         <legend>
