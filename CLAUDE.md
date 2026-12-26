@@ -26,6 +26,7 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
 2. **Manajemen member** [ada]
    1. Registrasi member: nama, no. HP, tanggal bergabung, posisi favorit, skill pot. [ada: data pemain; akun login dibuat admin per pemain]
    2. Setiap member memiliki akun user untuk login dengan tampilan member, termasuk halaman Profil Saya (data diri + riwayat event). [ada: `User.playerId`, `/profile`]
+      Member bisa mengubah sendiri nama, email, dan posisi favorit lewat tombol "Ubah data". [ada: `PUT /api/me/profile`, `memberService.ubahProfilSaya`]
    3. Member dapat mendaftar (join) dan membatalkan pendaftaran event. [ada: `/api/events/:id/registration`, selama pendaftaran dibuka]
    4. Poin member bertambah setiap kali hadir di event; riwayat poin per event dapat dilihat. [ada: `services/pointService.js`, ledger `point_transactions`, poin di `/profile`]
    5. Leaderboard poin member. [ada: `GET /api/points/leaderboard`, halaman `/leaderboard`]
@@ -38,8 +39,8 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
       4. Setelah kuota terpenuhi, admin melakukan drawing tim: menentukan pot pemain dan warna jersey. [ada: halaman `/events/:id/tim` (pratinjau, acak ulang, simpan), `save-teams` tervalidasi; jumlah tim, warna per tim, dan pot per event (`potUntukEvent`, `services/potEventService.js`) diatur di halaman itu, `skillPot` master tidak berubah]
       5. Menentukan jumlah pertandingan dan jadwalnya (misalnya Tim Merah vs Tim Hitam). [ada: `services/pertandinganService.js`]
       6. Input statistik saat event berlangsung: skor, pencetak gol, assist, kartu kuning, kartu merah, dan MOTM. [ada: `services/pertandinganService.js`]
-   6a. Klasemen antar tim (menang 3, seri 1, kalah 0; poin sama: head-to-head, lalu gol dicetak). [ada: `hitungKlasemen`]
-   6b. MOTM dipilih lewat voting peserta. [ada: `services/motmVotingService.js`, migrasi `20261229090000_motm_voting`, verifikasi DB dev tertunda]
+         - Klasemen antar tim (menang 3, seri 1, kalah 0; poin sama: head-to-head, lalu gol dicetak). [ada: `hitungKlasemen` di `services/pertandinganService.js`]
+         - MOTM dipilih lewat voting peserta. [ada: `services/motmVotingService.js`, migrasi `20261229090000_motm_voting`, verifikasi DB dev tertunda]
       7. Menyimpan link dokumentasi event (foto/video). [ada: `services/dokumentasiService.js`]
       8. Riwayat event dapat dicari dan dilihat kembali: peserta, tim, jadwal, skor, dan statistik. [ada: filter di `GET /api/events` (`buildEventListQuery`), halaman `/events` (cari + paging) dan `/events/:id`; verifikasi DB dev tertunda]
    2. **Event non-football** (misalnya touring motor atau jalan-jalan)
@@ -125,6 +126,9 @@ Migrasi database saat deploy:
   - Publik tanpa token: `POST /api/login`, `GET /api/config/formations`, `/api/config/colors`, `/api/config/positions`, file statis.
   - Member: GET event, peserta, tim, pemain (tanpa `noHp`), `players-stats`; plus akun sendiri:
     `GET /api/me`, `GET /api/me/profile` (satu-satunya tempat `noHp` milik sendiri), `POST /api/me/password`, `POST /api/logout`.
+  - Member boleh mengubah data pemainnya sendiri: `PUT /api/me/profile`, hanya `nama`, `email`, `posisiDefault`
+    (`KOLOM_PROFIL_SAYA`). Kolom lain (`noHp` = username login, `skillPot`, `tglBergabung`, `isActive`, `playerId`) ditolak 400
+    tanpa menulis apa pun; akun tanpa pemain 404, pemain nonaktif 403. `playerId` dari akun. Respons sama dengan `GET /api/me/profile`.
   - Member juga boleh mendaftar/membatalkan DIRI SENDIRI: `POST/DELETE /api/events/:id/registration`, dan melihat
     `GET /api/events/:id/quota`. `playerId` selalu dari akun, bukan dari body. Event `draft` tidak terlihat oleh member.
   - Saat `mustChangePassword` true, hanya `GET /api/me`, `POST /api/me/password`, `POST /api/logout` yang diizinkan (403 `MUST_CHANGE_PASSWORD`).
@@ -144,6 +148,8 @@ Migrasi database saat deploy:
     `DELETE /api/events/:id/pertandingan/:pertandinganId/kejadian/:kejadianId`, `PUT /api/events/:id/motm`.
   - Admin, dokumentasi (`services/dokumentasiService.js`): `POST /api/events/:id/dokumentasi`,
     `PUT/DELETE /api/events/:id/dokumentasi/:dokumentasiId`.
+  - Admin, kelola peserta (halaman `/events/:id/peserta`, `frontend/src/KelolaPesertaPage.jsx`): ganti posisi peserta lewat
+    `PUT /api/events/:id/participants/:participantId`; ditolak 409 bila tim sudah disimpan (`MSG.POSITION_TEAMS_SAVED`).
   - Admin, pembayaran dan pot: `PUT /api/events/:id/participants/:participantId/pembayaran` (`sudahBayar`, `catatan`),
     `PUT /api/events/:id/pot` (pot per event), dan `warna` opsional di `POST /api/events/:id/randomize`.
   - Member melihat status bayar MILIKNYA SENDIRI saja: `terdaftarSaya.sudahBayar` di `/quota`, serta `htm` dan `sudahBayar`
