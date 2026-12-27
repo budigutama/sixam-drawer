@@ -1,4 +1,6 @@
-// Halaman Kelola Peserta (admin) / Peserta (member) satu event: /events/:id/peserta.
+// Halaman Kelola Peserta (kelolaEvent: admin, EO) / Peserta (member) satu event: /events/:id/peserta.
+// Kolom bayar tampil bila lihatPembayaran dan bisa diubah hanya bila ubahPembayaran (EO baca saja,
+// keuangan bisa menandai bayar tanpa bisa menambah/menghapus/memindah peserta). Rencana 2026-12-27.
 // Rencana docs/rencana/2026-12-25-halaman-kelola-peserta.md: halaman sendiri (bukan modal), tampilan
 // ringkas, ganti posisi, dan daftar peserta urut per posisi.
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -16,8 +18,9 @@ import {
   tambahDaftarTungguAdmin,
   ubahPembayaranPeserta,
   ubahPosisiPeserta,
-  useIsAdmin,
+  useBisa,
 } from "./api";
+import { KAP } from "./peran";
 import { formatRupiah, htmPesertaDari, minPoinEvent, ringkasanHtm, teksHtmEvent } from "./format";
 import { idPemainBelumTerverifikasi, kandidatPemain } from "./cariPemain";
 import {
@@ -101,8 +104,29 @@ const validasiCatatan = (text) => {
 };
 
 /**
- * Status bayar + catatan satu peserta (admin), sebagai sel baris tabel. Checkbox langsung disimpan;
- * catatan (input satu baris) disimpan saat Enter, blur, atau tombol Simpan, hanya bila berubah.
+ * Status bayar + catatan satu peserta, hanya-baca (lihatPembayaran tanpa ubahPembayaran, mis. EO).
+ */
+function PembayaranPesertaBaca({ participant }) {
+  const nama = participant.player?.nama || "peserta";
+  const sudahBayar = participant.sudahBayar === true;
+  const catatan = catatanUntukInput(participant.catatan);
+  return (
+    <>
+      <span className="kp-sel kp-bayar kp-bayar-baca" title={sudahBayar ? "Sudah bayar" : "Belum bayar"} role="cell">
+        <input type="checkbox" checked={sudahBayar} readOnly disabled aria-label={`Sudah bayar: ${nama}`} />
+        <span className="kp-label-hp">{sudahBayar ? "Sudah bayar" : "Belum bayar"}</span>
+      </span>
+      <span className="kp-sel kp-catatan kp-catatan-baca" role="cell">
+        {catatan || <span className="teks-lemah">-</span>}
+      </span>
+    </>
+  );
+}
+
+/**
+ * Status bayar + catatan satu peserta (ubahPembayaran: admin, keuangan), sebagai sel baris tabel.
+ * Checkbox langsung disimpan; catatan (input satu baris) disimpan saat Enter, blur, atau tombol
+ * Simpan, hanya bila berubah.
  */
 function PembayaranPeserta({ eventId, participant, onUpdated }) {
   const [sudahBayar, setSudahBayar] = useState(participant.sudahBayar === true);
@@ -249,7 +273,10 @@ function PosisiPeserta({ peserta, quota, disabled, judul, onPindah }) {
 function KelolaPesertaPage() {
   const { id } = useParams();
   const location = useLocation();
-  const isAdmin = useIsAdmin();
+  const bisaKelolaEvent = useBisa(KAP.KELOLA_EVENT);
+  const bisaLihatPembayaran = useBisa(KAP.LIHAT_PEMBAYARAN);
+  const bisaUbahPembayaran = useBisa(KAP.UBAH_PEMBAYARAN);
+  const bisaKelolaUser = useBisa(KAP.KELOLA_USER);
   const kembaliKe = tujuanKembali(location.state);
 
   const [event, setEvent] = useState(null);
@@ -275,10 +302,10 @@ function KelolaPesertaPage() {
   const [participantFormData, setParticipantFormData] = useState({ playerId: "", posisiUntukEvent: "DEF" });
   const setPesanAksi = (teks, galat = false) => setPesan({ teks, galat });
 
-  /** Ambil peserta, kuota, daftar tunggu (dan status tim untuk admin, football); tidak mengubah state. */
+  /** Ambil peserta, kuota, daftar tunggu (dan status tim untuk kelolaEvent, football); tidak mengubah state. */
   const ambilDataPeserta = useCallback(
     async (eventId, ev) => {
-      const cekTim = isAdmin && isFootball(ev);
+      const cekTim = bisaKelolaEvent && isFootball(ev);
       const [data, kuota, antre, tim] = await Promise.all([
         apiJson(`/events/${eventId}/participants`),
         getEventQuota(eventId),
@@ -291,7 +318,7 @@ function KelolaPesertaPage() {
       ]);
       return { peserta: data?.data || [], kuota, antre, tim };
     },
-    [isAdmin]
+    [bisaKelolaEvent]
   );
 
   const terapkanDataPeserta = ({ peserta, kuota, antre, tim }) => {
@@ -309,7 +336,7 @@ function KelolaPesertaPage() {
       const nomor = ++poinPemainRef.current;
       setPoinPemain(null);
       setPoinPemainGagal(false);
-      if (!isAdmin || !minPoinEvent(ev)) return;
+      if (!bisaKelolaEvent || !minPoinEvent(ev)) return;
       try {
         const res = await getLeaderboard("semua");
         if (nomor !== poinPemainRef.current) return;
@@ -324,7 +351,7 @@ function KelolaPesertaPage() {
         setPoinPemainGagal(true);
       }
     },
-    [isAdmin]
+    [bisaKelolaEvent]
   );
 
   const muatPemain = useCallback(async () => {
@@ -334,14 +361,15 @@ function KelolaPesertaPage() {
     } catch (err) {
       console.error("Failed to fetch players:", err);
     }
-    // Status verifikasi diambil dari daftar user. Gagal -> tanpa saringan ini
-    // (server tetap menolak pendaftaran mandiri akun yang belum diverifikasi).
+    // Status verifikasi diambil dari daftar user (GET /users hanya kelolaUser). Tanpa akses/gagal ->
+    // tanpa saringan ini (GET /players untuk EO sudah tanpa pemain Unverified; server tetap menolak).
+    if (!bisaKelolaUser) return;
     try {
       setPemainBelumVerifikasi(idPemainBelumTerverifikasi(await getUsers()));
     } catch (err) {
       console.error("Gagal memuat status verifikasi akun:", err);
     }
-  }, []);
+  }, [bisaKelolaUser]);
 
   useEffect(() => {
     let batal = false;
@@ -372,8 +400,8 @@ function KelolaPesertaPage() {
   }, [id, ambilDataPeserta, muatPoinPemain]);
 
   useEffect(() => {
-    if (isAdmin) muatPemain();
-  }, [isAdmin, muatPemain]);
+    if (bisaKelolaEvent) muatPemain();
+  }, [bisaKelolaEvent, muatPemain]);
 
   /** Muat ulang isi halaman; galat dilaporkan terpisah (galatMuatUlang) tanpa menimpa pesan aksi. */
   const muatUlang = async () => {
@@ -525,7 +553,7 @@ function KelolaPesertaPage() {
   }
 
   const football = isFootball(event);
-  // Ringkasan pembayaran (admin): dihitung dari status yang sudah tersimpan.
+  // Ringkasan pembayaran (lihatPembayaran): dihitung dari status yang sudah tersimpan.
   const jumlahSudahBayar = participants.filter((p) => p.sudahBayar === true).length;
   // HTM per peserta (htmPeserta dari server, sesuai posisi pendaftaran), lihat format.js.
   const { terkumpul, belumTerkumpul, adaHtm } = ringkasanHtm(participants, event);
@@ -553,16 +581,19 @@ function KelolaPesertaPage() {
   });
   const daftarTungguUrut = urutkanDaftarTunggu(daftarTunggu);
   const kelompok = kelompokPeserta(participants, football);
-  const kelasTabel = `kp-tabel ${isAdmin ? "kp-admin" : "kp-member"}${football ? "" : " kp-tanpa-posisi"}`;
+  // Tata letak lebar (kolom HTM/Bayar/Catatan/Aksi) untuk staf yang mengelola atau melihat pembayaran.
+  const tataLetakStaf = bisaKelolaEvent || bisaLihatPembayaran;
+  const kelasTabel = `kp-tabel ${tataLetakStaf ? "kp-admin" : "kp-member"}${football ? "" : " kp-tanpa-posisi"}`;
+  const judulHalaman = bisaKelolaEvent ? "Kelola Peserta" : bisaUbahPembayaran ? "Status Bayar Peserta" : "Peserta";
 
   return (
     <div className="kelola-peserta">
       {navigasi}
       <h2 className="kp-judul">
-        {isAdmin ? "Kelola Peserta" : "Peserta"} <span className="teks-lemah">· {event.judul}</span>
+        {judulHalaman} <span className="teks-lemah">· {event.judul}</span>
       </h2>
 
-      {isAdmin && (
+      {bisaKelolaEvent && (
         <form onSubmit={handleAddParticipant} className="kp-tambah">
           <div className="kp-tambah-baris">
             <div className="form-group kp-isian-pemain">
@@ -648,37 +679,37 @@ function KelolaPesertaPage() {
         <span>
           <strong>HTM</strong> {teksHtmEvent(event)}
         </span>
-        {isAdmin && (
+        {bisaLihatPembayaran && (
           <span>
             <strong>Bayar</strong> {jumlahSudahBayar}/{participants.length}
           </span>
         )}
-        {isAdmin && adaHtm && (
+        {bisaLihatPembayaran && adaHtm && (
           <span>
             <strong>Terkumpul (perkiraan)</strong> {formatRupiah(terkumpul)}
           </span>
         )}
-        {isAdmin && adaHtm && (
+        {bisaLihatPembayaran && adaHtm && (
           <span>
             <strong>Belum terkumpul</strong> {formatRupiah(belumTerkumpul)}
           </span>
         )}
       </div>
-      {isAdmin && football && timTersimpan && <p className="form-hint kp-hint">{PESAN_TIM_TERSIMPAN}</p>}
+      {bisaKelolaEvent && football && timTersimpan && <p className="form-hint kp-hint">{PESAN_TIM_TERSIMPAN}</p>}
 
       <h3 className="kp-subjudul">Peserta ({participants.length})</h3>
       {participants.length === 0 ? (
-        <p className="pesan-kosong">{isAdmin ? "Belum ada peserta. Tambahkan pemain di atas." : "Belum ada peserta."}</p>
+        <p className="pesan-kosong">{bisaKelolaEvent ? "Belum ada peserta. Tambahkan pemain di atas." : "Belum ada peserta."}</p>
       ) : (
         <div className={kelasTabel} role="table" aria-label="Daftar peserta">
           <div className="kp-baris kp-kepala" role="row">
             <span role="columnheader">Nama</span>
             {football && <span role="columnheader">Posisi</span>}
             <span role="columnheader">Pot</span>
-            {isAdmin && <span role="columnheader">HTM</span>}
-            {isAdmin && <span role="columnheader">Bayar</span>}
-            {isAdmin && <span role="columnheader">Catatan</span>}
-            {isAdmin && <span role="columnheader" className="kp-sr">Aksi</span>}
+            {bisaLihatPembayaran && <span role="columnheader">HTM</span>}
+            {bisaLihatPembayaran && <span role="columnheader">Bayar</span>}
+            {bisaLihatPembayaran && <span role="columnheader">Catatan</span>}
+            {bisaKelolaEvent && <span role="columnheader" className="kp-sr">Aksi</span>}
           </div>
           {kelompok.map((grup) => (
             <div key={grup.posisi ?? "lain"} role="rowgroup">
@@ -699,7 +730,7 @@ function KelolaPesertaPage() {
                     )}
                   </span>
                   {football &&
-                    (isAdmin ? (
+                    (bisaKelolaEvent ? (
                       <PosisiPeserta
                         // Remount saat posisi tersimpan berubah, agar pilihan kembali ke nilai server.
                         key={`${p.id}-${p.posisiUntukEvent ?? ""}`}
@@ -718,22 +749,25 @@ function KelolaPesertaPage() {
                     <span className="kp-label-hp">Pot </span>
                     {p.player.skillPot}
                   </span>
-                  {isAdmin && (
+                  {bisaLihatPembayaran && (
                     <span className="kp-sel kp-htm" role="cell">
                       {formatRupiah(htmPesertaDari(p, event))}
                     </span>
                   )}
-                  {isAdmin && (
-                    <PembayaranPeserta
-                      // Remount saat data server berubah (muat ulang/tab lain), agar
-                      // checkbox dan catatan tidak menampilkan nilai lama.
-                      key={`${p.id}-${p.sudahBayar === true}-${p.catatan ?? ""}`}
-                      eventId={event.id}
-                      participant={p}
-                      onUpdated={handleParticipantUpdated}
-                    />
-                  )}
-                  {isAdmin && (
+                  {bisaLihatPembayaran &&
+                    (bisaUbahPembayaran ? (
+                      <PembayaranPeserta
+                        // Remount saat data server berubah (muat ulang/tab lain), agar
+                        // checkbox dan catatan tidak menampilkan nilai lama.
+                        key={`${p.id}-${p.sudahBayar === true}-${p.catatan ?? ""}`}
+                        eventId={event.id}
+                        participant={p}
+                        onUpdated={handleParticipantUpdated}
+                      />
+                    ) : (
+                      <PembayaranPesertaBaca participant={p} />
+                    ))}
+                  {bisaKelolaEvent && (
                     <span className="kp-sel kp-aksi" role="cell">
                       <button
                         type="button"
@@ -767,7 +801,7 @@ function KelolaPesertaPage() {
                   {e.posisi && <span className="teks-lemah peserta-info">{e.posisi}</span>}
                   {e.didaftarkanOleh === "self" && <span className="badge-warning kp-badge">daftar sendiri</span>}
                 </span>
-                {isAdmin && (
+                {bisaKelolaEvent && (
                   <div className="daftar-tunggu-aksi">
                     <button
                       type="button"

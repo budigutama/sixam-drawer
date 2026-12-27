@@ -9,8 +9,9 @@ import {
   saveEventTeams,
   simpanPotEvent,
   ubahJumlahTimEvent,
-  useIsAdmin,
+  useBisa,
 } from "./api";
+import { KAP } from "./peran";
 import {
   bacaAcakKe,
   bandingPotPeserta,
@@ -390,13 +391,13 @@ const alasanCadangan = (p) =>
 
 /**
  * Drawing dan hasil tim per event (F5a), route /events/:id/tim.
- * - Admin: atur jumlah tim + warna jersey per tim, atur pot pemain untuk event ini,
+ * - kelolaEvent (admin, EO): atur jumlah tim + warna jersey per tim, atur pot pemain untuk event ini,
  *   acak (pratinjau, belum disimpan), lihat cadangan, simpan hasil.
  * - Member: hanya hasil tersimpan, read-only.
  */
 function EventTeamsPage() {
   const { id } = useParams();
-  const isAdmin = useIsAdmin();
+  const bisaKelolaEvent = useBisa(KAP.KELOLA_EVENT);
 
   const [event, setEvent] = useState(null);
   const [saved, setSaved] = useState([]);
@@ -918,12 +919,12 @@ function EventTeamsPage() {
     );
   }
 
-  if (notFound || (!isAdmin && !event && !loadError)) {
+  if (notFound || (!bisaKelolaEvent && !event && !loadError)) {
     return (
       <div>
         {header}
         <div className="centered-message">
-          <h2>{isAdmin ? "Event tidak ditemukan." : "Tim belum diumumkan"}</h2>
+          <h2>{bisaKelolaEvent ? "Event tidak ditemukan." : "Tim belum diumumkan"}</h2>
         </div>
       </div>
     );
@@ -947,7 +948,7 @@ function EventTeamsPage() {
     preview?.teams.some((t) => POLA_WARNA_PENGGANTI.test(String(t.teamColor || "")))
   );
 
-  // Peserta event yang tidak ada di hasil tersimpan (admin saja).
+  // Peserta event yang tidak ada di hasil tersimpan (kelolaEvent saja).
   const idTersimpan = new Set(
     saved.flatMap((team) =>
       posisiTim(team).flatMap((pos) =>
@@ -956,7 +957,7 @@ function EventTeamsPage() {
     )
   );
   const pesertaTanpaTim =
-    isAdmin && football && saved.length > 0 && Array.isArray(event?.participants)
+    bisaKelolaEvent && football && saved.length > 0 && Array.isArray(event?.participants)
       ? event.participants.filter((ep) => !idTersimpan.has(ep.playerId ?? ep.player?.id))
       : [];
 
@@ -972,7 +973,7 @@ function EventTeamsPage() {
           <span className={`badge badge-status-${event.status}`}>
             {STATUS_LABEL[event.status] || event.status}
           </span>
-          {isAdmin && sudahDikonfirmasi && (
+          {bisaKelolaEvent && sudahDikonfirmasi && (
             <span className="badge badge-status-open">Kehadiran dikonfirmasi</span>
           )}
           <span className="badge">{formatDateTime(event.tglEvent)}</span>
@@ -984,7 +985,7 @@ function EventTeamsPage() {
         </div>
       )}
 
-      {isAdmin && football && adaPertandingan && (
+      {bisaKelolaEvent && football && adaPertandingan && (
         <p className="form-hint">
           Event ini sudah punya {jumlahPertandingan} pertandingan, jadi tim tidak bisa diacak ulang atau disimpan
           ulang (nomor tim dipakai di jadwal dan statistik); pengaturan tim dan pot pemain juga dikunci. Untuk
@@ -992,7 +993,7 @@ function EventTeamsPage() {
           halaman <Link to={`/events/${id}/pertandingan`}>Pertandingan</Link>.
         </p>
       )}
-      {isAdmin && football && pertandinganTakDiketahui && (
+      {bisaKelolaEvent && football && pertandinganTakDiketahui && (
         <div className="login-error">
           <p className="m-0">
             {memuatPertandingan ? PESAN_PERTANDINGAN_MEMUAT : PESAN_PERTANDINGAN_GAGAL} Pengaturan tim, pot pemain,
@@ -1015,7 +1016,7 @@ function EventTeamsPage() {
         <p className="registration-muted">Drawing tim hanya tersedia untuk event fun football.</p>
       )}
 
-      {isAdmin && football && (
+      {bisaKelolaEvent && football && (
         <fieldset className="config-section bagian-ringkas">
           <legend>
             <h3>Pengaturan Tim</h3>
@@ -1090,7 +1091,7 @@ function EventTeamsPage() {
         </fieldset>
       )}
 
-      {isAdmin && football && (
+      {bisaKelolaEvent && football && (
         <fieldset className={`config-section pot-section${potDilipat ? " pot-dilipat" : ""}`}>
           <legend>
             <h3 className="pot-judul">
@@ -1208,7 +1209,7 @@ function EventTeamsPage() {
         </fieldset>
       )}
 
-      {isAdmin && football && (
+      {bisaKelolaEvent && football && (
         <fieldset className="config-section pratinjau-section bagian-ringkas" ref={pratinjauRef}>
           <legend>
             <h3>
@@ -1323,9 +1324,9 @@ function EventTeamsPage() {
       {football && (
         <fieldset className="config-section">
           <legend>
-            <h3>{isAdmin ? "Hasil tersimpan" : "Tim"}</h3>
+            <h3>{bisaKelolaEvent ? "Hasil tersimpan" : "Tim"}</h3>
           </legend>
-          {isAdmin && (
+          {bisaKelolaEvent && (
             <div className="hasil-tersimpan-kepala">
               {saved.length > 0 && disimpanDari && (
                 <span className="badge">Disimpan dari acak ke-{disimpanDari}</span>
@@ -1347,7 +1348,7 @@ function EventTeamsPage() {
               )}
             </div>
           )}
-          {isAdmin && bagikanInfo && (
+          {bisaKelolaEvent && bagikanInfo && (
             <p className="registration-info bagikan-info" role="status">
               {bagikanInfo.pesan}
               {bagikanInfo.waUrl && (
@@ -1368,7 +1369,7 @@ function EventTeamsPage() {
             </div>
           ) : (
             <p className="registration-muted">
-              {isAdmin
+              {bisaKelolaEvent
                 ? 'Belum ada hasil tersimpan. Klik "Acak" lalu "Simpan hasil".'
                 : "Tim belum diumumkan"}
             </p>

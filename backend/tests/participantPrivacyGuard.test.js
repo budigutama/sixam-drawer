@@ -5,12 +5,24 @@
 // EventParticipant would therefore reach members unless it is added to
 // ADMIN_ONLY_PARTICIPANT_FIELDS. This test fails for any column that is not
 // classified below, so adding a column forces a decision.
+//
+// Since the staff roles (rencana 2026-12-27, T3) the restricted columns are
+// split per capability: KOLOM_PESERTA_PEMBAYARAN (lihatPembayaran) and
+// KOLOM_PESERTA_INTERNAL (lihatDataPesertaInternal). Every restricted column
+// must be in exactly one group, and ADMIN_ONLY_PARTICIPANT_FIELDS must be
+// exactly their union.
 import { describe, it, expect } from "vitest";
 import { createRequire } from "module";
 
 const require = createRequire(import.meta.url);
 const { Prisma } = require("@prisma/client");
-const { ADMIN_ONLY_PARTICIPANT_FIELDS, participantForMember } = require("../services/attendancePrivacy");
+const {
+  ADMIN_ONLY_PARTICIPANT_FIELDS,
+  KOLOM_PESERTA_PEMBAYARAN,
+  KOLOM_PESERTA_INTERNAL,
+  participantForMember,
+  participantUntukIzin,
+} = require("../services/attendancePrivacy");
 
 // Columns a member may see on another participant's row. `hadir` is shown
 // only after confirmation (handled separately by participantForMember).
@@ -47,6 +59,29 @@ describe("EventParticipant privacy guard", () => {
     for (const f of [...MEMBER_VISIBLE, ...ADMIN_ONLY_PARTICIPANT_FIELDS]) {
       expect(scalarFields).toContain(f);
     }
+  });
+
+  it("ADMIN_ONLY_PARTICIPANT_FIELDS is exactly the union of the capability groups", () => {
+    expect([...ADMIN_ONLY_PARTICIPANT_FIELDS].sort()).toEqual([...KOLOM_PESERTA_PEMBAYARAN, ...KOLOM_PESERTA_INTERNAL].sort());
+  });
+
+  it("every restricted column is in exactly one capability group", () => {
+    expect(KOLOM_PESERTA_PEMBAYARAN.filter((f) => KOLOM_PESERTA_INTERNAL.includes(f))).toEqual([]);
+    for (const f of ADMIN_ONLY_PARTICIPANT_FIELDS) {
+      const n = [KOLOM_PESERTA_PEMBAYARAN, KOLOM_PESERTA_INTERNAL].filter((g) => g.includes(f)).length;
+      expect(n, f).toBe(1);
+    }
+  });
+
+  it("a full row filtered per capability keeps only member-visible columns plus the granted group", () => {
+    const row = Object.fromEntries(scalarFields.map((f) => [f, `nilai-${f}`]));
+    const dasar = { pembayaran: false, internal: false, hadirSebelumKonfirmasi: false, pemainLengkap: false, noHp: false };
+    const bayar = participantUntukIzin(row, true, { ...dasar, pembayaran: true });
+    for (const f of Object.keys(bayar)) expect([...MEMBER_VISIBLE, ...KOLOM_PESERTA_PEMBAYARAN]).toContain(f);
+    for (const f of KOLOM_PESERTA_PEMBAYARAN) expect(bayar).toHaveProperty(f);
+    const internal = participantUntukIzin(row, true, { ...dasar, internal: true });
+    for (const f of Object.keys(internal)) expect([...MEMBER_VISIBLE, ...KOLOM_PESERTA_INTERNAL]).toContain(f);
+    for (const f of KOLOM_PESERTA_INTERNAL) expect(internal).toHaveProperty(f);
   });
 
   it("a full row filtered for a member keeps only member-visible columns", () => {

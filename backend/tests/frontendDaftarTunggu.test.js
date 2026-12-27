@@ -4,7 +4,7 @@
  * Frontend tidak punya runner tes, jadi diuji dari sini (pola frontendKeuangan.test.js):
  * - Bagian 1: modul murni frontend/src/cariPemain.js dan frontend/src/daftarTunggu.js.
  * - Bagian 2: api.js dengan fetch tiruan (path, method, body daftar tunggu).
- * - Bagian 3: pemeriksaan statis JSX (combobox ARIA, bagian admin di cabang isAdmin, tanpa fetch langsung,
+ * - Bagian 3: pemeriksaan statis JSX (combobox ARIA, bagian kelola di cabang bisaKelolaEvent, tanpa fetch langsung,
  *   tanpa warna hex) dan build di backend/public.
  * Data dummy saja ("Pemain Uji A", "José Contoh").
  */
@@ -409,16 +409,16 @@ describe("Statis: kotak cari pemain (combobox)", () => {
 });
 
 describe("Statis: daftar tunggu di Kelola Peserta (admin)", () => {
-  it("form Tambah Peserta hanya di cabang isAdmin, label tombol dari aksiTambah", () => {
-    const i = KELOLA.indexOf('{isAdmin && (\n        <form onSubmit={handleAddParticipant} className="kp-tambah">');
+  it("form Tambah Peserta hanya di cabang bisaKelolaEvent, label tombol dari aksiTambah", () => {
+    const i = KELOLA.indexOf('{bisaKelolaEvent && (\n        <form onSubmit={handleAddParticipant} className="kp-tambah">');
     expect(i).toBeGreaterThan(-1);
     const blok = KELOLA.slice(i, KELOLA.indexOf("</form>", i));
     expect(blok).toMatch(/<PilihPemainCari/);
     expect(blok).toMatch(/\{LABEL_AKSI_TAMBAH\[aksiTambah\]\}/);
   });
 
-  it("tombol Jadikan peserta dan Hapus antrean di cabang isAdmin; Hapus dengan konfirmasi", () => {
-    const m = KELOLA.match(/\{isAdmin && \(\s*<div className="daftar-tunggu-aksi">[\s\S]*?<\/div>\s*\)\}/);
+  it("tombol Jadikan peserta dan Hapus antrean di cabang bisaKelolaEvent; Hapus dengan konfirmasi", () => {
+    const m = KELOLA.match(/\{bisaKelolaEvent && \(\s*<div className="daftar-tunggu-aksi">[\s\S]*?<\/div>\s*\)\}/);
     expect(m).not.toBeNull();
     expect(m[0]).toMatch(/Jadikan peserta/);
     expect(m[0]).toMatch(/handleHapusDaftarTunggu\(e\)/);
@@ -430,7 +430,7 @@ describe("Statis: daftar tunggu di Kelola Peserta (admin)", () => {
     expect(KELOLA).toMatch(/tambahDaftarTungguAdmin\(event\.id/);
     expect(KELOLA).toMatch(/jadikanPesertaDariDaftarTunggu\(event\.id/);
     expect(KELOLA).toMatch(/hapusDaftarTunggu\(event\.id, entri\.id\)/);
-    const m = KELOLA.match(/const ambilDataPeserta = useCallback\([\s\S]*?\n {4}\[isAdmin\]\n {2}\);/);
+    const m = KELOLA.match(/const ambilDataPeserta = useCallback\([\s\S]*?\n {4}\[bisaKelolaEvent\]\n {2}\);/);
     expect(m).not.toBeNull();
     expect(m[0]).toMatch(/\/participants`/);
     expect(m[0]).toMatch(/getEventQuota\(eventId\)/);

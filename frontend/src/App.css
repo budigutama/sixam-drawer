@@ -4784,6 +4784,16 @@ p.reset-atau {
     height: 18px;
 }
 
+/* Pembayaran hanya-baca (lihatPembayaran tanpa ubahPembayaran, mis. EO). */
+.kp-bayar-baca {
+    cursor: default;
+}
+
+.kp-catatan-baca {
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+}
+
 .kp-posisi {
     display: flex;
     gap: 0.3rem;

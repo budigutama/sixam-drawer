@@ -8,8 +8,10 @@ import {
   pesanMerchandise,
   ubahMerchandise,
   unggahFotoMerchandise,
+  useBisa,
   useCurrentUser,
 } from "./api";
+import { KAP } from "./peran";
 import FotoMerchandise from "./FotoMerchandise";
 import { ACCEPT_FOTO, kecilkanFoto, teksUkuranByte, urlFotoAman } from "./fotoMerch";
 import {
@@ -112,18 +114,18 @@ function DaftarUkuran({ ukuran }) {
   );
 }
 
-function KartuBarang({ item, isAdmin, bisaPesan, belumVerifikasi, busy, onPesan, onEdit, onToggleAktif, onHapus }) {
+function KartuBarang({ item, kelola, lihatLaporan, bisaPesan, belumVerifikasi, busy, onPesan, onEdit, onToggleAktif, onHapus }) {
   return (
     <article className="merch-card">
       <FotoMerchandise item={item} />
       <div className="merch-card-body">
         <h3 className="merch-nama">{item.nama}</h3>
-        {adalahJersey(item) && !isAdmin && (
+        {adalahJersey(item) && !kelola && (
           <div className="badge-row">
             <span className="badge badge-info">Jersey</span>
           </div>
         )}
-        {isAdmin && (
+        {kelola && (
           <div className="badge-row">
             {adalahJersey(item) && <span className="badge badge-info">Jersey</span>}
             <span className={`badge ${item.aktif ? "merch-badge-aktif" : "merch-badge-nonaktif"}`}>
@@ -145,7 +147,7 @@ function KartuBarang({ item, isAdmin, bisaPesan, belumVerifikasi, busy, onPesan,
         ) : (
           <p className="merch-baris">
             <span className="text-closed">Ditutup</span>
-            {isAdmin && (
+            {kelola && (
               <span className="form-hint">Batas pesan {formatTanggalWaktuWib(item.batasPesan)}</span>
             )}
           </p>
@@ -163,7 +165,7 @@ function KartuBarang({ item, isAdmin, bisaPesan, belumVerifikasi, busy, onPesan,
               {belumVerifikasi ? ALASAN_BELUM_TERVERIFIKASI : "Pesan"}
             </button>
           )}
-          {isAdmin && (
+          {kelola && (
             <>
               <button type="button" onClick={() => onEdit(item)} disabled={busy}>
                 Edit
@@ -174,10 +176,12 @@ function KartuBarang({ item, isAdmin, bisaPesan, belumVerifikasi, busy, onPesan,
               <button type="button" className="merch-hapus" onClick={() => onHapus(item)} disabled={busy}>
                 Hapus
               </button>
-              <Link to={`/merchandise/${item.id}/pesanan`} className="merch-link-pesanan">
-                Pesanan &amp; Rekap
-              </Link>
             </>
+          )}
+          {lihatLaporan && (
+            <Link to={`/merchandise/${item.id}/pesanan`} className="merch-link-pesanan">
+              Pesanan &amp; Rekap
+            </Link>
           )}
         </div>
       </div>
@@ -1040,7 +1044,10 @@ function BarangFormModal({ item, onClose, onSelesai }) {
 
 function MerchandisePage() {
   const user = useCurrentUser();
-  const isAdmin = user?.role === "admin";
+  // kelolaMerchandise (admin, EO): CRUD barang, foto, barang nonaktif. lihatLaporanPO (admin, EO, pengurus):
+  // tautan Pesanan & Rekap per barang.
+  const bisaKelola = useBisa(KAP.KELOLA_MERCHANDISE);
+  const bisaLaporanPO = useBisa(KAP.LIHAT_LAPORAN_PO);
   const terhubung = user?.playerId !== null && user?.playerId !== undefined;
   // Akun daftar mandiri yang belum diverifikasi admin: tombol Pesan nonaktif (server menolak 403).
   const belumVerifikasi = belumTerverifikasi(user);
@@ -1138,7 +1145,7 @@ function MerchandisePage() {
         <h2>Merchandise</h2>
         <div className="header-actions">
           {terhubung && <Link to="/merchandise/pesanan-saya">Pesanan Saya</Link>}
-          {isAdmin && (
+          {bisaKelola && (
             <button
               type="button"
               className="primary-action"
@@ -1216,7 +1223,7 @@ function MerchandisePage() {
           <p className="registration-muted">
             {filter
               ? "Tidak ada barang untuk filter ini."
-              : isAdmin
+              : bisaKelola
                 ? "Belum ada barang. Klik Tambah Barang untuk membuat katalog."
                 : "Belum ada merchandise yang dibuka."}
           </p>
@@ -1226,7 +1233,8 @@ function MerchandisePage() {
               <KartuBarang
                 key={item.id}
                 item={item}
-                isAdmin={isAdmin}
+                kelola={bisaKelola}
+                lihatLaporan={bisaLaporanPO}
                 bisaPesan={terhubung}
                 belumVerifikasi={belumVerifikasi}
                 busy={busy}
@@ -1258,7 +1266,7 @@ function MerchandisePage() {
         />
       )}
 
-      {isAdmin && formItem !== undefined && (
+      {bisaKelola && formItem !== undefined && (
         <BarangFormModal
           key={formItem ? formItem.id : "baru"}
           item={formItem}

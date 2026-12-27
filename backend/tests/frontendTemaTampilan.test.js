@@ -8,8 +8,8 @@
  *   (statis + dijalankan di sandbox `vm`), dua meta theme-color, konsistensi warna dengan
  *   tema.js, index.css, dan manifest.
  * - Bagian 3: statis JSX: tidak ada warna literal di style={...}; file baru tanpa fetch langsung.
- * - Bagian 4: statis privasi tabel pemain (PlayerManagementPage.jsx): kolom/aksi admin hanya
- *   di cabang `isAdmin`. Keterbatasan: ini cek teks, bukan render. Perlindungan sebenarnya ada
+ * - Bagian 4: statis privasi tabel pemain (PlayerManagementPage.jsx): No. HP hanya di cabang
+ *   `bisaLihatNoHp`, email/aksi di `bisaKelolaPemain`, akun di `bisaKelolaUser` (rencana 2026-12-27). Keterbatasan: ini cek teks, bukan render. Perlindungan sebenarnya ada
  *   di backend (noHp dibuang forViewer, `account` hanya bila includeAccount admin).
  * Data dummy saja ("Pemain 1", ...).
  */
@@ -678,84 +678,120 @@ describe("File baru: tanpa fetch langsung", () => {
 });
 
 // ===========================================================================
-// Bagian 4: privasi tabel pemain (statis)
+// Bagian 4: privasi tabel pemain (statis, per kapabilitas)
 // ===========================================================================
-describe("PlayerManagementPage.jsx: kolom/aksi admin hanya di cabang isAdmin", () => {
+describe("PlayerManagementPage.jsx: kolom/aksi hanya di cabang kapabilitas yang sesuai", () => {
   const SRC_PM = hapusKomentar(bacaSrc("PlayerManagementPage.jsx"));
   const awalKomponen = SRC_PM.indexOf("function PlayerManagementPage(");
   const awalReturn = SRC_PM.indexOf("\n  return (", awalKomponen);
   const tutupReturn = cariPenutup(SRC_PM, SRC_PM.indexOf("(", awalReturn));
   const JSX = SRC_PM.slice(awalReturn, tutupReturn + 1);
 
-  /** Rentang {isAdmin && ...} di JSX halaman. */
-  const rentangAdmin = [];
-  {
-    const re = /\{\s*isAdmin\s*&&/g;
-    let m;
-    while ((m = re.exec(JSX))) rentangAdmin.push([m.index, cariPenutup(JSX, m.index)]);
-  }
-  const diAdmin = (i) => rentangAdmin.some(([a, b]) => i > a && i < b);
+  // Rencana 2026-12-27 (T6): No. HP = lihatNoHp (admin, EO, keuangan); email, tambah/ubah/hapus
+  // pemain = kelolaPemain (admin); kolom Akun dan buat akun = kelolaUser (admin).
+  const VAR = {
+    lihatNoHp: ["bisaLihatNoHp", "LIHAT_NO_HP"],
+    kelolaPemain: ["bisaKelolaPemain", "KELOLA_PEMAIN"],
+    kelolaUser: ["bisaKelolaUser", "KELOLA_USER"],
+  };
 
-  /** Semua posisi pola di JSX yang TIDAK berada di dalam cabang isAdmin. */
-  function bocor(re) {
+  /** Rentang {bisaX && ...} di JSX halaman, per kapabilitas. */
+  const rentang = Object.fromEntries(
+    Object.entries(VAR).map(([kap, [nama]]) => {
+      const out = [];
+      const re = new RegExp(`\\{\\s*${nama}\\s*&&`, "g");
+      let m;
+      while ((m = re.exec(JSX))) out.push([m.index, cariPenutup(JSX, m.index)]);
+      return [kap, out];
+    })
+  );
+  const diDalam = (i, kaps) => kaps.some((k) => rentang[k].some(([a, b]) => i > a && i < b));
+  /** Kapabilitas rentang terdalam yang memuat posisi i (null = umum). */
+  function kapTerdalam(i) {
+    let hasil = null;
+    let lebar = Infinity;
+    for (const [kap, list] of Object.entries(rentang)) {
+      for (const [a, b] of list) if (i > a && i < b && b - a < lebar) [hasil, lebar] = [kap, b - a];
+    }
+    return hasil;
+  }
+
+  /** Semua posisi pola di JSX yang TIDAK berada di dalam cabang kapabilitas `kaps`. */
+  function bocor(re, kaps) {
     const g = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
-    return [...JSX.matchAll(g)].filter((m) => !diAdmin(m.index)).map((m) => {
+    return [...JSX.matchAll(g)].filter((m) => !diDalam(m.index, kaps)).map((m) => {
       const baris = JSX.slice(0, m.index).split("\n").length;
       return `${m[0]} (baris JSX ke-${baris})`;
     });
   }
 
-  it("struktur dikenali: isAdmin dari useIsAdmin, ada cabang admin di JSX", () => {
-    expect(SRC_PM).toMatch(/const\s+isAdmin\s*=\s*useIsAdmin\(\)/);
+  it("struktur dikenali: kapabilitas dari useBisa(KAP.*), tanpa isAdmin, tidak dibalik", () => {
     expect(awalKomponen).toBeGreaterThan(0);
-    expect(rentangAdmin.length).toBeGreaterThanOrEqual(8);
-    // isAdmin tidak di-reassign / dibalik
-    expect([...SRC_PM.matchAll(/\bisAdmin\s*=(?!=)/g)]).toHaveLength(1);
-    expect(JSX).not.toMatch(/!\s*isAdmin|isAdmin\s*\|\|/);
+    expect(SRC_PM).not.toMatch(/\bisAdmin\b|useIsAdmin|role\s*===/);
+    for (const [kap, [nama, konst]] of Object.entries(VAR)) {
+      expect(SRC_PM, nama).toMatch(new RegExp(`const\\s+${nama}\\s*=\\s*useBisa\\(KAP\\.${konst}\\)`));
+      // tidak di-reassign / dibalik / digabung dengan ||
+      expect([...SRC_PM.matchAll(new RegExp(`\\b${nama}\\s*=(?!=)`, "g"))], nama).toHaveLength(1);
+      expect(JSX, nama).not.toMatch(new RegExp(`!\\s*${nama}|${nama}\\s*\\|\\||\\|\\|\\s*${nama}`));
+      expect(rentang[kap].length, nama).toBeGreaterThan(0);
+    }
+    expect(rentang.kelolaPemain.length).toBeGreaterThanOrEqual(5);
   });
 
   it.each([
-    ["noHp", /noHp/],
-    ["header No. HP", /No\.\s*HP/],
-    ["email pemain", /player\.email|formData\.email/],
-    ["header Email", /<th[^>]*>\s*Email\s*</],
-    ["header Akun", /<th[^>]*>\s*Akun\s*</],
-    ["header Aksi", /<th[^>]*>\s*Aksi\s*</],
-    ["data akun (player.account)", /\bplayer\.account\b/],
-    ["tombol tambah", /handleAddClick|Tambah Pemain/],
-    ["tombol edit", /handleEditClick/],
-    ["tombol hapus", /handleDelete/],
-    ["tombol/modal buat akun", /openAccountModal|handleCreateAccount|Buat akun|Buat Akun/],
-    ["tombol ikon aksi", /className="aksi-ikon"/],
-    ["modal tambah/ubah", /showModal\s*&&/],
-    ["modal akun", /accountTarget\s*&&/],
-  ])("%s hanya muncul di dalam {isAdmin && ...}", (_n, re) => {
+    // noHp di form tambah/ubah ada di modal kelolaPemain (admin, yang juga punya lihatNoHp).
+    ["noHp", /noHp/, ["lihatNoHp", "kelolaPemain"]],
+    ["header No. HP", /No\.\s*HP/, ["lihatNoHp", "kelolaPemain"]],
+    ["email pemain", /player\.email|formData\.email/, ["kelolaPemain"]],
+    ["header Email", /<th[^>]*>\s*Email\s*</, ["kelolaPemain"]],
+    ["header Akun", /<th[^>]*>\s*Akun\s*</, ["kelolaUser"]],
+    ["header Aksi", /<th[^>]*>\s*Aksi\s*</, ["kelolaPemain"]],
+    ["data akun (player.account)", /\bplayer\.account\b/, ["kelolaUser"]],
+    ["tombol tambah", /handleAddClick|Tambah Pemain/, ["kelolaPemain"]],
+    ["tombol edit", /handleEditClick/, ["kelolaPemain"]],
+    ["tombol hapus", /handleDelete/, ["kelolaPemain"]],
+    ["tombol/modal buat akun", /openAccountModal|handleCreateAccount|Buat akun|Buat Akun/, ["kelolaUser"]],
+    ["tombol ikon aksi", /className="aksi-ikon"/, ["kelolaPemain"]],
+    ["modal tambah/ubah", /showModal\s*&&/, ["kelolaPemain"]],
+    ["modal akun", /accountTarget\s*&&/, ["kelolaUser"]],
+  ])("%s hanya muncul di dalam cabang kapabilitas yang sesuai", (_n, re, kaps) => {
     expect([...JSX.matchAll(new RegExp(re.source, "g"))].length, "pola harus ada").toBeGreaterThan(0);
-    expect(bocor(re)).toEqual([]);
+    expect(bocor(re, kaps)).toEqual([]);
   });
 
-  it("jumlah kolom header = jumlah sel per baris, untuk member maupun admin", () => {
-    const thead = JSX.slice(JSX.indexOf("<thead>"), JSX.indexOf("</thead>"));
+  it("kolom No. HP di tabel tepat di cabang lihatNoHp (header dan sel)", () => {
+    expect(JSX).toMatch(/\{bisaLihatNoHp && <th scope="col">No\. HP<\/th>\}/);
+    expect(JSX).toMatch(/\{bisaLihatNoHp && <td>\{player\.noHp \|\| "-"\}<\/td>\}/);
+  });
+
+  it("jumlah kolom header = jumlah sel per baris, per kapabilitas", () => {
     const awalThead = JSX.indexOf("<thead>");
+    const thead = JSX.slice(awalThead, JSX.indexOf("</thead>"));
     const tbodyAwal = JSX.indexOf("<tbody>");
     const tbody = JSX.slice(tbodyAwal, JSX.indexOf("</tbody>"));
     const hitung = (teks, offset, re) => {
-      const semua = [...teks.matchAll(re)];
-      const admin = semua.filter((m) => diAdmin(offset + m.index)).length;
-      return { umum: semua.length - admin, admin };
+      const jumlah = { umum: 0, lihatNoHp: 0, kelolaPemain: 0, kelolaUser: 0 };
+      for (const m of teks.matchAll(re)) jumlah[kapTerdalam(offset + m.index) ?? "umum"] += 1;
+      return jumlah;
     };
     const h = hitung(thead, awalThead, /<th\b|<HeaderUrut\b/g);
     // <td di dalam baris: hanya level pertama (td bersarang tidak ada)
     const d = hitung(tbody, tbodyAwal, /<td\b/g);
-    expect(h).toEqual({ umum: 5, admin: 4 });
+    expect(h).toEqual({ umum: 5, lihatNoHp: 1, kelolaPemain: 2, kelolaUser: 1 });
     expect(d).toEqual(h);
   });
 
-  it("tombol ikon Edit/Buat akun/Hapus ada tepat sekali dan hanya di cabang admin", () => {
-    for (const re of [/aria-label=\{`Edit \$\{player\.nama\}`\}/g, /aria-label=\{`Buat akun untuk \$\{player\.nama\}`\}/g, /aria-label=\{`Hapus \$\{player\.nama\}`\}/g]) {
+  it("tombol ikon Edit/Buat akun/Hapus ada tepat sekali dan di cabang kapabilitasnya", () => {
+    const kasus = [
+      [/aria-label=\{`Edit \$\{player\.nama\}`\}/g, ["kelolaPemain"]],
+      [/aria-label=\{`Buat akun untuk \$\{player\.nama\}`\}/g, ["kelolaPemain", "kelolaUser"]],
+      [/aria-label=\{`Hapus \$\{player\.nama\}`\}/g, ["kelolaPemain"]],
+    ];
+    for (const [re, kaps] of kasus) {
       const pemakaian = [...SRC_PM.matchAll(re)];
       expect(pemakaian, re.source).toHaveLength(1);
-      expect(diAdmin(pemakaian[0].index - awalReturn), re.source).toBe(true);
+      // Buat akun harus di dalam KEDUA cabang (kelolaPemain untuk sel Aksi, kelolaUser untuk tombolnya).
+      for (const k of kaps) expect(diDalam(pemakaian[0].index - awalReturn, [k]), `${re.source} di ${k}`).toBe(true);
     }
     // Menu "⋯" lama sudah dihapus; tidak boleh muncul lagi di luar cabang admin.
     expect(SRC_PM).not.toMatch(/MenuAksiPemain/);

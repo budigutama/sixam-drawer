@@ -39,10 +39,14 @@ import PesananSayaPage from "./PesananSayaPage";
 import MerchandiseOrdersPage from "./MerchandiseOrdersPage";
 import { TombolTema } from "./PilihTema";
 import {
+  KAP,
   LOGOUT_EVENT,
   MUST_CHANGE_PASSWORD_EVENT,
+  bisa,
   getToken,
   homeFor,
+  isStaf,
+  labelRole,
   logout,
   segarkanSesi,
   useCurrentUser,
@@ -113,8 +117,11 @@ const landingFor = (user) =>
 /**
  * Rute yang butuh login. Selama user wajib ganti password, semua rute
  * (kecuali allowMustChange) diarahkan ke /change-password.
+ * - adminOnly: hanya role admin (Kelola User).
+ * - perlu: nama kapabilitas (KAP.*, rencana 2026-12-27); tanpa kapabilitas itu diarahkan ke Beranda.
+ * Server tetap memeriksa setiap request; ini hanya mencegah halaman kosong/galat.
  */
-function ProtectedRoute({ children, adminOnly = false, allowMustChange = false }) {
+function ProtectedRoute({ children, adminOnly = false, perlu = null, allowMustChange = false }) {
   const user = useCurrentUser();
   if (!user || !getToken()) {
     return <Navigate to="/login" replace />;
@@ -125,6 +132,9 @@ function ProtectedRoute({ children, adminOnly = false, allowMustChange = false }
   if (adminOnly && user.role !== "admin") {
     return <Navigate to={homeFor(user)} replace />;
   }
+  if (perlu && !bisa(user, perlu)) {
+    return <Navigate to={homeFor(user)} replace />;
+  }
   return children;
 }
 
@@ -133,6 +143,10 @@ function App() {
   const navigate = useNavigate();
   const user = useCurrentUser();
   const isAdmin = user?.role === "admin";
+  // Staf (admin, EO, keuangan, pengurus) = punya minimal satu kapabilitas; member tidak punya.
+  const staf = isStaf(user);
+  const bisaDrawing = bisa(user, KAP.DRAWING_GENERIK);
+  const bisaLaporanKeuangan = bisa(user, KAP.LIHAT_LAPORAN_KEUANGAN);
   // Halaman publik (login, daftar member, lupa password): tanpa sidebar/navigasi.
   const isLoginPage =
     location.pathname === "/login" || location.pathname === "/daftar" || location.pathname === "/lupa-password";
@@ -140,10 +154,10 @@ function App() {
 
   const isMobile = useIsMobile();
   const isStandalone = useIsStandalone();
-  // Navigasi bawah: hanya member (bukan admin), di HP atau aplikasi terpasang, dan tidak
-  // selama wajib ganti password (halaman login di-return lebih awal, jadi tidak ada di sana).
-  // Saat tampil, sidebar dan tombol menu tidak dirender; admin tetap memakai sidebar.
-  const navBawah = Boolean(user) && !isAdmin && !mustChangePassword && (isMobile || isStandalone);
+  // Navigasi bawah: hanya member (akun tanpa kapabilitas staf), di HP atau aplikasi terpasang,
+  // dan tidak selama wajib ganti password (halaman login di-return lebih awal, jadi tidak ada di sana).
+  // Saat tampil, sidebar dan tombol menu tidak dirender; staf tetap memakai sidebar.
+  const navBawah = Boolean(user) && !staf && !mustChangePassword && (isMobile || isStandalone);
   // Desktop: preferensi tersimpan di localStorage.
   const [desktopHidden, setDesktopHidden] = useState(readSidebarHidden);
   // Mobile: overlay sidebar, selalu mulai tertutup.
@@ -242,7 +256,7 @@ function App() {
     navigate("/login", { replace: true });
   };
 
-  const roleLabel = isAdmin ? "Admin" : "Member";
+  const roleLabel = labelRole(user?.role);
   // Di mobile, memilih menu langsung menutup sidebar (termasuk menu yang sedang aktif).
   const onNavClick = isMobile ? closeMobileSidebar : undefined;
 
@@ -291,7 +305,7 @@ function App() {
       <Route
         path="/drawing"
         element={
-          <ProtectedRoute adminOnly>
+          <ProtectedRoute perlu={KAP.DRAWING_GENERIK}>
             <DrawingTimPage />
           </ProtectedRoute>
         }
@@ -352,11 +366,11 @@ function App() {
           </ProtectedRoute>
         }
       />
-      {/* Keuangan event dan jurnal: hanya admin (server juga menolak non-admin). */}
+      {/* Keuangan event: lihatLaporanKeuangan (admin, keuangan, pengurus); server juga memeriksa. */}
       <Route
         path="/events/:id/keuangan"
         element={
-          <ProtectedRoute adminOnly>
+          <ProtectedRoute perlu={KAP.LIHAT_LAPORAN_KEUANGAN}>
             <EventKeuanganPage />
           </ProtectedRoute>
         }
@@ -391,7 +405,7 @@ function App() {
       <Route
         path="/merchandise/:id/pesanan"
         element={
-          <ProtectedRoute adminOnly>
+          <ProtectedRoute perlu={KAP.LIHAT_LAPORAN_PO}>
             <MerchandiseOrdersPage />
           </ProtectedRoute>
         }
@@ -399,7 +413,7 @@ function App() {
       <Route
         path="/keuangan"
         element={
-          <ProtectedRoute adminOnly>
+          <ProtectedRoute perlu={KAP.LIHAT_LAPORAN_KEUANGAN}>
             <KeuanganPage />
           </ProtectedRoute>
         }
@@ -488,8 +502,8 @@ function App() {
               <NavLink to="/" end className={navClass} onClick={onNavClick}>
                 Beranda
               </NavLink>
-              {/* Drawing Tim tanpa event (admin); drawing tim per event ada di /events/:id/tim. */}
-              {isAdmin && (
+              {/* Drawing Tim tanpa event (drawingGenerik); drawing tim per event ada di /events/:id/tim. */}
+              {bisaDrawing && (
                 <NavLink to="/drawing" className={navClass} onClick={onNavClick}>
                   Drawing Tim
                 </NavLink>
@@ -506,11 +520,12 @@ function App() {
               <NavLink to="/merchandise" className={navClass} onClick={onNavClick}>
                 Merchandise
               </NavLink>
-              {isAdmin && (
+              {bisaLaporanKeuangan && (
                 <NavLink to="/keuangan" className={navClass} onClick={onNavClick}>
                   Keuangan
                 </NavLink>
               )}
+              {/* Kelola User tetap khusus admin (rute adminOnly). */}
               {isAdmin && (
                 <NavLink to="/users" className={navClass} onClick={onNavClick}>
                   Kelola User

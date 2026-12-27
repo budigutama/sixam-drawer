@@ -152,3 +152,17 @@ Setiap tahap: `npm test` backend lulus; tahap frontend juga lint + build + salin
   Celah untuk T3 (wajib sebelum merge): `noHp` pemesan bocor ke pengurus di pesanan/rekap PO; keuangan event draft terlihat
   pengurus (+ `username` pembuat); event draft 404 untuk EO/keuangan; data peserta, `noHp`, pot, `htmPeserta`, dokumentasi
   `dibuatOleh`, suara MOTM, dan merchandise nonaktif masih dilucuti seperti member untuk staf.
+- T3 (api-dev): privasi per kapabilitas di `attendancePrivacy` (kelompok pembayaran dan internal), `playerPrivacy`
+  (`noHp` = `lihatNoHp`; `email` pemain lain hanya `kelolaPemain`), draft (`lihatEventDraft`), pot/`htmPeserta`,
+  dokumentasi, voting MOTM, katalog merchandise (`kelolaMerchandise`), laporan PO (`noHp` = `lihatNoHp`, kolom pesanan
+  internal = `kelolaMerchandise`), keuangan (draft disembunyikan, `username` hanya `kelolaKeuangan`). Tidak ada pemanggil
+  `isAdmin(` lagi di services/server. Tes `privasiPerKapabilitas.test.js` + guard diperketat; 7611 lulus.
+- T4 (penguji): `roleStafGaps.test.js` (180 tes). Menemukan bocor `email` pemain di respons tulis staf; diperbaiki api-dev
+  (pembayaran, tambah/ubah peserta, jadikan-peserta difilter per viewer; `participantForViewer`, `ubahPembayaranUntukViewer`).
+- T5 (web-dev): `frontend/src/peran.js`, `useBisa`/`useIsStaf`, `ProtectedRoute perlu` (`/drawing`, `/keuangan`,
+  `/events/:id/keuangan`, `/merchandise/:id/pesanan`; halaman event tetap cukup login), sidebar, label role, Beranda staf
+  disaring, Kelola User lima role. Tes `frontendRoleStaf.test.js`.
+- T6 (web-dev): halaman memakai kapabilitas; keuangan menandai bayar di `/events/:id/peserta` ("Status Bayar Peserta");
+  EO melihat bayar baca-saja; pengurus hanya-baca di keuangan dan PO (tanpa No. HP); PlayersPage No. HP = `lihatNoHp`,
+  email/aksi = `kelolaPemain`, akun = `kelolaUser`. Tes `frontendRoleStafHalaman.test.js`.
+- Cek: 7942 tes lulus, lint dan build bersih. T7 (review) sedang berjalan.

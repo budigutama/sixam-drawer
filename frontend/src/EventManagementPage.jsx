@@ -12,9 +12,10 @@ import {
   masukDaftarTunggu,
   registerForEvent,
   translateError,
+  useBisa,
   useCurrentUser,
-  useIsAdmin,
 } from "./api";
+import { KAP } from "./peran";
 import {
   MAX_HTM,
   MAX_MIN_POIN,
@@ -1083,7 +1084,10 @@ function EventManagementPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const isAdmin = useIsAdmin();
+  // kelolaEvent (admin, EO): buat/ubah/hapus event, status, kehadiran, drawing.
+  const bisaKelolaEvent = useBisa(KAP.KELOLA_EVENT);
+  // Keuangan (ubahPembayaran tanpa kelolaEvent) membuka halaman peserta untuk menandai bayar.
+  const bisaUbahPembayaran = useBisa(KAP.UBAH_PEMBAYARAN);
   const user = useCurrentUser();
   const [view, setView] = useState("list");
   const [events, setEvents] = useState([]);
@@ -1254,7 +1258,7 @@ function EventManagementPage() {
 
   return (
     <div>
-      <h2>{isAdmin ? "Kelola Event" : "Event"}</h2>
+      <h2>{bisaKelolaEvent ? "Kelola Event" : "Event"}</h2>
 
       <PanelCariEvent
         key={`${kunciFilter}|${versiPanel}`}
@@ -1266,7 +1270,7 @@ function EventManagementPage() {
       />
 
       <div className="aksi-halaman">
-        {isAdmin && <button onClick={() => { setEditingEvent(null); setView("form"); }} className="tombol-utama tombol-penuh-hp">
+        {bisaKelolaEvent && <button onClick={() => { setEditingEvent(null); setView("form"); }} className="tombol-utama tombol-penuh-hp">
           + Buat Event Baru
         </button>}
       </div>
@@ -1303,7 +1307,7 @@ function EventManagementPage() {
                   {jenisLabel(event.jenis)}
                 </span>
                 <span className={`badge badge-status-${event.status}`}>{statusLabel(event.status)}</span>
-                {isAdmin && kehadiranDikonfirmasi(event) && (
+                {bisaKelolaEvent && kehadiranDikonfirmasi(event) && (
                   <span className="badge badge-status-open" title="Poin sudah diberikan ke peserta yang hadir">
                     Kehadiran dikonfirmasi
                   </span>
@@ -1323,7 +1327,7 @@ function EventManagementPage() {
                 <p><strong>Batas daftar:</strong> {formatDateTime(event.batasDaftar)}</p>
               )}
               {event.notes && <p><em>{event.notes}</em></p>}
-              {!isAdmin && (
+              {!bisaKelolaEvent && (
                 <MemberRegistration event={event} user={user} onChanged={fetchEvents} />
               )}
               <div className="event-actions">
@@ -1336,7 +1340,7 @@ function EventManagementPage() {
                 >
                   Detail
                 </button>
-                {isAdmin && <button onClick={() => { setEditingEvent(event); setView("form"); }}>Edit</button>}
+                {bisaKelolaEvent && <button onClick={() => { setEditingEvent(event); setView("form"); }}>Edit</button>}
                 <button
                   onClick={() =>
                     navigate(`/events/${event.id}/peserta`, {
@@ -1344,7 +1348,7 @@ function EventManagementPage() {
                     })
                   }
                 >
-                  {isAdmin ? "Kelola Peserta" : "Peserta"}
+                  {bisaKelolaEvent ? "Kelola Peserta" : bisaUbahPembayaran ? "Status bayar" : "Peserta"}
                 </button>
                 {football && punyaTim(event) && (
                   <button onClick={() => openTeamsPage(event.id)}>Lihat tim</button>
@@ -1353,7 +1357,7 @@ function EventManagementPage() {
                   <button onClick={() => openMatchesPage(event.id)}>Pertandingan</button>
                 )}
                 <button onClick={() => openDocsPage(event.id)}>Dokumentasi</button>
-                {isAdmin && <>
+                {bisaKelolaEvent && <>
                 {(event.status === "draft" || event.status === "closed") && !kehadiranDikonfirmasi(event) &&
                   !((event._count?.assignments || 0) > 0) && (
                   <button onClick={() => handleSetStatus(event, "open")} disabled={loading}>
@@ -1393,7 +1397,7 @@ function EventManagementPage() {
         <p className="pesan-kosong">
           {filterAktif
             ? "Tidak ada event yang cocok."
-            : isAdmin
+            : bisaKelolaEvent
               ? 'Belum ada event. Klik "Buat Event Baru" untuk membuat event.'
               : "Belum ada event."}
         </p>
@@ -1408,7 +1412,7 @@ function EventManagementPage() {
       />
 
       {/* Kehadiran & poin (F4) */}
-      {isAdmin && attendanceEvent && (
+      {bisaKelolaEvent && attendanceEvent && (
         <AttendancePanel
           event={attendanceEvent}
           onClose={() => setAttendanceEvent(null)}

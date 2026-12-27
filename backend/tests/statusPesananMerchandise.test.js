@@ -20,6 +20,8 @@ const fake = buatFakePrisma(vi);
 pasangDiRequireCache(require, fake.prisma);
 
 const svc = require("../services/pesananMerchandiseService.js");
+// PO report viewer with every capability (admin): the full, unfiltered view.
+const VIEWER_ADMIN_PO = Object.freeze({ id: 1, role: "admin" });
 const { TX_OPTIONS } = require("../services/errors.js");
 const { MSG } = svc;
 const { db, log, txOptions, models } = fake;
@@ -350,7 +352,7 @@ describe("daftarPesananAdmin", () => {
     pesanan(m.id, { createdAt: new Date("2026-12-11T00:00:00Z"), playerId: 8, catatanAdmin: "catatan" });
     pesanan(m.id, { createdAt: new Date("2026-12-10T00:00:00Z") });
     pesanan(lain.id);
-    const out = await svc.daftarPesananAdmin(String(m.id), {}, DEPS);
+    const out = await svc.daftarPesananAdmin(VIEWER_ADMIN_PO, String(m.id), {}, DEPS);
     expect(out.map((p) => p.pemain.nama)).toEqual(["Budi Dummy", "andi Dummy"]);
     expect(Object.keys(out[0]).sort()).toEqual([...svc.FIELD_PESANAN_ADMIN].sort());
     expect(out[1]).toMatchObject({ catatanAdmin: "catatan", pemain: { id: 8, nama: "andi Dummy", noHp: "080000000008" } });
@@ -360,12 +362,12 @@ describe("daftarPesananAdmin", () => {
     const m = barang();
     pesanan(m.id);
     pesanan(m.id, { status: "dibayar" });
-    const out = await svc.daftarPesananAdmin(String(m.id), { status: "dibayar" }, DEPS);
+    const out = await svc.daftarPesananAdmin(VIEWER_ADMIN_PO, String(m.id), { status: "dibayar" }, DEPS);
     expect(out.map((p) => p.status)).toEqual(["dibayar"]);
-    expect(await svc.daftarPesananAdmin(String(m.id), { status: " " }, DEPS)).toHaveLength(2);
-    await expectStatus(svc.daftarPesananAdmin(String(m.id), { status: "lunas" }, DEPS), 400, MSG.STATUS_INVALID);
-    await expectStatus(svc.daftarPesananAdmin(String(m.id), { status: ["dipesan", "dibayar"] }, DEPS), 400, MSG.STATUS_INVALID);
-    await expectStatus(svc.daftarPesananAdmin("99", {}, DEPS), 404);
+    expect(await svc.daftarPesananAdmin(VIEWER_ADMIN_PO, String(m.id), { status: " " }, DEPS)).toHaveLength(2);
+    await expectStatus(svc.daftarPesananAdmin(VIEWER_ADMIN_PO, String(m.id), { status: "lunas" }, DEPS), 400, MSG.STATUS_INVALID);
+    await expectStatus(svc.daftarPesananAdmin(VIEWER_ADMIN_PO, String(m.id), { status: ["dipesan", "dibayar"] }, DEPS), 400, MSG.STATUS_INVALID);
+    await expectStatus(svc.daftarPesananAdmin(VIEWER_ADMIN_PO, "99", {}, DEPS), 404);
   });
 });
 
@@ -382,7 +384,7 @@ describe("rekap (R1-R4)", () => {
     pesanan(m.id, { ukuran: "XXL", jumlah: 1, status: "diproduksi", playerId: 9 }); // size removed from catalog
     pesanan(m.id, { ukuran: "BESAR", jumlah: 1, status: "dibatalkan" });
 
-    const r = await svc.rekapPesanan(String(m.id), DEPS);
+    const r = await svc.rekapPesanan(VIEWER_ADMIN_PO, String(m.id), DEPS);
     expect(r.ukuran).toEqual(["S", "M", "L", "BESAR", "XXL"]);
     expect(r.perUkuran.map((b) => b.ukuran)).toEqual(r.ukuran);
 
@@ -416,7 +418,7 @@ describe("rekap (R1-R4)", () => {
     pesanan(m.id, { ukuran: "M", playerId: 8 });
     pesanan(m.id, { ukuran: "S", playerId: 9, jumlah: 2 });
     pesanan(m.id, { ukuran: "S", playerId: 7, status: "dibatalkan" });
-    const r = await svc.rekapPesanan(String(m.id), DEPS);
+    const r = await svc.rekapPesanan(VIEWER_ADMIN_PO, String(m.id), DEPS);
     expect(r.daftarPemesan.map((d) => [d.ukuran, d.pemain.nama])).toEqual([
       ["S", "Citra Dummy"],
       ["M", "andi Dummy"],
@@ -438,27 +440,27 @@ describe("rekap (R1-R4)", () => {
 
   it("item without sizes -> one null row (also with no orders)", async () => {
     const topi = barang({ ukuran: [] });
-    const kosong = await svc.rekapPesanan(String(topi.id), DEPS);
+    const kosong = await svc.rekapPesanan(VIEWER_ADMIN_PO, String(topi.id), DEPS);
     expect(kosong.ukuran).toEqual([null]);
     expect(kosong.perUkuran[0]).toMatchObject({ ukuran: null, jumlah: 0 });
     expect(kosong.daftarPemesan).toEqual([]);
 
     pesanan(topi.id, { ukuran: null, jumlah: 2 });
-    const r = await svc.rekapPesanan(String(topi.id), DEPS);
+    const r = await svc.rekapPesanan(VIEWER_ADMIN_PO, String(topi.id), DEPS);
     expect(r.perUkuran[0]).toMatchObject({ ukuran: null, jumlah: 2, totalHarga: 200000 });
   });
 
   it("uses the stored snapshot price, not the current catalog price", async () => {
     const m = barang({ harga: 999999 });
     pesanan(m.id, { hargaSatuan: 50000, jumlah: 2 });
-    const r = await svc.rekapPesanan(String(m.id), DEPS);
+    const r = await svc.rekapPesanan(VIEWER_ADMIN_PO, String(m.id), DEPS);
     expect(r.total.totalHarga).toBe(100000);
   });
 
   it("missing item -> 404; odd id -> 404 without a query", async () => {
-    await expectStatus(svc.rekapPesanan("77", DEPS), 404);
+    await expectStatus(svc.rekapPesanan(VIEWER_ADMIN_PO, "77", DEPS), 404);
     log.length = 0;
-    await expectStatus(svc.rekapPesanan("x", DEPS), 404);
+    await expectStatus(svc.rekapPesanan(VIEWER_ADMIN_PO, "x", DEPS), 404);
     expect(dbOps()).toEqual([]);
   });
 });

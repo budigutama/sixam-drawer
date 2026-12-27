@@ -194,6 +194,29 @@ describe("ambilVoting", () => {
     expect(data.suara[0]).toMatchObject({ pemilih: { id: 11 }, pilihan: { id: 21 }, dihitung: true });
   });
 
+  it("staff per capability: eo (lihatDataPesertaInternal) sees the tally; keuangan and pengurus do not", async () => {
+    const suara = [{ pemilihPlayerId: 11, playerId: 21 }, { pemilihPlayerId: 12, playerId: 21 }];
+    const eo = await motmVotingService.ambilVoting({ id: 3, role: "eo", playerId: null }, "7", makeDb({ event: PLAYED, tim: TIM, suara }).deps);
+    expect(eo.jumlahSuara).toBe(2);
+    expect(eo.suara).toHaveLength(2);
+    for (const role of ["keuangan", "pengurus"]) {
+      const data = await motmVotingService.ambilVoting({ id: 4, role, playerId: 11 }, "7", makeDb({ event: PLAYED, tim: TIM, suara }).deps);
+      for (const k of ["perolehan", "suara", "jumlahSuara", "teratas", "jumlahPemilihLayak"]) {
+        expect(data, role).not.toHaveProperty(k);
+      }
+      expect(data.saya).toMatchObject({ playerId: 11, pilihan: { id: 21 } });
+    }
+  });
+
+  it("draft event: 404 for pengurus, visible to eo and keuangan (lihatEventDraft)", async () => {
+    const draftDeps = () => makeDb({ event: { ...PLAYED, status: "draft" }, tim: TIM }).deps;
+    await expect(motmVotingService.ambilVoting({ id: 5, role: "pengurus", playerId: 11 }, "7", draftDeps())).rejects.toMatchObject({ status: 404 });
+    for (const role of ["eo", "keuangan"]) {
+      const data = await motmVotingService.ambilVoting({ id: 6, role, playerId: null }, "7", draftDeps());
+      expect(data.kandidat.length, role).toBeGreaterThan(0);
+    }
+  });
+
   it("member who is not on a team: bolehMemilih false with BUKAN_PESERTA", async () => {
     const { deps } = makeDb({ event: PLAYED, tim: TIM });
     const data = await motmVotingService.ambilVoting(member(99), "7", deps);

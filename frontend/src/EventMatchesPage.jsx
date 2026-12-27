@@ -11,8 +11,9 @@ import {
   getTeamColors,
   setEventMotm,
   updatePertandingan,
-  useIsAdmin,
+  useBisa,
 } from "./api";
+import { KAP } from "./peran";
 import KlasemenPanel from "./KlasemenPanel";
 import MotmVoting from "./MotmVoting";
 
@@ -407,7 +408,7 @@ function EditMatchForm({ match, tim, busy, onSubmit, onCancel }) {
 }
 
 /** Kartu satu pertandingan: skor, gol/kartu, dan aksi admin. */
-function MatchCard({ match, data, isAdmin, colorMap, pemainPerTim, busyKey, run, eventId }) {
+function MatchCard({ match, data, bisaKelolaEvent, colorMap, pemainPerTim, busyKey, run, eventId }) {
   const [mode, setMode] = useState(null); // null | "edit" | "kejadian"
   const busy = busyKey !== null;
   const waktu = formatWib(match.waktuMulai);
@@ -468,7 +469,7 @@ function MatchCard({ match, data, isAdmin, colorMap, pemainPerTim, busyKey, run,
                 />
                 <KejadianText k={k} />
               </span>
-              {isAdmin && (
+              {bisaKelolaEvent && (
                 <button
                   type="button"
                   onClick={() => handleDeleteKejadian(k)}
@@ -486,7 +487,7 @@ function MatchCard({ match, data, isAdmin, colorMap, pemainPerTim, busyKey, run,
         <p className="registration-muted">Belum ada gol atau kartu.</p>
       )}
 
-      {isAdmin && (
+      {bisaKelolaEvent && (
         <>
           <div className="event-actions">
             <button
@@ -691,7 +692,7 @@ function SchedulePanel({ data, busyKey, run, eventId }) {
  * MOTM event: tampil untuk semua, dipilih lewat voting peserta (MotmVoting).
  * Admin menutup voting, atau menetapkan / menghapus MOTM secara manual (hapus = voting dibuka lagi).
  */
-function MotmPanel({ data, isAdmin, colorMap, pemainPerTim, busyKey, run, eventId, onReload }) {
+function MotmPanel({ data, bisaKelolaEvent, colorMap, pemainPerTim, busyKey, run, eventId, onReload }) {
   const [pilihan, setPilihan] = useState("");
   const busy = busyKey !== null;
   const motm = data.motm;
@@ -728,8 +729,8 @@ function MotmPanel({ data, isAdmin, colorMap, pemainPerTim, busyKey, run, eventI
       ) : (
         <p className="registration-muted">Belum ditetapkan.</p>
       )}
-      <MotmVoting eventId={eventId} kelola={isAdmin} versi={motm?.id ?? 0} onDitutup={onReload} />
-      {isAdmin && (
+      <MotmVoting eventId={eventId} kelola={bisaKelolaEvent} versi={motm?.id ?? 0} onDitutup={onReload} />
+      {bisaKelolaEvent && (
         <>
           <h4>Tetapkan manual</h4>
           <p className="form-hint mt-0">Untuk kasus khusus, misalnya tidak ada yang memilih. Menetapkan MOTM menutup voting.</p>
@@ -831,12 +832,12 @@ function RekapPanel({ data, colorMap }) {
 
 /**
  * Jadwal pertandingan, skor, statistik, dan MOTM per event (F5b), route /events/:id/pertandingan.
- * - Admin: buat jadwal (manual / round robin), ubah, hapus, catat gol/kartu, tetapkan MOTM.
+ * - kelolaEvent (admin, EO): buat jadwal (manual / round robin), ubah, hapus, catat gol/kartu, tetapkan MOTM.
  * - Member: baca saja.
  */
 function EventMatchesPage() {
   const { id } = useParams();
-  const isAdmin = useIsAdmin();
+  const bisaKelolaEvent = useBisa(KAP.KELOLA_EVENT);
 
   const [event, setEvent] = useState(null);
   const [data, setData] = useState(null);
@@ -961,7 +962,7 @@ function EventMatchesPage() {
 
   const football = isFootball(event || data);
   const punyaTim = data.tim.length > 0;
-  const bolehJadwal = isAdmin && football && STATUS_JADWAL.includes(data.status) && data.tim.length >= 2;
+  const bolehJadwal = bisaKelolaEvent && football && STATUS_JADWAL.includes(data.status) && data.tim.length >= 2;
 
   return (
     <div className="matches-page">
@@ -991,7 +992,7 @@ function EventMatchesPage() {
         <p className="registration-muted">Pertandingan hanya tersedia untuk event fun football.</p>
       ) : !punyaTim ? (
         <p className="registration-muted">
-          {isAdmin ? (
+          {bisaKelolaEvent ? (
             <>
               Tim belum disimpan. Lakukan <Link to={`/events/${id}/tim`}>drawing tim</Link> dan simpan hasilnya
               sebelum membuat jadwal.
@@ -1002,13 +1003,13 @@ function EventMatchesPage() {
         </p>
       ) : (
         <>
-          {isAdmin && !STATUS_JADWAL.includes(data.status) && (
+          {bisaKelolaEvent && !STATUS_JADWAL.includes(data.status) && (
             <p className="form-hint">Jadwal hanya bisa dibuat untuk event berstatus Ditutup atau Selesai.</p>
           )}
-          {isAdmin && data.tim.length < 2 && (
+          {bisaKelolaEvent && data.tim.length < 2 && (
             <p className="form-hint">Minimal harus ada 2 tim untuk membuat jadwal.</p>
           )}
-          {isAdmin && STATUS_JADWAL.includes(data.status) && !data.bolehDicatat && (
+          {bisaKelolaEvent && STATUS_JADWAL.includes(data.status) && !data.bolehDicatat && (
             <p className="form-hint">
               Jadwal sudah bisa dibuat. Gol, kartu, status selesai, dan MOTM baru bisa dicatat pada atau setelah
               tanggal event.
@@ -1030,7 +1031,7 @@ function EventMatchesPage() {
                     key={m.id}
                     match={m}
                     data={data}
-                    isAdmin={isAdmin}
+                    bisaKelolaEvent={bisaKelolaEvent}
                     colorMap={colorMap}
                     pemainPerTim={pemainPerTim}
                     busyKey={busyKey}
@@ -1049,7 +1050,7 @@ function EventMatchesPage() {
 
           <MotmPanel
             data={data}
-            isAdmin={isAdmin}
+            bisaKelolaEvent={bisaKelolaEvent}
             colorMap={colorMap}
             pemainPerTim={pemainPerTim}
             busyKey={busyKey}

@@ -15,13 +15,13 @@
  * - Tally: only votes whose voter and candidate are both still eligible.
  *   A tie for the most votes is decided by the admin among the tied players.
  * - Privacy: members see the candidates, their own vote and, once closed, the
- *   MOTM. Vote counts and who voted for whom are for admins only.
+ *   MOTM. Vote counts and who voted for whom: lihatDataPesertaInternal only.
  */
 
 const { validationError, notFoundError, conflictError } = require("./errors");
 const { isHiddenFor, isFootball, lockEvent } = require("./registrationService");
 const { sudahDikonfirmasi } = require("./pointService");
-const { isAdmin } = require("./roles");
+const { KAP, bisa } = require("./kapabilitas");
 const pertandinganService = require("./pertandinganService");
 
 const {
@@ -208,7 +208,8 @@ async function susunVoting(client, event, viewer, now) {
     };
   }
 
-  if (isAdmin(viewer)) {
+  // Vote counts and who voted for whom: lihatDataPesertaInternal only.
+  if (bisa(viewer, KAP.LIHAT_DATA_PESERTA_INTERNAL)) {
     const { perolehan, jumlahSuara, teratas } = hitungPerolehan(suaraRows, layak);
     hasil.jumlahSuara = jumlahSuara;
     hasil.jumlahPemilihLayak = layak.size;

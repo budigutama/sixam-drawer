@@ -395,8 +395,8 @@ describe("EventTeamsPage.jsx: tata letak tombol", () => {
     expect(iAcak).toBeGreaterThan(-1);
     expect(iSimpan).toBeGreaterThan(iAcak);
     expect(kepala).toMatch(/\? "Acak ulang"\s*: "Acak"/);
-    // Section Pratinjau selalu tampil untuk admin event football (kosong: "Belum diacak").
-    expect(PAGE).toMatch(/\{isAdmin && football && \(\s*<fieldset className="config-section pratinjau-section/);
+    // Section Pratinjau selalu tampil untuk kelolaEvent (admin, EO) di event football (kosong: "Belum diacak").
+    expect(PAGE).toMatch(/\{bisaKelolaEvent && football && \(\s*<fieldset className="config-section pratinjau-section/);
     expect(pratinjau).toMatch(/Belum diacak/);
     // Satu tombol Acak di halaman; overlay memakai prop onAcakUlang.
     expect(PAGE.match(/onClick=\{handleRandomize\}/g)).toHaveLength(1);

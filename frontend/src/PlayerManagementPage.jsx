@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useId, useMemo } from "react";
-import { MIN_PASSWORD, apiFetch, apiJson, translateError, useIsAdmin } from "./api";
+import { MIN_PASSWORD, apiFetch, apiJson, translateError, useBisa } from "./api";
+import { KAP } from "./peran";
 import { MAKS_EMAIL, cekEmail, normalisasiEmail } from "./email";
 import { hariIniWib, isoKeTanggalWib } from "./format";
 import { IkonAksi } from "./ikonAksi";
@@ -59,7 +60,11 @@ function HeaderUrut({ kolom, urut, onUrut, className }) {
 }
 
 function PlayerManagementPage() {
-  const isAdmin = useIsAdmin();
+  // Kolom No. HP: lihatNoHp (admin, EO, keuangan; server melucuti noHp untuk yang lain).
+  // Email, tambah/ubah/hapus pemain: kelolaPemain (admin). Kolom Akun dan buat akun: kelolaUser (admin).
+  const bisaLihatNoHp = useBisa(KAP.LIHAT_NO_HP);
+  const bisaKelolaPemain = useBisa(KAP.KELOLA_PEMAIN);
+  const bisaKelolaUser = useBisa(KAP.KELOLA_USER);
   const [players, setPlayers] = useState([]);
   const [filters, setFilters] = useState({ posisi: "", skillPot: "" });
   const [cari, setCari] = useState("");
@@ -331,8 +336,8 @@ function PlayerManagementPage() {
         </div>
       )}
 
-      {/* Tambah pemain (admin) */}
-      {isAdmin && (
+      {/* Tambah pemain (kelolaPemain) */}
+      {bisaKelolaPemain && (
         <div className="aksi-halaman">
           <button type="button" onClick={handleAddClick} className="tombol-utama tombol-penuh-hp">
             + Tambah Pemain
@@ -385,10 +390,10 @@ function PlayerManagementPage() {
                 <HeaderUrut kolom="pot" urut={urut} onUrut={gantiUrut} />
                 <th scope="col">Bergabung</th>
                 <th scope="col">Status</th>
-                {isAdmin && <th scope="col">No. HP</th>}
-                {isAdmin && <th scope="col">Email</th>}
-                {isAdmin && <th scope="col">Akun</th>}
-                {isAdmin && <th scope="col">Aksi</th>}
+                {bisaLihatNoHp && <th scope="col">No. HP</th>}
+                {bisaKelolaPemain && <th scope="col">Email</th>}
+                {bisaKelolaUser && <th scope="col">Akun</th>}
+                {bisaKelolaPemain && <th scope="col">Aksi</th>}
               </tr>
             </thead>
             <tbody>
@@ -405,9 +410,9 @@ function PlayerManagementPage() {
                       <span className="badge badge-netral">Nonaktif</span>
                     )}
                   </td>
-                  {isAdmin && <td>{player.noHp || "-"}</td>}
-                  {isAdmin && <td className="kolom-email">{player.email || "-"}</td>}
-                  {isAdmin && (
+                  {bisaLihatNoHp && <td>{player.noHp || "-"}</td>}
+                  {bisaKelolaPemain && <td className="kolom-email">{player.email || "-"}</td>}
+                  {bisaKelolaUser && (
                     <td>
                       {player.account ? (
                         <span className="akun-sel">
@@ -421,7 +426,7 @@ function PlayerManagementPage() {
                       )}
                     </td>
                   )}
-                  {isAdmin && (
+                  {bisaKelolaPemain && (
                     <td>
                       <div className="aksi-ikon">
                         <button
@@ -433,7 +438,7 @@ function PlayerManagementPage() {
                         >
                           <IkonAksi nama="pensil" />
                         </button>
-                        {player.isActive && !player.account && (
+                        {bisaKelolaUser && player.isActive && !player.account && (
                           <button
                             type="button"
                             onClick={() => openAccountModal(player)}
@@ -472,7 +477,7 @@ function PlayerManagementPage() {
       )}
 
       {/* Modal buat akun */}
-      {isAdmin && accountTarget && (
+      {bisaKelolaUser && accountTarget && (
         <div className="modal-overlay" onClick={closeAccountModal}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h3>Buat Akun - {accountTarget.nama}</h3>
@@ -529,7 +534,7 @@ function PlayerManagementPage() {
       )}
 
       {/* Modal tambah/ubah pemain */}
-      {isAdmin && showModal && (
+      {bisaKelolaPemain && showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h3>{editingPlayer ? "Edit Pemain" : "Tambah Pemain"}</h3>

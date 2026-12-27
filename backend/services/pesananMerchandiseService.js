@@ -17,7 +17,11 @@
  * - Responses are read AFTER commit and built field by field from explicit
  *   white-list selects per role. Admin-only columns: catatanAdmin, dibuatOleh,
  *   statusDiubahPada, statusDiubahOleh (and playerId/updatedAt, which members
- *   do not need). noHp only in admin endpoints 9 and 12.
+ *   do not need). noHp only in endpoints 9 and 12.
+ * - Endpoints 9 and 12 (laporan PO, lihatLaporanPO: admin, eo, pengurus) are
+ *   filtered per viewer (rencana 2026-12-27): the admin-only order columns
+ *   only with kelolaMerchandise, the orderer noHp only with lihatNoHp. So
+ *   pengurus gets the report without noHp, catatanAdmin, dibuatOleh, etc.
  * - Jersey (rencana 2026-12-21): for items with jenis "jersey" an order needs
  *   nomorPunggung (0-99) and namaSet (1-15, stored upper case) and jumlah is
  *   always 1. For "lainnya" both fields are rejected. The jenis is read from
@@ -28,6 +32,7 @@
 const { validationError, notFoundError, conflictError, TX_OPTIONS } = require("./errors");
 const { assertTerverifikasi } = require("./statusAkun");
 const { MSG: MSG_REGISTRASI } = require("./registrationService");
+const { KAP, bisa } = require("./kapabilitas");
 const {
   MAX_ID,
   JENIS,
@@ -123,7 +128,7 @@ const KOLOM_PESANAN_MEMBER = Object.freeze([
   "status",
   "createdAt",
 ]);
-// Never sent to members.
+// Never sent to members; in the PO report only with kelolaMerchandise.
 const KOLOM_PESANAN_ADMIN_SAJA = Object.freeze([
   "playerId",
   "catatanAdmin",
@@ -206,6 +211,42 @@ function susunPesananAdmin(row) {
     statusDiubahOleh: row.statusDiubahOleh ?? null,
     updatedAt: row.updatedAt,
     pemain: susunPemainAdmin(row.player),
+  };
+}
+
+/**
+ * Pure. What a viewer of the PO report (endpoints 9 and 12) may see.
+ * Fail-closed: a viewer without the capabilities gets neither.
+ */
+function izinLaporanPO(viewer) {
+  return {
+    kolomAdmin: bisa(viewer, KAP.KELOLA_MERCHANDISE),
+    noHp: bisa(viewer, KAP.LIHAT_NO_HP),
+  };
+}
+
+/** Pure. Removes noHp from a pemain object built by susunPemainAdmin. */
+function pemainUntukIzin(pemain, izin) {
+  if (!pemain || izin.noHp) return pemain;
+  return { id: pemain.id, nama: pemain.nama };
+}
+
+/** Pure. One order (susunPesananAdmin output) filtered for the PO report viewer. */
+function pesananUntukIzin(pesanan, izin) {
+  const out = {};
+  for (const [key, val] of Object.entries(pesanan)) {
+    if (!izin.kolomAdmin && KOLOM_PESANAN_ADMIN_SAJA.includes(key)) continue;
+    out[key] = key === "pemain" ? pemainUntukIzin(val, izin) : val;
+  }
+  return out;
+}
+
+/** Pure. Rekap (hitungRekap output) filtered for the viewer (noHp of orderers). */
+function rekapUntukIzin(rekap, izin) {
+  if (izin.noHp) return rekap;
+  return {
+    ...rekap,
+    daftarPemesan: rekap.daftarPemesan.map((d) => ({ ...d, pemain: pemainUntukIzin(d.pemain, izin) })),
   };
 }
 
@@ -620,10 +661,11 @@ async function batalOlehMember(user, pesananIdParam, deps = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Endpoint 9: GET /api/merchandise/:id/pesanan (admin), ?status=
+// Endpoint 9: GET /api/merchandise/:id/pesanan (lihatLaporanPO), ?status=
 // ---------------------------------------------------------------------------
 
-async function daftarPesananAdmin(merchandiseIdParam, query = {}, deps = {}) {
+/** Filtered per viewer (izinLaporanPO). */
+async function daftarPesananAdmin(viewer, merchandiseIdParam, query = {}, deps = {}) {
   const merchandiseId = parseId(merchandiseIdParam);
   const status = validasiFilterStatusPesanan(query && query.status);
   const prisma = getPrisma(deps);
@@ -635,7 +677,8 @@ async function daftarPesananAdmin(merchandiseIdParam, query = {}, deps = {}) {
     select: SELECT_PESANAN_ADMIN,
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
-  return (rows || []).map(susunPesananAdmin);
+  const izin = izinLaporanPO(viewer);
+  return (rows || []).map((r) => pesananUntukIzin(susunPesananAdmin(r), izin));
 }
 
 // ---------------------------------------------------------------------------
@@ -806,7 +849,8 @@ function hitungRekap(barang, pesanan) {
   };
 }
 
-async function rekapPesanan(merchandiseIdParam, deps = {}) {
+/** GET /api/merchandise/:id/rekap (lihatLaporanPO). noHp only with lihatNoHp. */
+async function rekapPesanan(viewer, merchandiseIdParam, deps = {}) {
   const merchandiseId = parseId(merchandiseIdParam);
   const prisma = getPrisma(deps);
   const barang = await prisma.merchandise.findUnique({
@@ -819,7 +863,7 @@ async function rekapPesanan(merchandiseIdParam, deps = {}) {
     select: SELECT_PESANAN_ADMIN,
     orderBy: [{ id: "asc" }],
   });
-  return hitungRekap(barang, rows || []);
+  return rekapUntukIzin(hitungRekap(barang, rows || []), izinLaporanPO(viewer));
 }
 
 module.exports = {
@@ -864,6 +908,9 @@ module.exports = {
   pesananSaya,
   batalOlehMember,
   daftarPesananAdmin,
+  izinLaporanPO,
+  pesananUntukIzin,
+  rekapUntukIzin,
   ubahPesananAdmin,
   ubahStatusMassal,
   rekapPesanan,
