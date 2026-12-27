@@ -34,8 +34,17 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
    4. Logout, ganti password, dan reset password mencabut semua sesi di server. [ada: `tokenVersion` di DB, klaim `tv` di JWT]
    5. Wajib ganti password saat login pertama dan setelah di-reset admin. [ada: `mustChangePassword`]
    6. Rate limit percobaan login. [ada: `services/loginRateLimitService.js`, tabel `login_attempts`; verifikasi prod tertunda]
+   7. Role staf EO, Keuangan, Pengurus berbasis kapabilitas (lihat Peran pengguna). [ada: `services/kapabilitas.js`,
+      `frontend/src/peran.js`; rencana `docs/rencana/2026-12-27-role-eo-keuangan-pengurus.md`; uji manual per role tertunda]
+   8. Lupa password: member mengajukan dari halaman login, admin menyetujui dan mengirim password acak 6 digit lewat
+      WhatsApp. Jawaban selalu sama (tidak membocorkan nomor terdaftar); password lama berlaku sampai disetujui.
+      [ada: `services/lupaPasswordService.js`, `POST /api/lupa-password`, admin `/api/permintaan-reset-password`; migrasi
+      `20261228090000_permintaan_reset_password`]
 2. **Manajemen member** [ada]
    1. Registrasi member: nama, no. HP, tanggal bergabung, posisi favorit, skill pot. [ada: data pemain; akun login dibuat admin per pemain]
+      Daftar mandiri dari halaman login: cek no. HP, isi data pemain, akun dibuat dengan no. HP sebagai username; nomor yang
+      sudah terdaftar tidak bisa diklaim; akun berstatus Unverified sampai disetujui admin. [ada: `services/daftarService.js`,
+      `POST /api/daftar/cek-nohp`, `POST /api/daftar` (publik, rate limit `rateLimitPublikService`)]
    2. Setiap member memiliki akun user untuk login dengan tampilan member, termasuk halaman Profil Saya (data diri + riwayat event). [ada: `User.playerId`, `/profile`]
       Member bisa mengubah sendiri nama, email, dan posisi favorit lewat tombol "Ubah data". [ada: `PUT /api/me/profile`, `memberService.ubahProfilSaya`]
    3. Member dapat mendaftar (join) dan membatalkan pendaftaran event. [ada: `/api/events/:id/registration`, selama pendaftaran dibuka]
@@ -47,6 +56,9 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
       1. Data event: tanggal, nama event, jumlah tim, formasi tim, nilai poin, status, batas daftar. [ada; poin diberikan setelah kehadiran dikonfirmasi, lihat 3.3]
       2. Kuota peserta per posisi dihitung dari formasi x jumlah tim. [ada: `services/registrationService.js`]
       3. Member mendaftar dengan memilih posisi yang diinginkan; pendaftaran posisi yang sudah penuh ditolak. [ada]
+         - Daftar tunggu bila posisi/event penuh; antrean pertama naik saat ada yang batal. Tabel terpisah, tidak ikut kuota,
+           drawing, kehadiran, poin, atau keuangan. [ada: `services/daftarTungguService.js`, migrasi
+           `20261227090000_daftar_tunggu_event`]
       4. Setelah kuota terpenuhi, admin melakukan drawing tim: menentukan pot pemain dan warna jersey. [ada: halaman `/events/:id/tim` (pratinjau, acak ulang, simpan), `save-teams` tervalidasi; jumlah tim, warna per tim, dan pot per event (`potUntukEvent`, `services/potEventService.js`) diatur di halaman itu, `skillPot` master tidak berubah]
       5. Menentukan jumlah pertandingan dan jadwalnya (misalnya Tim Merah vs Tim Hitam). [ada: `services/pertandinganService.js`]
       6. Input statistik saat event berlangsung: skor, pencetak gol, assist, kartu kuning, kartu merah, dan MOTM. [ada: `services/pertandinganService.js`]
@@ -60,8 +72,14 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
       3. Menyimpan link dokumentasi event. [ada: `services/dokumentasiService.js`]
    3. Setelah event selesai, admin menandai kehadiran peserta, lalu poin diberikan otomatis. [ada: `/api/events/:id/attendance`, poin diberikan saat admin konfirmasi]
    4. HTM (harga tiket masuk) per event, serta status bayar dan catatan per peserta. [ada: `Event.htm`, `services/pembayaranService.js`; verifikasi prod tertunda]
-4. **Pengacakan tim generik** [ada: halaman `/drawing` "Drawing Tim (tanpa event)", admin; `/api/config` + `/api/randomize`]
-   Mengacak pemain ke tim secara adil berdasarkan posisi dan skill pot, tanpa harus membuat event.
+   5. Rekap keuangan event (pemasukan HTM otomatis dari peserta sudah bayar + donasi; pengeluaran sewa lapang, dokumentasi,
+      logistik, lain-lain), posting jurnal double-entry, dan menu Keuangan (saldo kas, pemasukan/pengeluaran, per akun dan
+      per event, CSV). Setelah posting, `sudahBayar` tidak bisa diubah (409). [ada: `services/keuanganService.js`, halaman
+      `/events/:id/keuangan` dan `/keuangan`, migrasi `20261226090000_keuangan_jurnal`]
+4. **Pengacakan tim generik** [ada: halaman `/drawing` "Drawing Tim (tanpa event)", admin dan EO (`drawingGenerik`);
+   `/api/config` + `/api/randomize`]
+   Mengacak pemain ke tim secara adil berdasarkan posisi dan skill pot, tanpa harus membuat event. "Acak Tim" mengirim
+   pengaturan di layar ke `/api/randomize` tanpa menyimpan; hanya admin yang bisa menyimpan pengaturan (tombol Simpan).
 5. **Pre-order merchandise** [ada: `services/merchandiseService.js`, `services/pesananMerchandiseService.js`; migrasi `20261220090000_merchandise_preorder`, verifikasi prod tertunda]
    1. Admin membuat katalog merchandise: nama, foto, harga, pilihan ukuran, dan batas waktu pre-order. [ada: `/merchandise`]
    2. Member memesan barang beserta ukuran dan jumlahnya. [ada: `/merchandise`, `/merchandise/pesanan-saya`, tab PO di navigasi bawah]
