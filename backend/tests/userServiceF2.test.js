@@ -263,3 +263,92 @@ describe("listUsers", () => {
     expect(select.player).toEqual({ select: { id: true, nama: true } });
   });
 });
+
+describe("staff roles (rencana 2026-12-27): create, PATCH, random reset", () => {
+  const admin = { id: 10 };
+  const STAF = [
+    { id: 30, username: "eo_dummy", role: "eo", playerId: null },
+    { id: 31, username: "keuangan_dummy", role: "keuangan", playerId: null },
+    { id: 32, username: "pengurus_dummy", role: "pengurus", playerId: null },
+  ];
+  // makeDb plus a conditional updateMany (resetPasswordAcak writes with
+  // where { id, role }) over the same rows.
+  function makeDbStaf(users) {
+    const db = makeDb({ users });
+    db.user.updateMany = vi.fn(async ({ where }) => ({
+      count: users.filter((u) => u.id === where.id && (where.role === undefined || u.role === where.role)).length,
+    }));
+    return db;
+  }
+
+  it("POST /api/users with role 'eo' is accepted", async () => {
+    const db = makeDb({ users: USERS });
+    await createUser({ username: "eo_baru", password: "password-dummy-1", role: "eo" }, deps(db));
+    expect(db.user.create.mock.calls[0][0].data).toMatchObject({ username: "eo_baru", role: "eo" });
+  });
+
+  it("POST /api/users with role 'superadmin' -> 400, nothing created", async () => {
+    const db = makeDb({ users: USERS });
+    await expect(
+      createUser({ username: "x_dummy", password: "password-dummy-1", role: "superadmin" }, deps(db)),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(db.user.create).not.toHaveBeenCalled();
+  });
+
+  it.each(["eo", "keuangan", "pengurus", "user", "admin"])("PATCH role '%s' on a member is accepted", async (role) => {
+    const db = makeDb({ users: USERS });
+    await updateUser(admin, "11", { role }, deps(db));
+    expect(db.user.update.mock.calls[0][0]).toMatchObject({ where: { id: 11 }, data: { role } });
+  });
+
+  it("PATCH role 'superadmin' -> 400, no lookup and no update", async () => {
+    const db = makeDb({ users: USERS });
+    await expect(updateUser(admin, "11", { role: "superadmin" }, deps(db))).rejects.toMatchObject({ status: 400 });
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+
+  it.each(STAF.map((u) => [u.role, u.id]))(
+    "resetPasswordAcak on a '%s' account -> 409 PESAN_ACAK_UNTUK_ADMIN, nothing written",
+    async (_role, id) => {
+      const db = makeDbStaf([...USERS, ...STAF]);
+      await expect(userService.resetPasswordAcak(admin, String(id), deps(db))).rejects.toMatchObject({
+        status: 409,
+        message: userService.PESAN_ACAK_UNTUK_ADMIN,
+      });
+      expect(db.user.update).not.toHaveBeenCalled();
+      expect(db.user.updateMany).not.toHaveBeenCalled();
+      expect(db.$transaction).not.toHaveBeenCalled();
+    },
+  );
+
+  it("manual reset of a staff account still works", async () => {
+    const db = makeDbStaf([...USERS, ...STAF]);
+    await resetPassword(admin, "30", "password-dummy-9", deps(db));
+    expect(db.user.update.mock.calls[0][0].where).toEqual({ id: 30 });
+  });
+
+  it("resetPasswordAcak on a member writes only where role = 'user'", async () => {
+    const db = makeDbStaf([...USERS, ...STAF]);
+    const hasil = await userService.resetPasswordAcak(admin, "11", { ...deps(db), randomInt: () => 1234 });
+    expect(hasil).toEqual({ passwordSementara: "001234" });
+    expect(db.user.updateMany.mock.calls[0][0].where).toEqual({ id: 11, role: "user" });
+  });
+
+  it("resetPasswordAcak: member promoted to 'keuangan' in between -> 409 (conditional update)", async () => {
+    const users = [...USERS.map((u) => ({ ...u })), ...STAF];
+    const db = makeDbStaf(users);
+    const asli = db.user.findUnique;
+    // findUnique still sees the member row; the role changes before the write.
+    db.user.findUnique = vi.fn(async (args) => {
+      const row = await asli(args);
+      const target = users.find((u) => u.id === 11);
+      const salinan = row && { ...row };
+      target.role = "keuangan";
+      return salinan;
+    });
+    await expect(userService.resetPasswordAcak(admin, "11", deps(db))).rejects.toMatchObject({
+      status: 409,
+      message: userService.PESAN_ACAK_UNTUK_ADMIN,
+    });
+  });
+});

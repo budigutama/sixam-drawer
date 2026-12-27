@@ -5,7 +5,9 @@
  * services/database.js BEFORE server.js is required, so every service and the
  * auth middleware (all CommonJS) receive the fake instead of a PrismaClient.
  *
- * To add a route: append one row to ROUTES with its access level.
+ * To add a route: append one row to ROUTES with its access level: "public",
+ * "member", "admin" (admin-only) or a capability name (rencana 2026-12-27).
+ * Every route of server.js must have a row (checked below).
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { createRequire } from "module";
@@ -36,6 +38,11 @@ const USERS = [
   { id: 8, username: "member_tv3", role: "user", isActive: true, passwordHash: DUMMY_HASH, ...F2_DEFAULTS, tokenVersion: 3 },
   // F3 (T4): admin linked to a player (self-registration as admin)
   { id: 9, username: "admin_terhubung", role: "admin", isActive: true, passwordHash: DUMMY_HASH, ...F2_DEFAULTS, playerId: 3 },
+  // Staff roles (rencana 2026-12-27): /api/me and login kapabilitas tests, and
+  // the five-role route matrix (T2).
+  { id: 10, username: "eo_dummy", role: "eo", isActive: true, passwordHash: DUMMY_HASH, ...F2_DEFAULTS },
+  { id: 11, username: "keuangan_dummy", role: "keuangan", isActive: true, passwordHash: DUMMY_HASH, ...F2_DEFAULTS },
+  { id: 12, username: "pengurus_dummy", role: "pengurus", isActive: true, passwordHash: DUMMY_HASH, ...F2_DEFAULTS },
 ];
 const sessionUser = (u) => ({
   id: u.id,
@@ -44,6 +51,8 @@ const sessionUser = (u) => ({
   playerId: u.playerId,
   mustChangePassword: u.mustChangePassword,
   terverifikasi: true,
+  // Members have no staff capability (services/kapabilitas.js).
+  kapabilitas: [],
 });
 
 const PLAYERS = [
@@ -216,10 +225,46 @@ const TOKENS = {
   linkedMember: () => tokenFor(USERS[6]),
   // F3
   linkedAdmin: () => tokenFor(USERS[8]),
+  // Staff roles (rencana 2026-12-27, T2)
+  eo: () => tokenFor(USERS[9]),
+  keuangan: () => tokenFor(USERS[10]),
+  pengurus: () => tokenFor(USERS[11]),
+  // Member user (id 2), correctly signed, but the token claims role "eo": the
+  // role must come from the DB, so staff routes stay 403.
+  memberClaimsEo: () => jwt.sign({ sub: "2", username: "member_dummy", role: "eo", tv: 0 }, TEST_SECRET, { algorithm: "HS256", expiresIn: "1h" }),
 };
 
+// Role x capability matrix (plan table 3.3), written out by hand on purpose:
+// it must NOT be imported from services/kapabilitas.js, so a change there
+// that widens access makes this file fail.
+const KAP_PER_ROLE = {
+  admin: [
+    "lihatEventDraft", "kelolaEvent", "lihatDataPesertaInternal", "lihatPembayaran", "ubahPembayaran",
+    "kelolaKeuangan", "lihatLaporanKeuangan", "kelolaMerchandise", "lihatLaporanPO", "lihatNoHp",
+    "drawingGenerik", "lihatPemainUnverified", "kelolaPemain", "kelolaUser",
+  ],
+  eo: [
+    "lihatEventDraft", "kelolaEvent", "lihatDataPesertaInternal", "lihatPembayaran", "kelolaMerchandise",
+    "lihatLaporanPO", "lihatNoHp", "drawingGenerik",
+  ],
+  keuangan: ["lihatEventDraft", "lihatPembayaran", "ubahPembayaran", "kelolaKeuangan", "lihatLaporanKeuangan", "lihatNoHp"],
+  pengurus: ["lihatLaporanKeuangan", "lihatLaporanPO"],
+  member: [],
+};
+const ALL_KAP = KAP_PER_ROLE.admin;
+const FIVE_ROLES = ["admin", "eo", "keuangan", "pengurus", "member"];
+
+/** May role call a route with this access value? (public/member: everyone logged in) */
+function bolehAkses(role, access) {
+  if (access === "public" || access === "member") return true;
+  if (access === "admin") return role === "admin";
+  if (!ALL_KAP.includes(access)) throw new Error(`Unknown access value in ROUTES: ${access}`);
+  return KAP_PER_ROLE[role].includes(access);
+}
+
 // ---------------------------------------------------------------------------
-// Route table. access: "public" | "member" (any active user) | "admin"
+// Route table. access: "public" | "member" (any active user, staff included)
+// | "admin" (admin-only) | a capability name from KAP_PER_ROLE
 // ---------------------------------------------------------------------------
 const ROUTES = [
   // public
@@ -282,82 +327,82 @@ const ROUTES = [
   { method: "post", path: "/api/me/pesanan-merchandise/1/batal", access: "member" },
 
   // admin only
-  { method: "get", path: "/api/config", access: "admin" },
+  { method: "get", path: "/api/config", access: "drawingGenerik" },
   { method: "post", path: "/api/config", access: "admin", body: { teams: 2 } },
-  { method: "post", path: "/api/randomize", access: "admin" },
+  { method: "post", path: "/api/randomize", access: "drawingGenerik" },
   { method: "post", path: "/api/players", access: "admin", body: { nama: "Pemain 3", posisiDefault: "MID", skillPot: 1 } },
   { method: "put", path: "/api/players/1", access: "admin", body: { nama: "Pemain 1" } },
   { method: "delete", path: "/api/players/1", access: "admin" },
   { method: "post", path: "/api/players/2/account", access: "admin", body: { username: "akun_dummy", password: "password-dummy-3" } },
-  { method: "post", path: "/api/events", access: "admin", body: { judul: "Event Dummy" } },
-  { method: "put", path: "/api/events/1", access: "admin", body: { judul: "Event Dummy" } },
-  { method: "delete", path: "/api/events/1", access: "admin" },
-  { method: "post", path: "/api/events/1/participants", access: "admin", body: { playerId: 1, posisiUntukEvent: "GK" } },
-  { method: "put", path: "/api/events/1/participants/1", access: "admin", body: { posisiUntukEvent: "DEF" } },
-  { method: "delete", path: "/api/events/1/participants/1", access: "admin" },
+  { method: "post", path: "/api/events", access: "kelolaEvent", body: { judul: "Event Dummy" } },
+  { method: "put", path: "/api/events/1", access: "kelolaEvent", body: { judul: "Event Dummy" } },
+  { method: "delete", path: "/api/events/1", access: "kelolaEvent" },
+  { method: "post", path: "/api/events/1/participants", access: "kelolaEvent", body: { playerId: 1, posisiUntukEvent: "GK" } },
+  { method: "put", path: "/api/events/1/participants/1", access: "kelolaEvent", body: { posisiUntukEvent: "DEF" } },
+  { method: "delete", path: "/api/events/1/participants/1", access: "kelolaEvent" },
   // Daftar tunggu (admin). The dummy event still has slots and no entries, so
   // admin gets 409 / 404 from the service (never 401/403) and nothing is written.
-  { method: "post", path: "/api/events/1/daftar-tunggu/admin", access: "admin", body: { playerId: 2, posisi: "DEF" } },
-  { method: "delete", path: "/api/events/1/daftar-tunggu/1", access: "admin" },
-  { method: "post", path: "/api/events/1/daftar-tunggu/1/jadikan-peserta", access: "admin" },
+  { method: "post", path: "/api/events/1/daftar-tunggu/admin", access: "kelolaEvent", body: { playerId: 2, posisi: "DEF" } },
+  { method: "delete", path: "/api/events/1/daftar-tunggu/1", access: "kelolaEvent" },
+  { method: "post", path: "/api/events/1/daftar-tunggu/1/jadikan-peserta", access: "kelolaEvent" },
   // HTM + status bayar (A7): admin only. The fake has no participant row, so
   // admin gets a 404 from the service (never 401/403) and nothing is written.
-  { method: "put", path: "/api/events/1/participants/1/pembayaran", access: "admin", body: { sudahBayar: true } },
+  { method: "put", path: "/api/events/1/participants/1/pembayaran", access: "ubahPembayaran", body: { sudahBayar: true } },
   // Pot per event (B6): admin only. The fake has no participant rows in the
   // transaction, so admin gets a 4xx from the service (never 401/403) and
   // nothing is written.
-  { method: "put", path: "/api/events/1/pot", access: "admin", body: { pot: [{ participantId: 1, pot: 2 }] } },
-  { method: "post", path: "/api/events/1/randomize", access: "admin" },
+  { method: "put", path: "/api/events/1/pot", access: "kelolaEvent", body: { pot: [{ participantId: 1, pot: 2 }] } },
+  { method: "post", path: "/api/events/1/randomize", access: "kelolaEvent" },
   // F5a: a well-formed body; the dummy event has no participants in the
   // transaction, so admin gets a 400 (not 401/403), never a write.
-  { method: "post", path: "/api/events/1/save-teams", access: "admin", body: { teams: VALID_SAVE_TEAMS } },
+  { method: "post", path: "/api/events/1/save-teams", access: "kelolaEvent", body: { teams: VALID_SAVE_TEAMS } },
   // F4: attendance (admin)
-  { method: "get", path: "/api/events/1/attendance", access: "admin" },
-  { method: "put", path: "/api/events/1/attendance", access: "admin", body: { kehadiran: [{ participantId: 1, hadir: true }] } },
-  { method: "post", path: "/api/events/1/attendance/confirm", access: "admin" },
+  { method: "get", path: "/api/events/1/attendance", access: "kelolaEvent" },
+  { method: "put", path: "/api/events/1/attendance", access: "kelolaEvent", body: { kehadiran: [{ participantId: 1, hadir: true }] } },
+  { method: "post", path: "/api/events/1/attendance/confirm", access: "kelolaEvent" },
   // F5b: matches, goals/cards, MOTM (admin). The dummy event is 'open', so
   // admin gets a 4xx from the service (never 401/403) and nothing is written.
-  { method: "post", path: "/api/events/1/pertandingan", access: "admin", body: { timA: 1, timB: 2 } },
-  { method: "post", path: "/api/events/1/pertandingan/round-robin", access: "admin", body: { putaran: 1 } },
-  { method: "put", path: "/api/events/1/pertandingan/1", access: "admin", body: { status: "selesai" } },
-  { method: "delete", path: "/api/events/1/pertandingan/1", access: "admin" },
-  { method: "post", path: "/api/events/1/pertandingan/1/kejadian", access: "admin", body: { jenis: "gol", tim: 1 } },
-  { method: "delete", path: "/api/events/1/pertandingan/1/kejadian/1", access: "admin" },
-  { method: "put", path: "/api/events/1/motm", access: "admin", body: { playerId: 1 } },
-  { method: "post", path: "/api/events/1/motm/voting/tutup", access: "admin", body: {} },
+  { method: "post", path: "/api/events/1/pertandingan", access: "kelolaEvent", body: { timA: 1, timB: 2 } },
+  { method: "post", path: "/api/events/1/pertandingan/round-robin", access: "kelolaEvent", body: { putaran: 1 } },
+  { method: "put", path: "/api/events/1/pertandingan/1", access: "kelolaEvent", body: { status: "selesai" } },
+  { method: "delete", path: "/api/events/1/pertandingan/1", access: "kelolaEvent" },
+  { method: "post", path: "/api/events/1/pertandingan/1/kejadian", access: "kelolaEvent", body: { jenis: "gol", tim: 1 } },
+  { method: "delete", path: "/api/events/1/pertandingan/1/kejadian/1", access: "kelolaEvent" },
+  { method: "put", path: "/api/events/1/motm", access: "kelolaEvent", body: { playerId: 1 } },
+  { method: "post", path: "/api/events/1/motm/voting/tutup", access: "kelolaEvent", body: {} },
   // Dokumentasi (admin). On the dummy event the fake returns no rows, so admin
   // gets 201/200 or a 4xx from the service (never 401/403).
-  { method: "post", path: "/api/events/1/dokumentasi", access: "admin", body: { url: "https://photos.example.com/album" } },
-  { method: "put", path: "/api/events/1/dokumentasi/1", access: "admin", body: { judul: "Album Dummy" } },
-  { method: "delete", path: "/api/events/1/dokumentasi/1", access: "admin" },
+  { method: "post", path: "/api/events/1/dokumentasi", access: "kelolaEvent", body: { url: "https://photos.example.com/album" } },
+  { method: "put", path: "/api/events/1/dokumentasi/1", access: "kelolaEvent", body: { judul: "Album Dummy" } },
+  { method: "delete", path: "/api/events/1/dokumentasi/1", access: "kelolaEvent" },
   // Keuangan event + jurnal (rencana 2026-12-21): admin only. The dummy event
   // is 'open' with no rows, so admin gets 200/201 or a 4xx from the service
   // (posting 409, unknown row 404), never 401/403.
-  { method: "get", path: "/api/events/1/keuangan", access: "admin" },
-  { method: "post", path: "/api/events/1/keuangan", access: "admin", body: { kategori: "donasi", jumlah: 10000 } },
-  { method: "put", path: "/api/events/1/keuangan/1", access: "admin", body: { jumlah: 20000 } },
-  { method: "delete", path: "/api/events/1/keuangan/1", access: "admin" },
-  { method: "post", path: "/api/events/1/keuangan/posting", access: "admin" },
-  { method: "post", path: "/api/events/1/keuangan/batal-posting", access: "admin" },
-  { method: "get", path: "/api/keuangan/ringkasan", access: "admin" },
-  { method: "get", path: "/api/keuangan/ringkasan?dari=2026-12-01&sampai=2026-12-31", access: "admin" },
-  { method: "get", path: "/api/keuangan/jurnal", access: "admin" },
-  { method: "get", path: "/api/keuangan/jurnal?page=2&pageSize=50", access: "admin" },
+  { method: "get", path: "/api/events/1/keuangan", access: "lihatLaporanKeuangan" },
+  { method: "post", path: "/api/events/1/keuangan", access: "kelolaKeuangan", body: { kategori: "donasi", jumlah: 10000 } },
+  { method: "put", path: "/api/events/1/keuangan/1", access: "kelolaKeuangan", body: { jumlah: 20000 } },
+  { method: "delete", path: "/api/events/1/keuangan/1", access: "kelolaKeuangan" },
+  { method: "post", path: "/api/events/1/keuangan/posting", access: "kelolaKeuangan" },
+  { method: "post", path: "/api/events/1/keuangan/batal-posting", access: "kelolaKeuangan" },
+  { method: "get", path: "/api/keuangan/ringkasan", access: "lihatLaporanKeuangan" },
+  { method: "get", path: "/api/keuangan/ringkasan?dari=2026-12-01&sampai=2026-12-31", access: "lihatLaporanKeuangan" },
+  { method: "get", path: "/api/keuangan/jurnal", access: "lihatLaporanKeuangan" },
+  { method: "get", path: "/api/keuangan/jurnal?page=2&pageSize=50", access: "lihatLaporanKeuangan" },
   // Merchandise katalog (admin). The fake has no merchandise row, so admin
   // gets a 4xx from the service (never 401/403) and nothing is written.
-  { method: "post", path: "/api/merchandise", access: "admin", body: { nama: "Kaos Dummy", harga: 100000, ukuran: ["M"], batasPesan: "2999-01-01" } },
-  { method: "put", path: "/api/merchandise/1", access: "admin", body: { nama: "Kaos Dummy" } },
-  { method: "delete", path: "/api/merchandise/1", access: "admin" },
+  { method: "post", path: "/api/merchandise", access: "kelolaMerchandise", body: { nama: "Kaos Dummy", harga: 100000, ukuran: ["M"], batasPesan: "2999-01-01" } },
+  { method: "put", path: "/api/merchandise/1", access: "kelolaMerchandise", body: { nama: "Kaos Dummy" } },
+  { method: "delete", path: "/api/merchandise/1", access: "kelolaMerchandise" },
   // Photo upload / delete (admin). Without an image body admin gets 400, and
   // the delete finds no item (404); never 401/403.
-  { method: "put", path: "/api/merchandise/1/foto", access: "admin" },
-  { method: "delete", path: "/api/merchandise/1/foto", access: "admin" },
+  { method: "put", path: "/api/merchandise/1/foto", access: "kelolaMerchandise" },
+  { method: "delete", path: "/api/merchandise/1/foto", access: "kelolaMerchandise" },
   // Merchandise pesanan (admin): list, per-order change, bulk status, rekap.
-  { method: "get", path: "/api/merchandise/1/pesanan", access: "admin" },
-  { method: "get", path: "/api/merchandise/1/pesanan?status=dibayar", access: "admin" },
-  { method: "put", path: "/api/merchandise/1/pesanan/1", access: "admin", body: { status: "dibayar", dari: "dipesan" } },
-  { method: "post", path: "/api/merchandise/1/pesanan/status", access: "admin", body: { pesananIds: [1], dari: "dipesan", ke: "dibayar" } },
-  { method: "get", path: "/api/merchandise/1/rekap", access: "admin" },
+  { method: "get", path: "/api/merchandise/1/pesanan", access: "lihatLaporanPO" },
+  { method: "get", path: "/api/merchandise/1/pesanan?status=dibayar", access: "lihatLaporanPO" },
+  { method: "put", path: "/api/merchandise/1/pesanan/1", access: "kelolaMerchandise", body: { status: "dibayar", dari: "dipesan" } },
+  { method: "post", path: "/api/merchandise/1/pesanan/status", access: "kelolaMerchandise", body: { pesananIds: [1], dari: "dipesan", ke: "dibayar" } },
+  { method: "get", path: "/api/merchandise/1/rekap", access: "lihatLaporanPO" },
   { method: "get", path: "/api/users", access: "admin" },
   { method: "post", path: "/api/users", access: "admin", body: { username: "baru_dummy", password: "password-dummy-1" } },
   { method: "patch", path: "/api/users/2", access: "admin", body: { role: "user" } },
@@ -390,6 +435,8 @@ const protectedRoutes = ROUTES.filter((r) => r.access !== "public");
 const publicRoutes = ROUTES.filter((r) => r.access === "public");
 const memberRoutes = ROUTES.filter((r) => r.access === "member");
 const adminRoutes = ROUTES.filter((r) => r.access === "admin");
+// Every route above member level: admin-only plus capability routes.
+const staffRoutes = ROUTES.filter((r) => r.access !== "public" && r.access !== "member");
 
 // ---------------------------------------------------------------------------
 // Matrix tests
@@ -432,19 +479,139 @@ describe("member (role 'user') access", () => {
     expect(res.status).not.toBe(403);
   });
 
-  it.each(adminRoutes.map((r) => [label(r), r]))("%s -> 403", async (_l, r) => {
+  it.each(staffRoutes.map((r) => [label(r), r]))("%s -> 403", async (_l, r) => {
     const res = await call(r, TOKENS.member());
     expect(res.status).toBe(403);
   });
 });
 
 describe("admin access", () => {
-  it.each([...memberRoutes, ...adminRoutes].map((r) => [label(r), r]))(
+  it.each([...memberRoutes, ...staffRoutes].map((r) => [label(r), r]))(
     "%s -> not 401/403",
     async (_l, r) => {
       const res = await call(r, TOKENS.admin());
       expect(res.status).not.toBe(401);
       expect(res.status).not.toBe(403);
+    },
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Five roles x every protected route (rencana 2026-12-27, T2). The expected
+// answer comes from the hand-written KAP_PER_ROLE matrix above.
+// ---------------------------------------------------------------------------
+describe("five-role route matrix (admin, eo, keuangan, pengurus, member)", () => {
+  it("every access value in ROUTES is public, member, admin or a known capability", () => {
+    for (const r of ROUTES) {
+      expect(["public", "member", "admin", ...ALL_KAP], label(r)).toContain(r.access);
+    }
+  });
+
+  it("matrix sanity: admin has every capability, member none, staff a strict subset", () => {
+    expect(new Set(ALL_KAP).size).toBe(14);
+    expect(KAP_PER_ROLE.member).toEqual([]);
+    for (const role of ["eo", "keuangan", "pengurus"]) {
+      for (const k of KAP_PER_ROLE[role]) expect(ALL_KAP).toContain(k);
+      expect(KAP_PER_ROLE[role].length).toBeLessThan(ALL_KAP.length);
+      // Admin-only capabilities are never given to staff.
+      for (const k of ["lihatPemainUnverified", "kelolaPemain", "kelolaUser"]) expect(KAP_PER_ROLE[role]).not.toContain(k);
+    }
+  });
+
+  const cases = protectedRoutes.flatMap((r) =>
+    FIVE_ROLES.map((role) => [label(r), role, bolehAkses(role, r.access) ? "allowed" : "403", r]),
+  );
+  it.each(cases)("%s as %s -> %s", async (_l, role, expected, r) => {
+    const res = await call(r, TOKENS[role]());
+    expect(res.status).not.toBe(401);
+    if (expected === "403") {
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({ error: "You do not have permission to perform this action." });
+    } else {
+      expect(res.status).not.toBe(403);
+    }
+  });
+
+  it("each staff role is refused on at least one capability route and every admin-only route", () => {
+    for (const role of ["eo", "keuangan", "pengurus"]) {
+      expect(staffRoutes.some((r) => r.access !== "admin" && !bolehAkses(role, r.access))).toBe(true);
+      for (const r of adminRoutes) expect(bolehAkses(role, r.access)).toBe(false);
+    }
+  });
+
+  const kelolaEventRoutes = ROUTES.filter((r) => r.access === "kelolaEvent");
+  it("there are kelolaEvent routes to check", () => {
+    expect(kelolaEventRoutes.length).toBeGreaterThan(20);
+  });
+  it.each(kelolaEventRoutes.map((r) => [label(r), r]))(
+    "%s with a member token claiming role 'eo' -> 403 (role from DB)",
+    async (_l, r) => {
+      const res = await call(r, TOKENS.memberClaimsEo());
+      expect(res.status).toBe(403);
+    },
+  );
+
+  it("a member token claiming 'eo' is also refused on the other staff routes", async () => {
+    for (const r of staffRoutes) {
+      const res = await call(r, TOKENS.memberClaimsEo());
+      expect(res.status, label(r)).toBe(403);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Every route registered in server.js has a ROUTES row with the same access
+// (read from the source, so a new route without a row fails here).
+// ---------------------------------------------------------------------------
+describe("ROUTES covers every route of server.js", () => {
+  const fs = require("fs");
+  const path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  // KAP constant -> capability name, written out by hand (see KAP_PER_ROLE).
+  const KAP_CONST = {
+    LIHAT_EVENT_DRAFT: "lihatEventDraft",
+    KELOLA_EVENT: "kelolaEvent",
+    LIHAT_DATA_PESERTA_INTERNAL: "lihatDataPesertaInternal",
+    LIHAT_PEMBAYARAN: "lihatPembayaran",
+    UBAH_PEMBAYARAN: "ubahPembayaran",
+    KELOLA_KEUANGAN: "kelolaKeuangan",
+    LIHAT_LAPORAN_KEUANGAN: "lihatLaporanKeuangan",
+    KELOLA_MERCHANDISE: "kelolaMerchandise",
+    LIHAT_LAPORAN_PO: "lihatLaporanPO",
+    LIHAT_NO_HP: "lihatNoHp",
+    DRAWING_GENERIK: "drawingGenerik",
+    LIHAT_PEMAIN_UNVERIFIED: "lihatPemainUnverified",
+    KELOLA_PEMAIN: "kelolaPemain",
+    KELOLA_USER: "kelolaUser",
+  };
+  const re = /app\.(get|post|put|delete|patch)\(\s*"(\/api[^"]*)",\s*([A-Za-z]+(?:\(KAP\.[A-Z_]+\))?)?/g;
+  const declared = [...src.matchAll(re)].map((m) => {
+    const mw = m[3] || "";
+    let access;
+    if (mw === "memberOnly" || mw === "requireAuth") access = "member";
+    else if (mw === "adminOnly") access = "admin";
+    else if (/^perlu\(KAP\.[A-Z_]+\)$/.test(mw)) access = KAP_CONST[mw.slice(10, -1)];
+    // No middleware: the handler follows directly ("async (req" or "(req").
+    else if (mw === "async" || mw === "") access = "public";
+    else access = `unknown:${mw}`;
+    return { method: m[1], path: m[2], access };
+  });
+  const toRegex = (p) => new RegExp(`^${p.replace(/:[A-Za-z]+/g, "[^/]+")}$`);
+
+  it("found the routes in server.js", () => {
+    expect(declared.length).toBeGreaterThan(90);
+    expect(declared.filter((d) => d.access.startsWith("unknown"))).toEqual([]);
+    expect(src).not.toMatch(/isAdmin\(/);
+  });
+
+  it.each(declared.map((d) => [`${d.method.toUpperCase()} ${d.path}`, d]))(
+    "%s has a ROUTES row with the same access",
+    (_l, d) => {
+      const rx = toRegex(d.path);
+      // Most specific declared route wins (e.g. /api/events/:id vs /api/events/:id/quota).
+      const rows = ROUTES.filter((r) => r.method === d.method && rx.test(r.path.split("?")[0]));
+      expect(rows.length, "no ROUTES row").toBeGreaterThan(0);
+      for (const r of rows) expect(r.access, label(r)).toBe(d.access);
     },
   );
 });
@@ -492,6 +659,51 @@ describe("/api/me", () => {
 
     const res2 = await request(app).get("/api/users").set("Authorization", `Bearer ${token}`);
     expect(res2.status).toBe(403);
+  });
+
+  // Expected capability lists written out by hand (plan table 3.3), sorted.
+  const KAP_ADMIN = [
+    "drawingGenerik", "kelolaEvent", "kelolaKeuangan", "kelolaMerchandise", "kelolaPemain", "kelolaUser",
+    "lihatDataPesertaInternal", "lihatEventDraft", "lihatLaporanKeuangan", "lihatLaporanPO", "lihatNoHp",
+    "lihatPemainUnverified", "lihatPembayaran", "ubahPembayaran",
+  ];
+  const KAP_EO = [
+    "drawingGenerik", "kelolaEvent", "kelolaMerchandise", "lihatDataPesertaInternal", "lihatEventDraft",
+    "lihatLaporanPO", "lihatNoHp", "lihatPembayaran",
+  ];
+  const KAP_KEUANGAN = ["kelolaKeuangan", "lihatEventDraft", "lihatLaporanKeuangan", "lihatNoHp", "lihatPembayaran", "ubahPembayaran"];
+  const KAP_PENGURUS = ["lihatLaporanKeuangan", "lihatLaporanPO"];
+
+  it.each([
+    ["admin_dummy", 1, KAP_ADMIN],
+    ["member_dummy", 2, []],
+    ["eo_dummy", 10, KAP_EO],
+    ["keuangan_dummy", 11, KAP_KEUANGAN],
+    ["pengurus_dummy", 12, KAP_PENGURUS],
+  ])("GET /api/me for %s includes kapabilitas from the DB role", async (_nama, id, kap) => {
+    const u = USERS.find((x) => x.id === id);
+    // The token claims admin; the role (and so kapabilitas) must come from the DB.
+    const token = jwt.sign({ sub: String(id), username: u.username, role: "admin", tv: 0 }, TEST_SECRET);
+    const res = await request(app).get("/api/me").set("Authorization", `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.user).toEqual({ ...sessionUser(u), kapabilitas: kap });
+  });
+
+  it.each([
+    ["eo_dummy", ["drawingGenerik", "kelolaEvent", "kelolaMerchandise", "lihatDataPesertaInternal", "lihatEventDraft", "lihatLaporanPO", "lihatNoHp", "lihatPembayaran"]],
+    ["pengurus_dummy", ["lihatLaporanKeuangan", "lihatLaporanPO"]],
+  ])("POST /api/login for %s returns kapabilitas", async (username, kap) => {
+    const res = await request(app).post("/api/login").send({ username, password: DUMMY_PASSWORD });
+    expect(res.status).toBe(200);
+    expect(res.body.user.kapabilitas).toEqual(kap);
+  });
+
+  it("staff accounts are refused on admin-only routes (/api/users)", async () => {
+    for (const id of [10, 11, 12]) {
+      const res = await request(app).get("/api/users").set("Authorization", `Bearer ${tokenFor(USERS.find((x) => x.id === id))}`);
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({ error: "You do not have permission to perform this action." });
+    }
   });
 });
 
@@ -1496,9 +1708,9 @@ describe("F4: attendance and points routes", () => {
     const rows = ROUTES.filter((r) => /\/(attendance|attendance\/confirm|leaderboard)$/.test(r.path)).map((r) => [r.method, r.path, r.access]);
     expect(rows.sort()).toEqual(
       [
-        ["get", "/api/events/1/attendance", "admin"],
-        ["put", "/api/events/1/attendance", "admin"],
-        ["post", "/api/events/1/attendance/confirm", "admin"],
+        ["get", "/api/events/1/attendance", "kelolaEvent"],
+        ["put", "/api/events/1/attendance", "kelolaEvent"],
+        ["post", "/api/events/1/attendance/confirm", "kelolaEvent"],
         ["get", "/api/points/leaderboard", "member"],
       ].sort(),
     );
@@ -1937,16 +2149,16 @@ describe("F5b: pertandingan routes", () => {
   const as = (t) => (req) => req.set("Authorization", `Bearer ${TOKENS[t]()}`);
   const F5B_ROUTES = [
     ["get", "/api/events/1/pertandingan", "member"],
-    ["post", "/api/events/1/pertandingan", "admin"],
-    ["post", "/api/events/1/pertandingan/round-robin", "admin"],
-    ["put", "/api/events/1/pertandingan/1", "admin"],
-    ["delete", "/api/events/1/pertandingan/1", "admin"],
-    ["post", "/api/events/1/pertandingan/1/kejadian", "admin"],
-    ["delete", "/api/events/1/pertandingan/1/kejadian/1", "admin"],
-    ["put", "/api/events/1/motm", "admin"],
+    ["post", "/api/events/1/pertandingan", "kelolaEvent"],
+    ["post", "/api/events/1/pertandingan/round-robin", "kelolaEvent"],
+    ["put", "/api/events/1/pertandingan/1", "kelolaEvent"],
+    ["delete", "/api/events/1/pertandingan/1", "kelolaEvent"],
+    ["post", "/api/events/1/pertandingan/1/kejadian", "kelolaEvent"],
+    ["delete", "/api/events/1/pertandingan/1/kejadian/1", "kelolaEvent"],
+    ["put", "/api/events/1/motm", "kelolaEvent"],
     ["get", "/api/events/1/motm/voting", "member"],
     ["post", "/api/events/1/motm/vote", "member"],
-    ["post", "/api/events/1/motm/voting/tutup", "admin"],
+    ["post", "/api/events/1/motm/voting/tutup", "kelolaEvent"],
   ];
   const PLAYED = () => ({
     ...JSON.parse(JSON.stringify(EVENT)),
@@ -2064,9 +2276,9 @@ describe("Dokumentasi: dokumentasi routes", () => {
   const as = (t) => (req) => req.set("Authorization", `Bearer ${TOKENS[t]()}`);
   const DOK_ROUTES = [
     ["get", "/api/events/1/dokumentasi", "member"],
-    ["post", "/api/events/1/dokumentasi", "admin"],
-    ["put", "/api/events/1/dokumentasi/1", "admin"],
-    ["delete", "/api/events/1/dokumentasi/1", "admin"],
+    ["post", "/api/events/1/dokumentasi", "kelolaEvent"],
+    ["put", "/api/events/1/dokumentasi/1", "kelolaEvent"],
+    ["delete", "/api/events/1/dokumentasi/1", "kelolaEvent"],
   ];
   const ROW = (over = {}) => ({
     id: 1,
@@ -2224,9 +2436,9 @@ describe("Pembayaran peserta: route and old endpoints", () => {
     fakePrisma.event.findUnique.mockClear();
   };
 
-  it("ROUTES contains the pembayaran route as admin only", () => {
+  it("ROUTES contains the pembayaran route as ubahPembayaran (admin + keuangan)", () => {
     const rows = ROUTES.filter((r) => /\/pembayaran$/.test(r.path)).map((r) => [r.method, r.path, r.access]);
-    expect(rows).toEqual([["put", PATH, "admin"]]);
+    expect(rows).toEqual([["put", PATH, "ubahPembayaran"]]);
   });
 
   it("without token -> 401; member -> 403; nothing read or written", async () => {
@@ -2350,9 +2562,9 @@ describe("Pot per event and randomize warna: routes", () => {
     fakePrisma.player.updateMany.mockClear();
   };
 
-  it("ROUTES contains the pot route as admin only", () => {
+  it("ROUTES contains the pot route as kelolaEvent (admin + eo)", () => {
     const rows = ROUTES.filter((r) => /\/pot$/.test(r.path)).map((r) => [r.method, r.path, r.access]);
-    expect(rows).toEqual([["put", PATH, "admin"]]);
+    expect(rows).toEqual([["put", PATH, "kelolaEvent"]]);
   });
 
   it("without token -> 401; member and linked member -> 403; nothing read or written", async () => {
@@ -2462,25 +2674,39 @@ describe("Pot per event and randomize warna: routes", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Keuangan event + jurnal (rencana 2026-12-21): every route is admin only
+// Keuangan event + jurnal (rencana 2026-12-21; staff roles 2026-12-27):
+// reads lihatLaporanKeuangan, writes and posting kelolaKeuangan
 // ---------------------------------------------------------------------------
 describe("Keuangan: keuangan routes", () => {
   const as = (t) => (req) => req.set("Authorization", `Bearer ${TOKENS[t]()}`);
   const EXPECTED = [
-    ["get", "/api/events/1/keuangan", "admin"],
-    ["post", "/api/events/1/keuangan", "admin"],
-    ["put", "/api/events/1/keuangan/1", "admin"],
-    ["delete", "/api/events/1/keuangan/1", "admin"],
-    ["post", "/api/events/1/keuangan/posting", "admin"],
-    ["post", "/api/events/1/keuangan/batal-posting", "admin"],
+    ["get", "/api/events/1/keuangan", "lihatLaporanKeuangan"],
+    ["post", "/api/events/1/keuangan", "kelolaKeuangan"],
+    ["put", "/api/events/1/keuangan/1", "kelolaKeuangan"],
+    ["delete", "/api/events/1/keuangan/1", "kelolaKeuangan"],
+    ["post", "/api/events/1/keuangan/posting", "kelolaKeuangan"],
+    ["post", "/api/events/1/keuangan/batal-posting", "kelolaKeuangan"],
   ];
 
-  it("ROUTES contains every keuangan route as admin only", () => {
+  it("ROUTES contains every keuangan route with the right capability", () => {
     const rows = ROUTES.filter((r) => /\/keuangan(\/|$|\?)/.test(r.path)).map((r) => [r.method, r.path.split("?")[0], r.access]);
     for (const e of EXPECTED) expect(rows).toContainEqual(e);
-    expect(rows).toContainEqual(["get", "/api/keuangan/ringkasan", "admin"]);
-    expect(rows).toContainEqual(["get", "/api/keuangan/jurnal", "admin"]);
-    expect(rows.every((r) => r[2] === "admin")).toBe(true);
+    expect(rows).toContainEqual(["get", "/api/keuangan/ringkasan", "lihatLaporanKeuangan"]);
+    expect(rows).toContainEqual(["get", "/api/keuangan/jurnal", "lihatLaporanKeuangan"]);
+    // Reads only for lihatLaporanKeuangan; every write needs kelolaKeuangan.
+    expect(rows.every((r) => (r[0] === "get" ? r[2] === "lihatLaporanKeuangan" : r[2] === "kelolaKeuangan"))).toBe(true);
+  });
+
+  it("eo gets 403 on every keuangan route; pengurus 403 on writes", async () => {
+    fakePrisma.rekapKeuanganEvent.create.mockClear();
+    fakePrisma.jurnal.create.mockClear();
+    const e1 = await as("eo")(request(app).get("/api/keuangan/ringkasan"));
+    const e2 = await as("eo")(request(app).post("/api/events/1/keuangan")).send({ kategori: "donasi", jumlah: 1 });
+    const p1 = await as("pengurus")(request(app).post("/api/events/1/keuangan")).send({ kategori: "donasi", jumlah: 1 });
+    const p2 = await as("pengurus")(request(app).post("/api/events/1/keuangan/posting"));
+    expect([e1.status, e2.status, p1.status, p2.status]).toEqual([403, 403, 403, 403]);
+    expect(fakePrisma.rekapKeuanganEvent.create).not.toHaveBeenCalled();
+    expect(fakePrisma.jurnal.create).not.toHaveBeenCalled();
   });
 
   it("member gets 403 and nothing is written", async () => {

@@ -75,6 +75,7 @@ describe("requireAuth", () => {
       playerId: null,
       mustChangePassword: false,
       terverifikasi: true,
+      kapabilitas: [],
     });
   });
 
@@ -246,6 +247,7 @@ describe("requireAuth: mustChangePassword (real Express routing)", () => {
       playerId: null,
       mustChangePassword: false,
       terverifikasi: true,
+      kapabilitas: [],
     });
   });
 });

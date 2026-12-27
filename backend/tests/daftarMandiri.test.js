@@ -1089,7 +1089,7 @@ describe("authService.login for a self-registered account", () => {
   it("Unverified (active) + right password -> normal login with token, terverifikasi false, lastLogin set", async () => {
     const { out, hasher, prisma } = await jalankan({ ...baseUser, isActive: true, daftarMandiri: true, disetujuiPada: null }, true);
     expect(out.token).toEqual(expect.any(String));
-    expect(out.user).toEqual({ id: 20, username: "081200000020", role: "user", playerId: 20, mustChangePassword: false, terverifikasi: false });
+    expect(out.user).toEqual({ id: 20, username: "081200000020", role: "user", playerId: 20, mustChangePassword: false, terverifikasi: false, kapabilitas: [] });
     expect(hasher.compare).toHaveBeenCalledTimes(1);
     expect(hasher.compare).toHaveBeenCalledWith("password-apa-saja", "h");
     expect(prisma.user.update).toHaveBeenCalledTimes(1);
@@ -1122,7 +1122,7 @@ describe("authService.login for a self-registered account", () => {
   it("approved and active -> normal login with token", async () => {
     const { out } = await jalankan({ ...baseUser, isActive: true, daftarMandiri: true, disetujuiPada: new Date() }, true);
     expect(out.token).toEqual(expect.any(String));
-    expect(out.user).toEqual({ id: 20, username: "081200000020", role: "user", playerId: 20, mustChangePassword: false, terverifikasi: true });
+    expect(out.user).toEqual({ id: 20, username: "081200000020", role: "user", playerId: 20, mustChangePassword: false, terverifikasi: true, kapabilitas: [] });
   });
 });
 
@@ -1401,7 +1401,7 @@ describe("HTTP", () => {
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.token).toEqual(expect.any(String));
-      expect(res.body.user).toEqual({ id: 4, username: "081200000040", role: "user", playerId: 40, mustChangePassword: false, terverifikasi: false });
+      expect(res.body.user).toEqual({ id: 4, username: "081200000040", role: "user", playerId: 40, mustChangePassword: false, terverifikasi: false, kapabilitas: [] });
     });
 
     it("deactivated, never verified -> the same answer as any wrong login", async () => {
@@ -1436,7 +1436,7 @@ describe("HTTP", () => {
       const ok = await request(app).post("/api/users/4/setujui").set("Authorization", `Bearer ${ADMIN()}`);
       expect(ok.status).toBe(200);
       const after = await request(app).get("/api/me").set("Authorization", `Bearer ${t}`);
-      expect(after.body.user).toEqual({ id: 4, username: "081200000040", role: "user", playerId: 40, mustChangePassword: false, terverifikasi: true });
+      expect(after.body.user).toEqual({ id: 4, username: "081200000040", role: "user", playerId: 40, mustChangePassword: false, terverifikasi: true, kapabilitas: [] });
       const res = await login("081200000040", PASSWORD);
       expect(res.body.user.terverifikasi).toBe(true);
     });
@@ -1688,14 +1688,14 @@ describe("HTTP", () => {
       for (const t of [MEMBER(), UNVERIFIED()]) {
         const res = await request(app).get("/api/me").set("Authorization", `Bearer ${t}`);
         expect(res.status).toBe(200);
-        expect(Object.keys(res.body.user).sort()).toEqual(["id", "mustChangePassword", "playerId", "role", "terverifikasi", "username"]);
+        expect(Object.keys(res.body.user).sort()).toEqual(["id", "kapabilitas", "mustChangePassword", "playerId", "role", "terverifikasi", "username"]);
       }
     });
 
     it("POST /api/login success has no self-registration columns, only the derived terverifikasi", async () => {
       for (const u of ["member_dummy", "081200000040"]) {
         const res = await login(u, PASSWORD);
-        expect(Object.keys(res.body.user).sort()).toEqual(["id", "mustChangePassword", "playerId", "role", "terverifikasi", "username"]);
+        expect(Object.keys(res.body.user).sort()).toEqual(["id", "kapabilitas", "mustChangePassword", "playerId", "role", "terverifikasi", "username"]);
       }
     });
   });
@@ -1861,6 +1861,54 @@ describe("HTTP", () => {
     it("after verification members see the player too", async () => {
       await request(app).post("/api/users/4/setujui").set("Authorization", `Bearer ${ADMIN()}`);
       expect((await papan(MEMBER())).body.data.peringkat.map((r) => r.playerId)).toEqual([40, 1]);
+    });
+  });
+
+  // Rencana 2026-12-27 (T2): lihatPemainUnverified and kelolaUser are admin-only
+  // capabilities, so staff roles read players like members do.
+  describe("staff roles (eo, keuangan, pengurus): no Unverified players, no account summary", () => {
+    const STAF = [
+      [10, "eo_dummy", "eo"],
+      [11, "keuangan_dummy", "keuangan"],
+      [12, "pengurus_dummy", "pengurus"],
+    ];
+    beforeEach(() => {
+      for (const [id, username, role] of STAF) {
+        db.users.push({ id, username, role, isActive: true, passwordHash: HASH, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false, disetujuiPada: null });
+      }
+      db.hasilGroupBy.pointTransaction = [
+        { playerId: 1, _sum: { poin: 5 } },
+        { playerId: 40, _sum: { poin: 9 } },
+      ];
+    });
+
+    it.each(STAF)("user %i (%s, role %s): players, player detail, stats and leaderboard hide the Unverified player", async (id, username, role) => {
+      const t = token(id, username, role);
+      const list = await request(app).get("/api/players").set("Authorization", `Bearer ${t}`);
+      expect(list.status).toBe(200);
+      expect(list.body.data.map((p) => p.id).sort()).toEqual([1, 2]);
+      for (const p of list.body.data) expect(p).not.toHaveProperty("account");
+      expect(JSON.stringify(list.body)).not.toContain("username");
+      expect((await request(app).get("/api/players/40").set("Authorization", `Bearer ${t}`)).status).toBe(404);
+      const stats = await request(app).get("/api/players-stats").set("Authorization", `Bearer ${t}`);
+      expect(stats.body.data.total).toBe(2);
+      const papan = await request(app).get("/api/points/leaderboard").set("Authorization", `Bearer ${t}`);
+      expect(papan.body.data.peringkat.map((r) => r.playerId)).toEqual([1]);
+    });
+
+    it("eo: player query carries FILTER_PEMAIN_TERVERIFIKASI and no account include (like a member)", async () => {
+      const statusAkun = require("../services/statusAkun");
+      fake.player.findMany.mockClear();
+      await request(app).get("/api/players?posisi=GK").set("Authorization", `Bearer ${token(10, "eo_dummy", "eo")}`);
+      const q = fake.player.findMany.mock.calls[0][0];
+      expect(q.where).toEqual({ AND: [{ posisiDefault: "GK" }, statusAkun.FILTER_PEMAIN_TERVERIFIKASI] });
+      expect(q).not.toHaveProperty("include");
+    });
+
+    it("admin still gets the account summary include", async () => {
+      fake.player.findMany.mockClear();
+      await request(app).get("/api/players").set("Authorization", `Bearer ${ADMIN()}`);
+      expect(fake.player.findMany.mock.calls[0][0].include).toEqual({ user: { select: { id: true, username: true, isActive: true } } });
     });
   });
 

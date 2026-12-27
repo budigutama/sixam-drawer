@@ -8,9 +8,13 @@
  * set, only the routes in MUST_CHANGE_PASSWORD_ALLOWED are let through; every
  * other protected route answers 403 { error, code: "MUST_CHANGE_PASSWORD" }.
  * requireRole(...roles): 403 unless req.user.role is one of roles.
+ * requireKapabilitas(kap): 403 unless the role of req.user (re-read from the
+ * DB by requireAuth) grants kap (services/kapabilitas.js). An unknown kap
+ * throws when the route is set up, so a typo fails on boot.
  */
 
 const authService = require("../services/authService");
+const kapabilitas = require("../services/kapabilitas");
 
 const MUST_CHANGE_PASSWORD_CODE = "MUST_CHANGE_PASSWORD";
 const MUST_CHANGE_PASSWORD_ALLOWED = Object.freeze([
@@ -105,6 +109,21 @@ function requireRole(...roles) {
   };
 }
 
+function requireKapabilitas(kap) {
+  if (!kapabilitas.isKapabilitasDikenal(kap)) {
+    throw new Error(`Unknown kapabilitas: ${String(kap)}`);
+  }
+  return function checkKapabilitas(req, res, next) {
+    if (!req.user) {
+      return res.status(401).json({ error: "Authentication required." });
+    }
+    if (!kapabilitas.bisa(req.user, kap)) {
+      return res.status(403).json({ error: "You do not have permission to perform this action." });
+    }
+    return next();
+  };
+}
+
 let defaultRequireAuth;
 function requireAuth(req, res, next) {
   if (!defaultRequireAuth) {
@@ -135,6 +154,7 @@ function requireAuth(req, res, next) {
 module.exports = {
   requireAuth,
   requireRole,
+  requireKapabilitas,
   createRequireAuth,
   extractBearerToken,
   isAllowedWhilePasswordChangeRequired,

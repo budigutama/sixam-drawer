@@ -4,8 +4,9 @@ const fs = require("fs");
 const path = require("path");
 const bcrypt = require("bcryptjs");
 const { randomize } = require("./randomizer");
-const { requireAuth, requireRole } = require("./middleware/auth");
-const { ROLES, isAdmin } = require("./services/roles");
+const { requireAuth, requireRole, requireKapabilitas } = require("./middleware/auth");
+const { ROLES } = require("./services/roles");
+const { KAP, bisa } = require("./services/kapabilitas");
 const { forViewer } = require("./services/playerPrivacy");
 const {
   eventForViewer,
@@ -42,11 +43,14 @@ const daftarTungguService = require("./services/daftarTungguService");
 const lupaPasswordService = require("./services/lupaPasswordService");
 const { toHttpError } = require("./services/errors");
 
-// Access levels (see CLAUDE.md, F1):
-// - member: any logged-in active user, read-only (GET) on events, teams, players
-// - admin: every data change, randomization, config and user management
+// Access levels (see CLAUDE.md, F1; rencana 2026-12-27 bagian 3.4):
+// - memberOnly: any logged-in active user (staff roles included)
+// - perlu(KAP.x): a staff capability from services/kapabilitas.js (admin has all)
+// - adminOnly: admin-only work (POST /api/config, player data and accounts,
+//   users, approval of self-registration, password reset requests)
 const memberOnly = [requireAuth];
 const adminOnly = [requireAuth, requireRole(ROLES.ADMIN)];
+const perlu = (kap) => [requireAuth, requireKapabilitas(kap)];
 
 // Sends { error } for a caught error. ServiceError messages (validation,
 // not found, conflict) are meant for the user and are sent as is. Anything
@@ -250,7 +254,7 @@ app.post("/api/logout", requireAuth, async (req, res) => {
 });
 
 // Endpoint to get the current config
-app.get("/api/config", adminOnly, async (req, res) => {
+app.get("/api/config", perlu(KAP.DRAWING_GENERIK), async (req, res) => {
   try {
     const config = await getConfig();
     res.json(config);
@@ -277,7 +281,7 @@ app.post("/api/config", adminOnly, async (req, res) => {
 });
 
 // Endpoint to run the randomization
-app.post("/api/randomize", adminOnly, async (req, res) => {
+app.post("/api/randomize", perlu(KAP.DRAWING_GENERIK), async (req, res) => {
   try {
     const config = await getConfig();
     const teams = randomize(config);
@@ -296,11 +300,11 @@ app.post("/api/randomize", adminOnly, async (req, res) => {
 // Get all players
 app.get("/api/players", memberOnly, async (req, res) => {
   try {
-    // Account summary (userId, username, isActive) only for admins.
-    // Players of unverified self-registered accounts: admin only.
+    // Account summary (userId, username, isActive): kelolaUser (admin only).
+    // Players of unverified self-registered accounts: lihatPemainUnverified (admin only).
     const players = await playerService.getAllPlayers(req.query, {
-      includeAccount: isAdmin(req.user),
-      sembunyikanUnverified: !isAdmin(req.user),
+      includeAccount: bisa(req.user, KAP.KELOLA_USER),
+      sembunyikanUnverified: !bisa(req.user, KAP.LIHAT_PEMAIN_UNVERIFIED),
     });
     res.json({ data: forViewer(req.user, players) });
   } catch (error) {
@@ -312,7 +316,7 @@ app.get("/api/players", memberOnly, async (req, res) => {
 app.get("/api/players/:id", memberOnly, async (req, res) => {
   try {
     const player = await playerService.getPlayerById(req.params.id, {
-      sembunyikanUnverified: !isAdmin(req.user),
+      sembunyikanUnverified: !bisa(req.user, KAP.LIHAT_PEMAIN_UNVERIFIED),
     });
     res.json({ data: forViewer(req.user, player) });
   } catch (error) {
@@ -363,8 +367,10 @@ app.post("/api/players/:id/account", adminOnly, async (req, res) => {
 // Get player statistics
 app.get("/api/players-stats", memberOnly, async (req, res) => {
   try {
-    // Players of unverified self-registered accounts: counted for admins only.
-    const stats = await playerService.getPlayerStats({ sembunyikanUnverified: !isAdmin(req.user) });
+    // Players of unverified self-registered accounts: counted for lihatPemainUnverified only.
+    const stats = await playerService.getPlayerStats({
+      sembunyikanUnverified: !bisa(req.user, KAP.LIHAT_PEMAIN_UNVERIFIED),
+    });
     res.json({ data: stats });
   } catch (error) {
     sendServiceError(res, error, "Error fetching stats:");
@@ -396,7 +402,7 @@ app.get("/api/events/:id", memberOnly, async (req, res) => {
 });
 
 // Create new event
-app.post("/api/events", adminOnly, async (req, res) => {
+app.post("/api/events", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const event = await eventService.createEvent(req.body || {});
     res.status(201).json({ data: event });
@@ -406,7 +412,7 @@ app.post("/api/events", adminOnly, async (req, res) => {
 });
 
 // Update event
-app.put("/api/events/:id", adminOnly, async (req, res) => {
+app.put("/api/events/:id", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const event = await eventService.updateEvent(req.params.id, req.body || {}, req.user);
     res.json({ data: event });
@@ -416,7 +422,7 @@ app.put("/api/events/:id", adminOnly, async (req, res) => {
 });
 
 // Delete event
-app.delete("/api/events/:id", adminOnly, async (req, res) => {
+app.delete("/api/events/:id", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     await eventService.deleteEvent(req.params.id);
     res.json({ success: true });
@@ -440,7 +446,7 @@ app.get("/api/events/:id/participants", memberOnly, async (req, res) => {
 });
 
 // Add participant to event
-app.post("/api/events/:id/participants", adminOnly, async (req, res) => {
+app.post("/api/events/:id/participants", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const { playerId, posisiUntukEvent } = req.body || {};
     const participant = await eventService.addParticipant(
@@ -457,7 +463,7 @@ app.post("/api/events/:id/participants", adminOnly, async (req, res) => {
 // Update participant position
 app.put(
   "/api/events/:eventId/participants/:participantId",
-  adminOnly,
+  perlu(KAP.KELOLA_EVENT),
   async (req, res) => {
     try {
       const { posisiUntukEvent } = req.body || {};
@@ -476,7 +482,7 @@ app.put(
 // Remove participant from event
 app.delete(
   "/api/events/:eventId/participants/:participantId",
-  adminOnly,
+  perlu(KAP.KELOLA_EVENT),
   async (req, res) => {
     try {
       await eventService.removeParticipant(
@@ -490,9 +496,9 @@ app.delete(
   },
 );
 
-// Payment status + note of a participant (admin): body { sudahBayar?, catatan? }.
+// Payment status + note of a participant (ubahPembayaran): body { sudahBayar?, catatan? }.
 // Other body fields are ignored. A participant of another event is 404.
-app.put("/api/events/:id/participants/:participantId/pembayaran", adminOnly, async (req, res) => {
+app.put("/api/events/:id/participants/:participantId/pembayaran", perlu(KAP.UBAH_PEMBAYARAN), async (req, res) => {
   try {
     const participant = await pembayaranService.ubahPembayaran(
       req.user,
@@ -583,7 +589,7 @@ app.delete("/api/events/:id/daftar-tunggu", memberOnly, async (req, res) => {
 });
 
 // Admin: put a player on the waiting list: body { playerId, posisi? }
-app.post("/api/events/:id/daftar-tunggu/admin", adminOnly, async (req, res) => {
+app.post("/api/events/:id/daftar-tunggu/admin", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const body = req.body || {};
     const entri = await daftarTungguService.masukOlehAdmin(req.params.id, {
@@ -597,7 +603,7 @@ app.post("/api/events/:id/daftar-tunggu/admin", adminOnly, async (req, res) => {
 });
 
 // Admin: remove a waiting entry
-app.delete("/api/events/:id/daftar-tunggu/:entriId", adminOnly, async (req, res) => {
+app.delete("/api/events/:id/daftar-tunggu/:entriId", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const data = await daftarTungguService.hapusOlehAdmin(req.params.id, req.params.entriId);
     res.json({ data });
@@ -607,7 +613,7 @@ app.delete("/api/events/:id/daftar-tunggu/:entriId", adminOnly, async (req, res)
 });
 
 // Admin: promote a waiting entry manually (quota still enforced)
-app.post("/api/events/:id/daftar-tunggu/:entriId/jadikan-peserta", adminOnly, async (req, res) => {
+app.post("/api/events/:id/daftar-tunggu/:entriId/jadikan-peserta", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const participant = await daftarTungguService.jadikanPeserta(req.params.id, req.params.entriId);
     res.status(201).json({ data: participant });
@@ -621,8 +627,8 @@ app.post("/api/events/:id/daftar-tunggu/:entriId/jadikan-peserta", adminOnly, as
 // Points are given only after the admin confirms attendance.
 // ============================================
 
-// Attendance overview (admin): participants, hadir, net points, confirmation
-app.get("/api/events/:id/attendance", adminOnly, async (req, res) => {
+// Attendance overview (kelolaEvent): participants, hadir, net points, confirmation
+app.get("/api/events/:id/attendance", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const data = await pointService.getKehadiran(req.params.id);
     res.json({ data });
@@ -631,8 +637,8 @@ app.get("/api/events/:id/attendance", adminOnly, async (req, res) => {
   }
 });
 
-// Mark attendance (admin): body { kehadiran: [{ participantId, hadir }] }
-app.put("/api/events/:id/attendance", adminOnly, async (req, res) => {
+// Mark attendance (kelolaEvent): body { kehadiran: [{ participantId, hadir }] }
+app.put("/api/events/:id/attendance", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const data = await pointService.tandaiKehadiran(req.user, req.params.id, req.body || {});
     res.json({ data });
@@ -641,8 +647,8 @@ app.put("/api/events/:id/attendance", adminOnly, async (req, res) => {
   }
 });
 
-// Confirm attendance (admin): unmarked -> absent, points are reconciled
-app.post("/api/events/:id/attendance/confirm", adminOnly, async (req, res) => {
+// Confirm attendance (kelolaEvent): unmarked -> absent, points are reconciled
+app.post("/api/events/:id/attendance/confirm", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const data = await pointService.konfirmasiKehadiran(req.user, req.params.id);
     res.json({ data });
@@ -654,8 +660,10 @@ app.post("/api/events/:id/attendance/confirm", adminOnly, async (req, res) => {
 // Leaderboard (member + admin): ?periode=semua|tahun&tahun=YYYY
 app.get("/api/points/leaderboard", memberOnly, async (req, res) => {
   try {
-    // Players of unverified self-registered accounts: shown to admins only.
-    const data = await pointService.getLeaderboard(req.query, {}, { sembunyikanUnverified: !isAdmin(req.user) });
+    // Players of unverified self-registered accounts: shown to lihatPemainUnverified only.
+    const data = await pointService.getLeaderboard(req.query, {}, {
+      sembunyikanUnverified: !bisa(req.user, KAP.LIHAT_PEMAIN_UNVERIFIED),
+    });
     res.json({ data });
   } catch (error) {
     sendServiceError(res, error, "Error fetching leaderboard:");
@@ -669,7 +677,7 @@ app.get("/api/leaderboard/statistik", memberOnly, async (req, res) => {
     const data = await leaderboardStatistikService.getLeaderboardStatistik(
       req.query,
       {},
-      { sembunyikanUnverified: !isAdmin(req.user) },
+      { sembunyikanUnverified: !bisa(req.user, KAP.LIHAT_PEMAIN_UNVERIFIED) },
     );
     res.json({ data });
   } catch (error) {
@@ -681,9 +689,9 @@ app.get("/api/leaderboard/statistik", memberOnly, async (req, res) => {
 // RANDOMIZATION ENDPOINTS
 // ============================================
 
-// Pot per event (admin): body { pot: [{ participantId, pot: 1..5 | null }] }.
+// Pot per event (kelolaEvent): body { pot: [{ participantId, pot: 1..5 | null }] }.
 // Does not change players.skill_pot. A participant of another event is 404.
-app.put("/api/events/:id/pot", adminOnly, async (req, res) => {
+app.put("/api/events/:id/pot", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const data = await potEventService.simpanPotEvent(req.params.id, req.body);
     res.json({ success: true, data });
@@ -694,7 +702,7 @@ app.put("/api/events/:id/pot", adminOnly, async (req, res) => {
 
 // Randomize teams for an event: optional body { warna: string[] } (one active
 // team color per team, given to team 1..n in order).
-app.post("/api/events/:id/randomize", adminOnly, async (req, res) => {
+app.post("/api/events/:id/randomize", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const { teams, cadangan } = await randomizerService.randomizeEvent(
       parseInt(req.params.id, 10),
@@ -707,7 +715,7 @@ app.post("/api/events/:id/randomize", adminOnly, async (req, res) => {
 });
 
 // Save randomized teams to history
-app.post("/api/events/:id/save-teams", adminOnly, async (req, res) => {
+app.post("/api/events/:id/save-teams", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const { teams } = req.body || {};
     const saved = await randomizerService.saveTeamAssignments(
@@ -733,7 +741,7 @@ app.get("/api/events/:id/teams", memberOnly, async (req, res) => {
 
 // ============================================
 // MATCHES, GOALS/CARDS AND MOTM (F5b)
-// Members read only; every write is admin. Ids in the URL must be whole
+// Members read only; every write needs kelolaEvent. Ids in the URL must be whole
 // numbers (404 otherwise); a match / kejadian of another event is 404.
 // Every write answers with the same overview as the GET.
 // ============================================
@@ -749,7 +757,7 @@ app.get("/api/events/:id/pertandingan", memberOnly, async (req, res) => {
 });
 
 // Create one match: body { timA, timB, waktuMulai? }
-app.post("/api/events/:id/pertandingan", adminOnly, async (req, res) => {
+app.post("/api/events/:id/pertandingan", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const data = await pertandinganService.buatPertandingan(req.user, req.params.id, req.body || {});
     res.status(201).json({ data });
@@ -759,7 +767,7 @@ app.post("/api/events/:id/pertandingan", adminOnly, async (req, res) => {
 });
 
 // Round robin for all saved teams: body { putaran: 1 | 2 }
-app.post("/api/events/:id/pertandingan/round-robin", adminOnly, async (req, res) => {
+app.post("/api/events/:id/pertandingan/round-robin", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const data = await pertandinganService.buatRoundRobin(req.user, req.params.id, req.body || {});
     res.status(201).json({ data });
@@ -769,7 +777,7 @@ app.post("/api/events/:id/pertandingan/round-robin", adminOnly, async (req, res)
 });
 
 // Update a match: body any of { timA, timB, waktuMulai, status }
-app.put("/api/events/:id/pertandingan/:pertandinganId", adminOnly, async (req, res) => {
+app.put("/api/events/:id/pertandingan/:pertandinganId", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const data = await pertandinganService.ubahPertandingan(
       req.user,
@@ -784,7 +792,7 @@ app.put("/api/events/:id/pertandingan/:pertandinganId", adminOnly, async (req, r
 });
 
 // Delete a match (only without goals/cards)
-app.delete("/api/events/:id/pertandingan/:pertandinganId", adminOnly, async (req, res) => {
+app.delete("/api/events/:id/pertandingan/:pertandinganId", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const data = await pertandinganService.hapusPertandingan(req.user, req.params.id, req.params.pertandinganId);
     res.json({ data });
@@ -794,7 +802,7 @@ app.delete("/api/events/:id/pertandingan/:pertandinganId", adminOnly, async (req
 });
 
 // Add a goal or card: body { jenis, tim, playerId?, assistPlayerId?, bunuhDiri?, menit? }
-app.post("/api/events/:id/pertandingan/:pertandinganId/kejadian", adminOnly, async (req, res) => {
+app.post("/api/events/:id/pertandingan/:pertandinganId/kejadian", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const data = await pertandinganService.tambahKejadian(
       req.user,
@@ -811,7 +819,7 @@ app.post("/api/events/:id/pertandingan/:pertandinganId/kejadian", adminOnly, asy
 // Delete a goal or card
 app.delete(
   "/api/events/:id/pertandingan/:pertandinganId/kejadian/:kejadianId",
-  adminOnly,
+  perlu(KAP.KELOLA_EVENT),
   async (req, res) => {
     try {
       const data = await pertandinganService.hapusKejadian(
@@ -828,7 +836,7 @@ app.delete(
 );
 
 // Set / remove the MOTM: body { playerId } or { playerId: null }
-app.put("/api/events/:id/motm", adminOnly, async (req, res) => {
+app.put("/api/events/:id/motm", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const data = await pertandinganService.setMotm(req.user, req.params.id, req.body || {});
     res.json({ data });
@@ -860,7 +868,7 @@ app.post("/api/events/:id/motm/vote", memberOnly, async (req, res) => {
 });
 
 // Close voting; the top player becomes MOTM. On a tie body { playerId } picks one of the tied.
-app.post("/api/events/:id/motm/voting/tutup", adminOnly, async (req, res) => {
+app.post("/api/events/:id/motm/voting/tutup", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const data = await motmVotingService.tutupVoting(req.user, req.params.id, req.body || {});
     res.json({ data });
@@ -871,7 +879,7 @@ app.post("/api/events/:id/motm/voting/tutup", adminOnly, async (req, res) => {
 
 // ============================================
 // DOKUMENTASI EVENT (links to photos/videos)
-// Members read (draft events are 404 for them); every write is admin.
+// Members read (draft events are 404 for them); every write needs kelolaEvent.
 // A link of another event is 404. Every write answers with the full list.
 // ============================================
 
@@ -885,7 +893,7 @@ app.get("/api/events/:id/dokumentasi", memberOnly, async (req, res) => {
 });
 
 // Add a link: body { url, judul?, jenis? }
-app.post("/api/events/:id/dokumentasi", adminOnly, async (req, res) => {
+app.post("/api/events/:id/dokumentasi", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const data = await dokumentasiService.tambahDokumentasi(req.user, req.params.id, req.body || {});
     res.status(201).json({ data });
@@ -895,7 +903,7 @@ app.post("/api/events/:id/dokumentasi", adminOnly, async (req, res) => {
 });
 
 // Update a link: body any of { url, judul, jenis, urutan }
-app.put("/api/events/:id/dokumentasi/:dokumentasiId", adminOnly, async (req, res) => {
+app.put("/api/events/:id/dokumentasi/:dokumentasiId", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const data = await dokumentasiService.ubahDokumentasi(
       req.user,
@@ -909,7 +917,7 @@ app.put("/api/events/:id/dokumentasi/:dokumentasiId", adminOnly, async (req, res
   }
 });
 
-app.delete("/api/events/:id/dokumentasi/:dokumentasiId", adminOnly, async (req, res) => {
+app.delete("/api/events/:id/dokumentasi/:dokumentasiId", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const data = await dokumentasiService.hapusDokumentasi(req.user, req.params.id, req.params.dokumentasiId);
     res.json({ data });
@@ -920,11 +928,11 @@ app.delete("/api/events/:id/dokumentasi/:dokumentasiId", adminOnly, async (req, 
 
 // ============================================
 // KEUANGAN EVENT + JURNAL (rencana 2026-12-21-keuangan-event-dan-jurnal.md)
-// Admin only. Rekap rows are editable until posted (409 after). Posting and
+// Reads: lihatLaporanKeuangan; writes/posting: kelolaKeuangan. Rekap rows are editable until posted (409 after). Posting and
 // batal-posting answer with the same body as GET /api/events/:id/keuangan.
 // ============================================
 
-app.get("/api/events/:id/keuangan", adminOnly, async (req, res) => {
+app.get("/api/events/:id/keuangan", perlu(KAP.LIHAT_LAPORAN_KEUANGAN), async (req, res) => {
   try {
     const data = await keuanganService.ambilKeuangan(req.params.id);
     res.json({ data });
@@ -934,7 +942,7 @@ app.get("/api/events/:id/keuangan", adminOnly, async (req, res) => {
 });
 
 // Body { kategori, jumlah, keterangan? }
-app.post("/api/events/:id/keuangan", adminOnly, async (req, res) => {
+app.post("/api/events/:id/keuangan", perlu(KAP.KELOLA_KEUANGAN), async (req, res) => {
   try {
     const data = await keuanganService.tambahBaris(req.user, req.params.id, req.body);
     res.status(201).json({ data });
@@ -944,7 +952,7 @@ app.post("/api/events/:id/keuangan", adminOnly, async (req, res) => {
 });
 
 // Registered before /:barisId (different method, so they never collide).
-app.post("/api/events/:id/keuangan/posting", adminOnly, async (req, res) => {
+app.post("/api/events/:id/keuangan/posting", perlu(KAP.KELOLA_KEUANGAN), async (req, res) => {
   try {
     const data = await keuanganService.posting(req.user, req.params.id);
     res.status(201).json({ data });
@@ -953,7 +961,7 @@ app.post("/api/events/:id/keuangan/posting", adminOnly, async (req, res) => {
   }
 });
 
-app.post("/api/events/:id/keuangan/batal-posting", adminOnly, async (req, res) => {
+app.post("/api/events/:id/keuangan/batal-posting", perlu(KAP.KELOLA_KEUANGAN), async (req, res) => {
   try {
     const data = await keuanganService.batalPosting(req.user, req.params.id);
     res.json({ data });
@@ -963,7 +971,7 @@ app.post("/api/events/:id/keuangan/batal-posting", adminOnly, async (req, res) =
 });
 
 // Body any of { kategori, jumlah, keterangan }
-app.put("/api/events/:id/keuangan/:barisId", adminOnly, async (req, res) => {
+app.put("/api/events/:id/keuangan/:barisId", perlu(KAP.KELOLA_KEUANGAN), async (req, res) => {
   try {
     const data = await keuanganService.ubahBaris(req.user, req.params.id, req.params.barisId, req.body);
     res.json({ data });
@@ -972,7 +980,7 @@ app.put("/api/events/:id/keuangan/:barisId", adminOnly, async (req, res) => {
   }
 });
 
-app.delete("/api/events/:id/keuangan/:barisId", adminOnly, async (req, res) => {
+app.delete("/api/events/:id/keuangan/:barisId", perlu(KAP.KELOLA_KEUANGAN), async (req, res) => {
   try {
     await keuanganService.hapusBaris(req.user, req.params.id, req.params.barisId);
     res.status(204).end();
@@ -982,7 +990,7 @@ app.delete("/api/events/:id/keuangan/:barisId", adminOnly, async (req, res) => {
 });
 
 // ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD (WIB days, inclusive, both optional)
-app.get("/api/keuangan/ringkasan", adminOnly, async (req, res) => {
+app.get("/api/keuangan/ringkasan", perlu(KAP.LIHAT_LAPORAN_KEUANGAN), async (req, res) => {
   try {
     const data = await keuanganService.ringkasan(req.query || {});
     res.json({ data });
@@ -992,7 +1000,7 @@ app.get("/api/keuangan/ringkasan", adminOnly, async (req, res) => {
 });
 
 // ?dari=&sampai=&page=1&pageSize=20 (pageSize max 100)
-app.get("/api/keuangan/jurnal", adminOnly, async (req, res) => {
+app.get("/api/keuangan/jurnal", perlu(KAP.LIHAT_LAPORAN_KEUANGAN), async (req, res) => {
   try {
     const data = await keuanganService.daftarJurnal(req.query || {});
     res.json({ data });
@@ -1003,7 +1011,7 @@ app.get("/api/keuangan/jurnal", adminOnly, async (req, res) => {
 
 // ============================================
 // MERCHANDISE (pre-order, peta fitur 5): katalog
-// Members read only active items (inactive -> 404); every write is admin.
+// Members read only active items (inactive -> 404); every write needs kelolaMerchandise.
 // ============================================
 
 // ?status=buka|tutup
@@ -1026,7 +1034,7 @@ app.get("/api/merchandise/:id", memberOnly, async (req, res) => {
 });
 
 // Body { nama, deskripsi?, fotoUrl?, harga, ukuran, batasPesan, aktif?, jenis? }
-app.post("/api/merchandise", adminOnly, async (req, res) => {
+app.post("/api/merchandise", perlu(KAP.KELOLA_MERCHANDISE), async (req, res) => {
   try {
     const data = await merchandiseService.buatMerchandise(req.user, req.body);
     res.status(201).json({ data });
@@ -1036,7 +1044,7 @@ app.post("/api/merchandise", adminOnly, async (req, res) => {
 });
 
 // Partial body: any of the POST fields
-app.put("/api/merchandise/:id", adminOnly, async (req, res) => {
+app.put("/api/merchandise/:id", perlu(KAP.KELOLA_MERCHANDISE), async (req, res) => {
   try {
     const data = await merchandiseService.ubahMerchandise(req.user, req.params.id, req.body);
     res.json({ data });
@@ -1045,7 +1053,7 @@ app.put("/api/merchandise/:id", adminOnly, async (req, res) => {
   }
 });
 
-app.delete("/api/merchandise/:id", adminOnly, async (req, res) => {
+app.delete("/api/merchandise/:id", perlu(KAP.KELOLA_MERCHANDISE), async (req, res) => {
   try {
     const data = await merchandiseService.hapusMerchandise(req.user, req.params.id);
     res.json({ data });
@@ -1056,7 +1064,7 @@ app.delete("/api/merchandise/:id", adminOnly, async (req, res) => {
 
 // ============================================
 // MERCHANDISE: foto unggahan (rencana 2026-12-21)
-// Upload body is the raw image, read only on this route (after the admin
+// Upload body is the raw image, read only on this route (after the kelolaMerchandise
 // check) with a 1 MB limit; the global express.json() is unchanged.
 // ============================================
 
@@ -1079,7 +1087,7 @@ function terimaBodyFoto(req, res, next) {
 }
 
 // Raw body, Content-Type image/jpeg | image/png | image/webp, max 1 MB.
-app.put("/api/merchandise/:id/foto", adminOnly, terimaBodyFoto, async (req, res) => {
+app.put("/api/merchandise/:id/foto", perlu(KAP.KELOLA_MERCHANDISE), terimaBodyFoto, async (req, res) => {
   try {
     const data = await fotoMerchandiseService.unggahFoto(
       req.user,
@@ -1094,7 +1102,7 @@ app.put("/api/merchandise/:id/foto", adminOnly, terimaBodyFoto, async (req, res)
 });
 
 // Idempotent: 200 with the item even when it had no uploaded photo.
-app.delete("/api/merchandise/:id/foto", adminOnly, async (req, res) => {
+app.delete("/api/merchandise/:id/foto", perlu(KAP.KELOLA_MERCHANDISE), async (req, res) => {
   try {
     const data = await fotoMerchandiseService.hapusFoto(req.user, req.params.id);
     res.json({ data });
@@ -1126,7 +1134,8 @@ app.get("/api/merchandise/:id/foto", memberOnly, async (req, res) => {
 // ============================================
 // MERCHANDISE: pesanan (pre-order, peta fitur 5.2-5.4)
 // The ordering member is always req.user.playerId (never from the body or
-// URL). Own orders live under /api/me/...; everything else on orders is admin.
+// URL). Own orders live under /api/me/...; writes need kelolaMerchandise,
+// the order list and rekap need lihatLaporanPO.
 // ============================================
 
 // Body { ukuran, jumlah, keterangan?, nomorPunggung?, namaSet? } (jersey:
@@ -1159,7 +1168,7 @@ app.post("/api/me/pesanan-merchandise/:pesananId/batal", memberOnly, async (req,
 });
 
 // ?status=dipesan|dibayar|diproduksi|siap_diambil|selesai|dibatalkan
-app.get("/api/merchandise/:id/pesanan", adminOnly, async (req, res) => {
+app.get("/api/merchandise/:id/pesanan", perlu(KAP.LIHAT_LAPORAN_PO), async (req, res) => {
   try {
     const data = await pesananMerchandiseService.daftarPesananAdmin(req.params.id, req.query || {});
     res.json({ data });
@@ -1170,7 +1179,7 @@ app.get("/api/merchandise/:id/pesanan", adminOnly, async (req, res) => {
 
 // Bulk status change. Body { pesananIds, dari, ke }. Registered before the
 // /:pesananId route (different method too, so they can never collide).
-app.post("/api/merchandise/:id/pesanan/status", adminOnly, async (req, res) => {
+app.post("/api/merchandise/:id/pesanan/status", perlu(KAP.KELOLA_MERCHANDISE), async (req, res) => {
   try {
     const data = await pesananMerchandiseService.ubahStatusMassal(req.user, req.params.id, req.body);
     res.json({ data });
@@ -1180,7 +1189,7 @@ app.post("/api/merchandise/:id/pesanan/status", adminOnly, async (req, res) => {
 });
 
 // Body { status?, dari?, catatanAdmin? } (dari required with status)
-app.put("/api/merchandise/:id/pesanan/:pesananId", adminOnly, async (req, res) => {
+app.put("/api/merchandise/:id/pesanan/:pesananId", perlu(KAP.KELOLA_MERCHANDISE), async (req, res) => {
   try {
     const data = await pesananMerchandiseService.ubahPesananAdmin(
       req.user,
@@ -1194,7 +1203,7 @@ app.put("/api/merchandise/:id/pesanan/:pesananId", adminOnly, async (req, res) =
   }
 });
 
-app.get("/api/merchandise/:id/rekap", adminOnly, async (req, res) => {
+app.get("/api/merchandise/:id/rekap", perlu(KAP.LIHAT_LAPORAN_PO), async (req, res) => {
   try {
     const data = await pesananMerchandiseService.rekapPesanan(req.params.id);
     res.json({ data });
