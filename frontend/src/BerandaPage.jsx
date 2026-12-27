@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  KAP,
+  bisa,
   cariEvent,
   getEventPertandingan,
   getLeaderboard,
@@ -8,6 +10,7 @@ import {
   getPlayers,
   getUsers,
   isNetworkError,
+  isStaf,
   NETWORK_ERROR_MESSAGE,
   useCurrentUser,
 } from "./api";
@@ -19,7 +22,10 @@ import { gabungEventSaya, labelDaftarTunggu } from "./daftarTunggu";
 import { STATISTIK_TOTAL_FIELDS, nilaiStatistik } from "./statistikPemain";
 
 /**
- * Beranda (/) untuk semua yang login; isi berbeda untuk admin dan member.
+ * Beranda (/) untuk semua yang login; isi berbeda untuk staf dan member.
+ * Staf (admin, EO, keuangan, pengurus; rencana 2026-12-27) memakai dashboard admin yang
+ * disaring per kapabilitas: kartu yang butuh endpoint di luar kapabilitasnya tidak dirender
+ * dan datanya tidak dimuat.
  * Semua data dari endpoint yang sudah ada (tanpa endpoint admin di beranda member).
  * Setiap sumber data dimuat sendiri dengan status muat/galat/kosong dan "Coba lagi",
  * jadi satu kartu yang gagal tidak merusak kartu lain.
@@ -104,12 +110,14 @@ const pesanGalat = (err) =>
 /**
  * Muat data sekali saat tampil; `cobaLagi` memuat ulang. `muat` harus stabil (fungsi tingkat modul).
  * Hasil yang datang setelah komponen dilepas (unmount) atau setelah muat ulang diabaikan.
+ * `aktif` false (user tidak punya kapabilitasnya): `muat` tidak pernah dipanggil, data tetap null.
  */
-function useMuat(muat) {
-  const [state, setState] = useState({ data: null, memuat: true, galat: "" });
+function useMuat(muat, aktif = true) {
+  const [state, setState] = useState({ data: null, memuat: aktif, galat: "" });
   const [versi, setVersi] = useState(0);
 
   useEffect(() => {
+    if (!aktif) return undefined;
     let batal = false;
     setState((s) => ({ ...s, memuat: true, galat: "" }));
     muat()
@@ -124,7 +132,7 @@ function useMuat(muat) {
     return () => {
       batal = true;
     };
-  }, [muat, versi]);
+  }, [muat, aktif, versi]);
 
   const cobaLagi = useCallback(() => setVersi((v) => v + 1), []);
   return { ...state, cobaLagi };
@@ -284,10 +292,25 @@ function KartuLeaderboard({ sumber, myPlayerId = null }) {
 // --- Beranda admin ---
 
 function BerandaAdmin({ user }) {
+  // Kartu per kapabilitas (rencana 2026-12-27). Ringkasan, event mendatang, dan leaderboard
+  // hanya memakai GET yang terbuka untuk semua yang login.
+  const bisaKelolaEvent = bisa(user, KAP.KELOLA_EVENT);
+  const bisaKelolaUser = bisa(user, KAP.KELOLA_USER);
+  const pintasan = [
+    bisaKelolaEvent && { ke: "/events", label: "Buat event" },
+    bisa(user, KAP.DRAWING_GENERIK) && { ke: "/drawing", label: "Drawing Tim" },
+    bisa(user, KAP.KELOLA_PEMAIN) && { ke: "/players", label: "Kelola pemain" },
+    bisaKelolaUser && { ke: "/users", label: "Kelola user" },
+    bisa(user, KAP.LIHAT_LAPORAN_KEUANGAN) && { ke: "/keuangan", label: "Laporan keuangan" },
+    (bisa(user, KAP.KELOLA_MERCHANDISE) || bisa(user, KAP.LIHAT_LAPORAN_PO)) && {
+      ke: "/merchandise",
+      label: "Merchandise",
+    },
+  ].filter(Boolean);
   const ringkasan = useMuat(muatRingkasanAdmin);
   const mendatang = useMuat(muatEventMendatang);
-  const tindakan = useMuat(muatPerluTindakan);
-  const pendaftar = useMuat(muatBelumDiverifikasi);
+  const tindakan = useMuat(muatPerluTindakan, bisaKelolaEvent);
+  const pendaftar = useMuat(muatBelumDiverifikasi, bisaKelolaUser);
   const papan = useMuat(muatLeaderboard);
   // Hanya tampil bila berhasil dimuat dan ada yang belum diverifikasi; galat diabaikan di sini.
   const jumlahPendaftar = pendaftar.data?.belumVerifikasi || 0;
@@ -339,7 +362,9 @@ function BerandaAdmin({ user }) {
                   </span>
                   <div className="beranda-aksi">
                     <Link to={`/events/${event.id}`}>Detail</Link>
-                    {isFootball(event) && <Link to={`/events/${event.id}/tim`}>Drawing Tim</Link>}
+                    {bisaKelolaEvent && isFootball(event) && (
+                      <Link to={`/events/${event.id}/tim`}>Drawing Tim</Link>
+                    )}
                   </div>
                 </li>
               ))}
@@ -347,93 +372,100 @@ function BerandaAdmin({ user }) {
           )}
         </Kartu>
 
-        <Kartu
-          judul="Perlu tindakan"
-          sumber={tindakan}
-          sebelum={
-            (jumlahPendaftar > 0 || jumlahMintaReset > 0) && (
-              <>
-                {jumlahPendaftar > 0 && (
-                  <div className="beranda-pendaftar" role="status">
-                    <span className="beranda-item-judul">
-                      <strong>{jumlahPendaftar} member belum diverifikasi</strong>
-                    </span>
-                    <div className="beranda-aksi">
-                      <Link to="/users?filter=unverified">Verifikasi member</Link>
-                    </div>
-                  </div>
-                )}
-                {jumlahMintaReset > 0 && (
-                  <div className="beranda-pendaftar" role="status">
-                    <span className="beranda-item-judul">
-                      <strong>{jumlahMintaReset} permintaan reset password</strong>
-                    </span>
-                    <div className="beranda-aksi">
-                      <Link to="/users?filter=reset-password">Tinjau permintaan</Link>
-                    </div>
-                  </div>
-                )}
-              </>
-            )
-          }
-        >
-          {tindakan.data && tindakan.data.events.length === 0 && (
-            <p className="registration-muted">
-              Tidak ada event lewat yang kehadirannya belum dikonfirmasi.
-            </p>
-          )}
-          {tindakan.data && tindakan.data.events.length > 0 && (
-            <>
-              <p className="form-hint mt-0">
-                {tindakan.data.events.length} event sudah lewat, kehadirannya belum dikonfirmasi
-                (poin belum diberikan).
-              </p>
-              <ul className="beranda-daftar">
-                {tindakan.data.events.slice(0, MAKS_DAFTAR).map((event) => {
-                  const q = Array.from(String(event.judul || "")).slice(0, MAKS_KATA_KUNCI).join("").trim();
-                  const params = new URLSearchParams({ status: event.status });
-                  if (q) params.set("q", q);
-                  return (
-                    <li key={event.id}>
-                      <div className="beranda-item-judul">
-                        <strong>{event.judul}</strong>
-                        <BadgeStatus status={event.status} />
-                      </div>
-                      <span className="beranda-item-info">
-                        {formatTanggal(event.tglEvent)} - {event._count?.participants || 0} peserta
+        {bisaKelolaEvent && (
+          <Kartu
+            judul="Perlu tindakan"
+            sumber={tindakan}
+            sebelum={
+              (jumlahPendaftar > 0 || jumlahMintaReset > 0) && (
+                <>
+                  {jumlahPendaftar > 0 && (
+                    <div className="beranda-pendaftar" role="status">
+                      <span className="beranda-item-judul">
+                        <strong>{jumlahPendaftar} member belum diverifikasi</strong>
                       </span>
                       <div className="beranda-aksi">
-                        <Link to={`/events/${event.id}`}>Detail</Link>
-                        <Link to={`/events?${params}`}>Tandai kehadiran</Link>
+                        <Link to="/users?filter=unverified">Verifikasi member</Link>
                       </div>
-                    </li>
-                  );
-                })}
-              </ul>
-              {(tindakan.data.events.length > MAKS_DAFTAR || tindakan.data.terpotong) && (
-                <p className="form-hint">
-                  Menampilkan {Math.min(MAKS_DAFTAR, tindakan.data.events.length)} event terbaru.
-                  Event lain ada di halaman <Link to="/events?waktu=lalu">Event</Link>.
+                    </div>
+                  )}
+                  {jumlahMintaReset > 0 && (
+                    <div className="beranda-pendaftar" role="status">
+                      <span className="beranda-item-judul">
+                        <strong>{jumlahMintaReset} permintaan reset password</strong>
+                      </span>
+                      <div className="beranda-aksi">
+                        <Link to="/users?filter=reset-password">Tinjau permintaan</Link>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )
+            }
+          >
+            {tindakan.data && tindakan.data.events.length === 0 && (
+              <p className="registration-muted">
+                Tidak ada event lewat yang kehadirannya belum dikonfirmasi.
+              </p>
+            )}
+            {tindakan.data && tindakan.data.events.length > 0 && (
+              <>
+                <p className="form-hint mt-0">
+                  {tindakan.data.events.length} event sudah lewat, kehadirannya belum dikonfirmasi
+                  (poin belum diberikan).
                 </p>
-              )}
-            </>
-          )}
-        </Kartu>
+                <ul className="beranda-daftar">
+                  {tindakan.data.events.slice(0, MAKS_DAFTAR).map((event) => {
+                    const q = Array.from(String(event.judul || "")).slice(0, MAKS_KATA_KUNCI).join("").trim();
+                    const params = new URLSearchParams({ status: event.status });
+                    if (q) params.set("q", q);
+                    return (
+                      <li key={event.id}>
+                        <div className="beranda-item-judul">
+                          <strong>{event.judul}</strong>
+                          <BadgeStatus status={event.status} />
+                        </div>
+                        <span className="beranda-item-info">
+                          {formatTanggal(event.tglEvent)} - {event._count?.participants || 0} peserta
+                        </span>
+                        <div className="beranda-aksi">
+                          <Link to={`/events/${event.id}`}>Detail</Link>
+                          <Link to={`/events?${params}`}>Tandai kehadiran</Link>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {(tindakan.data.events.length > MAKS_DAFTAR || tindakan.data.terpotong) && (
+                  <p className="form-hint">
+                    Menampilkan {Math.min(MAKS_DAFTAR, tindakan.data.events.length)} event terbaru.
+                    Event lain ada di halaman <Link to="/events?waktu=lalu">Event</Link>.
+                  </p>
+                )}
+              </>
+            )}
+          </Kartu>
+        )}
 
         <KartuLeaderboard sumber={papan} />
 
-        <section className="beranda-kartu">
-          <div className="beranda-kartu-header">
-            <h3>Pintasan</h3>
-          </div>
-          <div className="beranda-pintasan">
-            <Link to="/events">Buat event</Link>
-            <Link to="/drawing">Drawing Tim</Link>
-            <Link to="/players">Kelola pemain</Link>
-            <Link to="/users">Kelola user</Link>
-          </div>
-          <p className="form-hint">&quot;Buat event&quot; membuka halaman Event; klik &quot;+ Buat Event Baru&quot;.</p>
-        </section>
+        {pintasan.length > 0 && (
+          <section className="beranda-kartu">
+            <div className="beranda-kartu-header">
+              <h3>Pintasan</h3>
+            </div>
+            <div className="beranda-pintasan">
+              {pintasan.map((p) => (
+                <Link key={p.ke} to={p.ke}>
+                  {p.label}
+                </Link>
+              ))}
+            </div>
+            {bisaKelolaEvent && (
+              <p className="form-hint">&quot;Buat event&quot; membuka halaman Event; klik &quot;+ Buat Event Baru&quot;.</p>
+            )}
+          </section>
+        )}
       </div>
     </>
   );
@@ -705,7 +737,7 @@ function BerandaPage() {
   if (!user) return null;
   return (
     <div className="beranda-page">
-      {user.role === "admin" ? <BerandaAdmin user={user} /> : <BerandaMember user={user} />}
+      {isStaf(user) ? <BerandaAdmin user={user} /> : <BerandaMember user={user} />}
     </div>
   );
 }

@@ -114,6 +114,10 @@ function makeDb({ event = eventDummy(), participants = [], ledger = [], players 
       findMany: vi.fn(async ({ where }) =>
         state.participants.filter((p) => p.eventId === where.eventId).map(withPlayer),
       ),
+      // Keputusan T7 delete guard: paid participants of the event.
+      count: vi.fn(async ({ where }) =>
+        state.participants.filter((p) => p.eventId === where.eventId && (where.sudahBayar === undefined || p.sudahBayar === where.sudahBayar)).length,
+      ),
       findUnique: vi.fn(async ({ where }) => {
         if (where.eventId_playerId) {
           const k = where.eventId_playerId;
@@ -151,6 +155,8 @@ function makeDb({ event = eventDummy(), participants = [], ledger = [], players 
     motmEvent: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
     // Keuangan: no journal, so delete is not locked.
     jurnal: { findFirst: vi.fn(async () => null), count: vi.fn(async () => 0) },
+    // Keputusan T7: no rekap rows, so delete is not locked.
+    rekapKeuanganEvent: { count: vi.fn(async () => 0) },
     pointTransaction: {
       groupBy: vi.fn(async ({ by, where }) => {
         const key = by[0];

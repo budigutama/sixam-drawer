@@ -3,7 +3,7 @@
  *
  * - Bagian 1: modul murni frontend/src/pesertaEvent.js (urut per posisi, kelompok, opsi ganti posisi, HTM).
  * - Bagian 2: api.js ubahPosisiPeserta dengan fetch tiruan.
- * - Bagian 3: pemeriksaan statis: route /events/:id/peserta, modal lama hilang, kolom admin di cabang isAdmin,
+ * - Bagian 3: pemeriksaan statis: route /events/:id/peserta, modal lama hilang, kolom staf di cabang kapabilitas,
  *   ganti posisi dikunci setelah tim disimpan, tanpa fetch langsung / warna hex, build di backend/public.
  * Data dummy saja.
  */
@@ -228,8 +228,8 @@ describe("Statis: halaman sendiri, bukan modal", () => {
 });
 
 describe("Statis: ganti posisi dan urutan", () => {
-  it("ganti posisi hanya admin, dikunci saat tim tersimpan, remount saat posisi server berubah", () => {
-    const m = KP.match(/\(isAdmin \? \(\s*<PosisiPeserta[\s\S]*?\/>/);
+  it("ganti posisi hanya kelolaEvent, dikunci saat tim tersimpan, remount saat posisi server berubah", () => {
+    const m = KP.match(/\(bisaKelolaEvent \? \(\s*<PosisiPeserta[\s\S]*?\/>/);
     expect(m).not.toBeNull();
     expect(m[0]).toMatch(/key=\{`\$\{p\.id\}-\$\{p\.posisiUntukEvent \?\? ""\}`\}/);
     expect(m[0]).toMatch(/disabled=\{loading \|\| timTersimpan\}/);
@@ -278,10 +278,26 @@ describe("Statis: ganti posisi dan urutan", () => {
     expect(KP).not.toMatch(/participants\.map\(\(p\) =>/);
   });
 
-  it("kolom HTM, bayar/catatan, dan Hapus hanya di cabang isAdmin", () => {
-    expect(KP).toMatch(/\{isAdmin && \(\s*<span className="kp-sel kp-htm"/);
-    expect(KP).toMatch(/\{isAdmin && \(\s*<PembayaranPeserta/);
-    expect(KP).toMatch(/\{isAdmin && \(\s*<span className="kp-sel kp-aksi"[\s\S]*?handleRemoveParticipant\(p\)/);
+  it("kolom HTM dan bayar/catatan di cabang lihatPembayaran; ubah bayar hanya ubahPembayaran; Hapus di cabang kelolaEvent", () => {
+    expect(KP).toMatch(/const bisaKelolaEvent = useBisa\(KAP\.KELOLA_EVENT\);/);
+    expect(KP).toMatch(/const bisaLihatPembayaran = useBisa\(KAP\.LIHAT_PEMBAYARAN\);/);
+    expect(KP).toMatch(/const bisaUbahPembayaran = useBisa\(KAP\.UBAH_PEMBAYARAN\);/);
+    expect(KP).toMatch(/\{bisaLihatPembayaran && \(\s*<span className="kp-sel kp-htm"/);
+    // Bisa ubah -> PembayaranPeserta (checkbox + catatan tersimpan); hanya lihat -> PembayaranPesertaBaca.
+    expect(KP).toMatch(
+      /\{bisaLihatPembayaran &&\s*\(bisaUbahPembayaran \? \(\s*<PembayaranPeserta\b[\s\S]*?\) : \(\s*<PembayaranPesertaBaca participant=\{p\} \/>\s*\)\)\}/
+    );
+    expect(KP.match(/<PembayaranPeserta\b/g)).toHaveLength(1);
+    expect(KP).toMatch(/\{bisaKelolaEvent && \(\s*<span className="kp-sel kp-aksi"[\s\S]*?handleRemoveParticipant\(p\)/);
+    expect(KP).not.toMatch(/\bisAdmin\b|useIsAdmin/);
+  });
+
+  it("PembayaranPesertaBaca hanya-baca: tanpa API ubah pembayaran, checkbox nonaktif", () => {
+    const i = KP.indexOf("function PembayaranPesertaBaca(");
+    expect(i).toBeGreaterThan(-1);
+    const blok = KP.slice(i, KP.indexOf("function PembayaranPeserta(", i));
+    expect(blok).toMatch(/readOnly disabled/);
+    expect(blok).not.toMatch(/ubahPembayaranPeserta|onChange|<input type="text"/);
   });
 });
 

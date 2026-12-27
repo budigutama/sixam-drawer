@@ -8,9 +8,20 @@ pemain ke tim secara adil berdasarkan posisi dan skill pot. Setelah login semua 
 
 ## Peran pengguna
 
-- **Admin**: mengelola user, member, event, statistik pertandingan, poin, dan merchandise.
-- **Member**: anggota komunitas yang login ke web/mobile dengan tampilan member. Bisa melihat profil
+- **Admin**: semua kapabilitas; satu-satunya yang mengelola user/akun dan role, data pemain, config drawing,
+  approval daftar mandiri, dan permintaan reset password.
+- **EO** (`eo`): kelola event (buat/ubah/hapus, peserta, daftar tunggu, drawing dan pot, pertandingan, MOTM manual/tutup
+  voting, kehadiran dan konfirmasi, dokumentasi), kelola merchandise dan pesanan, laporan PO, drawing generik. Melihat
+  status bayar (baca saja) dan No. HP.
+- **Keuangan** (`keuangan`): ubah status bayar dan catatan peserta, rekap keuangan event, posting/batal posting, laporan
+  keuangan. Melihat event draft dan No. HP. Tanpa akses PO.
+- **Pengurus** (`pengurus`): hanya baca laporan keuangan (tanpa event draft, tanpa username) dan laporan PO (tanpa No. HP
+  dan kolom admin).
+- **Member** (`user`): anggota komunitas yang login ke web/mobile dengan tampilan member. Bisa melihat profil
   dan poinnya, mendaftar event, melihat hasil dan riwayat event, dan memesan merchandise.
+
+Semua staf juga member (profil, daftar event, PO pribadi, voting bila punya `playerId`). Satu akun satu role. Akses staf
+ditentukan kapabilitas (`backend/services/kapabilitas.js`), bukan perbandingan string role.
 
 ## Peta fitur
 
@@ -18,7 +29,7 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
 
 1. **Manajemen user dan login** [ada]
    1. Login dengan username dan password; password disimpan sebagai hash. [ada]
-   2. Hak akses per peran (admin / member) yang dicek di server, bukan hanya di frontend. [ada: JWT di header Authorization, `middleware/auth.js`]
+   2. Hak akses per peran (admin / eo / keuangan / pengurus / member) yang dicek di server, bukan hanya di frontend. [ada: JWT di header Authorization, `middleware/auth.js`]
    3. Admin dapat menambah, menonaktifkan, dan me-reset password user. [ada: halaman Kelola User, `/api/users`]
    4. Logout, ganti password, dan reset password mencabut semua sesi di server. [ada: `tokenVersion` di DB, klaim `tv` di JWT]
    5. Wajib ganti password saat login pertama dan setelah di-reset admin. [ada: `mustChangePassword`]
@@ -121,8 +132,35 @@ Migrasi database saat deploy:
 
 - Auth: JWT (HS256, 7 hari) dari `JWT_SECRET` dengan klaim `tv`; `requireAuth` membaca ulang role, `isActive`,
   `tokenVersion`, `playerId`, dan `mustChangePassword` dari DB. Token tanpa `tv` atau `tv` berbeda ditolak 401.
-  Role di DB: `admin` dan `user` (= member, lihat `services/roles.js`).
+  Role di DB: `admin`, `eo`, `keuangan`, `pengurus`, `user` (= member), lihat `services/roles.js`. Role tak dikenal = member
+  (gagal tertutup). `/api/me` dan login mengirim `kapabilitas: [...]` sebagai petunjuk UI saja; server menghitung ulang dari
+  role di DB setiap request.
 - Level akses (rincian per endpoint: `docs/keputusan/2026-12-12-hak-akses-member.md`):
+  - Kapabilitas (`services/kapabilitas.js`, rencana `docs/rencana/2026-12-27-role-eo-keuangan-pengurus.md`): route memakai
+    `perlu(KAP.x)` (server.js), service memakai `bisa(user, kap)`, frontend `useBisa(kap)` (`frontend/src/peran.js`).
+    Jangan menulis `isAdmin || ...`, "bukan member", atau membandingkan string role untuk akses staf; `isAdmin` hanya untuk
+    hal khusus admin.
+
+    | Kapabilitas | admin | eo | keuangan | pengurus |
+    | --- | --- | --- | --- | --- |
+    | `lihatEventDraft` | ya | ya | ya | - |
+    | `kelolaEvent` | ya | ya | - | - |
+    | `lihatDataPesertaInternal` | ya | ya | - | - |
+    | `lihatPembayaran` | ya | ya | ya | - |
+    | `ubahPembayaran` | ya | - | ya | - |
+    | `kelolaKeuangan` | ya | - | ya | - |
+    | `lihatLaporanKeuangan` | ya | - | ya | ya |
+    | `kelolaMerchandise` | ya | ya | - | - |
+    | `lihatLaporanPO` | ya | ya | - | ya |
+    | `lihatNoHp` | ya | ya | ya | - |
+    | `drawingGenerik` | ya | ya | - | - |
+    | `lihatPemainUnverified`, `kelolaPemain`, `kelolaUser` | ya | - | - | - |
+
+    Route `adminOnly` yang tersisa: `POST /api/config`, `POST/PUT/DELETE /api/players`, `POST /api/players/:id/account`,
+    semua `/api/users` (termasuk setujui/tolak/reset-password), `/api/permintaan-reset-password`. Matriks route lima role
+    ditulis keras di `tests/accessControl.test.js` (`KAP_PER_ROLE`); route baru wajib diberi baris dengan
+    `access` = `public`/`member`/`admin`/nama kapabilitas. Drawing generik: `POST /api/randomize` boleh membawa konfigurasi
+    di body (dipakai tanpa disimpan).
   - Publik tanpa token: `POST /api/login`, `GET /api/config/formations`, `/api/config/colors`, `/api/config/positions`, file statis.
   - Member: GET event, peserta, tim, pemain (tanpa `noHp`), `players-stats`; plus akun sendiri:
     `GET /api/me`, `GET /api/me/profile` (satu-satunya tempat `noHp` milik sendiri), `POST /api/me/password`, `POST /api/logout`.
@@ -140,23 +178,31 @@ Migrasi database saat deploy:
     admin `POST /api/events/:id/motm/voting/tutup` (suara terbanyak jadi `MotmEvent`; seri -> admin memilih di antara yang seri).
     Voting dibuka bila event `closed`/`completed`, tanggal sudah lewat, tim tersimpan, dan belum ada MOTM. Jumlah suara dan
     siapa memilih siapa hanya untuk admin. `PUT /api/events/:id/motm` tetap ada sebagai penetapan manual; hapus MOTM membuka voting lagi.
-  - Admin: semua perubahan data, pengacakan, `/api/config`, `/api/users`, `POST /api/players/:id/account`,
-    dan `GET/PUT /api/events/:id/attendance`, `POST /api/events/:id/attendance/confirm`.
-  - Admin, pertandingan (F5b, `services/pertandinganService.js`): `POST /api/events/:id/pertandingan`,
+  - Admin: `/api/users`, data pemain, `POST /api/config`, `POST /api/players/:id/account`. `kelolaEvent`:
+    `GET/PUT /api/events/:id/attendance`, `POST /api/events/:id/attendance/confirm`.
+  - `kelolaEvent`, pertandingan (F5b, `services/pertandinganService.js`): `POST /api/events/:id/pertandingan`,
     `POST /api/events/:id/pertandingan/round-robin`, `PUT/DELETE /api/events/:id/pertandingan/:pertandinganId`,
     `POST /api/events/:id/pertandingan/:pertandinganId/kejadian`,
     `DELETE /api/events/:id/pertandingan/:pertandinganId/kejadian/:kejadianId`, `PUT /api/events/:id/motm`.
-  - Admin, dokumentasi (`services/dokumentasiService.js`): `POST /api/events/:id/dokumentasi`,
+  - `kelolaEvent`, dokumentasi (`services/dokumentasiService.js`): `POST /api/events/:id/dokumentasi`,
     `PUT/DELETE /api/events/:id/dokumentasi/:dokumentasiId`.
-  - Admin, kelola peserta (halaman `/events/:id/peserta`, `frontend/src/KelolaPesertaPage.jsx`): ganti posisi peserta lewat
+  - `kelolaEvent`, kelola peserta (halaman `/events/:id/peserta`, `frontend/src/KelolaPesertaPage.jsx`): ganti posisi peserta lewat
     `PUT /api/events/:id/participants/:participantId`; ditolak 409 bila tim sudah disimpan (`MSG.POSITION_TEAMS_SAVED`).
-  - Admin, pembayaran dan pot: `PUT /api/events/:id/participants/:participantId/pembayaran` (`sudahBayar`, `catatan`),
-    `PUT /api/events/:id/pot` (pot per event), dan `warna` opsional di `POST /api/events/:id/randomize`.
+  - `ubahPembayaran`: `PUT /api/events/:id/participants/:participantId/pembayaran` (`sudahBayar`, `catatan`); keuangan
+    memakai halaman `/events/:id/peserta` ("Status Bayar Peserta"). `kelolaEvent`: `PUT /api/events/:id/pot` (pot per
+    event), dan `warna` opsional di `POST /api/events/:id/randomize`.
+  - Keuangan event: tulis/posting/batal-posting = `kelolaKeuangan`; `GET /api/events/:id/keuangan`,
+    `/api/keuangan/ringkasan`, `/api/keuangan/jurnal` = `lihatLaporanKeuangan` (event draft disembunyikan dan `username`
+    pembuat/pemosting hanya untuk `kelolaKeuangan`).
+  - Hapus event ditolak 409 untuk semua role bila ada peserta sudah bayar atau baris rekap keuangan event.
   - Member melihat status bayar MILIKNYA SENDIRI saja: `terdaftarSaya.sudahBayar` di `/quota`, serta `htm` dan `sudahBayar`
     di `/api/me/profile`. Batal daftar setelah ditandai bayar ditolak 409.
-- Privasi peserta: `sudahBayar`, `catatan`, `bayarDitandai*`, `potUntukEvent` (dan `hadirDitandai*`) hanya untuk admin
-  (`ADMIN_ONLY_PARTICIPANT_FIELDS` di `services/attendancePrivacy.js`). Setiap kolom baru di `EventParticipant` wajib
-  digolongkan terlihat-member atau admin-only, kalau tidak `tests/participantPrivacyGuard.test.js` gagal.
+- Privasi peserta: `sudahBayar`, `catatan`, `bayarDitandai*`, `htmPeserta` = `lihatPembayaran`; `potUntukEvent`,
+  `hadirDitandai*`, `assignments`, `kehadiranDikonfirmasiOleh` = `lihatDataPesertaInternal`; `hadir` sebelum konfirmasi =
+  `kelolaEvent` (`KOLOM_PESERTA_PEMBAYARAN` / `KOLOM_PESERTA_INTERNAL` di `services/attendancePrivacy.js`;
+  `ADMIN_ONLY_PARTICIPANT_FIELDS` = gabungannya). Respons tulis staf juga disaring per viewer. Setiap kolom baru di
+  `EventParticipant` wajib masuk tepat satu kelompok atau terlihat-member, kalau tidak
+  `tests/participantPrivacyGuard.test.js` gagal.
 - Login: rate limit per username+IP, per IP, dan per username (`services/loginRateLimitService.js`), dihitung sebelum
   lookup user dan bcrypt; terkunci -> 429 dengan `Retry-After`. Reset password oleh admin membuka kunci username itu.
 - Pendaftaran event: hanya bila status `open`, sebelum `batasDaftar ?? tglEvent`, dan sebelum tim diacak/disimpan.
@@ -174,15 +220,15 @@ Migrasi database saat deploy:
   peserta yang `hadir !== true` dan tanpa baris ledger. Non-admin tidak melihat `hadir` sebelum konfirmasi
   (`services/attendancePrivacy.js`). Rincian: `docs/keputusan/2026-12-13-kunci-setelah-konfirmasi.md`.
 - Merchandise (rincian: `docs/rencana/2026-12-14-preorder-merchandise.md`):
-  - Member: `GET /api/merchandise` dan `/api/merchandise/:id` (hanya barang aktif; `dibuka` = aktif dan sebelum `batasPesan`,
+  - Member: `GET /api/merchandise` dan `/api/merchandise/:id` (barang aktif saja, kecuali `kelolaMerchandise`; `dibuka` = aktif dan sebelum `batasPesan`,
     dihitung server), `POST /api/merchandise/:id/pesanan`, `GET /api/me/pesanan-merchandise`,
     `POST /api/me/pesanan-merchandise/:pesananId/batal`. `playerId` selalu dari akun.
-  - Admin: `POST/PUT/DELETE /api/merchandise/:id`, `GET /api/merchandise/:id/pesanan`,
-    `POST /api/merchandise/:id/pesanan/status` (ubah massal, semua atau tidak sama sekali),
-    `PUT /api/merchandise/:id/pesanan/:pesananId`, `GET /api/merchandise/:id/rekap`.
-  - Privasi: kolom pesanan `playerId`, `catatanAdmin`, `dibuatOleh`, `statusDiubahPada/Oleh`, `updatedAt` hanya admin
-    (`KOLOM_PESANAN_ADMIN_SAJA`); barang: `aktif`, `jumlahPesananAktif`, `dibuatOleh` hanya admin. `noHp` pemesan hanya
-    di daftar pesanan dan rekap admin. Kolom baru wajib digolongkan, kalau tidak `tests/merchandisePrivacyGuard.test.js` gagal.
+  - `kelolaMerchandise`: `POST/PUT/DELETE /api/merchandise/:id`, `POST /api/merchandise/:id/pesanan/status` (ubah massal,
+    semua atau tidak sama sekali), `PUT /api/merchandise/:id/pesanan/:pesananId`. `lihatLaporanPO`:
+    `GET /api/merchandise/:id/pesanan`, `GET /api/merchandise/:id/rekap` (barang nonaktif hanya untuk `kelolaMerchandise`).
+  - Privasi: kolom pesanan `playerId`, `catatanAdmin`, `dibuatOleh`, `statusDiubahPada/Oleh`, `updatedAt` hanya
+    `kelolaMerchandise` (`KOLOM_PESANAN_ADMIN_SAJA`); barang: `aktif`, `jumlahPesananAktif`, `dibuatOleh` hanya
+    `kelolaMerchandise`. `noHp` pemesan hanya di daftar pesanan dan rekap, untuk `lihatNoHp` (pengurus tidak). Kolom baru wajib digolongkan, kalau tidak `tests/merchandisePrivacyGuard.test.js` gagal.
   - Aturan: jumlah 1..20, maks. 10 pesanan aktif per member per barang, `hargaSatuan` disalin saat pesan. Member hanya boleh
     batal saat `dipesan` dan sebelum `batasPesan` (baris barang dikunci `lockMerchandise`). Status maju/mundur satu langkah;
     admin boleh `dibatalkan` dari `dipesan`/`dibayar`; `dibatalkan` final. Barang yang sudah punya pesanan tidak bisa dihapus
@@ -190,11 +236,16 @@ Migrasi database saat deploy:
 - PWA: service worker TIDAK pernah menangani `/api`, request ber-`Authorization`, non-GET, atau origin lain; navigasi
   network-first tanpa cache (fallback `offline.html`); hanya `/assets/*` yang di-cache. Tidak ada `skipWaiting` otomatis
   (hanya lewat banner "Versi baru tersedia"). Logout menghapus sesi di `localStorage` dan `sessionStorage`.
-- Daftar pemain `/players`: tabel; cari dan urut di browser (`frontend/src/tabelPemain.js`). Kolom No. HP, Akun, Aksi
-  hanya di cabang `isAdmin` (dikunci tes statis `backend/tests/frontendTemaTampilan.test.js`).
+- Daftar pemain `/players`: tabel; cari dan urut di browser (`frontend/src/tabelPemain.js`). Kolom No. HP di cabang
+  `bisaLihatNoHp`, Email/Aksi di `bisaKelolaPemain`, Akun di `bisaKelolaUser` (dikunci tes statis
+  `backend/tests/frontendTemaTampilan.test.js`).
 - Menonaktifkan pemain ikut menonaktifkan akun terkait; admin tidak bisa menonaktifkan pemain miliknya sendiri.
 - Setiap route baru wajib diberi middleware akses dan ditambahkan ke tabel `ROUTES` di `backend/tests/accessControl.test.js`.
-- `noHp` pemain tidak boleh dikirim ke non-admin (`services/playerPrivacy.js`), kecuali milik sendiri lewat `/api/me/profile`.
+- `noHp` pemain lain hanya untuk `lihatNoHp` (admin, EO, keuangan); `email` pemain lain hanya `kelolaPemain` (admin)
+  (`services/playerPrivacy.js`). Milik sendiri lewat `/api/me/profile`. `username` akun member = No. HP, jadi jangan
+  kirim username ke yang tidak punya `lihatNoHp`.
+- Password acak 6 digit hanya untuk akun member (role `user`, `bolehResetAcak`); admin dan staf wajib password yang
+  diketik. Member yang masih berpassword sementara tidak bisa dinaikkan ke role lain sebelum reset manual (409).
 - Frontend memanggil API hanya lewat `frontend/src/api.js`, bukan `fetch` langsung.
 - Pelajaran dari kesalahan yang berulang ditambahkan di bawah ini.
 

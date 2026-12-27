@@ -28,6 +28,8 @@ pasangDiRequireCache(require, fake.prisma);
 
 const merchSvc = require("../services/merchandiseService.js");
 const pesananSvc = require("../services/pesananMerchandiseService.js");
+// PO report viewer with every capability (admin): the full, unfiltered view.
+const VIEWER_ADMIN_PO = Object.freeze({ id: 1, role: "admin" });
 const fotoSvc = require("../services/fotoMerchandiseService.js");
 const { db, log } = fake;
 
@@ -729,7 +731,7 @@ describe("jersey: pesan, lists and rekap", () => {
     expect(saya).toHaveLength(1);
     expect(saya[0]).toMatchObject({ nomorPunggung: 7, namaSet: "TUJUH" });
     expect(JSON.stringify(saya)).not.toContain("DELAPAN");
-    const admin = await pesananSvc.daftarPesananAdmin(String(m.id), {}, DEPS);
+    const admin = await pesananSvc.daftarPesananAdmin(VIEWER_ADMIN_PO, String(m.id), {}, DEPS);
     expect(admin.map((p) => [p.nomorPunggung, p.namaSet])).toEqual([
       [7, "TUJUH"],
       [8, "DELAPAN"],
@@ -742,7 +744,7 @@ describe("jersey: pesan, lists and rekap", () => {
     pesananAda(m.id, { playerId: 8, ukuran: "L", nomorPunggung: 8, namaSet: "DELAPAN" });
     pesananAda(m.id, { playerId: 7, ukuran: "M", nomorPunggung: 7, namaSet: "TUJUH" });
     pesananAda(m.id, { playerId: 9, ukuran: "M", nomorPunggung: 9, namaSet: "BATAL", status: "dibatalkan" });
-    const r = await pesananSvc.rekapPesanan(String(m.id), DEPS);
+    const r = await pesananSvc.rekapPesanan(VIEWER_ADMIN_PO, String(m.id), DEPS);
     expect(r.merchandise).toEqual({ id: m.id, nama: "Kaos Dummy", jenis: "jersey" });
     expect(r.daftarPemesan.map((d) => [d.pemain.nama, d.ukuran, d.nomorPunggung, d.namaSet])).toEqual([
       ["Pemain Tujuh", "M", 7, "TUJUH"],
@@ -750,7 +752,7 @@ describe("jersey: pesan, lists and rekap", () => {
     ]);
     const lainnya = barang();
     pesananAda(lainnya.id);
-    const r2 = await pesananSvc.rekapPesanan(String(lainnya.id), DEPS);
+    const r2 = await pesananSvc.rekapPesanan(VIEWER_ADMIN_PO, String(lainnya.id), DEPS);
     expect(r2.merchandise.jenis).toBe("lainnya");
     expect(r2.daftarPemesan[0]).toMatchObject({ nomorPunggung: null, namaSet: null });
   });

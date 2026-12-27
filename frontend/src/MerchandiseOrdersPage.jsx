@@ -6,7 +6,9 @@ import {
   getRekapMerchandise,
   ubahPesananMerchandise,
   ubahStatusPesananMassal,
+  useBisa,
 } from "./api";
+import { KAP } from "./peran";
 import {
   LABEL_STATUS_PESANAN,
   URUTAN_STATUS_PESANAN,
@@ -165,7 +167,12 @@ function CatatanAdminInput({ pesanan, disabled, onSimpan }) {
 // Tab Pesanan
 // ---------------------------------------------------------------------------
 
-function TabPesanan({ merchandiseId, jersey }) {
+/**
+ * Daftar pesanan satu barang. `kelola` (kelolaMerchandise: admin, EO): centang, aksi massal, ubah status,
+ * catatan admin. Tanpa `kelola` (pengurus): hanya-baca. `lihatNoHp`: kolom No. HP (server melucuti
+ * `noHp` untuk yang lain, jadi kolomnya tidak ditampilkan kosong).
+ */
+function TabPesanan({ merchandiseId, jersey, kelola, lihatNoHp }) {
   const [filter, setFilter] = useState("");
   const [pesanan, setPesanan] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -388,49 +395,53 @@ function TabPesanan({ merchandiseId, jersey }) {
           </p>
         ) : (
           <>
-            <div className="merch-massal" role="group" aria-label="Aksi massal">
-              <span>
-                {terpilih.length} dari {daftar.length} pesanan dicentang
-                {dariMassal ? ` (status ${labelStatusPesanan(dariMassal)})` : ""}
-              </span>
-              <label htmlFor="massal-ke" className="merch-sr-only">
-                Ubah status ke
-              </label>
-              <select
-                id="massal-ke"
-                value={keMassalEfektif}
-                onChange={(e) => setKeMassal(e.target.value)}
-                disabled={!massalAktif}
-              >
-                {pilihanKe.length === 0 && <option value="">Ubah status ke...</option>}
-                {pilihanKe.map((s) => (
-                  <option key={s} value={s}>
-                    {s === STATUS_DIBATALKAN ? "Batalkan" : `Tandai ${labelStatusPesanan(s)}`}
-                  </option>
-                ))}
-              </select>
-              <button type="button" onClick={terapkanMassal} disabled={!massalAktif}>
-                {mengirim ? "Mengirim..." : "Terapkan"}
-              </button>
-              {alasanMassalNonaktif && <span className="form-hint">{alasanMassalNonaktif}</span>}
-            </div>
+            {kelola && (
+              <div className="merch-massal" role="group" aria-label="Aksi massal">
+                <span>
+                  {terpilih.length} dari {daftar.length} pesanan dicentang
+                  {dariMassal ? ` (status ${labelStatusPesanan(dariMassal)})` : ""}
+                </span>
+                <label htmlFor="massal-ke" className="merch-sr-only">
+                  Ubah status ke
+                </label>
+                <select
+                  id="massal-ke"
+                  value={keMassalEfektif}
+                  onChange={(e) => setKeMassal(e.target.value)}
+                  disabled={!massalAktif}
+                >
+                  {pilihanKe.length === 0 && <option value="">Ubah status ke...</option>}
+                  {pilihanKe.map((s) => (
+                    <option key={s} value={s}>
+                      {s === STATUS_DIBATALKAN ? "Batalkan" : `Tandai ${labelStatusPesanan(s)}`}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" onClick={terapkanMassal} disabled={!massalAktif}>
+                  {mengirim ? "Mengirim..." : "Terapkan"}
+                </button>
+                {alasanMassalNonaktif && <span className="form-hint">{alasanMassalNonaktif}</span>}
+              </div>
+            )}
 
             <div className="table-wrapper">
               <table className="data-table merch-orders-table">
                 <thead>
                   <tr>
-                    <th>
-                      <input
-                        ref={pilihSemuaRef}
-                        type="checkbox"
-                        checked={semuaTerpilih}
-                        onChange={togglePilihSemua}
-                        disabled={mengirim}
-                        aria-label="Pilih semua pesanan yang terlihat"
-                      />
-                    </th>
+                    {kelola && (
+                      <th>
+                        <input
+                          ref={pilihSemuaRef}
+                          type="checkbox"
+                          checked={semuaTerpilih}
+                          onChange={togglePilihSemua}
+                          disabled={mengirim}
+                          aria-label="Pilih semua pesanan yang terlihat"
+                        />
+                      </th>
+                    )}
                     <th>Nama</th>
-                    <th>No. HP</th>
+                    {lihatNoHp && <th>No. HP</th>}
                     <th>Ukuran</th>
                     {tampilJersey && <th>Nomor &amp; nama set</th>}
                     <th>Jumlah</th>
@@ -438,8 +449,8 @@ function TabPesanan({ merchandiseId, jersey }) {
                     <th>Keterangan</th>
                     <th>Status</th>
                     <th>Tanggal pesan</th>
-                    <th>Aksi</th>
-                    <th>Catatan admin</th>
+                    {kelola && <th>Aksi</th>}
+                    {kelola && <th>Catatan admin</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -451,17 +462,19 @@ function TabPesanan({ merchandiseId, jersey }) {
                     const aksiNonaktif = mengirim || catatanBerjalan.has(p.id);
                     return (
                       <tr key={p.id} className={dipilih.has(p.id) ? "merch-baris-dipilih" : undefined}>
-                        <td>
-                          <input
-                            type="checkbox"
-                            checked={dipilih.has(p.id)}
-                            onChange={() => togglePilih(p.id)}
-                            disabled={mengirim}
-                            aria-label={`Pilih pesanan ${nama}`}
-                          />
-                        </td>
+                        {kelola && (
+                          <td>
+                            <input
+                              type="checkbox"
+                              checked={dipilih.has(p.id)}
+                              onChange={() => togglePilih(p.id)}
+                              disabled={mengirim}
+                              aria-label={`Pilih pesanan ${nama}`}
+                            />
+                          </td>
+                        )}
                         <td>{nama}</td>
-                        <td>{p.pemain?.noHp || "-"}</td>
+                        {lihatNoHp && <td>{p.pemain?.noHp || "-"}</td>}
                         <td>{labelUkuran(p.ukuran)}</td>
                         {tampilJersey && <td className="merch-jersey-label">{labelJersey(p) || "-"}</td>}
                         <td>{p.jumlah}</td>
@@ -474,44 +487,48 @@ function TabPesanan({ merchandiseId, jersey }) {
                           <StatusPesananBadge status={p.status} />
                         </td>
                         <td>{formatTanggalWaktuWib(p.createdAt)}</td>
-                        <td>
-                          <div className="merch-aksi-baris">
-                            {maju && (
-                              <button type="button" onClick={() => ubahStatus(p, maju)} disabled={aksiNonaktif}>
-                                Tandai {labelStatusPesanan(maju)}
-                              </button>
-                            )}
-                            {mundur && (
-                              <button
-                                type="button"
-                                onClick={() => ubahStatus(p, mundur, { konfirmasi: true })}
-                                disabled={aksiNonaktif}
-                                title={`Kembalikan ke ${labelStatusPesanan(mundur)}`}
-                              >
-                                Kembali ke {labelStatusPesanan(mundur)}
-                              </button>
-                            )}
-                            {bisaBatal && (
-                              <button
-                                type="button"
-                                className="merch-hapus"
-                                onClick={() => ubahStatus(p, STATUS_DIBATALKAN, { konfirmasi: true })}
-                                disabled={aksiNonaktif}
-                              >
-                                Batalkan
-                              </button>
-                            )}
-                            {!maju && !mundur && !bisaBatal && <span className="registration-muted">-</span>}
-                          </div>
-                        </td>
-                        <td>
-                          <CatatanAdminInput
-                            key={`${p.id}:${p.catatanAdmin || ""}`}
-                            pesanan={p}
-                            disabled={mengirim}
-                            onSimpan={simpanCatatan}
-                          />
-                        </td>
+                        {kelola && (
+                          <td>
+                            <div className="merch-aksi-baris">
+                              {maju && (
+                                <button type="button" onClick={() => ubahStatus(p, maju)} disabled={aksiNonaktif}>
+                                  Tandai {labelStatusPesanan(maju)}
+                                </button>
+                              )}
+                              {mundur && (
+                                <button
+                                  type="button"
+                                  onClick={() => ubahStatus(p, mundur, { konfirmasi: true })}
+                                  disabled={aksiNonaktif}
+                                  title={`Kembalikan ke ${labelStatusPesanan(mundur)}`}
+                                >
+                                  Kembali ke {labelStatusPesanan(mundur)}
+                                </button>
+                              )}
+                              {bisaBatal && (
+                                <button
+                                  type="button"
+                                  className="merch-hapus"
+                                  onClick={() => ubahStatus(p, STATUS_DIBATALKAN, { konfirmasi: true })}
+                                  disabled={aksiNonaktif}
+                                >
+                                  Batalkan
+                                </button>
+                              )}
+                              {!maju && !mundur && !bisaBatal && <span className="registration-muted">-</span>}
+                            </div>
+                          </td>
+                        )}
+                        {kelola && (
+                          <td>
+                            <CatatanAdminInput
+                              key={`${p.id}:${p.catatanAdmin || ""}`}
+                              pesanan={p}
+                              disabled={mengirim}
+                              onSimpan={simpanCatatan}
+                            />
+                          </td>
+                        )}
                       </tr>
                     );
                   })}
@@ -519,8 +536,9 @@ function TabPesanan({ merchandiseId, jersey }) {
               </table>
             </div>
             <p className="form-hint">
-              Status hanya bisa maju atau mundur satu langkah. Pembatalan hanya dari Dipesan atau Dibayar dan
-              bersifat final. Catatan admin tidak terlihat oleh member; kosongkan lalu Simpan untuk menghapus.
+              {kelola
+                ? "Status hanya bisa maju atau mundur satu langkah. Pembatalan hanya dari Dipesan atau Dibayar dan bersifat final. Catatan admin tidak terlihat oleh member; kosongkan lalu Simpan untuk menghapus."
+                : "Hanya-baca: status pesanan diubah oleh EO atau admin."}
             </p>
           </>
         )
@@ -533,7 +551,7 @@ function TabPesanan({ merchandiseId, jersey }) {
 // Tab Rekap
 // ---------------------------------------------------------------------------
 
-function TabRekap({ merchandiseId, namaBarang }) {
+function TabRekap({ merchandiseId, namaBarang, lihatNoHp }) {
   const [rekap, setRekap] = useState(null);
   const [waktu, setWaktu] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -587,7 +605,7 @@ function TabRekap({ merchandiseId, namaBarang }) {
     setMessage("");
     setError("");
     try {
-      const isi = `\ufeff${csvRekap(rekap, mode, waktu)}`;
+      const isi = `\ufeff${csvRekap(rekap, mode, waktu, { denganNoHp: lihatNoHp })}`;
       const blob = new Blob([isi], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -792,7 +810,7 @@ function TabRekap({ merchandiseId, namaBarang }) {
             <thead>
               <tr>
                 <th>Nama</th>
-                <th>No. HP</th>
+                {lihatNoHp && <th>No. HP</th>}
                 <th>Ukuran</th>
                 {jersey && <th>Nomor &amp; nama set</th>}
                 <th>Jumlah</th>
@@ -805,7 +823,7 @@ function TabRekap({ merchandiseId, namaBarang }) {
               {daftarPemesan.map((d) => (
                 <tr key={d.pesananId}>
                   <td>{d.pemain?.nama || "-"}</td>
-                  <td>{d.pemain?.noHp || "-"}</td>
+                  {lihatNoHp && <td>{d.pemain?.noHp || "-"}</td>}
                   <td>{labelUkuran(d.ukuran)}</td>
                   {jersey && <td className="merch-jersey-label">{labelJersey(d) || "-"}</td>}
                   <td>{d.jumlah}</td>
@@ -821,8 +839,8 @@ function TabRekap({ merchandiseId, namaBarang }) {
         </div>
       )}
       <p className="form-hint">
-        Daftar pemesan tidak memuat pesanan yang dibatalkan. No. HP hanya untuk admin; jaga kerahasiaannya saat
-        membagikan file.
+        Daftar pemesan tidak memuat pesanan yang dibatalkan.
+        {lihatNoHp && " No. HP hanya untuk pengelola; jaga kerahasiaannya saat membagikan file."}
       </p>
     </div>
   );
@@ -837,8 +855,14 @@ const TAB = [
   { kunci: "rekap", label: "Rekap" },
 ];
 
+/**
+ * Pesanan & rekap satu barang, route /merchandise/:id/pesanan (lihatLaporanPO: admin, EO, pengurus).
+ * Ubah status/catatan hanya kelolaMerchandise; rekap, salin, dan CSV untuk semua yang boleh melihat.
+ */
 function MerchandiseOrdersPage() {
   const { id } = useParams();
+  const bisaKelola = useBisa(KAP.KELOLA_MERCHANDISE);
+  const bisaLihatNoHp = useBisa(KAP.LIHAT_NO_HP);
   const [barang, setBarang] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -936,9 +960,9 @@ function MerchandiseOrdersPage() {
 
       <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === "pesanan" ? (
-          <TabPesanan merchandiseId={id} jersey={adalahJersey(barang)} />
+          <TabPesanan merchandiseId={id} jersey={adalahJersey(barang)} kelola={bisaKelola} lihatNoHp={bisaLihatNoHp} />
         ) : (
-          <TabRekap merchandiseId={id} namaBarang={barang.nama} />
+          <TabRekap merchandiseId={id} namaBarang={barang.nama} lihatNoHp={bisaLihatNoHp} />
         )}
       </div>
     </div>

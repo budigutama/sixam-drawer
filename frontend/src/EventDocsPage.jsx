@@ -6,8 +6,9 @@ import {
   hapusDokumentasi,
   tambahDokumentasi,
   ubahDokumentasi,
-  useIsAdmin,
+  useBisa,
 } from "./api";
+import { KAP } from "./peran";
 
 const STATUS_LABEL = {
   draft: "Draft",
@@ -63,7 +64,7 @@ function cekForm({ url, judul }) {
   return "";
 }
 
-/** Form tambah/ubah link (admin). */
+/** Form tambah/ubah link (kelolaEvent). */
 function DokumentasiForm({ initial, submitLabel, busy, onSubmit, onCancel, idPrefix }) {
   const [url, setUrl] = useState(initial?.url || "");
   const [judul, setJudul] = useState(initial?.judul || "");
@@ -167,10 +168,10 @@ function DokumentasiLink({ item }) {
 }
 
 /**
- * Daftar link dokumentasi. Tanpa props admin: hanya baca.
- * Admin: onEdit/onDelete/onMove dan editingId + renderEditForm untuk ubah di tempat.
+ * Daftar link dokumentasi. Tanpa props kelola: hanya baca.
+ * kelolaEvent: onEdit/onDelete/onMove dan editingId + renderEditForm untuk ubah di tempat.
  */
-export function DokumentasiList({ items, isAdmin = false, busy = false, editingId, onEdit, onDelete, onMove, renderEditForm }) {
+export function DokumentasiList({ items, bisaKelolaEvent = false, busy = false, editingId, onEdit, onDelete, onMove, renderEditForm }) {
   if (!items.length) {
     return <p className="registration-muted">Belum ada dokumentasi.</p>;
   }
@@ -178,7 +179,7 @@ export function DokumentasiList({ items, isAdmin = false, busy = false, editingI
     <ul className="doc-list">
       {items.map((item, index) => (
         <li key={item.id} className="doc-item">
-          {isAdmin && editingId === item.id && renderEditForm ? (
+          {bisaKelolaEvent && editingId === item.id && renderEditForm ? (
             renderEditForm(item)
           ) : (
             <>
@@ -188,7 +189,7 @@ export function DokumentasiList({ items, isAdmin = false, busy = false, editingI
                 </span>
                 <DokumentasiLink item={item} />
               </div>
-              {isAdmin && (
+              {bisaKelolaEvent && (
                 <div className="event-actions doc-item-actions">
                   <button
                     type="button"
@@ -226,7 +227,7 @@ export function DokumentasiList({ items, isAdmin = false, busy = false, editingI
 
 function EventDocsPage() {
   const { id } = useParams();
-  const isAdmin = useIsAdmin();
+  const bisaKelolaEvent = useBisa(KAP.KELOLA_EVENT);
 
   const [event, setEvent] = useState(null);
   const [items, setItems] = useState(null);
@@ -396,7 +397,7 @@ function EventDocsPage() {
         <div className="badge-row">
           <span className={`badge badge-status-${event.status}`}>{STATUS_LABEL[event.status] || event.status}</span>
           <span className="badge">{formatDateTime(event.tglEvent)}</span>
-          {isAdmin && (
+          {bisaKelolaEvent && (
             <span className="badge">
               {items.length} / {MAKS_LINK} link
             </span>
@@ -407,7 +408,7 @@ function EventDocsPage() {
       {message && <p className="registration-info">{message}</p>}
       {error && <p className="login-error">{error}</p>}
 
-      {isAdmin && (
+      {bisaKelolaEvent && (
         <fieldset className="config-section">
           <legend>
             <h3>Tambah link</h3>
@@ -432,7 +433,7 @@ function EventDocsPage() {
         </legend>
         <DokumentasiList
           items={items}
-          isAdmin={isAdmin}
+          bisaKelolaEvent={bisaKelolaEvent}
           busy={busy}
           editingId={editingId}
           onEdit={(itemId) => {

@@ -168,8 +168,8 @@ describe("EventDetailPage.jsx: section Peserta dan Tim bisa dilipat", () => {
     expect(ringkasan).toMatch(/perPosisi\.map/);
     expect(ringkasan).toMatch(/Hadir\s*\{hadir\}/);
     expect(ringkasan).toMatch(/Sudah bayar\s*\{sudahBayar\}/);
-    // "Sudah bayar" tetap hanya untuk admin.
-    expect(ringkasan).toMatch(/isAdmin\s*&&\s*\(\s*<span[^>]*>\s*Sudah bayar/);
+    // "Sudah bayar" hanya untuk yang punya kapabilitas lihatPembayaran (admin, EO, keuangan).
+    expect(ringkasan).toMatch(/lihatPembayaran\s*&&\s*\(\s*<span[^>]*>\s*Sudah bayar/);
 
     const isi = peserta.slice(peserta.search(/<SectionLipat/));
     expect(isi).not.toMatch(/perPosisi\.map/);

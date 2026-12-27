@@ -5,6 +5,7 @@ import {
   isNetworkError,
   NETWORK_ERROR_MESSAGE,
   simpanKonfigurasiDrawing,
+  useIsAdmin,
 } from "./api";
 
 // Nilai = nama warna CSS yang disimpan di konfigurasi (tidak berubah); label dalam Bahasa Indonesia.
@@ -68,6 +69,15 @@ const untukDisimpan = (config, n) => ({
   pots: ubahDaftarPot(config.pots, (list) => pangkas(list, n)),
 });
 
+/**
+ * Konfigurasi untuk satu kali acak (POST /randomize { config }), tidak disimpan: hanya empat kunci
+ * yang diterima server (jumlah_tim, clr, gk, pots) dan pot hanya { name, players }.
+ */
+const untukAcak = (config, n) => {
+  const { jumlah_tim, clr, gk, pots } = untukDisimpan(config, n);
+  return { jumlah_tim, clr, gk, pots: pots.map(({ name, players }) => ({ name, players })) };
+};
+
 /** Jumlah tim yang ditampilkan: jumlah_tim bila valid, selain itu panjang daftar warna (maks. MAKS). */
 const jumlahTampilOf = (config) =>
   parseJumlahTim(config?.jumlah_tim) ?? Math.min(Array.isArray(config?.clr) ? config.clr.length : 0, MAKS_JUMLAH_TIM);
@@ -78,8 +88,9 @@ const pesanGalat = (err) => (isNetworkError(err) ? NETWORK_ERROR_MESSAGE : err?.
 
 /**
  * Pengaturan Drawing Tim tanpa event (dulu halaman Configuration): jumlah tim, warna,
- * kiper, dan pot pemain. "Acak Tim" menyimpan pengaturan dulu lalu mengacak (POST /config
- * lalu POST /randomize), sama dengan perilaku lama.
+ * kiper, dan pot pemain. "Acak Tim" mengirim pengaturan di layar ke POST /randomize { config }
+ * TANPA menyimpannya (EO tidak boleh POST /config). Menyimpan hanya lewat tombol "Simpan", yang
+ * hanya tampil untuk admin karena POST /api/config adminOnly (bukan kapabilitas drawingGenerik).
  *
  * Jumlah tim: nilai input disimpan sebagai teks terpisah; daftar tim hanya berubah bila
  * nilainya bilangan bulat MIN..MAKS. Memperkecil jumlah tim hanya menyembunyikan isian
@@ -100,6 +111,8 @@ function PengaturanDrawing({ onHasil, sibuk, onSibukChange, onBelumDisimpanChang
   const [galatMuat, setGalatMuat] = useState("");
   const [versiMuat, setVersiMuat] = useState(0);
   const mountedRef = useRef(true);
+  // POST /api/config khusus admin di server (tidak ada kapabilitas untuk itu), jadi pakai cek admin.
+  const bisaSimpan = useIsAdmin();
 
   useEffect(() => {
     mountedRef.current = true;
@@ -189,9 +202,11 @@ function PengaturanDrawing({ onHasil, sibuk, onSibukChange, onBelumDisimpanChang
   const handleAcak = async () => {
     onSibukChange(true);
     try {
-      await simpan(); // Pastikan pengaturan terbaru tersimpan.
+      const n = parseJumlahTim(jumlahInput);
+      if (n === null) throw new Error(GALAT_JUMLAH_TIM);
+      // Acak memakai pengaturan di layar; tidak menyimpan (simpan hanya lewat tombol Simpan).
       setStatusAman("Mengacak tim...");
-      const data = await acakTimDrawing();
+      const data = await acakTimDrawing(untukAcak(config, n));
       if (!mountedRef.current) return;
       if (onHasil(data) === false) {
         setStatus("Gagal mengacak tim: respons server tidak dikenali. Hasil sebelumnya tetap ditampilkan.");
@@ -271,7 +286,8 @@ function PengaturanDrawing({ onHasil, sibuk, onSibukChange, onBelumDisimpanChang
           />
           {jumlahInputValid === null && (
             <p id="drawing-jumlah-tim-galat" className="login-error" role="alert">
-              {GALAT_JUMLAH_TIM} Simpan dan Acak Tim dinonaktifkan sampai jumlah tim valid.
+              {GALAT_JUMLAH_TIM} {bisaSimpan ? "Simpan dan Acak Tim" : "Acak Tim"} dinonaktifkan sampai
+              jumlah tim valid.
             </p>
           )}
         </div>
@@ -354,15 +370,22 @@ function PengaturanDrawing({ onHasil, sibuk, onSibukChange, onBelumDisimpanChang
         </div>
       </fieldset>
 
+      <p className="form-hint">
+        {bisaSimpan
+          ? "Acak Tim memakai pengaturan di layar tanpa menyimpannya. Tekan Simpan agar pengaturan tetap ada saat halaman dibuka lagi."
+          : "Pengaturan hanya dipakai untuk mengacak dan tidak disimpan. Perubahan hilang bila halaman dimuat ulang."}
+      </p>
       <div className="actions drawing-aksi">
-        <button
-          type="button"
-          onClick={handleSimpan}
-          className="drawing-tombol-simpan"
-          disabled={sibuk || jumlahInputValid === null}
-        >
-          Simpan
-        </button>
+        {bisaSimpan && (
+          <button
+            type="button"
+            onClick={handleSimpan}
+            className="drawing-tombol-simpan"
+            disabled={sibuk || jumlahInputValid === null}
+          >
+            Simpan
+          </button>
+        )}
         <button
           type="button"
           onClick={handleAcak}

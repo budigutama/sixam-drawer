@@ -2,6 +2,11 @@ import { useSyncExternalStore } from "react";
 import { hapusHasilDrawing } from "./penyimpananDrawing";
 import { labelStatusPesanan } from "./format";
 import { KODE_BELUM_TERVERIFIKASI } from "./statusAkun";
+import { bisa, isStaf } from "./peran";
+
+// Helper kapabilitas murni (rencana 2026-12-27) ikut diekspor dari sini agar halaman cukup
+// mengimpor dari api.js. Logikanya ada di peran.js (tanpa React, mudah dites).
+export { KAP, bisa, isStaf, labelRole } from "./peran";
 
 // Base URL sama seperti sebelumnya: VITE_API_URL, atau "/api" (relatif) bila tidak diset.
 export const API_URL = import.meta.env.VITE_API_URL || "/api";
@@ -211,9 +216,23 @@ export function useCurrentUser() {
   return useSyncExternalStore(subscribe, getUser);
 }
 
-/** Hook: true bila user yang login berperan admin. */
+/** Hook: true bila user yang login berperan admin. Untuk akses staf pakai useBisa(kap). */
 export function useIsAdmin() {
   return useCurrentUser()?.role === "admin";
+}
+
+/**
+ * Hook: true bila user yang login punya kapabilitas `kap` (nama dari KAP / peran.js).
+ * Sesi lama tanpa `kapabilitas`: admin dianggap punya semua, role lain tidak punya.
+ * Hanya untuk tampilan; server tetap memeriksa setiap request.
+ */
+export function useBisa(kap) {
+  return bisa(useCurrentUser(), kap);
+}
+
+/** Hook: true bila user yang login staf (punya minimal satu kapabilitas). */
+export function useIsStaf() {
+  return isStaf(useCurrentUser());
 }
 
 // --- Klien HTTP ---
@@ -1223,9 +1242,15 @@ export async function simpanKonfigurasiDrawing(config) {
   return data;
 }
 
-/** POST /randomize (admin): acak tim dari konfigurasi yang TERSIMPAN. -> [{ teamId, players }] */
-export async function acakTimDrawing() {
-  return apiJson("/randomize", { method: "POST" });
+/**
+ * POST /randomize (kapabilitas drawingGenerik: admin, EO) -> [{ teamId, players }].
+ * config (opsional): { jumlah_tim, clr, gk, pots } dikirim sebagai `{ config }` dan dipakai
+ * untuk acak ini saja, TIDAK disimpan. Tanpa config: server memakai konfigurasi tersimpan.
+ */
+export async function acakTimDrawing(config) {
+  const init = { method: "POST" };
+  if (config) init.body = { config };
+  return apiJson("/randomize", init);
 }
 
 // --- Beranda ---

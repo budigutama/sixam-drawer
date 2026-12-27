@@ -79,6 +79,8 @@ const AKUN_SEED = [
 const USERS = [
   { id: 1, username: "admin_dummy", role: "admin", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false, disetujuiPada: null },
   { id: 2, username: "member_dummy", role: "user", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false, disetujuiPada: null },
+  { id: 3, username: "pengurus_dummy", role: "pengurus", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false, disetujuiPada: null },
+  { id: 4, username: "eo_dummy", role: "eo", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false, disetujuiPada: null },
 ];
 
 const st = {
@@ -149,6 +151,7 @@ const impl = {
   },
   eventParticipant: {
     findMany: ({ where, select }) => st.db.peserta.filter((p) => cocok(p, where)).map((p) => pilih(p, select)),
+    count: ({ where }) => st.db.peserta.filter((p) => cocok(p, where)).length,
     findUnique: ({ where, include }) => {
       const p = st.db.peserta.find((x) => x.id === where.id);
       if (!p) return null;
@@ -333,6 +336,8 @@ const dbPath = require.resolve("../services/database.js");
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: fakePrisma, children: [], paths: [] };
 
 const keuangan = require("../services/keuanganService.js");
+// Viewer with every capability (admin): the unfiltered report.
+const VIEWER_KEUANGAN_ADMIN = Object.freeze({ id: 1, role: "admin" });
 const eventService = require("../services/eventService.js");
 const { MSG } = keuangan;
 
@@ -707,7 +712,7 @@ describe("rekap rows", () => {
 describe("ambilKeuangan", () => {
   it("contract shape before posting", async () => {
     siapkanEventLengkap();
-    const k = await keuangan.ambilKeuangan("1", deps);
+    const k = await keuangan.ambilKeuangan(VIEWER_KEUANGAN_ADMIN, "1", deps);
     expect(Object.keys(k).sort()).toEqual(
       ["alasanTidakBisaPosting", "baris", "bisaPosting", "event", "htmOtomatis", "jurnal", "kategori", "posting", "total"].sort(),
     );
@@ -745,10 +750,10 @@ describe("ambilKeuangan", () => {
 
   it("not completed -> bisaPosting false with the reason; unknown event -> 404", async () => {
     siapkanEventLengkap({ status: "closed" });
-    const k = await keuangan.ambilKeuangan(1, deps);
+    const k = await keuangan.ambilKeuangan(VIEWER_KEUANGAN_ADMIN, 1, deps);
     expect(k.bisaPosting).toBe(false);
     expect(k.alasanTidakBisaPosting).toBe("Event belum selesai (status completed).");
-    await expectError(keuangan.ambilKeuangan(2, deps), 404, "Event not found");
+    await expectError(keuangan.ambilKeuangan(VIEWER_KEUANGAN_ADMIN, 2, deps), 404, "Event not found");
   });
 });
 
@@ -948,13 +953,48 @@ describe("event delete lock", () => {
     await expectError(eventService.deleteEvent("1"), 409, MSG.HAPUS_EVENT_ADA_JURNAL);
   });
 
-  it("event with only rekap rows (no journal) can be deleted", async () => {
-    siapkanEventLengkap();
+  // Keputusan T7 (rencana 2026-12-27): rekap rows and paid marks are no longer
+  // cascaded away with the event; delete is refused for every role.
+  it("event with rekap rows (no journal, no paid participant) -> 409; nothing deleted", async () => {
+    tambahEvent();
+    tambahPeserta(1, "MID", false);
+    tambahRekap(1, "donasi", 100000, "Donasi Pemain A");
+    await expectError(eventService.deleteEvent("1"), 409, MSG.HAPUS_EVENT_ADA_REKAP);
+    expect(st.db.events).toHaveLength(1);
+    expect(st.db.rekap).toHaveLength(1);
+    expect(writes()).toEqual([]);
+  });
+
+  it("event with a participant marked paid (no rekap, no journal) -> 409; nothing deleted", async () => {
+    tambahEvent();
+    tambahPeserta(1, "MID", true);
+    tambahPeserta(1, "DEF", false);
+    await expectError(eventService.deleteEvent("1"), 409, MSG.HAPUS_EVENT_ADA_BAYAR);
+    expect(st.db.events).toHaveLength(1);
+    expect(st.db.peserta).toHaveLength(2);
+    expect(writes()).toEqual([]);
+  });
+
+  it("checks run inside the transaction after lockEvent", async () => {
+    tambahEvent();
+    tambahPeserta(1, "MID", true);
+    await expectError(eventService.deleteEvent("1"), 409, MSG.HAPUS_EVENT_ADA_BAYAR);
+    const bayar = st.log.find((e) => e.op === "eventParticipant.count");
+    expect(bayar.args).toEqual({ where: { eventId: 1, sudahBayar: true } });
+    expect(bayar.inTx).toBe(true);
+    const jurnal = st.log.find((e) => e.op === "jurnal.count");
+    expect(jurnal.args).toEqual({ where: { eventId: 1 } });
+    expect(jurnal.inTx).toBe(true);
+  });
+
+  it("event without journal, paid participant or rekap row can still be deleted", async () => {
+    tambahEvent();
+    tambahPeserta(1, "MID", false);
     await eventService.deleteEvent("1");
     expect(st.db.events).toHaveLength(0);
-    const count = st.log.find((e) => e.op === "jurnal.count");
-    expect(count.args).toEqual({ where: { eventId: 1 } });
-    expect(count.inTx).toBe(true);
+    const rekap = st.log.find((e) => e.op === "rekapKeuanganEvent.count");
+    expect(rekap.args).toEqual({ where: { eventId: 1 } });
+    expect(rekap.inTx).toBe(true);
   });
 });
 
@@ -1052,7 +1092,7 @@ describe("ringkasan (service)", () => {
 
   it("all time", async () => {
     await duaEvent();
-    const r = await keuangan.ringkasan({}, deps);
+    const r = await keuangan.ringkasan(VIEWER_KEUANGAN_ADMIN, {}, deps);
     expect(r.periode).toEqual({ dari: null, sampai: null });
     expect(r.saldoKas).toBe(250000 - 120000 - 30000);
     expect(r.totalPemasukan).toBe(250000);
@@ -1068,7 +1108,7 @@ describe("ringkasan (service)", () => {
 
   it("December (WIB days): event 2 only; saldoKas up to 31 Dec includes November", async () => {
     await duaEvent();
-    const r = await keuangan.ringkasan({ dari: "2026-12-01", sampai: "2026-12-31" }, deps);
+    const r = await keuangan.ringkasan(VIEWER_KEUANGAN_ADMIN, { dari: "2026-12-01", sampai: "2026-12-31" }, deps);
     expect(r.periode).toEqual({ dari: "2026-12-01", sampai: "2026-12-31" });
     expect(r.totalPemasukan).toBe(0);
     expect(r.totalPengeluaran).toBe(30000);
@@ -1080,7 +1120,7 @@ describe("ringkasan (service)", () => {
 
   it("sampai = 30 Nov: saldoKas only up to the end of 30 Nov WIB", async () => {
     await duaEvent();
-    const r = await keuangan.ringkasan({ sampai: "2026-11-30" }, deps);
+    const r = await keuangan.ringkasan(VIEWER_KEUANGAN_ADMIN, { sampai: "2026-11-30" }, deps);
     expect(r.saldoKas).toBe(130000);
     expect(r.perEvent.map((e) => e.eventId)).toEqual([1]);
     const where = st.log.find((e) => e.op === "jurnalBaris.findMany").args.where;
@@ -1088,8 +1128,8 @@ describe("ringkasan (service)", () => {
   });
 
   it("invalid dates -> 400 before any query", async () => {
-    await expectError(keuangan.ringkasan({ dari: "2026-02-30" }, deps), 400, MSG.TANGGAL_INVALID);
-    await expectError(keuangan.ringkasan({ dari: "2026-12-02", sampai: "2026-12-01" }, deps), 400, MSG.RENTANG_INVALID);
+    await expectError(keuangan.ringkasan(VIEWER_KEUANGAN_ADMIN, { dari: "2026-02-30" }, deps), 400, MSG.TANGGAL_INVALID);
+    await expectError(keuangan.ringkasan(VIEWER_KEUANGAN_ADMIN, { dari: "2026-12-02", sampai: "2026-12-01" }, deps), 400, MSG.RENTANG_INVALID);
     expect(st.log).toEqual([]);
   });
 });
@@ -1108,29 +1148,29 @@ describe("daftarJurnal", () => {
 
   it("paging: newest tanggal first, items with event, totals", async () => {
     await banyakJurnal(5);
-    const p1 = await keuangan.daftarJurnal({ pageSize: "2" }, deps);
+    const p1 = await keuangan.daftarJurnal(VIEWER_KEUANGAN_ADMIN, { pageSize: "2" }, deps);
     expect(p1).toMatchObject({ total: 5, page: 1, pageSize: 2 });
     expect(p1.items.map((j) => j.event)).toEqual([
       { id: 5, judul: "Event 5" },
       { id: 4, judul: "Event 4" },
     ]);
     expect(p1.items[0]).toMatchObject({ jenis: "posting", totalDebit: 5000, totalKredit: 5000, dibuatOleh: { id: 1, username: "admin_dummy" } });
-    const p3 = await keuangan.daftarJurnal({ page: "3", pageSize: "2" }, deps);
+    const p3 = await keuangan.daftarJurnal(VIEWER_KEUANGAN_ADMIN, { page: "3", pageSize: "2" }, deps);
     expect(p3.items.map((j) => j.event.id)).toEqual([1]);
-    const p9 = await keuangan.daftarJurnal({ page: "9" }, deps);
+    const p9 = await keuangan.daftarJurnal(VIEWER_KEUANGAN_ADMIN, { page: "9" }, deps);
     expect(p9).toMatchObject({ items: [], total: 5, page: 9, pageSize: 20 });
   });
 
   it("period filter on tanggal (WIB days)", async () => {
     await banyakJurnal(5); // 1..5 Nov 00:00Z = 07:00 WIB same day
-    const r = await keuangan.daftarJurnal({ dari: "2026-11-02", sampai: "2026-11-03" }, deps);
+    const r = await keuangan.daftarJurnal(VIEWER_KEUANGAN_ADMIN, { dari: "2026-11-02", sampai: "2026-11-03" }, deps);
     expect(r.total).toBe(2);
     expect(r.items.map((j) => j.event.id)).toEqual([3, 2]);
   });
 
   it("invalid paging -> 400", async () => {
-    await expectError(keuangan.daftarJurnal({ pageSize: "101" }, deps), 400, MSG.PAGE_SIZE_INVALID);
-    await expectError(keuangan.daftarJurnal({ page: "0" }, deps), 400, MSG.PAGE_INVALID);
+    await expectError(keuangan.daftarJurnal(VIEWER_KEUANGAN_ADMIN, { pageSize: "101" }, deps), 400, MSG.PAGE_SIZE_INVALID);
+    await expectError(keuangan.daftarJurnal(VIEWER_KEUANGAN_ADMIN, { page: "0" }, deps), 400, MSG.PAGE_INVALID);
   });
 });
 
@@ -1189,6 +1229,53 @@ describe("HTTP routes", () => {
     const del = await asAdmin(request(app).delete(`/api/events/1/keuangan/${add.body.data.id}`));
     expect(del.status).toBe(204);
     expect(del.text).toBe("");
+  });
+
+  // Rencana 2026-12-27 T3: pengurus reads the reports without usernames and
+  // without draft events (server.js passes req.user to the service).
+  it("pengurus: GET keuangan / jurnal without usernames; draft event 404", async () => {
+    const asPengurus = (r) => r.set("Authorization", `Bearer ${token(USERS[2])}`);
+    siapkanEventLengkap();
+    await keuangan.posting(ADMIN, 1, deps);
+    const get = await asPengurus(request(app).get("/api/events/1/keuangan"));
+    expect(get.status).toBe(200);
+    expect(get.body.data.posting).toMatchObject({ dipostingOleh: null });
+    expect(JSON.stringify(get.body)).not.toContain("admin_dummy");
+    const jurnal = await asPengurus(request(app).get("/api/keuangan/jurnal"));
+    expect(jurnal.status).toBe(200);
+    expect(jurnal.body.data.items.length).toBeGreaterThan(0);
+    expect(JSON.stringify(jurnal.body)).not.toContain("admin_dummy");
+
+    st.db.events[0].status = "draft";
+    const draft = await asPengurus(request(app).get("/api/events/1/keuangan"));
+    expect(draft.status).toBe(404);
+    expect(draft.body).toEqual({ error: "Event not found" });
+    expect((await asAdmin(request(app).get("/api/events/1/keuangan"))).status).toBe(200);
+  });
+
+  // Keputusan T7: delete with finance data is refused for EO and admin alike.
+  it.each([
+    ["admin", 0],
+    ["eo", 3],
+  ])("%s: DELETE /api/events/1 with a paid participant or rekap row -> 409 { error }", async (_role, i) => {
+    const as = (r) => r.set("Authorization", `Bearer ${token(USERS[i])}`);
+    tambahEvent();
+    tambahPeserta(1, "MID", true);
+    const bayar = await as(request(app).delete("/api/events/1"));
+    expect(bayar.status).toBe(409);
+    expect(bayar.body).toEqual({ error: MSG.HAPUS_EVENT_ADA_BAYAR });
+
+    st.db.peserta[0].sudahBayar = false;
+    tambahRekap(1, "sewa_lapang", 120000);
+    const rekap = await as(request(app).delete("/api/events/1"));
+    expect(rekap.status).toBe(409);
+    expect(rekap.body).toEqual({ error: MSG.HAPUS_EVENT_ADA_REKAP });
+    expect(st.db.events).toHaveLength(1);
+
+    st.db.rekap = [];
+    const ok = await as(request(app).delete("/api/events/1"));
+    expect(ok.status).toBe(200);
+    expect(st.db.events).toHaveLength(0);
   });
 
   it("ringkasan and jurnal: 200 with { data }; bad query -> 400 { error }", async () => {

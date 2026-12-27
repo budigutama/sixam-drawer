@@ -24,6 +24,7 @@
 
 const { validationError, notFoundError, TX_OPTIONS } = require("./errors");
 const { lockEvent, isFootball } = require("./registrationService");
+const { participantForViewer } = require("./attendancePrivacy");
 
 /** Largest value of a Postgres INT4 (Prisma Int) column. */
 const MAX_ID = 2147483647;
@@ -157,16 +158,36 @@ function nowOf(deps) {
  * @returns {Promise<object>} the participant row (with player), admin view
  */
 async function ubahPembayaran(actor, eventIdParam, participantIdParam, body, deps = {}) {
+  const { row } = await ubahPembayaranInti(actor, eventIdParam, participantIdParam, body, deps);
+  return row;
+}
+
+/**
+ * Same as ubahPembayaran, but the row is filtered for the actor exactly like
+ * GET /api/events/:id/participants (attendancePrivacy.participantForViewer):
+ * keuangan does not get the player's contact data, tglBergabung, etc. (rencana
+ * 2026-12-27 T3). Admin gets the full row. Used by the HTTP route.
+ */
+async function ubahPembayaranUntukViewer(actor, eventIdParam, participantIdParam, body, deps = {}) {
+  const { row, dikonfirmasi } = await ubahPembayaranInti(actor, eventIdParam, participantIdParam, body, deps);
+  return participantForViewer(actor, row, dikonfirmasi);
+}
+
+async function ubahPembayaranInti(actor, eventIdParam, participantIdParam, body, deps) {
   const eventId = parseId(eventIdParam, MSG.EVENT_NOT_FOUND);
   const participantId = parseId(participantIdParam, MSG.PARTICIPANT_NOT_FOUND);
   const input = validasiBody(body);
   const prisma = getPrisma(deps);
   const now = nowOf(deps);
   const actorId = actor && Number.isInteger(actor.id) ? actor.id : null;
+  // Attendance confirmation of the event (read under the lock; it is never
+  // undone), decides whether `hadir` is shown to viewers without kelolaEvent.
+  let dikonfirmasi = false;
 
   try {
     await prisma.$transaction(async (tx) => {
-      await lockEvent(tx, eventId);
+      const event = await lockEvent(tx, eventId);
+      dikonfirmasi = Boolean(event && event.kehadiranDikonfirmasiPada);
       const participant = await tx.eventParticipant.findUnique({ where: { id: participantId } });
       if (!participant || participant.eventId !== eventId) {
         throw notFoundError(MSG.PARTICIPANT_NOT_FOUND);
@@ -196,7 +217,7 @@ async function ubahPembayaran(actor, eventIdParam, participantIdParam, body, dep
     include: { player: true },
   });
   if (!row || row.eventId !== eventId) throw notFoundError(MSG.PARTICIPANT_NOT_FOUND);
-  return row;
+  return { row, dikonfirmasi };
 }
 
 module.exports = {
@@ -209,4 +230,5 @@ module.exports = {
   susunDataUpdate,
   htmUntukPeserta,
   ubahPembayaran,
+  ubahPembayaranUntukViewer,
 };

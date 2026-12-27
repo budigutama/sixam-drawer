@@ -20,7 +20,7 @@
  */
 
 const { validationError, notFoundError, conflictError, TX_OPTIONS } = require("./errors");
-const { isAdmin } = require("./roles");
+const { KAP, bisa } = require("./kapabilitas");
 const { isHiddenFor, lockEvent } = require("./registrationService");
 
 const JENIS = Object.freeze(["foto", "video", "lainnya"]);
@@ -165,7 +165,7 @@ function validasiUrutan(value) {
 }
 
 /**
- * Response item for one row. dibuatOleh only for admins (A12).
+ * Response item for one row. dibuatOleh only with lihatDataPesertaInternal (A12).
  * @param {object} row dokumentasi_event row
  * @param {object|null} viewer req.user
  */
@@ -178,7 +178,7 @@ function susunItem(row, viewer) {
     urutan: row.urutan,
     createdAt: row.createdAt,
   };
-  if (isAdmin(viewer)) item.dibuatOleh = row.dibuatOleh ?? null;
+  if (bisa(viewer, KAP.LIHAT_DATA_PESERTA_INTERNAL)) item.dibuatOleh = row.dibuatOleh ?? null;
   return item;
 }
 

@@ -18,7 +18,7 @@
  */
 
 const { ServiceError, validationError, notFoundError, conflictError, TX_OPTIONS } = require("./errors");
-const { isAdmin } = require("./roles");
+const { KAP, bisa } = require("./kapabilitas");
 const { validasiUrl, MSG: MSG_DOKUMENTASI } = require("./dokumentasiService");
 const { parseTeksWaktu } = require("./pertandinganService");
 
@@ -363,7 +363,7 @@ function hitungDibuka(row, now) {
  * @param {object} row merchandise row (selected with SELECT_MEMBER / SELECT_ADMIN)
  * @param {object|null} viewer req.user
  * @param {Date} now
- * @param {number} [jumlahPesananAktif] admin only
+ * @param {number} [jumlahPesananAktif] kelolaMerchandise only
  */
 function susunItem(row, viewer, now, jumlahPesananAktif = 0) {
   const item = {
@@ -379,7 +379,9 @@ function susunItem(row, viewer, now, jumlahPesananAktif = 0) {
     batasPesan: row.batasPesan,
     dibuka: hitungDibuka(row, now),
   };
-  if (isAdmin(viewer)) {
+  // Catalog management fields: kelolaMerchandise only (admin, eo). Pengurus
+  // (lihatLaporanPO) sees items like a member.
+  if (bisa(viewer, KAP.KELOLA_MERCHANDISE)) {
     item.aktif = row.aktif === true;
     item.jumlahPesananAktif = jumlahPesananAktif;
     item.dibuatOleh = row.dibuatOleh ?? null;
@@ -460,7 +462,7 @@ async function hitungPesananAktif(client, ids) {
   return hasil;
 }
 
-/** Item read after commit with the plain client (admin view). */
+/** Item read after commit with the plain client (kelolaMerchandise view). */
 async function bacaUntukAdmin(client, id, viewer, now) {
   const row = await client.merchandise.findUnique({ where: { id }, select: SELECT_ADMIN });
   if (!row) throw notFoundError(MSG.NOT_FOUND);
@@ -474,13 +476,14 @@ async function bacaUntukAdmin(client, id, viewer, now) {
 
 /**
  * GET /api/merchandise (member + admin), ?status=buka|tutup.
- * Members: only aktif items. Admin: all items + aktif + jumlahPesananAktif.
+ * Without kelolaMerchandise: only aktif items. With it (admin, eo): all
+ * items + aktif + jumlahPesananAktif.
  */
 async function daftarMerchandise(viewer, query = {}, deps = {}) {
   const filter = validasiFilterStatus(query && query.status);
   const prisma = getPrisma(deps);
   const now = nowOf(deps);
-  const admin = isAdmin(viewer);
+  const admin = bisa(viewer, KAP.KELOLA_MERCHANDISE);
 
   const syarat = [];
   if (!admin) syarat.push({ aktif: true });
@@ -502,12 +505,12 @@ async function daftarMerchandise(viewer, query = {}, deps = {}) {
   return terlihat.map((r) => susunItem(r, viewer, now, jumlah.get(r.id) || 0));
 }
 
-/** GET /api/merchandise/:id (member + admin). Inactive -> 404 for members. */
+/** GET /api/merchandise/:id (member + staff). Inactive -> 404 without kelolaMerchandise. */
 async function ambilMerchandise(viewer, idParam, deps = {}) {
   const id = parseId(idParam);
   const prisma = getPrisma(deps);
   const now = nowOf(deps);
-  if (isAdmin(viewer)) return bacaUntukAdmin(prisma, id, viewer, now);
+  if (bisa(viewer, KAP.KELOLA_MERCHANDISE)) return bacaUntukAdmin(prisma, id, viewer, now);
   const row = await prisma.merchandise.findUnique({ where: { id }, select: SELECT_MEMBER });
   if (!row || row.aktif !== true) throw notFoundError(MSG.NOT_FOUND);
   return susunItem(row, viewer, now);

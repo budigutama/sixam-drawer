@@ -399,3 +399,56 @@ describe("ubahPembayaran: lock after keuangan posting (P3)", () => {
     expect(row.sudahBayar).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------------------
+// ubahPembayaranUntukViewer (HTTP route; rencana 2026-12-27 T3)
+// ---------------------------------------------------------------------------
+describe("ubahPembayaranUntukViewer", () => {
+  const KEUANGAN = { id: 3, role: "keuangan", playerId: null };
+  const PEMAIN_LENGKAP = {
+    id: 501,
+    nama: "Pemain Dummy",
+    posisiDefault: "MID",
+    skillPot: 2,
+    noHp: "080000000501",
+    email: "pemain501@contoh.test",
+    tglBergabung: new Date("2026-01-01T00:00:00Z"),
+    isActive: true,
+  };
+  function dbLengkap(over = {}) {
+    const db = makeDb(over);
+    const asli = db.prisma.eventParticipant.findUnique.getMockImplementation();
+    db.prisma.eventParticipant.findUnique.mockImplementation(async (args) => {
+      const r = await asli(args);
+      return r && r.player ? { ...r, hadir: true, potUntukEvent: 4, player: { ...PEMAIN_LENGKAP } } : r;
+    });
+    return db;
+  }
+
+  it("keuangan: player without email / tglBergabung / isActive, payment kept, no internal columns", async () => {
+    const db = dbLengkap();
+    const r = await pembayaranService.ubahPembayaranUntukViewer(KEUANGAN, 1, 11, { sudahBayar: true }, db.deps);
+    expect(r.player).toEqual({ id: 501, nama: "Pemain Dummy", posisiDefault: "MID", skillPot: 2, noHp: "080000000501" });
+    expect(r).toMatchObject({ sudahBayar: true, bayarDitandaiOleh: 3 });
+    expect(r).not.toHaveProperty("potUntukEvent");
+    expect(r.hadir).toBeNull();
+  });
+
+  it("keuangan: hadir visible once attendance is confirmed (same as GET participants)", async () => {
+    const db = dbLengkap({ ev: event({ kehadiranDikonfirmasiPada: EARLIER }) });
+    const r = await pembayaranService.ubahPembayaranUntukViewer(KEUANGAN, 1, 11, { catatan: "Lunas" }, db.deps);
+    expect(r.hadir).toBe(true);
+  });
+
+  it("admin: full row, same as ubahPembayaran", async () => {
+    const db = dbLengkap();
+    const r = await pembayaranService.ubahPembayaranUntukViewer(ADMIN, 1, 11, { sudahBayar: true }, db.deps);
+    expect(r.player).toEqual(PEMAIN_LENGKAP);
+    expect(r).toMatchObject({ potUntukEvent: 4, hadir: true });
+  });
+
+  it("errors are the same as ubahPembayaran (404 participant)", async () => {
+    const db = makeDb({ row: null });
+    await expectError(pembayaranService.ubahPembayaranUntukViewer(KEUANGAN, 1, 11, { sudahBayar: true }, db.deps), 404, MSG.PARTICIPANT_NOT_FOUND);
+  });
+});

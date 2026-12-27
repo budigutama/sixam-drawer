@@ -7,7 +7,9 @@ import {
   postingJurnalEvent,
   tambahBarisKeuangan,
   ubahBarisKeuangan,
+  useBisa,
 } from "./api";
+import { KAP } from "./peran";
 import { formatTanggalWaktuWib, teksHtmEvent } from "./format";
 import {
   MAKS_BARIS,
@@ -36,7 +38,7 @@ const STATUS_LABEL = {
   completed: "Selesai",
 };
 
-/** Form tambah/ubah baris rekap (admin). */
+/** Form tambah/ubah baris rekap (kelolaKeuangan). */
 function BarisForm({ kategori, initial, submitLabel, busy, onSubmit, onCancel, idPrefix }) {
   const [kode, setKode] = useState(initial?.kategori || "");
   const [jumlah, setJumlah] = useState(initial ? String(initial.jumlah ?? "") : "");
@@ -230,8 +232,16 @@ export function TabelJurnal({ jurnal }) {
   );
 }
 
+/**
+ * Keuangan satu event, route /events/:id/keuangan (lihatLaporanKeuangan: admin, keuangan, pengurus).
+ * - kelolaKeuangan (admin, keuangan): tambah/ubah/hapus baris rekap, posting, batal posting.
+ * - Tanpa kelolaKeuangan (pengurus): hanya-baca, tanpa tombol tulis.
+ * - ubahPembayaran: tautan ke halaman peserta untuk menandai status bayar.
+ */
 function EventKeuanganPage() {
   const { id } = useParams();
+  const bisaKelolaKeuangan = useBisa(KAP.KELOLA_KEUANGAN);
+  const bisaUbahPembayaran = useBisa(KAP.UBAH_PEMBAYARAN);
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -323,6 +333,7 @@ function EventKeuanganPage() {
     <p className="match-nav mt-0">
       <Link to="/keuangan">&larr; Keuangan</Link>
       <Link to={`/events/${id}`}>Ringkasan event</Link>
+      {bisaUbahPembayaran && <Link to={`/events/${id}/peserta`}>Status bayar peserta</Link>}
     </p>
   );
 
@@ -371,11 +382,13 @@ function EventKeuanganPage() {
   const riwayat = Array.isArray(data.jurnal) ? data.jurnal : [];
   const jumlahBaris = Array.isArray(data.baris) ? data.baris.length : 0;
   const penuh = jumlahBaris >= MAKS_BARIS;
-  const barisDiubah = editingId ? (data.baris || []).find((b) => b.id === editingId) : null;
+  const barisDiubah = bisaKelolaKeuangan && editingId ? (data.baris || []).find((b) => b.id === editingId) : null;
+  // Kolom Aksi hanya bila rekap belum diposting DAN user boleh mengelola keuangan.
+  const tanpaAksi = terkunci || !bisaKelolaKeuangan;
 
   const propsTabel = {
     kategori,
-    terkunci,
+    terkunci: tanpaAksi,
     busy,
     editingId,
     onEdit: (barisId) => {
@@ -452,7 +465,7 @@ function EventKeuanganPage() {
                 <td>{labelKategori("htm", kategori)} (otomatis)</td>
                 <td className="keuangan-keterangan">{teksHtmOtomatis(data.htmOtomatis)}</td>
                 <td className="num">{formatRupiahKeuangan(data.htmOtomatis?.total ?? 0)}</td>
-                {!terkunci && <td className="form-hint">Dari status bayar peserta</td>}
+                {!tanpaAksi && <td className="form-hint">Dari status bayar peserta</td>}
               </tr>
             }
           />
@@ -475,32 +488,40 @@ function EventKeuanganPage() {
         <p className="form-hint">{kelompok.lainnya.length} baris dengan kategori tidak dikenal tidak ditampilkan.</p>
       )}
 
-      <fieldset className="config-section">
-        <legend>
-          <h3>{barisDiubah ? "Ubah baris" : "Tambah baris"}</h3>
-        </legend>
-        {terkunci ? (
-          <p className="form-hint mt-0">
-            Rekap sudah diposting. Batalkan posting dulu untuk menambah, mengubah, atau menghapus baris. Status bayar
-            peserta juga terkunci selama diposting.
-          </p>
-        ) : barisDiubah ? (
-          <BarisForm
-            key={`ubah-${barisDiubah.id}`}
-            kategori={kategori}
-            initial={barisDiubah}
-            submitLabel="Simpan"
-            busy={busy}
-            onSubmit={(body) => handleUbah(barisDiubah.id, body)}
-            onCancel={() => setEditingId(null)}
-            idPrefix={`baris-${barisDiubah.id}`}
-          />
-        ) : penuh ? (
-          <p className="form-hint mt-0">Satu event maksimal {MAKS_BARIS} baris rekap.</p>
-        ) : (
-          <BarisForm kategori={kategori} submitLabel="Tambah" busy={busy} onSubmit={handleTambah} idPrefix="baris-baru" />
-        )}
-      </fieldset>
+      {!bisaKelolaKeuangan && (
+        <p className="form-hint keuangan-hanya-baca">
+          Hanya-baca: rekap dan posting jurnal diisi oleh bagian keuangan atau admin.
+        </p>
+      )}
+
+      {bisaKelolaKeuangan && (
+        <fieldset className="config-section">
+          <legend>
+            <h3>{barisDiubah ? "Ubah baris" : "Tambah baris"}</h3>
+          </legend>
+          {terkunci ? (
+            <p className="form-hint mt-0">
+              Rekap sudah diposting. Batalkan posting dulu untuk menambah, mengubah, atau menghapus baris. Status bayar
+              peserta juga terkunci selama diposting.
+            </p>
+          ) : barisDiubah ? (
+            <BarisForm
+              key={`ubah-${barisDiubah.id}`}
+              kategori={kategori}
+              initial={barisDiubah}
+              submitLabel="Simpan"
+              busy={busy}
+              onSubmit={(body) => handleUbah(barisDiubah.id, body)}
+              onCancel={() => setEditingId(null)}
+              idPrefix={`baris-${barisDiubah.id}`}
+            />
+          ) : penuh ? (
+            <p className="form-hint mt-0">Satu event maksimal {MAKS_BARIS} baris rekap.</p>
+          ) : (
+            <BarisForm kategori={kategori} submitLabel="Tambah" busy={busy} onSubmit={handleTambah} idPrefix="baris-baru" />
+          )}
+        </fieldset>
+      )}
 
       <fieldset className="config-section">
         <legend>
@@ -516,29 +537,35 @@ function EventKeuanganPage() {
             ) : (
               <p className="registration-muted">Rincian jurnal posting tidak ditemukan.</p>
             )}
-            <div className="event-actions">
-              <button type="button" className="tombol-bahaya" onClick={handleBatalPosting} disabled={busy}>
-                Batalkan posting
-              </button>
-            </div>
+            {bisaKelolaKeuangan && (
+              <div className="event-actions">
+                <button type="button" className="tombol-bahaya" onClick={handleBatalPosting} disabled={busy}>
+                  Batalkan posting
+                </button>
+              </div>
+            )}
           </>
         ) : (
           <>
             <p className="form-hint mt-0">
-              Posting mencatat setiap kategori sebagai jurnal: pemasukan didebit ke Kas, pengeluaran dikredit dari Kas.
+              {bisaKelolaKeuangan
+                ? "Posting mencatat setiap kategori sebagai jurnal: pemasukan didebit ke Kas, pengeluaran dikredit dari Kas."
+                : "Rekap event ini belum diposting."}
             </p>
-            <div className="event-actions">
-              <button
-                type="button"
-                className="primary-action"
-                onClick={handlePosting}
-                disabled={busy || Boolean(alasan)}
-                aria-describedby={alasan ? "alasan-posting" : undefined}
-              >
-                Posting jurnal
-              </button>
-            </div>
-            {alasan && (
+            {bisaKelolaKeuangan && (
+              <div className="event-actions">
+                <button
+                  type="button"
+                  className="primary-action"
+                  onClick={handlePosting}
+                  disabled={busy || Boolean(alasan)}
+                  aria-describedby={alasan ? "alasan-posting" : undefined}
+                >
+                  Posting jurnal
+                </button>
+              </div>
+            )}
+            {bisaKelolaKeuangan && alasan && (
               <p id="alasan-posting" className="form-hint">
                 Belum bisa diposting: {alasan}
               </p>

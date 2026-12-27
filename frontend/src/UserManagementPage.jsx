@@ -12,6 +12,7 @@ import {
   tolakUser,
   useCurrentUser,
 } from "./api";
+import { PILIHAN_ROLE, bolehResetAcak, labelRole } from "./peran";
 import { salinTeks } from "./drawingTimUx";
 import { IkonAksi } from "./ikonAksi";
 import { noHpAkun, tautanWhatsAppKe, teksPesanPasswordSementara } from "./lupaPassword";
@@ -37,13 +38,10 @@ const KELAS_BADGE_STATUS = {
   [STATUS_USER.NONAKTIF]: "badge badge-netral",
 };
 
-const ROLE_OPTIONS = [
-  { value: "admin", label: "Admin" },
-  { value: "user", label: "Member" },
-];
+// Lima peran (rencana 2026-12-27): Admin, EO, Keuangan, Pengurus, Member. Sumber: peran.js.
+const ROLE_OPTIONS = PILIHAN_ROLE;
 
-const roleLabel = (role) =>
-  ROLE_OPTIONS.find((r) => r.value === role)?.label || role;
+const roleLabel = labelRole;
 
 const formatDateTime = (value) =>
   value
@@ -456,6 +454,7 @@ function UserManagementPage() {
   const handleResetAcak = async () => {
     setResetError("");
     const target = resetTarget;
+    if (!bolehResetAcak(target)) return;
     if (
       !confirm(
         `Buat password acak untuk "${target.username}"? Password lama langsung tidak berlaku dan semua sesinya keluar.`
@@ -875,7 +874,8 @@ function UserManagementPage() {
         <div className="modal-overlay" onClick={closeReset}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h3>Reset Password - {resetTarget.username}</h3>
-            {resetTarget.role !== "admin" && <div className="reset-acak">
+            {/* Password acak 6 digit hanya untuk akun member (role user), sama dengan server. */}
+            {bolehResetAcak(resetTarget) && <div className="reset-acak">
               <button type="button" className="tombol-sekunder" onClick={handleResetAcak} disabled={saving}>
                 Buat password acak 6 digit
               </button>
@@ -883,7 +883,7 @@ function UserManagementPage() {
                 Server membuat password sementara 6 angka (berlaku 48 jam) dan menampilkannya sekali untuk dikirim lewat WhatsApp.
               </p>
             </div>}
-            {resetTarget.role !== "admin" && <p className="form-hint reset-atau">atau ketik password sendiri:</p>}
+            {bolehResetAcak(resetTarget) && <p className="form-hint reset-atau">atau ketik password sendiri:</p>}
             <form onSubmit={handleResetPassword}>
               <div className="form-group">
                 <label>Password baru * (min. {MIN_PASSWORD} karakter)</label>

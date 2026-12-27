@@ -25,7 +25,8 @@
  */
 
 const { validationError, notFoundError, conflictError, TX_OPTIONS } = require("./errors");
-const { lockEvent } = require("./registrationService");
+const { lockEvent, isHiddenFor, STATUS: STATUS_EVENT } = require("./registrationService");
+const { KAP, bisa } = require("./kapabilitas");
 const { htmUntukPeserta } = require("./pembayaranService");
 
 /** Largest value of a Postgres INT4 (Prisma Int) column. */
@@ -86,6 +87,11 @@ const MSG = Object.freeze({
   BAYAR_SUDAH_DIPOSTING:
     "Rekap keuangan event sudah diposting; batalkan posting dulu untuk mengubah status bayar.",
   HAPUS_EVENT_ADA_JURNAL: "Event sudah punya jurnal keuangan dan tidak bisa dihapus.",
+  // Keputusan T7: data keuangan tidak ikut terhapus bersama event (semua role).
+  HAPUS_EVENT_ADA_BAYAR:
+    "Event tidak bisa dihapus karena sudah ada peserta yang ditandai bayar. Hapus tanda bayar lewat menu keuangan dulu.",
+  HAPUS_EVENT_ADA_REKAP:
+    "Event tidak bisa dihapus karena sudah punya baris rekap keuangan. Hapus baris rekap keuangan dulu.",
   // Reviewer F1/F2: event / participant changes that would make the posted
   // journal differ from the data.
   DATA_TERKUNCI_POSTING: "Rekap keuangan sudah diposting; batalkan posting dulu.",
@@ -590,10 +596,19 @@ async function assertBolehUbahBayar(tx, eventId) {
   if (await adaPostingAktif(tx, eventId)) throw conflictError(MSG.BAYAR_SUDAH_DIPOSTING);
 }
 
-/** Event delete guard: 409 when the event has any journal (FK is RESTRICT too). */
+/**
+ * Event delete guard (every role), call after lockEvent: 409 when the event has
+ * any journal (FK is RESTRICT too), any participant marked paid, or any rekap
+ * row (keputusan T7: payments and rekap rows would otherwise be cascaded away).
+ * Paid marks and rekap rows are written under the same event row lock.
+ */
 async function assertBolehHapusEvent(tx, eventId) {
   const n = await tx.jurnal.count({ where: { eventId } });
   if (n > 0) throw conflictError(MSG.HAPUS_EVENT_ADA_JURNAL);
+  const bayar = await tx.eventParticipant.count({ where: { eventId, sudahBayar: true } });
+  if (bayar > 0) throw conflictError(MSG.HAPUS_EVENT_ADA_BAYAR);
+  const rekap = await tx.rekapKeuanganEvent.count({ where: { eventId } });
+  if (rekap > 0) throw conflictError(MSG.HAPUS_EVENT_ADA_REKAP);
 }
 
 async function muatPesertaBayar(client, eventId) {
@@ -611,6 +626,27 @@ async function muatBarisRekap(client, eventId) {
 }
 
 const INCLUDE_BARIS_JURNAL = { baris: { include: { akun: true }, orderBy: { id: "asc" } } };
+
+/**
+ * Usernames of journal makers / posters, only for viewers with kelolaKeuangan
+ * (admin, keuangan). Others (pengurus) get an empty map, so formatUser gives
+ * null: a username can be a phone number (member accounts log in with noHp),
+ * and who posted is an internal detail, not part of the read-only report.
+ */
+async function muatUserUntuk(viewer, prisma, ids) {
+  if (!bisa(viewer, KAP.KELOLA_KEUANGAN)) return new Map();
+  return muatUser(prisma, ids);
+}
+
+/**
+ * Ids of draft events, or null when the viewer may see drafts
+ * (lihatEventDraft). Draft events are hidden from the others (pengurus).
+ */
+async function idEventDraftTersembunyi(viewer, prisma) {
+  if (bisa(viewer, KAP.LIHAT_EVENT_DRAFT)) return null;
+  const rows = await prisma.event.findMany({ where: { status: STATUS_EVENT.DRAFT }, select: { id: true } });
+  return (Array.isArray(rows) ? rows : []).map((e) => e.id).filter((id) => Number.isInteger(id));
+}
 
 async function muatUser(prisma, ids) {
   const unik = [...new Set(ids.filter((id) => Number.isInteger(id)))];
@@ -632,12 +668,17 @@ async function inTransaction(prisma, fn, pesanUnik) {
 // DB functions (admin)
 // ---------------------------------------------------------------------------
 
-/** GET /api/events/:id/keuangan (also the response of posting / batal-posting). */
-async function ambilKeuangan(eventIdParam, deps = {}) {
+/**
+ * GET /api/events/:id/keuangan (also the response of posting / batal-posting).
+ * Draft event -> 404 without lihatEventDraft (same as a missing event).
+ * Usernames (dibuatOleh, dipostingOleh) only with kelolaKeuangan.
+ * @param {object|null} viewer req.user
+ */
+async function ambilKeuangan(viewer, eventIdParam, deps = {}) {
   const eventId = parseId(eventIdParam, MSG.EVENT_NOT_FOUND);
   const prisma = getPrisma(deps);
   const event = await prisma.event.findUnique({ where: { id: eventId } });
-  if (!event) throw notFoundError(MSG.EVENT_NOT_FOUND);
+  if (!event || isHiddenFor(viewer, event)) throw notFoundError(MSG.EVENT_NOT_FOUND);
 
   const [peserta, baris, jurnal] = await Promise.all([
     muatPesertaBayar(prisma, eventId),
@@ -649,7 +690,7 @@ async function ambilKeuangan(eventIdParam, deps = {}) {
     }),
   ]);
   const daftarJurnal = Array.isArray(jurnal) ? jurnal : [];
-  const userById = await muatUser(prisma, daftarJurnal.map((j) => j.dibuatOleh));
+  const userById = await muatUserUntuk(viewer, prisma, daftarJurnal.map((j) => j.dibuatOleh));
 
   const htmOtomatis = hitungHtmOtomatis(event, peserta);
   const total = hitungTotal(htmOtomatis, baris);
@@ -794,7 +835,7 @@ async function posting(actor, eventIdParam, deps = {}) {
     MSG.SUDAH_DIPOSTING,
   );
 
-  return ambilKeuangan(eventId, deps);
+  return ambilKeuangan(actor, eventId, deps);
 }
 
 /** POST /api/events/:id/keuangan/batal-posting -> ambilKeuangan (200). */
@@ -835,11 +876,18 @@ async function batalPosting(actor, eventIdParam, deps = {}) {
     MSG.TIDAK_ADA_POSTING,
   );
 
-  return ambilKeuangan(eventId, deps);
+  return ambilKeuangan(actor, eventId, deps);
 }
 
-/** GET /api/keuangan/ringkasan?dari=&sampai= */
-async function ringkasan(query, deps = {}) {
+/**
+ * GET /api/keuangan/ringkasan?dari=&sampai=
+ * Without lihatEventDraft, journal lines of draft events are left out. They
+ * always net to zero (posting needs a completed event, leaving completed
+ * needs the posting reversed, and the reversal has the same tanggal), so the
+ * totals do not change; this only keeps draft events out of the report.
+ * @param {object|null} viewer req.user
+ */
+async function ringkasan(viewer, query, deps = {}) {
   const periode = parsePeriode(query);
   const prisma = getPrisma(deps);
 
@@ -855,7 +903,10 @@ async function ringkasan(query, deps = {}) {
       select: { eventId: true },
     }),
   ]);
-  const daftarBaris = Array.isArray(baris) ? baris : [];
+  const draftTersembunyi = await idEventDraftTersembunyi(viewer, prisma);
+  const daftarBaris = (Array.isArray(baris) ? baris : []).filter(
+    (b) => !draftTersembunyi || !(b.jurnal && draftTersembunyi.includes(b.jurnal.eventId)),
+  );
   const mulaiTime = periode.mulai ? periode.mulai.getTime() : null;
   const eventIds = [
     ...new Set(
@@ -887,13 +938,23 @@ async function ringkasan(query, deps = {}) {
   });
 }
 
-/** GET /api/keuangan/jurnal?dari=&sampai=&page=&pageSize= */
-async function daftarJurnal(query, deps = {}) {
+/**
+ * GET /api/keuangan/jurnal?dari=&sampai=&page=&pageSize=
+ * Without lihatEventDraft, journals of draft events are not listed (and not
+ * counted in total); usernames only with kelolaKeuangan.
+ * @param {object|null} viewer req.user
+ */
+async function daftarJurnal(viewer, query, deps = {}) {
   const periode = parsePeriode(query);
   const { page, pageSize } = parsePaging(query);
   const prisma = getPrisma(deps);
   const tanggal = filterTanggal(periode);
   const where = tanggal ? { tanggal } : {};
+  const draftTersembunyi = await idEventDraftTersembunyi(viewer, prisma);
+  if (draftTersembunyi && draftTersembunyi.length > 0) {
+    // eventId NOT IN (...) alone would also drop journals without an event.
+    where.OR = [{ eventId: null }, { eventId: { notIn: draftTersembunyi } }];
+  }
 
   const [total, rows] = await Promise.all([
     prisma.jurnal.count({ where }),
@@ -906,7 +967,7 @@ async function daftarJurnal(query, deps = {}) {
     }),
   ]);
   const daftar = Array.isArray(rows) ? rows : [];
-  const userById = await muatUser(prisma, daftar.map((j) => j.dibuatOleh));
+  const userById = await muatUserUntuk(viewer, prisma, daftar.map((j) => j.dibuatOleh));
   return {
     items: daftar.map((j) => ({
       ...formatJurnal(j, userById),

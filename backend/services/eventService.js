@@ -12,7 +12,7 @@ const keuanganService = require('./keuanganService');
 const daftarTungguService = require('./daftarTungguService');
 const { htmUntukPeserta } = require('./pembayaranService');
 const { validationError, notFoundError, conflictError, TX_OPTIONS } = require('./errors');
-const { isAdmin } = require('./roles');
+const { KAP, bisa } = require('./kapabilitas');
 
 const {
   JENIS,
@@ -200,7 +200,7 @@ function buildEventListQuery(options = {}, viewer = null, now = new Date()) {
   } else if (waktu === WAKTU.AKAN) {
     and.push({ tglEvent: { gte: now } });
   }
-  if (!isAdmin(viewer)) {
+  if (!bisa(viewer, KAP.LIHAT_EVENT_DRAFT)) {
     and.push({ NOT: { status: STATUS.DRAFT } });
   }
 
@@ -613,9 +613,9 @@ class EventService {
       throw notFoundError('Event not found');
     }
 
-    // Admins: HTM that applies to each participant (htmUntukPeserta, by the
-    // registration position), for the participant modal's totals.
-    if (isAdmin(viewer) && Array.isArray(event.participants)) {
+    // lihatPembayaran: HTM that applies to each participant (htmUntukPeserta,
+    // by the registration position), for the participant modal's totals.
+    if (bisa(viewer, KAP.LIHAT_PEMBAYARAN) && Array.isArray(event.participants)) {
       event.participants = event.participants.map(p => ({
         ...p,
         htmPeserta: htmUntukPeserta(event, p && p.posisiUntukEvent)
@@ -626,8 +626,9 @@ class EventService {
     if (event.assignments && event.assignments.length > 0) {
       const teamsMap = {};
       // B9: the effective pot for this event (potUntukEvent ?? skillPot) is
-      // added for admins only; members get id, nama, skillPot as before.
-      const withPot = isAdmin(viewer);
+      // added only with lihatDataPesertaInternal; others get id, nama,
+      // skillPot as before.
+      const withPot = bisa(viewer, KAP.LIHAT_DATA_PESERTA_INTERNAL);
       const potUntukEventByPlayer = new Map(
         (event.participants || [])
           .filter(p => p && Number.isInteger(p.potUntukEvent))
@@ -779,7 +780,9 @@ class EventService {
    * transaction refers to the event (the FK is ON DELETE RESTRICT as well).
    * F5b (A14): also refused (409) when the event has matches or a MOTM
    * (FKs ON DELETE RESTRICT too; a P2003 is a 409, never a 500).
-   * Keuangan: also refused (409) when the event has any journal.
+   * Keuangan: also refused (409) when the event has any journal, any
+   * participant marked paid, or any rekap keuangan row (keputusan T7, every
+   * role: admin and EO alike).
    */
   async deleteEvent(id) {
     const eventId = parseId(id, 'Event not found');
@@ -789,7 +792,8 @@ class EventService {
       const event = await lockEvent(tx, eventId);
       await pointService.assertTanpaPoin(tx, event);
       await pertandinganService.assertBolehHapusEvent(tx, eventId);
-      // Keuangan: an event with any journal (posting or reversal) is kept.
+      // Keuangan: an event with any journal (posting or reversal), any paid
+      // participant or any rekap row is kept (checked under the event lock).
       await keuanganService.assertBolehHapusEvent(tx, eventId);
 
       // Delete event (cascade will delete participants and assignments)

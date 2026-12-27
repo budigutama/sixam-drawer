@@ -23,7 +23,7 @@
 const formationService = require("./formationService");
 const { validationError, notFoundError, conflictError, TX_OPTIONS } = require("./errors");
 const { assertTerverifikasi } = require("./statusAkun");
-const { isAdmin } = require("./roles");
+const { KAP, bisa } = require("./kapabilitas");
 
 const POSISI = Object.freeze(["GK", "DEF", "MID", "FW"]);
 const JENIS = Object.freeze({ FOOTBALL: "football", NON_FOOTBALL: "non_football" });
@@ -275,9 +275,12 @@ function assertPenguranganKuota(before, after, participants) {
   return baru;
 }
 
-/** Drafts are visible to admins only; others get the same 404 as a missing event. */
+/**
+ * Drafts are visible only with lihatEventDraft (admin, eo, keuangan); others
+ * get the same 404 as a missing event.
+ */
 function isHiddenFor(viewer, event) {
-  return Boolean(event) && event.status === STATUS.DRAFT && !isAdmin(viewer);
+  return Boolean(event) && event.status === STATUS.DRAFT && !bisa(viewer, KAP.LIHAT_EVENT_DRAFT);
 }
 
 function isUniqueViolation(err) {

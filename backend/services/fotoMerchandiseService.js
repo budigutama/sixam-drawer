@@ -17,7 +17,7 @@
 
 const crypto = require("crypto");
 const { validationError, notFoundError } = require("./errors");
-const { isAdmin } = require("./roles");
+const { KAP, bisa } = require("./kapabilitas");
 const {
   MSG: MSG_MERCHANDISE,
   parseId,
@@ -175,7 +175,8 @@ async function hapusFoto(actor, idParam, deps = {}) {
 
 /**
  * GET /api/merchandise/:id/foto (member + admin).
- * Members: item must exist and be aktif, else 404 (same as the detail).
+ * Without kelolaMerchandise: item must exist and be aktif, else 404 (same
+ * as the detail).
  * No photo -> 404. When If-None-Match matches the stored versi the bytes are
  * not read at all: { status: 304 }.
  * @returns {Promise<{status:200, tipe:string, data:Buffer, versi:string} | {status:304, versi:string}>}
@@ -185,7 +186,7 @@ async function ambilFoto(viewer, idParam, ifNoneMatch, deps = {}) {
   const prisma = getPrisma(deps);
   const barang = await prisma.merchandise.findUnique({ where: { id }, select: { id: true, aktif: true } });
   if (!barang) throw notFoundError(MSG.NOT_FOUND);
-  if (!isAdmin(viewer) && barang.aktif !== true) throw notFoundError(MSG.NOT_FOUND);
+  if (!bisa(viewer, KAP.KELOLA_MERCHANDISE) && barang.aktif !== true) throw notFoundError(MSG.NOT_FOUND);
 
   const meta = await prisma.fotoMerchandise.findUnique({
     where: { merchandiseId: id },

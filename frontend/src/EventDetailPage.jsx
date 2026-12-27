@@ -11,10 +11,11 @@ import {
   keluarDaftarTunggu,
   masukDaftarTunggu,
   registerForEvent,
+  useBisa,
   useCurrentUser,
-  useIsAdmin,
 } from "./api";
 import BayarBadge from "./BayarBadge";
+import { KAP } from "./peran";
 import { DokumentasiList } from "./EventDocsPage";
 import RingkasanPertandingan from "./RingkasanPertandingan";
 import SectionLipat from "./SectionLipat";
@@ -157,8 +158,8 @@ function InfoEvent({ event, jumlahPeserta }) {
   );
 }
 
-/** Daftar peserta. Admin juga melihat status bayar (baca saja). */
-function PesertaEvent({ event, isAdmin }) {
+/** Daftar peserta. Yang punya kapabilitas lihatPembayaran juga melihat status bayar (baca saja). */
+function PesertaEvent({ event, lihatPembayaran }) {
   const [terbuka, setTerbuka] = useState(false);
   const football = isFootball(event);
   const dikonfirmasi = Boolean(event.kehadiranDikonfirmasiPada);
@@ -175,7 +176,7 @@ function PesertaEvent({ event, isAdmin }) {
 
   const adaPeserta = peserta.length > 0;
   // Badge-row hanya bila ada minimal satu badge (member di event non-football sebelum konfirmasi: tidak ada).
-  const adaBadge = perPosisi.length > 0 || dikonfirmasi || isAdmin;
+  const adaBadge = perPosisi.length > 0 || dikonfirmasi || lihatPembayaran;
   const ringkasan = adaPeserta && adaBadge ? (
     <div className="badge-row">
       {perPosisi.map(([pos, n]) => (
@@ -188,7 +189,7 @@ function PesertaEvent({ event, isAdmin }) {
           Hadir {hadir} / {peserta.length}
         </span>
       )}
-      {isAdmin && (
+      {lihatPembayaran && (
         <span className="badge">
           Sudah bayar {sudahBayar} / {peserta.length}
         </span>
@@ -217,7 +218,7 @@ function PesertaEvent({ event, isAdmin }) {
                   <th>Nama</th>
                   {football && <th>Posisi</th>}
                   {dikonfirmasi && <th>Kehadiran</th>}
-                  {isAdmin && <th>Sudah bayar</th>}
+                  {lihatPembayaran && <th>Sudah bayar</th>}
                 </tr>
               </thead>
               <tbody>
@@ -235,7 +236,7 @@ function PesertaEvent({ event, isAdmin }) {
                         <KehadiranCell hadir={p.hadir} />
                       </td>
                     )}
-                    {isAdmin && (
+                    {lihatPembayaran && (
                       <td>
                         <BayarBadge
                           sudahBayar={p.sudahBayar === true}
@@ -351,7 +352,7 @@ function TimCard({ team, colorMap }) {
 }
 
 /** Tim tersimpan. Bisa dilipat (default tertutup); saat tertutup tampil satu badge warna per tim. */
-function TimEvent({ teams, colorMap, isAdmin, eventId }) {
+function TimEvent({ teams, colorMap, kelolaEvent, eventId }) {
   const [terbuka, setTerbuka] = useState(false);
   const adaTim = teams.length > 0;
   const ringkasan =
@@ -383,7 +384,7 @@ function TimEvent({ teams, colorMap, isAdmin, eventId }) {
         </div>
       ) : (
         <p className="registration-muted">
-          {isAdmin ? (
+          {kelolaEvent ? (
             <>
               Tim belum disimpan. Lakukan <Link to={`/events/${eventId}/tim`}>drawing tim</Link> lalu simpan hasilnya.
             </>
@@ -702,13 +703,18 @@ function PendaftaranDetail({ event, user, onChanged, adaAntreSaya = false }) {
  * (kecuali daftar/batal daftar diri sendiri untuk member).
  * - Info, Peserta, Dokumentasi untuk semua jenis event.
  * - Football: juga Tim, Jadwal & skor, MOTM, Statistik pemain.
- * - Admin: tautan ke halaman kelola (Drawing tim, Pertandingan, Dokumentasi).
+ * - Kapabilitas kelolaEvent (admin, EO): tautan ke halaman kelola (Drawing tim, Peserta, Pertandingan, Dokumentasi).
+ * - lihatLaporanKeuangan: tautan Keuangan. ubahPembayaran tanpa kelolaEvent (keuangan): tautan status bayar peserta.
+ * - Panel daftar/batal daftar untuk yang tidak punya kelolaEvent (member, keuangan, pengurus).
  * Data sudah disaring server per peran; halaman ini tidak menampilkan field yang tidak dikirim.
  */
 function EventDetailPage() {
   const { id } = useParams();
   const location = useLocation();
-  const isAdmin = useIsAdmin();
+  const bisaKelolaEvent = useBisa(KAP.KELOLA_EVENT);
+  const bisaLihatPembayaran = useBisa(KAP.LIHAT_PEMBAYARAN);
+  const bisaUbahPembayaran = useBisa(KAP.UBAH_PEMBAYARAN);
+  const bisaLaporanKeuangan = useBisa(KAP.LIHAT_LAPORAN_KEUANGAN);
   const user = useCurrentUser();
   const idValid = /^\d+$/.test(String(id ?? ""));
 
@@ -861,7 +867,7 @@ function EventDetailPage() {
         <span className={`badge badge-status-${event.status}`}>{STATUS_LABEL[event.status] || event.status}</span>
       </div>
 
-      {!isAdmin && (
+      {!bisaKelolaEvent && (
         <PendaftaranDetail
           key={event.id}
           event={event}
@@ -871,24 +877,32 @@ function EventDetailPage() {
         />
       )}
 
-      {isAdmin && (
+      {(bisaKelolaEvent || bisaLaporanKeuangan || bisaUbahPembayaran) && (
         <div className="detail-admin-actions">
           <div className="event-actions">
-            {football && <Link to={`/events/${id}/tim`}>Drawing tim</Link>}
-            {football && teams.length > 0 && <Link to={`/events/${id}/pertandingan`}>Kelola pertandingan</Link>}
-            <Link to={`/events/${id}/dokumentasi`}>Kelola dokumentasi</Link>
-            <Link to={`/events/${id}/keuangan`}>Keuangan</Link>
+            {bisaKelolaEvent && <Link to={`/events/${id}/peserta`}>Kelola peserta</Link>}
+            {bisaKelolaEvent && football && <Link to={`/events/${id}/tim`}>Drawing tim</Link>}
+            {bisaKelolaEvent && football && teams.length > 0 && (
+              <Link to={`/events/${id}/pertandingan`}>Kelola pertandingan</Link>
+            )}
+            {bisaKelolaEvent && <Link to={`/events/${id}/dokumentasi`}>Kelola dokumentasi</Link>}
+            {!bisaKelolaEvent && bisaUbahPembayaran && (
+              <Link to={`/events/${id}/peserta`}>Status bayar peserta</Link>
+            )}
+            {bisaLaporanKeuangan && <Link to={`/events/${id}/keuangan`}>Keuangan</Link>}
           </div>
-          <p className="form-hint">
-            Halaman ini hanya untuk melihat. Edit event, peserta, dan kehadiran ada di halaman{" "}
-            <Link to="/events">Event</Link>.
-          </p>
+          {bisaKelolaEvent && (
+            <p className="form-hint">
+              Halaman ini hanya untuk melihat. Edit event, peserta, dan kehadiran ada di halaman{" "}
+              <Link to="/events">Event</Link>.
+            </p>
+          )}
         </div>
       )}
 
       <div className="detail-grid">
         <InfoEvent event={event} jumlahPeserta={jumlahPeserta} />
-        <PesertaEvent event={event} isAdmin={isAdmin} />
+        <PesertaEvent event={event} lihatPembayaran={bisaLihatPembayaran} />
       </div>
 
       <DaftarTungguEvent
@@ -897,7 +911,7 @@ function EventDetailPage() {
         myPlayerId={user?.playerId ?? null}
       />
 
-      {football && <TimEvent teams={teams} colorMap={colorMap} isAdmin={isAdmin} eventId={id} />}
+      {football && <TimEvent teams={teams} colorMap={colorMap} kelolaEvent={bisaKelolaEvent} eventId={id} />}
 
       {football && teams.length === 0 && (
         <fieldset className="config-section">

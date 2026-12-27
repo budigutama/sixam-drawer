@@ -152,3 +152,28 @@ Setiap tahap: `npm test` backend lulus; tahap frontend juga lint + build + salin
   Celah untuk T3 (wajib sebelum merge): `noHp` pemesan bocor ke pengurus di pesanan/rekap PO; keuangan event draft terlihat
   pengurus (+ `username` pembuat); event draft 404 untuk EO/keuangan; data peserta, `noHp`, pot, `htmPeserta`, dokumentasi
   `dibuatOleh`, suara MOTM, dan merchandise nonaktif masih dilucuti seperti member untuk staf.
+- T3 (api-dev): privasi per kapabilitas di `attendancePrivacy` (kelompok pembayaran dan internal), `playerPrivacy`
+  (`noHp` = `lihatNoHp`; `email` pemain lain hanya `kelolaPemain`), draft (`lihatEventDraft`), pot/`htmPeserta`,
+  dokumentasi, voting MOTM, katalog merchandise (`kelolaMerchandise`), laporan PO (`noHp` = `lihatNoHp`, kolom pesanan
+  internal = `kelolaMerchandise`), keuangan (draft disembunyikan, `username` hanya `kelolaKeuangan`). Tidak ada pemanggil
+  `isAdmin(` lagi di services/server. Tes `privasiPerKapabilitas.test.js` + guard diperketat; 7611 lulus.
+- T4 (penguji): `roleStafGaps.test.js` (180 tes). Menemukan bocor `email` pemain di respons tulis staf; diperbaiki api-dev
+  (pembayaran, tambah/ubah peserta, jadikan-peserta difilter per viewer; `participantForViewer`, `ubahPembayaranUntukViewer`).
+- T5 (web-dev): `frontend/src/peran.js`, `useBisa`/`useIsStaf`, `ProtectedRoute perlu` (`/drawing`, `/keuangan`,
+  `/events/:id/keuangan`, `/merchandise/:id/pesanan`; halaman event tetap cukup login), sidebar, label role, Beranda staf
+  disaring, Kelola User lima role. Tes `frontendRoleStaf.test.js`.
+- T6 (web-dev): halaman memakai kapabilitas; keuangan menandai bayar di `/events/:id/peserta` ("Status Bayar Peserta");
+  EO melihat bayar baca-saja; pengurus hanya-baca di keuangan dan PO (tanpa No. HP); PlayersPage No. HP = `lihatNoHp`,
+  email/aksi = `kelolaPemain`, akun = `kelolaUser`. Tes `frontendRoleStafHalaman.test.js`.
+- Cek: 7942 tes lulus, lint dan build bersih.
+- T7 (reviewer): inti keamanan benar. Temuan dan keputusan user:
+  - Drawing generik EO gagal (simpan config adminOnly) -> `POST /api/randomize` menerima `config` di body tanpa menyimpan
+    (`services/drawingGenerikService.js`); tombol Simpan hanya admin; Acak tidak lagi menyimpan otomatis.
+  - EO bisa menghapus data keuangan lewat hapus event -> hapus event ditolak 409 untuk semua role bila ada peserta sudah
+    bayar atau baris rekap keuangan.
+  - Promosi akun berpassword sementara -> 409 sampai reset manual. Sisa: race reset acak vs promosi bersamaan (keduanya
+    admin) belum ditutup.
+  - Laporan PO barang nonaktif hanya `kelolaMerchandise`; `assignments[].player` disaring untuk EO; respons ubah status
+    massal lewat `forViewer`.
+  - CLAUDE.md, `docs/keputusan/2026-12-12-hak-akses-member.md`, dan `docs/panduan/panduan-admin.html` diperbarui (izin P10).
+- Akhir: 8004 tes lulus, lint dan build bersih. Belum diuji manual di browser per role (butuh DB dev).

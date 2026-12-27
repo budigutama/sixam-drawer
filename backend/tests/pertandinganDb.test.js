@@ -720,6 +720,8 @@ function guardDb({ event = eventDummy(), pertandinganCount = 0, motm = null, par
       findMany: vi.fn(async () => (participant ? [participant] : [])),
       findUnique: vi.fn(async () => participant),
       delete: vi.fn(async () => ({})),
+      // Keputusan T7 delete guard: paid participants.
+      count: vi.fn(async ({ where }) => (participant && participant.sudahBayar === true && where.sudahBayar === true ? 1 : 0)),
     },
     teamAssignment: { deleteMany: vi.fn(async () => ({})), createMany: vi.fn(async () => ({})) },
     pointTransaction: { count: vi.fn(async () => 0) },
@@ -727,6 +729,8 @@ function guardDb({ event = eventDummy(), pertandinganCount = 0, motm = null, par
     motmEvent: { findUnique: vi.fn(async () => motm) },
     // Keuangan: no journal, so delete is not locked.
     jurnal: { findFirst: vi.fn(async () => null), count: vi.fn(async () => 0) },
+    // Keputusan T7: no rekap rows, so delete is not locked.
+    rekapKeuanganEvent: { count: vi.fn(async () => 0) },
   };
   const prisma = { ...tx, $transaction: vi.fn(async (fn) => fn(tx)) };
   return { prisma, tx };

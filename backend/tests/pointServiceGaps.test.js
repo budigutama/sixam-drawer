@@ -257,6 +257,11 @@ function makeDb({ events = [eventDummy()], participants = [], ledger = [], playe
           await y();
           return groupBy(state.participants, args);
         }),
+        // Keputusan T7 delete guard: paid participants of the event.
+        count: vi.fn(async ({ where }) => {
+          await y();
+          return state.participants.filter((p) => matchRow(p, where)).length;
+        }),
       },
       teamAssignment: { count: vi.fn(async () => 0), deleteMany: vi.fn(async () => ({ count: 0 })) },
       player: {
@@ -294,6 +299,8 @@ function makeDb({ events = [eventDummy()], participants = [], ledger = [], playe
       motmEvent: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
       // Keuangan: no journal, so delete is not locked.
       jurnal: { findFirst: vi.fn(async () => null), count: vi.fn(async () => 0) },
+      // Keputusan T7: no rekap rows, so delete is not locked.
+      rekapKeuanganEvent: { count: vi.fn(async () => 0) },
       pointTransaction: {
         groupBy: vi.fn(async (args) => {
           await y();

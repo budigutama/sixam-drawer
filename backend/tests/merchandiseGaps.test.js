@@ -30,6 +30,8 @@ pasangDiRequireCache(require, fake.prisma);
 
 const katalog = require("../services/merchandiseService.js");
 const svc = require("../services/pesananMerchandiseService.js");
+// PO report viewer with every capability (admin): the full, unfiltered view.
+const VIEWER_ADMIN_PO = Object.freeze({ id: 1, role: "admin" });
 const { MSG } = svc;
 const MSG_K = katalog.MSG;
 const { db, log, models } = fake;
@@ -1237,7 +1239,7 @@ describe("rekap (celah)", () => {
     const m = barang({ ukuran: ["S", "M"] });
     pesananAda(m.id, { ukuran: "XXL", status: "dibatalkan", jumlah: 2, totalHarga: 300000 });
     pesananAda(m.id, { ukuran: "M", status: "dibayar" });
-    const r = await svc.rekapPesanan(String(m.id), DEPS);
+    const r = await svc.rekapPesanan(VIEWER_ADMIN_PO, String(m.id), DEPS);
     expect(r.ukuran).toEqual(["S", "M", "XXL"]);
     const xxl = r.perUkuran[2];
     expect(xxl).toMatchObject({ ukuran: "XXL", jumlah: 0, totalHarga: 0, jumlahPesanan: 0 });
@@ -1250,7 +1252,7 @@ describe("rekap (celah)", () => {
     const m = barang({ ukuran: ["S", "M"] });
     pesananAda(m.id, { ukuran: null, status: "dibatalkan" });
     pesananAda(m.id, { ukuran: "S" });
-    const r = await svc.rekapPesanan(String(m.id), DEPS);
+    const r = await svc.rekapPesanan(VIEWER_ADMIN_PO, String(m.id), DEPS);
     expect(r.ukuran).toEqual(["S", "M", null]);
     expect(r.perUkuran[2].dibatalkan.jumlahPesanan).toBe(1);
   });
@@ -1259,7 +1261,7 @@ describe("rekap (celah)", () => {
     const m = barang({ ukuran: [] });
     pesananAda(m.id, { ukuran: "M", status: "dibatalkan" });
     pesananAda(m.id, { ukuran: null, status: "dipesan" });
-    const r = await svc.rekapPesanan(String(m.id), DEPS);
+    const r = await svc.rekapPesanan(VIEWER_ADMIN_PO, String(m.id), DEPS);
     expect(r.ukuran).toEqual(["M", null]);
     expect(r.perUkuran[1]).toMatchObject({ ukuran: null, jumlah: 1, jumlahPesanan: 1 });
   });
@@ -1268,7 +1270,7 @@ describe("rekap (celah)", () => {
     const m = barang();
     pesananAda(m.id, { ukuran: "S", status: "dibatalkan", jumlah: 3, totalHarga: 450000 });
     pesananAda(m.id, { ukuran: "M", status: "dibatalkan", playerId: 8 });
-    const r = await svc.rekapPesanan(String(m.id), DEPS);
+    const r = await svc.rekapPesanan(VIEWER_ADMIN_PO, String(m.id), DEPS);
     expect(r.total).toMatchObject({ jumlah: 0, totalHarga: 0, jumlahPesanan: 0, jumlahSudahBayar: 0, totalHargaSudahBayar: 0 });
     expect(r.total.dibatalkan).toEqual({ jumlah: 4, jumlahPesanan: 2, totalHarga: 600000 });
     expect(r.total.perStatus.dibatalkan).toBe(4);
@@ -1278,7 +1280,7 @@ describe("rekap (celah)", () => {
 
   it("barang berukuran tanpa pesanan: baris per ukuran katalog, tanpa baris null", async () => {
     const m = barang();
-    const r = await svc.rekapPesanan(String(m.id), DEPS);
+    const r = await svc.rekapPesanan(VIEWER_ADMIN_PO, String(m.id), DEPS);
     expect(r.ukuran).toEqual(["S", "M", "L", "XL"]);
     expect(r.perUkuran.every((b) => b.jumlah === 0 && b.totalHarga === 0)).toBe(true);
   });
@@ -1291,7 +1293,7 @@ describe("rekap (celah)", () => {
     for (let i = 0; i < 14; i += 1) {
       pesananAda(1, { ukuran: null, jumlah: 20, hargaSatuan: 10000000, totalHarga: 200000000, status: "dibayar", playerId: 8 });
     }
-    const r = await svc.rekapPesanan("1", DEPS);
+    const r = await svc.rekapPesanan(VIEWER_ADMIN_PO, "1", DEPS);
     expect(r.total.totalHarga).toBe(3000000000);
     expect(Number.isSafeInteger(r.total.totalHarga)).toBe(true);
     expect(r.total.totalHargaSudahBayar).toBe(2800000000);
@@ -1301,7 +1303,7 @@ describe("rekap (celah)", () => {
   it("keterangan berawalan '=' (CSV injection) disimpan dan dikirim apa adanya; escaping wajib di frontend (R5)", async () => {
     barang();
     await svc.pesan(MEMBER, "1", { ukuran: "M", jumlah: 1, keterangan: "=HYPERLINK(\"http://contoh.invalid\")" }, DEPS);
-    const r = await svc.rekapPesanan("1", DEPS);
+    const r = await svc.rekapPesanan(VIEWER_ADMIN_PO, "1", DEPS);
     expect(r.daftarPemesan[0].keterangan).toBe("=HYPERLINK(\"http://contoh.invalid\")");
   });
 });

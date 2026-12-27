@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import ChangePasswordForm from "./ChangePasswordForm";
-import { apiJson, cancelEventRegistration, logout, ubahProfilSaya, useCurrentUser } from "./api";
+import { apiJson, cancelEventRegistration, labelRole, logout, ubahProfilSaya, useCurrentUser } from "./api";
 import BannerBelumTerverifikasi from "./BannerBelumTerverifikasi";
 import BayarBadge from "./BayarBadge";
 import { PilihTema } from "./PilihTema";
@@ -255,7 +255,7 @@ function ProfilePage() {
           <strong>Username:</strong> {user?.username}
         </p>
         <p>
-          <strong>Peran:</strong> {user?.role === "admin" ? "Admin" : "Member"}
+          <strong>Peran:</strong> {labelRole(user?.role)}
         </p>
         {belumTerverifikasi(user) && (
           <p>

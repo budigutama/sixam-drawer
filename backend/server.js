@@ -13,6 +13,7 @@ const {
   participantsForViewer,
   eventListForViewer,
   newParticipantForViewer,
+  participantForViewer,
 } = require("./services/attendancePrivacy");
 
 // Import services
@@ -21,6 +22,7 @@ const playerService = require("./services/playerService");
 const eventService = require("./services/eventService");
 const formationService = require("./services/formationService");
 const randomizerService = require("./services/randomizerService");
+const drawingGenerikService = require("./services/drawingGenerikService");
 const authService = require("./services/authService");
 const userService = require("./services/userService");
 const memberService = require("./services/memberService");
@@ -280,10 +282,18 @@ app.post("/api/config", adminOnly, async (req, res) => {
   }
 });
 
-// Endpoint to run the randomization
+// Endpoint to run the randomization. Body { config: { jumlah_tim, clr, gk, pots } }
+// is validated and used for this draw only (not saved); without `config` the
+// stored config is used (services/drawingGenerikService.js).
 app.post("/api/randomize", perlu(KAP.DRAWING_GENERIK), async (req, res) => {
+  let configBody;
   try {
-    const config = await getConfig();
+    configBody = drawingGenerikService.konfigurasiDariBody(req.body);
+  } catch (error) {
+    return sendServiceError(res, error, "Error validating drawing config:");
+  }
+  try {
+    const config = configBody ?? (await getConfig());
     const teams = randomize(config);
     console.log("Randomization completed successfully.");
     res.json(teams);
@@ -454,7 +464,8 @@ app.post("/api/events/:id/participants", perlu(KAP.KELOLA_EVENT), async (req, re
       playerId,
       posisiUntukEvent,
     );
-    res.status(201).json({ data: participant });
+    // Same view as GET participants for this viewer (no email etc. for staff).
+    res.status(201).json({ data: newParticipantForViewer(req.user, participant) });
   } catch (error) {
     sendServiceError(res, error, "Error adding participant:");
   }
@@ -472,7 +483,9 @@ app.put(
         req.params.participantId,
         posisiUntukEvent,
       );
-      res.json({ data: participant });
+      // Same view as GET participants for this viewer. The route needs
+      // kelolaEvent, which sees `hadir` regardless of confirmation.
+      res.json({ data: participantForViewer(req.user, participant, false) });
     } catch (error) {
       sendServiceError(res, error, "Error updating participant:");
     }
@@ -500,7 +513,8 @@ app.delete(
 // Other body fields are ignored. A participant of another event is 404.
 app.put("/api/events/:id/participants/:participantId/pembayaran", perlu(KAP.UBAH_PEMBAYARAN), async (req, res) => {
   try {
-    const participant = await pembayaranService.ubahPembayaran(
+    // Filtered for the viewer like GET participants (keuangan: no email etc.).
+    const participant = await pembayaranService.ubahPembayaranUntukViewer(
       req.user,
       req.params.id,
       req.params.participantId,
@@ -616,7 +630,7 @@ app.delete("/api/events/:id/daftar-tunggu/:entriId", perlu(KAP.KELOLA_EVENT), as
 app.post("/api/events/:id/daftar-tunggu/:entriId/jadikan-peserta", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
     const participant = await daftarTungguService.jadikanPeserta(req.params.id, req.params.entriId);
-    res.status(201).json({ data: participant });
+    res.status(201).json({ data: newParticipantForViewer(req.user, participant) });
   } catch (error) {
     sendServiceError(res, error, "Error promoting waiting entry:");
   }
@@ -934,7 +948,7 @@ app.delete("/api/events/:id/dokumentasi/:dokumentasiId", perlu(KAP.KELOLA_EVENT)
 
 app.get("/api/events/:id/keuangan", perlu(KAP.LIHAT_LAPORAN_KEUANGAN), async (req, res) => {
   try {
-    const data = await keuanganService.ambilKeuangan(req.params.id);
+    const data = await keuanganService.ambilKeuangan(req.user, req.params.id);
     res.json({ data });
   } catch (error) {
     sendServiceError(res, error, "Error fetching event finances:");
@@ -992,7 +1006,7 @@ app.delete("/api/events/:id/keuangan/:barisId", perlu(KAP.KELOLA_KEUANGAN), asyn
 // ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD (WIB days, inclusive, both optional)
 app.get("/api/keuangan/ringkasan", perlu(KAP.LIHAT_LAPORAN_KEUANGAN), async (req, res) => {
   try {
-    const data = await keuanganService.ringkasan(req.query || {});
+    const data = await keuanganService.ringkasan(req.user, req.query || {});
     res.json({ data });
   } catch (error) {
     sendServiceError(res, error, "Error building finance summary:");
@@ -1002,7 +1016,7 @@ app.get("/api/keuangan/ringkasan", perlu(KAP.LIHAT_LAPORAN_KEUANGAN), async (req
 // ?dari=&sampai=&page=1&pageSize=20 (pageSize max 100)
 app.get("/api/keuangan/jurnal", perlu(KAP.LIHAT_LAPORAN_KEUANGAN), async (req, res) => {
   try {
-    const data = await keuanganService.daftarJurnal(req.query || {});
+    const data = await keuanganService.daftarJurnal(req.user, req.query || {});
     res.json({ data });
   } catch (error) {
     sendServiceError(res, error, "Error listing journals:");
@@ -1170,7 +1184,7 @@ app.post("/api/me/pesanan-merchandise/:pesananId/batal", memberOnly, async (req,
 // ?status=dipesan|dibayar|diproduksi|siap_diambil|selesai|dibatalkan
 app.get("/api/merchandise/:id/pesanan", perlu(KAP.LIHAT_LAPORAN_PO), async (req, res) => {
   try {
-    const data = await pesananMerchandiseService.daftarPesananAdmin(req.params.id, req.query || {});
+    const data = await pesananMerchandiseService.daftarPesananAdmin(req.user, req.params.id, req.query || {});
     res.json({ data });
   } catch (error) {
     sendServiceError(res, error, "Error listing merchandise orders:");
@@ -1182,7 +1196,8 @@ app.get("/api/merchandise/:id/pesanan", perlu(KAP.LIHAT_LAPORAN_PO), async (req,
 app.post("/api/merchandise/:id/pesanan/status", perlu(KAP.KELOLA_MERCHANDISE), async (req, res) => {
   try {
     const data = await pesananMerchandiseService.ubahStatusMassal(req.user, req.params.id, req.body);
-    res.json({ data });
+    // Defense in depth, same as PUT .../pesanan/:pesananId: noHp only with lihatNoHp.
+    res.json({ data: forViewer(req.user, data) });
   } catch (error) {
     sendServiceError(res, error, "Error changing merchandise order status:");
   }
@@ -1197,7 +1212,8 @@ app.put("/api/merchandise/:id/pesanan/:pesananId", perlu(KAP.KELOLA_MERCHANDISE)
       req.params.pesananId,
       req.body,
     );
-    res.json({ data });
+    // Defense in depth: orderer noHp only with lihatNoHp (route: kelolaMerchandise).
+    res.json({ data: forViewer(req.user, data) });
   } catch (error) {
     sendServiceError(res, error, "Error updating merchandise order:");
   }
@@ -1205,7 +1221,7 @@ app.put("/api/merchandise/:id/pesanan/:pesananId", perlu(KAP.KELOLA_MERCHANDISE)
 
 app.get("/api/merchandise/:id/rekap", perlu(KAP.LIHAT_LAPORAN_PO), async (req, res) => {
   try {
-    const data = await pesananMerchandiseService.rekapPesanan(req.params.id);
+    const data = await pesananMerchandiseService.rekapPesanan(req.user, req.params.id);
     res.json({ data });
   } catch (error) {
     sendServiceError(res, error, "Error building merchandise recap:");

@@ -184,6 +184,8 @@ describe("member HTTP responses", () => {
   const USERS = [
     { id: 1, username: "admin_dummy", role: "admin", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
     { id: 2, username: "member_dummy", role: "user", isActive: true, playerId: 7, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
+    { id: 3, username: "pengurus_dummy", role: "pengurus", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
+    { id: 4, username: "eo_dummy", role: "eo", isActive: true, playerId: null, mustChangePassword: false, tokenVersion: 0, daftarMandiri: false },
   ];
   let app;
   let savedSecret;
@@ -286,6 +288,35 @@ describe("member HTTP responses", () => {
     const batal = await asMember(request(app).post("/api/me/pesanan-merchandise/1/batal"));
     expect(batal.status).toBe(200);
     cekBersih(batal.body);
+  });
+
+  // PO report (rencana 2026-12-27, T3): pengurus has lihatLaporanPO but not
+  // lihatNoHp / kelolaMerchandise, so routes 9 and 12 must drop noHp and the
+  // internal order columns. Checks that server.js passes req.user through.
+  it("pengurus PO report (list + rekap): no noHp, no internal order columns", async () => {
+    const asPengurus = (r) => r.set("Authorization", `Bearer ${token(USERS[2])}`);
+    const list = await asPengurus(request(app).get("/api/merchandise/1/pesanan"));
+    expect(list.status).toBe(200);
+    expect(list.body.data).toHaveLength(2);
+    const rekap = await asPengurus(request(app).get("/api/merchandise/1/rekap"));
+    expect(rekap.status).toBe(200);
+    expect(rekap.body.data.daftarPemesan).toHaveLength(2);
+    for (const body of [list.body, rekap.body]) {
+      const teks = JSON.stringify(body);
+      for (const t of ["noHp", "080000000007", "080000000008", "RAHASIA ADMIN", "catatanAdmin", "statusDiubahOleh", "dibuatOleh"]) {
+        expect(teks, `response contains ${t}`).not.toContain(t);
+      }
+    }
+  });
+
+  it("eo PO report keeps noHp and internal order columns", async () => {
+    const asEo = (r) => r.set("Authorization", `Bearer ${token(USERS[3])}`);
+    const list = await asEo(request(app).get("/api/merchandise/1/pesanan"));
+    expect(list.status).toBe(200);
+    expect(JSON.stringify(list.body)).toContain("080000000007");
+    expect(list.body.data[0]).toHaveProperty("catatanAdmin");
+    const rekap = await asEo(request(app).get("/api/merchandise/1/rekap"));
+    expect(JSON.stringify(rekap.body)).toContain("080000000008");
   });
 
   it("someone else's order cannot be probed: 404 with the same body as a missing id", async () => {

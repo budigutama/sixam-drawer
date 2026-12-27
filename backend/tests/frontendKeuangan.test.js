@@ -470,15 +470,16 @@ describe("Statis: rute dan menu khusus admin", () => {
   it.each([
     ["/events/:id/keuangan", "EventKeuanganPage"],
     ["/keuangan", "KeuanganPage"],
-  ])("rute %s memakai ProtectedRoute adminOnly", (p, komponen) => {
+  ])("rute %s memakai ProtectedRoute perlu lihatLaporanKeuangan (rencana 2026-12-27)", (p, komponen) => {
     const re = new RegExp(
-      `path="${p.replace(/[/:]/g, (c) => `\\${c}`)}"\\s*element=\\{\\s*<ProtectedRoute adminOnly>\\s*<${komponen} />`
+      `path="${p.replace(/[/:]/g, (c) => `\\${c}`)}"\\s*element=\\{\\s*<ProtectedRoute perlu=\\{KAP\\.LIHAT_LAPORAN_KEUANGAN\\}>\\s*<${komponen} />`
     );
     expect(APP).toMatch(re);
   });
 
-  it("NavLink Keuangan di dalam cabang isAdmin, setelah Merchandise", () => {
-    expect(APP).toMatch(/\{isAdmin && \(\s*<NavLink to="\/keuangan"[^>]*>\s*Keuangan\s*<\/NavLink>\s*\)\}/);
+  it("NavLink Keuangan di dalam cabang kapabilitas lihatLaporanKeuangan, setelah Merchandise", () => {
+    expect(APP).toMatch(/\{bisaLaporanKeuangan && \(\s*<NavLink to="\/keuangan"[^>]*>\s*Keuangan\s*<\/NavLink>\s*\)\}/);
+    expect(APP).toMatch(/const bisaLaporanKeuangan = bisa\(user, KAP\.LIHAT_LAPORAN_KEUANGAN\);/);
     const iMerch = APP.indexOf('<NavLink to="/merchandise"');
     const iKeu = APP.indexOf('<NavLink to="/keuangan"');
     const iUser = APP.indexOf('<NavLink to="/users"');
@@ -491,10 +492,11 @@ describe("Statis: rute dan menu khusus admin", () => {
     expect(NAV_BAWAH).not.toMatch(/keuangan/i);
   });
 
-  it("tautan Keuangan di detail event hanya di blok admin", () => {
-    const m = DETAIL.match(/\{isAdmin && \(\s*<div className="detail-admin-actions">[\s\S]*?<\/div>/);
+  it("tautan Keuangan di detail event hanya untuk lihatLaporanKeuangan", () => {
+    const m = DETAIL.match(/<div className="detail-admin-actions">[\s\S]*?<\/div>/);
     expect(m).not.toBeNull();
-    expect(m[0]).toMatch(/<Link to=\{`\/events\/\$\{id\}\/keuangan`\}>Keuangan<\/Link>/);
+    expect(m[0]).toMatch(/\{bisaLaporanKeuangan && <Link to=\{`\/events\/\$\{id\}\/keuangan`\}>Keuangan<\/Link>\}/);
+    expect(DETAIL).toMatch(/const bisaLaporanKeuangan = useBisa\(KAP\.LIHAT_LAPORAN_KEUANGAN\);/);
     expect(DETAIL.match(/\/keuangan`/g)).toHaveLength(1);
   });
 });

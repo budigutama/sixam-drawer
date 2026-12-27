@@ -62,8 +62,11 @@ export function teksVendor(rekap, mode, waktu) {
   return buatCsv(rows);
 }
 
-/** CSV rekap lengkap (unduh). */
-export function csvRekap(rekap, mode, waktu) {
+/**
+ * CSV rekap lengkap (unduh). `denganNoHp: false` (viewer tanpa kapabilitas lihatNoHp, mis. pengurus)
+ * menghilangkan kolom No. HP; server sudah melucuti `noHp`, jadi kolomnya tidak ditulis kosong.
+ */
+export function csvRekap(rekap, mode, waktu, { denganNoHp = true } = {}) {
   const jersey = adalahJersey(rekap.merchandise);
   const rows = [];
   rows.push(["Rekap pesanan", rekap.merchandise?.nama || ""]);
@@ -106,7 +109,7 @@ export function csvRekap(rekap, mode, waktu) {
   rows.push([
     "No",
     "Nama",
-    "No. HP",
+    ...(denganNoHp ? ["No. HP"] : []),
     "Ukuran",
     ...(jersey ? ["Nomor Punggung", "Nama Set"] : []),
     "Jumlah",
@@ -119,7 +122,7 @@ export function csvRekap(rekap, mode, waktu) {
     rows.push([
       i + 1,
       d.pemain?.nama || "",
-      d.pemain?.noHp || "",
+      ...(denganNoHp ? [d.pemain?.noHp || ""] : []),
       labelUkuran(d.ukuran),
       ...(jersey ? [teksAtauKosong(d.nomorPunggung), teksAtauKosong(d.namaSet)] : []),
       d.jumlah,
