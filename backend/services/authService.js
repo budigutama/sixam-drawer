@@ -15,6 +15,7 @@ const {
   batalkanPermintaanMenunggu,
 } = require("./permintaanResetPassword");
 const { belumDiverifikasi } = require("./statusAkun");
+const { kapabilitasUntuk } = require("./kapabilitas");
 
 const TOKEN_EXPIRES_IN = "7d";
 const ALGORITHM = "HS256";
@@ -163,6 +164,9 @@ function sudahTerverifikasi(user) {
  * boolean (sudahTerverifikasi: false for a self-registered account an admin
  * has not verified yet, and for a row without the verification columns);
  * the columns daftarMandiri / disetujui* themselves stay admin-only.
+ * `kapabilitas` is derived from role (services/kapabilitas.js, sorted array,
+ * [] for members). It is only a hint for the client: the server always
+ * recomputes it from req.user.role, never trusts this array.
  */
 function toSessionUser(user) {
   return {
@@ -172,6 +176,7 @@ function toSessionUser(user) {
     playerId: user.playerId ?? null,
     mustChangePassword: Boolean(user.mustChangePassword),
     terverifikasi: sudahTerverifikasi(user),
+    kapabilitas: kapabilitasUntuk(user),
   };
 }
 

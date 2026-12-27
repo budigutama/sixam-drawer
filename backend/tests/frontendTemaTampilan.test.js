@@ -764,7 +764,8 @@ describe("PlayerManagementPage.jsx: kolom/aksi admin hanya di cabang isAdmin", (
   it("backend: GET /api/players mengirim account hanya untuk admin dan noHp lewat forViewer", () => {
     const server = baca("backend", "server.js");
     const blok = server.slice(server.indexOf('app.get("/api/players",'), server.indexOf("// Get player by ID"));
-    expect(blok).toMatch(/includeAccount:\s*isAdmin\(req\.user\)/);
+    // Rencana 2026-12-27 (T2): kelolaUser is an admin-only capability (staff never get it).
+    expect(blok).toMatch(/includeAccount:\s*bisa\(req\.user,\s*KAP\.KELOLA_USER\)\s*,/);
     expect(blok).toMatch(/forViewer\(req\.user,\s*players\)/);
   });
 });

@@ -87,6 +87,7 @@ describe("login", () => {
       playerId: null,
       mustChangePassword: false,
       terverifikasi: true,
+      kapabilitas: [],
     });
     expect(verifyToken(result.token).sub).toBe("3");
     expect(prisma.calls.update).toHaveLength(1);
@@ -208,7 +209,7 @@ describe("F2 auth", () => {
     const prisma = fakePrisma(member);
     const result = await login("dummy_member", "old-password-1", { prisma, bcrypt: fastBcrypt });
     expect(verifyToken(result.token).tv).toBe(2);
-    expect(result.user).toEqual({ id: 9, username: "dummy_member", role: "user", playerId: 4, mustChangePassword: true, terverifikasi: true });
+    expect(result.user).toEqual({ id: 9, username: "dummy_member", role: "user", playerId: 4, mustChangePassword: true, terverifikasi: true, kapabilitas: [] });
   });
 
   it("changeOwnPassword: verifies, clears mustChangePassword, bumps tokenVersion, returns a new token", async () => {

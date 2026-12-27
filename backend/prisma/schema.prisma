@@ -203,7 +203,7 @@ model User {
   id              Int       @id @default(autoincrement())
   username        String    @unique
   passwordHash    String    @map("password_hash")
-  role            String    @default("user") // 'admin', 'user'
+  role            String    @default("user") // 'admin', 'user' (member), 'eo', 'keuangan', 'pengurus' (services/roles.js; staff access via services/kapabilitas.js)
   isActive        Boolean   @default(true) @map("is_active")
   createdAt       DateTime  @default(now()) @map("created_at")
   lastLogin       DateTime? @map("last_login")

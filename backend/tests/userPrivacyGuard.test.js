@@ -16,8 +16,9 @@ const statusAkun = require("../services/statusAkun");
 // Sent to the user themself (toSessionUser: login, GET /api/me, req.user).
 const SESSION = Object.freeze(["id", "username", "role", "playerId", "mustChangePassword"]);
 // Derived values sent to the user themself (not columns): terverifikasi is
-// computed from daftarMandiri + disetujuiPada, which stay admin-only.
-const SESSION_TURUNAN = Object.freeze(["terverifikasi"]);
+// computed from daftarMandiri + disetujuiPada, which stay admin-only;
+// kapabilitas is computed from role (services/kapabilitas.js).
+const SESSION_TURUNAN = Object.freeze(["terverifikasi", "kapabilitas"]);
 // Admin only (user management).
 const ADMIN_ONLY = Object.freeze(["isActive", "createdAt", "lastLogin", "daftarMandiri", "disetujuiPada", "disetujuiOleh"]);
 // Never sent to anybody. passwordSementaraSampai: expiry of a 6-digit
@@ -45,6 +46,7 @@ describe("users privacy guard", () => {
     const out = authService.toSessionUser(row);
     expect(Object.keys(out).sort()).toEqual([...SESSION, ...SESSION_TURUNAN].sort());
     expect(typeof out.terverifikasi).toBe("boolean");
+    expect(Array.isArray(out.kapabilitas)).toBe(true);
     for (const f of SESSION_TURUNAN) expect(kolom).not.toContain(f);
   });
 

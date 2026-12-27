@@ -43,6 +43,43 @@ describe("validateNewUser", () => {
   });
 });
 
+describe("staff roles (rencana 2026-12-27)", () => {
+  it("validateNewUser accepts all five roles", () => {
+    for (const role of ["admin", "user", "eo", "keuangan", "pengurus"]) {
+      expect(validateNewUser({ username: "staf_dummy", password: "12345678", role }).role).toBe(role);
+    }
+  });
+
+  it("validateNewUser and validateUserUpdate reject unknown roles with 400", () => {
+    for (const role of ["superadmin", "EO", "Keuangan", "staf", " eo", "__proto__", 1]) {
+      expect(() => validateNewUser({ username: "staf_dummy", password: "12345678", role })).toThrow(
+        expect.objectContaining({ status: 400 }),
+      );
+      expect(() => validateUserUpdate(1, 2, { role })).toThrow(expect.objectContaining({ status: 400 }));
+    }
+  });
+
+  it("validateUserUpdate accepts a staff role for another user", () => {
+    for (const role of ["eo", "keuangan", "pengurus"]) {
+      expect(validateUserUpdate(1, 2, { role })).toEqual({ role });
+    }
+  });
+
+  it("an admin still cannot change their own role, also not to a staff role", () => {
+    for (const role of ["eo", "keuangan", "pengurus", "user"]) {
+      expect(() => validateUserUpdate(1, 1, { role })).toThrow(/own admin role/);
+    }
+  });
+
+  it("bolehResetAcak: only member ('user') accounts", () => {
+    expect(userService.bolehResetAcak({ role: "user" })).toBe(true);
+    for (const role of ["admin", "eo", "keuangan", "pengurus", "superadmin", undefined]) {
+      expect(userService.bolehResetAcak({ role })).toBe(false);
+    }
+    expect(userService.bolehResetAcak(null)).toBe(false);
+  });
+});
+
 describe("validatePassword", () => {
   it("accepts 8+ characters and rejects non-strings", () => {
     expect(validatePassword("abcdefgh")).toBe("abcdefgh");

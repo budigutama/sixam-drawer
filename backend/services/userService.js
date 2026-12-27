@@ -375,16 +375,24 @@ async function bukaKunciLogin(prisma, username, deps) {
   }
 }
 
+// Kept under its old name (tests and clients use it); since the staff roles
+// (rencana 2026-12-27) it covers every non-member account.
 const PESAN_ACAK_UNTUK_ADMIN =
-  "Password acak 6 digit tidak bisa dipakai untuk akun admin. Isi password baru secara manual.";
+  "Password acak 6 digit hanya untuk akun member. Untuk akun admin atau staf, isi password baru secara manual.";
+
+/** A 6-digit random password is allowed only for member ('user') accounts. */
+function bolehResetAcak(user) {
+  return Boolean(user) && user.role === ROLES.MEMBER;
+}
 
 /**
  * Shared part of resetPassword / resetPasswordAcak. In one transaction: set
  * the hash, mustChangePassword true, tokenVersion + 1 (all sessions
  * revoked), passwordSementaraSampai (now + 48 h for a random password, NULL
  * for a manual one), and close the account's waiting lupa password request
- * ('dibatalkan'). The random variant updates only a non-admin row
- * (conditional updateMany), so a role change in between gives 409.
+ * ('dibatalkan'). The random variant updates only a member ('user') row
+ * (conditional updateMany), so a change to admin or a staff role in between
+ * gives 409.
  */
 async function tulisResetPassword(prisma, actor, existing, passwordHash, acak, deps) {
   const now = (deps && deps.now) || new Date();
@@ -396,7 +404,7 @@ async function tulisResetPassword(prisma, actor, existing, passwordHash, acak, d
   };
   await prisma.$transaction(async (tx) => {
     if (acak) {
-      const hasil = await tx.user.updateMany({ where: { id: existing.id, role: { not: ROLES.ADMIN } }, data });
+      const hasil = await tx.user.updateMany({ where: { id: existing.id, role: ROLES.MEMBER }, data });
       if (!hasil || hasil.count !== 1) throw conflictError(PESAN_ACAK_UNTUK_ADMIN);
     } else {
       await tx.user.update({ where: { id: existing.id }, data, select: { id: true } });
@@ -443,8 +451,9 @@ async function resetPassword(actor, id, password, deps) {
 /**
  * Admin reset with { acak: true } (rencana 2026-12-23, Q2): the server makes
  * a 6-digit temporary password (buatPasswordSementara), valid 48 hours, and
- * returns it once. Not for admin accounts (409 PESAN_ACAK_UNTUK_ADMIN): a
- * 6-digit password is too weak for them. deps.randomInt / deps.now are
+ * returns it once. Only for member accounts: admin and staff (eo, keuangan,
+ * pengurus) get 409 PESAN_ACAK_UNTUK_ADMIN, a 6-digit password is too weak
+ * for them. deps.randomInt / deps.now are
  * injectable for tests.
  * @returns {Promise<{passwordSementara:string}>}
  */
@@ -452,7 +461,7 @@ async function resetPasswordAcak(actor, id, deps) {
   const prisma = getPrisma(deps);
   const targetId = parseUserId(id);
   const existing = await cariTargetReset(prisma, actor, targetId);
-  if (existing.role === ROLES.ADMIN) {
+  if (!bolehResetAcak(existing)) {
     throw conflictError(PESAN_ACAK_UNTUK_ADMIN);
   }
   const passwordSementara = buatPasswordSementara(deps && deps.randomInt);
@@ -486,5 +495,6 @@ module.exports = {
   resetPassword,
   resetPasswordAcak,
   PESAN_ACAK_UNTUK_ADMIN,
+  bolehResetAcak,
   bukaKunciLogin,
 };
