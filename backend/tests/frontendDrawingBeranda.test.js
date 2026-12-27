@@ -517,3 +517,61 @@ describe("File frontend baru: API hanya lewat api.js", () => {
     },
   );
 });
+
+describe("PengaturanDrawing.jsx: Acak Tim tanpa menyimpan (EO tidak boleh POST /config)", () => {
+  // Rencana 2026-12-27: /randomize memakai kapabilitas drawingGenerik (admin + EO), POST /config tetap adminOnly.
+  const PD = hapusKomentar(baca("PengaturanDrawing.jsx").replace(/\r\n/g, "\n"));
+  const API = hapusKomentar(baca("api.js").replace(/\r\n/g, "\n"));
+
+  /** Isi arrow function `const nama = async () => { ... };` (sampai baris `  };`). */
+  const blokHandler = (nama) => {
+    const awal = PD.indexOf(`const ${nama} = async () => {`);
+    if (awal < 0) return null;
+    const akhir = PD.indexOf("\n  };", awal);
+    return PD.slice(awal, akhir);
+  };
+
+  it("handleAcak tidak memanggil simpan() / simpanKonfigurasiDrawing dan mengirim config eksplisit", () => {
+    const fn = blokHandler("handleAcak");
+    expect(fn).not.toBeNull();
+    expect(fn).not.toMatch(/\bsimpan\(|simpanKonfigurasiDrawing|handleSimpan/);
+    expect(fn).toMatch(/acakTimDrawing\(untukAcak\(config, n\)\)/);
+    // simpanKonfigurasiDrawing hanya dipanggil di fungsi simpan (dipakai tombol Simpan).
+    expect([...PD.matchAll(/simpanKonfigurasiDrawing\(/g)].length).toBe(1);
+    expect([...PD.matchAll(/\bsimpan\(\)/g)].length).toBe(1);
+    expect(blokHandler("handleSimpan")).toMatch(/await simpan\(\)/);
+  });
+
+  it("untukAcak hanya mengirim jumlah_tim, clr, gk, pots ({ name, players })", () => {
+    const m = PD.match(/const untukAcak = \(config, n\) => \{([\s\S]*?)\n\};/);
+    expect(m).not.toBeNull();
+    expect(m[1]).toMatch(/const \{ jumlah_tim, clr, gk, pots \} = untukDisimpan\(config, n\);/);
+    expect(m[1]).toMatch(/return \{ jumlah_tim, clr, gk, pots: pots\.map\(\(\{ name, players \}\) => \(\{ name, players \}\)\) \};/);
+    expect(m[1]).not.toMatch(/\.\.\./);
+  });
+
+  it("api.acakTimDrawing(config) mengirim { config } ke POST /randomize, tidak ke /config", () => {
+    const fn = blokFungsi(API, "acakTimDrawing");
+    expect(fn).not.toBeNull();
+    expect(fn).toMatch(/export async function acakTimDrawing\(config\)/);
+    expect(fn).toMatch(/if \(config\) init\.body = \{ config \};/);
+    expect(fn).toMatch(/apiJson\("\/randomize", init\)/);
+    expect(fn).not.toMatch(/"\/config"/);
+  });
+
+  it("tombol Simpan hanya di cabang {bisaSimpan && ...}; bisaSimpan = useIsAdmin()", () => {
+    expect(PD).toMatch(/const bisaSimpan = useIsAdmin\(\);/);
+    const buka = PD.indexOf("{bisaSimpan && (");
+    expect(buka).toBeGreaterThan(-1);
+    const isi = PD.slice(buka, PD.indexOf("\n        )}", buka));
+    expect(isi).toMatch(/onClick=\{handleSimpan\}/);
+    expect([...PD.matchAll(/onClick=\{handleSimpan\}/g)].length).toBe(1);
+    // Tombol Acak Tim tetap untuk semua yang bisa membuka /drawing.
+    expect(PD).toMatch(/onClick=\{handleAcak\}/);
+  });
+
+  it("ada petunjuk bahwa pengaturan tidak disimpan untuk non-admin; tanpa warna hex di JSX", () => {
+    expect(PD).toMatch(/Pengaturan hanya dipakai untuk mengacak dan tidak disimpan/);
+    expect(PD).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+});

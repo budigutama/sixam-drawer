@@ -780,7 +780,9 @@ class EventService {
    * transaction refers to the event (the FK is ON DELETE RESTRICT as well).
    * F5b (A14): also refused (409) when the event has matches or a MOTM
    * (FKs ON DELETE RESTRICT too; a P2003 is a 409, never a 500).
-   * Keuangan: also refused (409) when the event has any journal.
+   * Keuangan: also refused (409) when the event has any journal, any
+   * participant marked paid, or any rekap keuangan row (keputusan T7, every
+   * role: admin and EO alike).
    */
   async deleteEvent(id) {
     const eventId = parseId(id, 'Event not found');
@@ -790,7 +792,8 @@ class EventService {
       const event = await lockEvent(tx, eventId);
       await pointService.assertTanpaPoin(tx, event);
       await pertandinganService.assertBolehHapusEvent(tx, eventId);
-      // Keuangan: an event with any journal (posting or reversal) is kept.
+      // Keuangan: an event with any journal (posting or reversal), any paid
+      // participant or any rekap row is kept (checked under the event lock).
       await keuanganService.assertBolehHapusEvent(tx, eventId);
 
       // Delete event (cascade will delete participants and assignments)

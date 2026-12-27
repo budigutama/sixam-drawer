@@ -22,6 +22,7 @@ const playerService = require("./services/playerService");
 const eventService = require("./services/eventService");
 const formationService = require("./services/formationService");
 const randomizerService = require("./services/randomizerService");
+const drawingGenerikService = require("./services/drawingGenerikService");
 const authService = require("./services/authService");
 const userService = require("./services/userService");
 const memberService = require("./services/memberService");
@@ -281,10 +282,18 @@ app.post("/api/config", adminOnly, async (req, res) => {
   }
 });
 
-// Endpoint to run the randomization
+// Endpoint to run the randomization. Body { config: { jumlah_tim, clr, gk, pots } }
+// is validated and used for this draw only (not saved); without `config` the
+// stored config is used (services/drawingGenerikService.js).
 app.post("/api/randomize", perlu(KAP.DRAWING_GENERIK), async (req, res) => {
+  let configBody;
   try {
-    const config = await getConfig();
+    configBody = drawingGenerikService.konfigurasiDariBody(req.body);
+  } catch (error) {
+    return sendServiceError(res, error, "Error validating drawing config:");
+  }
+  try {
+    const config = configBody ?? (await getConfig());
     const teams = randomize(config);
     console.log("Randomization completed successfully.");
     res.json(teams);
@@ -1187,7 +1196,8 @@ app.get("/api/merchandise/:id/pesanan", perlu(KAP.LIHAT_LAPORAN_PO), async (req,
 app.post("/api/merchandise/:id/pesanan/status", perlu(KAP.KELOLA_MERCHANDISE), async (req, res) => {
   try {
     const data = await pesananMerchandiseService.ubahStatusMassal(req.user, req.params.id, req.body);
-    res.json({ data });
+    // Defense in depth, same as PUT .../pesanan/:pesananId: noHp only with lihatNoHp.
+    res.json({ data: forViewer(req.user, data) });
   } catch (error) {
     sendServiceError(res, error, "Error changing merchandise order status:");
   }

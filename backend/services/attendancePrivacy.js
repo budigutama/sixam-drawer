@@ -12,8 +12,9 @@
  *   assignments table and kehadiranDikonfirmasiOleh (users.id).
  * - kelolaEvent: participant.hadir before the attendance is confirmed
  *   (event.kehadiranDikonfirmasiPada); everyone else gets null until then.
- * - kelolaPemain: the full participant.player row. Everyone else gets
- *   id, nama, posisiDefault, skillPot, plus noHp with lihatNoHp.
+ * - kelolaPemain: the full participant.player row (and assignments[].player
+ *   for viewers who get assignments). Everyone else gets id, nama,
+ *   posisiDefault, skillPot, plus noHp with lihatNoHp.
  * A viewer with every one of these capabilities (admin) gets the very same
  * objects back (nothing to strip).
  * - dariDaftarTunggu (row came from the waiting list) is member-visible on
@@ -92,16 +93,26 @@ function omit(obj, keys) {
   return out;
 }
 
+/**
+ * Pure. The `player` of a row that has one (participant or team assignment)
+ * as a viewer with `izin` may see it: full row with kelolaPemain, else the
+ * whitelist (+ noHp with lihatNoHp). Rows without a player object unchanged.
+ */
+function denganPemainUntukIzin(row, izin) {
+  if (izin.pemainLengkap || !row || typeof row !== "object" || !row.player || typeof row.player !== "object") {
+    return row;
+  }
+  const kolom = izin.noHp ? [...MEMBER_PARTICIPANT_PLAYER_FIELDS, "noHp"] : MEMBER_PARTICIPANT_PLAYER_FIELDS;
+  return { ...row, player: pick(row.player, kolom) };
+}
+
 /** Pure. Participant row as a viewer with `izin` may see it. */
 function participantUntukIzin(participant, confirmed, izin) {
   if (!participant || typeof participant !== "object" || izinPenuh(izin)) return participant;
   let out = { ...participant };
   if (!izin.pembayaran) out = omit(out, [...KOLOM_PESERTA_PEMBAYARAN, ...KOLOM_HITUNG_PESERTA_PEMBAYARAN]);
   if (!izin.internal) out = omit(out, [...KOLOM_PESERTA_INTERNAL, ...KOLOM_HITUNG_PESERTA_INTERNAL]);
-  if (!izin.pemainLengkap && participant.player && typeof participant.player === "object") {
-    const kolom = izin.noHp ? [...MEMBER_PARTICIPANT_PLAYER_FIELDS, "noHp"] : MEMBER_PARTICIPANT_PLAYER_FIELDS;
-    out.player = pick(participant.player, kolom);
-  }
+  out = denganPemainUntukIzin(out, izin);
   if (!izin.hadirSebelumKonfirmasi && Object.prototype.hasOwnProperty.call(participant, "hadir")) {
     out.hadir = confirmed && typeof participant.hadir === "boolean" ? participant.hadir : null;
   }
@@ -117,6 +128,12 @@ function eventUntukIzin(event, izin) {
   if (!izin.internal) out = omit(out, KOLOM_EVENT_INTERNAL);
   if (Array.isArray(event.participants)) {
     out.participants = event.participants.map((p) => participantUntukIzin(p, confirmed, izin));
+  }
+  // Reviewer T7: viewers with lihatDataPesertaInternal but without
+  // kelolaPemain (EO) get the raw assignments, but their player rows go
+  // through the same whitelist as participant players.
+  if (Array.isArray(out.assignments)) {
+    out.assignments = out.assignments.map((a) => denganPemainUntukIzin(a, izin));
   }
   return out;
 }

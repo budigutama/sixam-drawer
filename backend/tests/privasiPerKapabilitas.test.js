@@ -136,6 +136,27 @@ describe("attendancePrivacy per capability", () => {
     expect(p.player).not.toHaveProperty("tglBergabung");
   });
 
+  // Reviewer T7: EO gets the raw assignments (lihatDataPesertaInternal) but
+  // not kelolaPemain, so assignment players use the participant whitelist.
+  it("eo: assignments[].player uses the participant player whitelist (+ noHp), no email/tglBergabung", () => {
+    const out = eventForViewer(EO, eventPenuh());
+    expect(out.assignments).toHaveLength(1);
+    expect(out.assignments[0]).toMatchObject({ id: 1, teamNumber: 1, posisi: "MID" });
+    expect(out.assignments[0].player).toEqual({ id: 11, nama: "Pemain Sebelas", posisiDefault: "MID", skillPot: 3, noHp: NOHP });
+    expect(out.assignments[0].player).toEqual(out.participants[0].player);
+  });
+
+  it("admin (kelolaPemain): assignments[].player stays the full row", () => {
+    const e = eventPenuh();
+    const out = eventForViewer(ADMIN, e);
+    expect(out.assignments[0].player).toEqual(pemain());
+  });
+
+  it("assignments without a player object are left as they are", () => {
+    const out = eventForViewer(EO, eventPenuh({ assignments: [{ id: 2, teamNumber: 2, posisi: "GK", player: null }] }));
+    expect(out.assignments).toEqual([{ id: 2, teamNumber: 2, posisi: "GK", player: null }]);
+  });
+
   it("pengurus is filtered exactly like a member", () => {
     const e = eventPenuh();
     expect(eventForViewer(PENGURUS, e)).toEqual(eventForViewer(MEMBER, e));
@@ -444,6 +465,35 @@ describe("PO report per capability", () => {
     expect(Object.keys(out[0]).sort()).toEqual([...pesananSvc.FIELD_PESANAN_ADMIN].sort());
     const r = await pesananSvc.rekapPesanan(EO, "1", fakeMerch().deps);
     expect(r.daftarPemesan[0].pemain).toHaveProperty("noHp");
+  });
+
+  // Reviewer T7: the reports of an inactive item are for kelolaMerchandise
+  // only; pengurus gets the same 404 as in the catalogue.
+  it("inactive item: order list and rekap 404 for pengurus, 200 for eo and admin", async () => {
+    for (const v of [PENGURUS, KEUANGAN, MEMBER, null]) {
+      await expect(pesananSvc.daftarPesananAdmin(v, "2", {}, fakeMerch().deps)).rejects.toMatchObject({
+        status: 404,
+        message: pesananSvc.MSG.MERCHANDISE_NOT_FOUND,
+      });
+      await expect(pesananSvc.rekapPesanan(v, "2", fakeMerch().deps)).rejects.toMatchObject({
+        status: 404,
+        message: pesananSvc.MSG.MERCHANDISE_NOT_FOUND,
+      });
+    }
+    for (const v of [EO, ADMIN]) {
+      await expect(pesananSvc.daftarPesananAdmin(v, "2", {}, fakeMerch().deps)).resolves.toBeInstanceOf(Array);
+      const r = await pesananSvc.rekapPesanan(v, "2", fakeMerch().deps);
+      expect(r.merchandise.id).toBe(2);
+      expect(r.merchandise).not.toHaveProperty("aktif");
+    }
+  });
+
+  it("active item: pengurus still gets the reports; unknown item 404 for everyone", async () => {
+    await expect(pesananSvc.daftarPesananAdmin(PENGURUS, "1", {}, fakeMerch().deps)).resolves.toHaveLength(2);
+    for (const v of [PENGURUS, EO, ADMIN]) {
+      await expect(pesananSvc.rekapPesanan(v, "99", fakeMerch().deps)).rejects.toMatchObject({ status: 404 });
+      await expect(pesananSvc.daftarPesananAdmin(v, "99", {}, fakeMerch().deps)).rejects.toMatchObject({ status: 404 });
+    }
   });
 
   it("fail-closed: keuangan (noHp, no PO capability) and member get no internal columns", async () => {

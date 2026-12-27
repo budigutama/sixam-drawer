@@ -166,6 +166,65 @@ describe("updateUser: link / unlink player", () => {
   });
 });
 
+// Keputusan T7 (rencana 2026-12-27): no promotion while a 6-digit temporary
+// password is still valid; the admin resets the password manually first.
+describe("updateUser: promotion with a temporary password", () => {
+  const admin = { id: 10 };
+  const NOW = new Date("2026-12-27T10:00:00Z");
+  const JAM = 60 * 60 * 1000;
+  const akun = (passwordSementaraSampai, role = "user") => ({
+    id: 20,
+    username: "member_sementara",
+    role,
+    playerId: null,
+    passwordSementaraSampai,
+  });
+  const depsNow = (db) => ({ ...deps(db), now: NOW });
+
+  it.each(["eo", "keuangan", "pengurus", "admin"])("user -> %s while the temporary password is valid: 409, nothing written", async (role) => {
+    const db = makeDb({ users: [akun(new Date(NOW.getTime() + 47 * JAM))] });
+    await expect(updateUser(admin, "20", { role }, depsNow(db))).rejects.toMatchObject({
+      status: 409,
+      message: userService.PESAN_PASSWORD_SEMENTARA_PROMOSI,
+    });
+    expect(db.user.update).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("the message asks for a manual reset", () => {
+    expect(userService.PESAN_PASSWORD_SEMENTARA_PROMOSI).toMatch(/reset password manual dulu/i);
+  });
+
+  it("also refused when combined with other fields (isActive)", async () => {
+    const db = makeDb({ users: [akun(new Date(NOW.getTime() + JAM))] });
+    await expect(updateUser(admin, "20", { role: "eo", isActive: true }, depsNow(db))).rejects.toMatchObject({ status: 409 });
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+
+  it("allowed after a manual reset (passwordSementaraSampai null)", async () => {
+    const db = makeDb({ users: [akun(null)] });
+    await updateUser(admin, "20", { role: "eo" }, depsNow(db));
+    expect(db.user.update.mock.calls[0][0]).toMatchObject({ where: { id: 20 }, data: { role: "eo" } });
+  });
+
+  it("allowed once the temporary password has expired (it cannot log in any more)", async () => {
+    const db = makeDb({ users: [akun(new Date(NOW.getTime() - 1))] });
+    await updateUser(admin, "20", { role: "keuangan" }, depsNow(db));
+    expect(db.user.update).toHaveBeenCalledOnce();
+  });
+
+  it("other updates of such an account are not blocked: same role, back to member, isActive", async () => {
+    const valid = new Date(NOW.getTime() + JAM);
+    const db = makeDb({ users: [akun(valid)] });
+    await updateUser(admin, "20", { role: "user" }, depsNow(db));
+    await updateUser(admin, "20", { isActive: true }, depsNow(db));
+    const staf = makeDb({ users: [akun(valid, "eo")] });
+    await updateUser(admin, "20", { role: "user" }, depsNow(staf));
+    expect(db.user.update).toHaveBeenCalledTimes(2);
+    expect(staf.user.update).toHaveBeenCalledOnce();
+  });
+});
+
 describe("resetPassword (admin)", () => {
   const admin = { id: 10 };
 

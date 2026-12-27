@@ -87,6 +87,11 @@ const MSG = Object.freeze({
   BAYAR_SUDAH_DIPOSTING:
     "Rekap keuangan event sudah diposting; batalkan posting dulu untuk mengubah status bayar.",
   HAPUS_EVENT_ADA_JURNAL: "Event sudah punya jurnal keuangan dan tidak bisa dihapus.",
+  // Keputusan T7: data keuangan tidak ikut terhapus bersama event (semua role).
+  HAPUS_EVENT_ADA_BAYAR:
+    "Event tidak bisa dihapus karena sudah ada peserta yang ditandai bayar. Hapus tanda bayar lewat menu keuangan dulu.",
+  HAPUS_EVENT_ADA_REKAP:
+    "Event tidak bisa dihapus karena sudah punya baris rekap keuangan. Hapus baris rekap keuangan dulu.",
   // Reviewer F1/F2: event / participant changes that would make the posted
   // journal differ from the data.
   DATA_TERKUNCI_POSTING: "Rekap keuangan sudah diposting; batalkan posting dulu.",
@@ -591,10 +596,19 @@ async function assertBolehUbahBayar(tx, eventId) {
   if (await adaPostingAktif(tx, eventId)) throw conflictError(MSG.BAYAR_SUDAH_DIPOSTING);
 }
 
-/** Event delete guard: 409 when the event has any journal (FK is RESTRICT too). */
+/**
+ * Event delete guard (every role), call after lockEvent: 409 when the event has
+ * any journal (FK is RESTRICT too), any participant marked paid, or any rekap
+ * row (keputusan T7: payments and rekap rows would otherwise be cascaded away).
+ * Paid marks and rekap rows are written under the same event row lock.
+ */
 async function assertBolehHapusEvent(tx, eventId) {
   const n = await tx.jurnal.count({ where: { eventId } });
   if (n > 0) throw conflictError(MSG.HAPUS_EVENT_ADA_JURNAL);
+  const bayar = await tx.eventParticipant.count({ where: { eventId, sudahBayar: true } });
+  if (bayar > 0) throw conflictError(MSG.HAPUS_EVENT_ADA_BAYAR);
+  const rekap = await tx.rekapKeuanganEvent.count({ where: { eventId } });
+  if (rekap > 0) throw conflictError(MSG.HAPUS_EVENT_ADA_REKAP);
 }
 
 async function muatPesertaBayar(client, eventId) {

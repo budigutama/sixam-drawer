@@ -532,9 +532,18 @@ async function bacaPesananAdmin(client, id) {
   return susunPesananAdmin(row);
 }
 
-async function pastikanMerchandiseAda(client, id) {
-  const row = await client.merchandise.findUnique({ where: { id }, select: { id: true } });
-  if (!row) throw notFoundError(MSG.MERCHANDISE_NOT_FOUND);
+/**
+ * Pure. PO reports of an inactive item are for kelolaMerchandise only (admin,
+ * EO); other report viewers (pengurus) get the same 404 as a missing item,
+ * like the catalogue (merchandiseService.ambilMerchandise). Reviewer T7.
+ */
+function barangTerlihatDiLaporan(barang, viewer) {
+  return Boolean(barang) && (barang.aktif === true || bisa(viewer, KAP.KELOLA_MERCHANDISE));
+}
+
+async function pastikanMerchandiseTerlihat(client, id, viewer) {
+  const row = await client.merchandise.findUnique({ where: { id }, select: { id: true, aktif: true } });
+  if (!barangTerlihatDiLaporan(row, viewer)) throw notFoundError(MSG.MERCHANDISE_NOT_FOUND);
 }
 
 // ---------------------------------------------------------------------------
@@ -669,7 +678,7 @@ async function daftarPesananAdmin(viewer, merchandiseIdParam, query = {}, deps =
   const merchandiseId = parseId(merchandiseIdParam);
   const status = validasiFilterStatusPesanan(query && query.status);
   const prisma = getPrisma(deps);
-  await pastikanMerchandiseAda(prisma, merchandiseId);
+  await pastikanMerchandiseTerlihat(prisma, merchandiseId, viewer);
   const where = { merchandiseId };
   if (status) where.status = status;
   const rows = await prisma.pesananMerchandise.findMany({
@@ -855,9 +864,9 @@ async function rekapPesanan(viewer, merchandiseIdParam, deps = {}) {
   const prisma = getPrisma(deps);
   const barang = await prisma.merchandise.findUnique({
     where: { id: merchandiseId },
-    select: { id: true, nama: true, ukuran: true, jenis: true },
+    select: { id: true, nama: true, ukuran: true, jenis: true, aktif: true },
   });
-  if (!barang) throw notFoundError(MSG.MERCHANDISE_NOT_FOUND);
+  if (!barangTerlihatDiLaporan(barang, viewer)) throw notFoundError(MSG.MERCHANDISE_NOT_FOUND);
   const rows = await prisma.pesananMerchandise.findMany({
     where: { merchandiseId },
     select: SELECT_PESANAN_ADMIN,

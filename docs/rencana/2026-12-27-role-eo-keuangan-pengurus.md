@@ -165,4 +165,15 @@ Setiap tahap: `npm test` backend lulus; tahap frontend juga lint + build + salin
 - T6 (web-dev): halaman memakai kapabilitas; keuangan menandai bayar di `/events/:id/peserta` ("Status Bayar Peserta");
   EO melihat bayar baca-saja; pengurus hanya-baca di keuangan dan PO (tanpa No. HP); PlayersPage No. HP = `lihatNoHp`,
   email/aksi = `kelolaPemain`, akun = `kelolaUser`. Tes `frontendRoleStafHalaman.test.js`.
-- Cek: 7942 tes lulus, lint dan build bersih. T7 (review) sedang berjalan.
+- Cek: 7942 tes lulus, lint dan build bersih.
+- T7 (reviewer): inti keamanan benar. Temuan dan keputusan user:
+  - Drawing generik EO gagal (simpan config adminOnly) -> `POST /api/randomize` menerima `config` di body tanpa menyimpan
+    (`services/drawingGenerikService.js`); tombol Simpan hanya admin; Acak tidak lagi menyimpan otomatis.
+  - EO bisa menghapus data keuangan lewat hapus event -> hapus event ditolak 409 untuk semua role bila ada peserta sudah
+    bayar atau baris rekap keuangan.
+  - Promosi akun berpassword sementara -> 409 sampai reset manual. Sisa: race reset acak vs promosi bersamaan (keduanya
+    admin) belum ditutup.
+  - Laporan PO barang nonaktif hanya `kelolaMerchandise`; `assignments[].player` disaring untuk EO; respons ubah status
+    massal lewat `forViewer`.
+  - CLAUDE.md, `docs/keputusan/2026-12-12-hak-akses-member.md`, dan `docs/panduan/panduan-admin.html` diperbarui (izin P10).
+- Akhir: 8004 tes lulus, lint dan build bersih. Belum diuji manual di browser per role (butuh DB dev).

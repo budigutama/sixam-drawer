@@ -1242,9 +1242,15 @@ export async function simpanKonfigurasiDrawing(config) {
   return data;
 }
 
-/** POST /randomize (admin): acak tim dari konfigurasi yang TERSIMPAN. -> [{ teamId, players }] */
-export async function acakTimDrawing() {
-  return apiJson("/randomize", { method: "POST" });
+/**
+ * POST /randomize (kapabilitas drawingGenerik: admin, EO) -> [{ teamId, players }].
+ * config (opsional): { jumlah_tim, clr, gk, pots } dikirim sebagai `{ config }` dan dipakai
+ * untuk acak ini saja, TIDAK disimpan. Tanpa config: server memakai konfigurasi tersimpan.
+ */
+export async function acakTimDrawing(config) {
+  const init = { method: "POST" };
+  if (config) init.body = { config };
+  return apiJson("/randomize", init);
 }
 
 // --- Beranda ---

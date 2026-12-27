@@ -9,7 +9,11 @@ const crypto = require("node:crypto");
 const bcrypt = require("bcryptjs");
 const { ROLES, VALID_ROLES, isValidRole } = require("./roles");
 const { ServiceError, validationError, notFoundError, conflictError, TX_OPTIONS } = require("./errors");
-const { batasPasswordSementara, batalkanPermintaanMenunggu } = require("./permintaanResetPassword");
+const {
+  batasPasswordSementara,
+  batalkanPermintaanMenunggu,
+  passwordSementaraKedaluwarsa,
+} = require("./permintaanResetPassword");
 const loginRateLimit = require("./loginRateLimitService");
 const { belumDiverifikasi, statusAkun } = require("./statusAkun");
 
@@ -189,6 +193,21 @@ function rethrowUniqueConflict(err) {
 const PESAN_BELUM_DIVERIFIKASI =
   "Akun ini belum diverifikasi. Verifikasi dulu sebelum mengubah peran atau pemain.";
 
+// Keputusan T7 (rencana 2026-12-27): a 6-digit temporary password is for
+// member accounts only; promoting such an account to admin or a staff role is
+// refused until an admin resets the password manually.
+const PESAN_PASSWORD_SEMENTARA_PROMOSI =
+  "Akun ini masih memakai password sementara 6 digit. Reset password manual dulu (isi password baru) sebelum mengubah role menjadi admin atau staf.";
+
+/** True while the account still has an unexpired temporary password. */
+function punyaPasswordSementaraAktif(user, now) {
+  return (
+    user.passwordSementaraSampai !== null &&
+    user.passwordSementaraSampai !== undefined &&
+    !passwordSementaraKedaluwarsa(user.passwordSementaraSampai, now)
+  );
+}
+
 /**
  * Shape of a user in the admin list: player = { id, nama } or null,
  * daftarMandiri boolean, disetujuiPada or null, and status
@@ -329,6 +348,9 @@ async function updateUser(actor, id, patch, deps) {
   const ubahPemain = data.playerId !== undefined && data.playerId !== (existing.playerId ?? null);
   if (belumDiverifikasi(existing) && (ubahPeran || ubahPemain)) {
     throw conflictError(PESAN_BELUM_DIVERIFIKASI);
+  }
+  if (ubahPeran && data.role !== ROLES.MEMBER && punyaPasswordSementaraAktif(existing, (deps && deps.now) || new Date())) {
+    throw conflictError(PESAN_PASSWORD_SEMENTARA_PROMOSI);
   }
   if (typeof data.playerId === "number" && data.playerId !== existing.playerId) {
     await assertPlayerLinkable(prisma, data.playerId, targetId);
@@ -479,6 +501,7 @@ module.exports = {
   PANJANG_PASSWORD_SEMENTARA,
   PUBLIC_USER_SELECT,
   PESAN_BELUM_DIVERIFIKASI,
+  PESAN_PASSWORD_SEMENTARA_PROMOSI,
   ServiceError,
   validatePassword,
   buatPasswordSementara,

@@ -797,3 +797,142 @@ describe("staff accounts: random reset and /api/users", () => {
     expect(db.users.find((u) => u.id === ID.eo).role).toBe("eo");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Reviewer T7 fixes over HTTP
+// ---------------------------------------------------------------------------
+describe("T7: generic drawing without saving (POST /api/randomize { config })", () => {
+  const KONFIG = () => ({
+    jumlah_tim: 2,
+    clr: ["red", "black"],
+    gk: ["Kiper A", "Kiper B"],
+    pots: [
+      { name: "Pot 1", players: { "#DEF": ["Bek 01", "Bek 02"], "#MID": ["Gelandang 01", "Gelandang 02"] } },
+      { name: "Pot 2", players: { "#FW": ["Penyerang 01", "Penyerang 02"] } },
+    ],
+  });
+
+  it("eo: config in the body -> 200 teams from that config, config table never read or written", async () => {
+    const res = await panggil(ID.eo, "post", "/api/randomize", { config: KONFIG() });
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(2);
+    const semua = res.body.flatMap((t) => Object.values(t.players).flat()).sort();
+    expect(semua).toEqual(
+      ["Bek 01", "Bek 02", "Gelandang 01", "Gelandang 02", "Penyerang 01", "Penyerang 02", "Kiper A", "Kiper B", "red", "black"].sort(),
+    );
+    expect(panggilanSelainAuth().filter((op) => op.startsWith("config."))).toEqual([]);
+    expect(panggilanTulis()).toEqual([]);
+  });
+
+  it("admin may use the same body; nothing is saved either", async () => {
+    const res = await panggil(ID.admin, "post", "/api/randomize", { config: KONFIG() });
+    expect(res.status).toBe(200);
+    expect(panggilanTulis()).toEqual([]);
+  });
+
+  it("eo: without config in the body the stored config is used (old behaviour)", async () => {
+    fake.prisma.config.findUnique.mockImplementation(async () => ({ key: "main", value: JSON.stringify(KONFIG()) }));
+    const res = await panggil(ID.eo, "post", "/api/randomize", {});
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(2);
+    expect(fake.prisma.config.findUnique).toHaveBeenCalledTimes(1);
+    expect(panggilanTulis()).toEqual([]);
+  });
+
+  it.each([
+    ["config not an object", { config: [1] }],
+    ["config null", { config: null }],
+    ["unknown key", { config: { ...KONFIG(), users: [] } }],
+    ["jumlah_tim string", { config: { ...KONFIG(), jumlah_tim: "2" } }],
+    ["jumlah_tim 0", { config: { ...KONFIG(), jumlah_tim: 0 } }],
+    ["jumlah_tim 21", { config: { ...KONFIG(), jumlah_tim: 21 } }],
+    ["jumlah_tim 1.5", { config: { ...KONFIG(), jumlah_tim: 1.5 } }],
+    ["clr missing", { config: { ...KONFIG(), clr: undefined } }],
+    ["clr longer than jumlah_tim", { config: { ...KONFIG(), clr: ["red", "black", "white"] } }],
+    ["gk item not a string", { config: { ...KONFIG(), gk: ["Kiper A", 7] } }],
+    ["gk item too long", { config: { ...KONFIG(), gk: ["x".repeat(101)] } }],
+    ["pots empty", { config: { ...KONFIG(), pots: [] } }],
+    ["pots too many", { config: { ...KONFIG(), pots: Array.from({ length: 21 }, () => ({ name: "P", players: {} })) } }],
+    ["pot without name", { config: { ...KONFIG(), pots: [{ players: {} }] } }],
+    ["pot extra key", { config: { ...KONFIG(), pots: [{ name: "P", players: {}, x: 1 }] } }],
+    ["players array", { config: { ...KONFIG(), pots: [{ name: "P", players: [] }] } }],
+    ["unknown position", { config: { ...KONFIG(), pots: [{ name: "P", players: { "#ST": ["A"] } }] } }],
+    ["__proto__ position", { config: { ...KONFIG(), pots: [JSON.parse('{"name":"P","players":{"__proto__":["A"]}}')] } }],
+    ["position list too long", { config: { ...KONFIG(), pots: [{ name: "P", players: { "#MID": ["A", "B", "C"] } }] } }],
+    ["position item object", { config: { ...KONFIG(), pots: [{ name: "P", players: { "#MID": [{ nama: "A" }] } }] } }],
+  ])("eo: %s -> 400 { error }, no DB call besides auth", async (_label, body) => {
+    const res = await panggil(ID.eo, "post", "/api/randomize", body);
+    expect(res.status).toBe(400);
+    expect(Object.keys(res.body)).toEqual(["error"]);
+    expect(typeof res.body.error).toBe("string");
+    expect(panggilanSelainAuth()).toEqual([]);
+  });
+
+  it("body that is not an object (JSON array) -> 400", async () => {
+    const res = await panggil(ID.eo, "post", "/api/randomize", [1, 2]);
+    expect(res.status).toBe(400);
+    expect(panggilanSelainAuth()).toEqual([]);
+  });
+
+  it("eo: POST /api/config stays 403 (saving is admin-only), nothing written", async () => {
+    const res = await panggil(ID.eo, "post", "/api/config", KONFIG());
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual(PESAN_403);
+    expect(panggilanTulis()).toEqual([]);
+  });
+
+  it("keuangan and pengurus still get 403 on POST /api/randomize, even with a valid config", async () => {
+    for (const k of ["keuangan", "pengurus", "member"]) {
+      const res = await panggil(ID[k], "post", "/api/randomize", { config: KONFIG() });
+      expect(res.status, k).toBe(403);
+    }
+  });
+});
+
+describe("T7: promotion of an account with a temporary password", () => {
+  it("admin PATCH role user -> eo while the 6-digit password is valid: 409, nothing written", async () => {
+    db.users.find((u) => u.id === ID.member).passwordSementaraSampai = new Date(Date.now() + 24 * 3600 * 1000);
+    const res = await panggil(ID.admin, "patch", `/api/users/${ID.member}`, { role: "eo" });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/reset password manual dulu/i);
+    expect(panggilanTulis()).toEqual([]);
+  });
+});
+
+// The route now wraps the body with forViewer like PUT .../pesanan/:id
+// (defense in depth; the body itself only carries a count).
+describe("T7: bulk order status response goes through forViewer", () => {
+  it("eo: POST .../pesanan/status on an inactive item -> 200 { data: { diubah } }", async () => {
+    db.merchandise = [{
+      id: 1, nama: "Kaos Dummy", deskripsi: null, fotoUrl: null, jenis: "lainnya", harga: 100000, ukuran: ["M"],
+      batasPesan: new Date("2999-01-01T00:00:00Z"), aktif: false, dibuatOleh: 1,
+      createdAt: new Date("2026-12-01T00:00:00Z"), updatedAt: new Date("2026-12-01T00:00:00Z"),
+    }];
+    db.pesanan = [{
+      id: 1, merchandiseId: 1, playerId: 31, ukuran: "M", jumlah: 1, hargaSatuan: 100000, totalHarga: 100000,
+      keterangan: null, nomorPunggung: null, namaSet: null, status: "dipesan", catatanAdmin: null, dibuatOleh: 2,
+      statusDiubahPada: null, statusDiubahOleh: null,
+      createdAt: new Date("2026-12-10T00:00:00Z"), updatedAt: new Date("2026-12-10T00:00:00Z"),
+    }];
+    const res = await panggil(ID.eo, "post", "/api/merchandise/1/pesanan/status", { pesananIds: [1], dari: "dipesan", ke: "dibayar" });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ data: { diubah: 1 } });
+    expect(db.pesanan[0].status).toBe("dibayar");
+  });
+});
+
+describe("T7: PO reports of an inactive item", () => {
+  it("pengurus 404 { error } on pesanan and rekap of an inactive item; eo 200", async () => {
+    db.merchandise = [{
+      id: 1, nama: "Kaos Dummy", deskripsi: null, fotoUrl: null, jenis: "lainnya", harga: 100000, ukuran: ["M"],
+      batasPesan: new Date("2999-01-01T00:00:00Z"), aktif: false, dibuatOleh: 1,
+      createdAt: new Date("2026-12-01T00:00:00Z"), updatedAt: new Date("2026-12-01T00:00:00Z"),
+    }];
+    for (const path of ["/api/merchandise/1/pesanan", "/api/merchandise/1/rekap"]) {
+      const peng = await panggil(ID.pengurus, "get", path);
+      expect(peng.status, path).toBe(404);
+      expect(Object.keys(peng.body)).toEqual(["error"]);
+      expect((await panggil(ID.eo, "get", path)).status, path).toBe(200);
+    }
+  });
+});

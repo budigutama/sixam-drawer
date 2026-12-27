@@ -259,13 +259,16 @@ function makeDb({ event = storedFootball(), participants = [] } = {}) {
       update: vi.fn(async ({ data }) => ({ ...event, ...data })),
     },
     daftarTungguEvent: daftarTungguKosong(),
-    eventParticipant: { findMany: vi.fn(async () => participants) },
+    // count: paid participants (keputusan T7 delete guard); none here.
+    eventParticipant: { findMany: vi.fn(async () => participants), count: vi.fn(async () => 0) },
     // F5b: no matches / goals / MOTM in these tests
     pertandingan: { count: vi.fn(async () => 0) },
     kejadianPertandingan: { findMany: vi.fn(async () => []) },
     motmEvent: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
     // Keuangan: no journal, so delete is not locked.
     jurnal: { findFirst: vi.fn(async () => null), count: vi.fn(async () => 0) },
+    // Keputusan T7: no rekap rows, so delete is not locked.
+    rekapKeuanganEvent: { count: vi.fn(async () => 0) },
     // F4: point ledger (empty)
     pointTransaction: {
       count: vi.fn(async () => 0),
