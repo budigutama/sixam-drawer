@@ -62,10 +62,40 @@ Keputusan pemilik untuk [rencana/2026-12-12-pendaftaran-event.md](../rencana/202
 | member | `GET /api/events/:id/quota`, `GET /api/events?jenis=&status=` |
 | admin | `POST`/`PUT /api/events` (field baru), `POST /api/events/:id/participants`, `PUT`/`DELETE /api/events/:eventId/participants/:participantId` (cek kuota dan `eventId`) |
 
+## Tambahan role staf (2026-12-27)
+
+Keputusan pemilik untuk [rencana/2026-12-27-role-eo-keuangan-pengurus.md](../rencana/2026-12-27-role-eo-keuangan-pengurus.md).
+Isi di atas tetap berlaku; "admin" pada tabel di atas kini dibaca sebagai "pemilik kapabilitas yang sesuai".
+
+1. Tiga role baru: `eo`, `keuangan`, `pengurus`. Satu akun satu role (P1). Staf tetap member.
+2. Akses staf lewat kapabilitas (`backend/services/kapabilitas.js`, tabel 3.3 rencana), dicek di server dari role di DB.
+   Role tak dikenal = member.
+3. P3: EO melihat status bayar (baca saja); hanya admin dan keuangan yang mengubah.
+4. P4: `noHp` pemain lain terlihat oleh admin, EO, keuangan; pengurus tidak. `email` pemain lain hanya admin.
+5. P5: keuangan tanpa akses PO; pengurus melihat laporan PO barang aktif tanpa `noHp` dan kolom admin.
+6. P7: EO boleh hapus event dan konfirmasi kehadiran. Event yang punya peserta sudah bayar atau baris rekap keuangan tidak
+   bisa dihapus oleh siapa pun (409). P8: EO boleh drawing generik (acak dengan konfigurasi di body, tanpa menyimpan),
+   tidak melihat pemain Unverified. P9: pengurus melihat keuangan per event (baca saja, tanpa event draft).
+7. Tetap khusus admin: kelola user/akun dan role, data pemain, `POST /api/config`, approval daftar mandiri, permintaan
+   reset password. Password acak 6 digit hanya untuk akun member; member berpassword sementara tidak bisa dinaikkan ke
+   role staf sebelum reset manual.
+
+| Level akses | Endpoint |
+| --- | --- |
+| kelolaEvent | POST/PUT/DELETE event, peserta, daftar tunggu admin, kehadiran (GET/PUT/confirm), pot, randomize event, save-teams, pertandingan/kejadian, PUT motm, tutup voting, dokumentasi tulis |
+| ubahPembayaran | PUT /api/events/:id/participants/:participantId/pembayaran |
+| kelolaKeuangan | POST/PUT/DELETE /api/events/:id/keuangan..., posting, batal-posting |
+| lihatLaporanKeuangan | GET /api/events/:id/keuangan, /api/keuangan/ringkasan, /api/keuangan/jurnal |
+| kelolaMerchandise | POST/PUT/DELETE /api/merchandise..., foto, ubah status/edit pesanan |
+| lihatLaporanPO | GET /api/merchandise/:id/pesanan, /api/merchandise/:id/rekap |
+| drawingGenerik | GET /api/config, POST /api/randomize |
+| admin | POST /api/config, tulis players dan akun, /api/users, approval, permintaan reset |
+
 ## Riwayat perubahan
 
 | Tanggal | Perubahan | Oleh |
 | --- | --- | --- |
 | 2026-12-12 | Keputusan awal (F1) | pemilik |
+| 2026-12-27 | Tambahan role staf: eo, keuangan, pengurus berbasis kapabilitas (P1-P9) | pemilik |
 | 2026-12-12 | Tambahan F2: `noHp` milik sendiri via `/api/me/profile`, profil hanya-baca, endpoint member/admin baru | pemilik proyek (dicatat dokumentator) |
 | 2026-12-12 | Tambahan F3: member daftar/batal pendaftaran diri sendiri (`playerId` dari akun) | pemilik (dicatat dokumentator) |
