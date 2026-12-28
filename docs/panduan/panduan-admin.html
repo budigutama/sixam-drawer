@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Panduan admin 6AM Football</title>
-<meta name="claude:search" content="Buku panduan bergambar untuk admin aplikasi komunitas sepak bola 6AM Football: verifikasi member, permintaan reset password, buat event, kelola peserta dan daftar tunggu, drawing tim, statistik pertandingan, kehadiran dan poin, keuangan dan jurnal, serta merchandise, dengan ilustrasi layar HP dan diagram alur.">
+<title>Panduan admin dan staf 6AM Football</title>
+<meta name="claude:search" content="Buku panduan bergambar untuk admin dan staf (EO, Keuangan, Pengurus) aplikasi komunitas sepak bola 6AM Football: peran staf, verifikasi member dan klaim pemain, permintaan reset password, buat event, kartu event dan tandai selesai, kelola peserta dan status bayar, daftar tunggu, drawing tim, pertandingan dan voting MOTM, kehadiran dan poin, keuangan dan jurnal, serta merchandise, dengan ilustrasi layar HP dan diagram alur.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -167,12 +167,12 @@ footer b{color:#fff}
   <div class="wrap">
     <div>
       <div class="logo"><b>6AM</b> 6AM Football Community</div>
-      <h1>Panduan <span>admin</span></h1>
-      <p>Cara mengelola komunitas di aplikasi 6AM Football: verifikasi member dan permintaan reset password, buat event, kelola peserta dan daftar tunggu, drawing tim, statistik pertandingan, kehadiran dan poin, keuangan, serta merchandise.</p>
-      <p>Admin memakai menu samping: Beranda, Drawing Tim, Pemain, Event, Leaderboard, Merchandise, Keuangan, Kelola User, dan Profil Saya. Semua fitur member juga tersedia.</p>
+      <h1>Panduan <span>admin dan staf</span></h1>
+      <p>Cara mengelola komunitas di aplikasi 6AM Football untuk Admin, EO, Keuangan, dan Pengurus: verifikasi member dan permintaan reset password, buat event, kelola peserta dan daftar tunggu, drawing tim, pertandingan dan MOTM, kehadiran dan poin, keuangan, serta merchandise.</p>
+      <p>Menu samping menyesuaikan peran: Beranda, Pemain, Event, Leaderboard, Merchandise, dan Profil Saya untuk semua; <b>Drawing Tim</b> untuk Admin dan EO; <b>Keuangan</b> untuk Admin, Keuangan, dan Pengurus; <b>Kelola User</b> hanya Admin. Setiap bagian di bawah diberi label peran yang bisa mengerjakannya. Semua staf juga member: profil, daftar event, dan pesan merchandise tetap tersedia.</p>
       <div class="pick">
-        <a href="#siklus"><strong>Siklus event</strong><span>Urutan kerja dari draft sampai jurnal</span></a>
-        <a href="#user" class="adm"><strong>Kelola user</strong><span>Verifikasi, reset password, nonaktifkan</span></a>
+        <a href="#peran"><strong>Peran staf</strong><span>Siapa mengerjakan apa: Admin, EO, Keuangan, Pengurus</span></a>
+        <a href="#siklus" class="adm"><strong>Siklus event</strong><span>Urutan kerja dari draft sampai jurnal</span></a>
       </div>
     </div>
     <div class="stage">
@@ -190,10 +190,10 @@ footer b{color:#fff}
               <div class="row" style="margin-top:6px"><span>SIXAM 27 DES belum konfirmasi hadir</span><span class="btn">Tandai kehadiran</span></div>
             </div>
             <div class="k"><h4>Event mendatang</h4>
-              <div class="row"><div><b>SIXAM 3 JAN</b><br><span style="color:#7b879b">Kuota 30/30 · 2 daftar tunggu</span></div><span class="btn o">Detail</span></div>
+              <div class="row"><div><b>SIXAM 3 JAN</b><br><span style="color:#7b879b">Peserta 30/30</span></div><span><span class="btn o">Detail</span> <span class="btn o">Drawing Tim</span></span></div>
             </div>
             <div class="k"><h4>Pintasan</h4>
-              <div class="chips"><span class="chip">Buat event</span><span class="chip">Drawing Tim</span><span class="chip">Kelola pemain</span><span class="chip">Kelola user</span></div>
+              <div class="chips"><span class="chip">Buat event</span><span class="chip">Drawing Tim</span><span class="chip">Kelola pemain</span><span class="chip">Kelola user</span><span class="chip">Laporan keuangan</span><span class="chip">Merchandise</span></div>
             </div>
           </div>
         </div>
@@ -204,10 +204,12 @@ footer b{color:#fff}
 
 <nav class="toc" aria-label="Daftar isi">
   <div class="scroll">
+    <a class="a" href="#peran">Peran staf</a>
     <a class="a" href="#siklus">Siklus event</a>
     <a class="a" href="#user">Kelola user</a>
     <a class="a" href="#reset">Reset password</a>
     <a class="a" href="#buat-event">Buat event</a>
+    <a class="a" href="#kartu-event">Kartu event</a>
     <a class="a" href="#peserta">Peserta &amp; HTM</a>
     <a class="a" href="#tunggu-admin">Daftar tunggu</a>
     <a class="a" href="#drawing">Drawing tim</a>
@@ -221,11 +223,46 @@ footer b{color:#fff}
   </div>
 </nav>
 
+<section class="band sec" id="peran">
+  <div class="wrap">
+    <span class="tag a">Semua staf</span>
+    <h2>Peran staf</h2>
+    <p>Satu akun punya satu peran. Selain Member, ada empat peran staf. Aplikasi menampilkan menu dan tombol sesuai peran, dan server selalu memeriksa ulang setiap permintaan.</p>
+    <div class="scroll">
+      <table class="t stack">
+        <thead><tr><th>Peran</th><th>Pekerjaan utama</th><th>Tidak bisa</th></tr></thead>
+        <tbody>
+          <tr><td><b>Admin</b></td><td>Semua pekerjaan. Satu-satunya yang mengelola user dan peran, data pemain, verifikasi dan klaim pemain, permintaan reset password, serta menyimpan pengaturan Drawing Tim.</td><td>Memakai halaman Lupa password untuk akunnya sendiri (direset admin lain).</td></tr>
+          <tr><td><b>EO</b></td><td>Kelola event: buat, ubah, hapus, buka/tutup pendaftaran, peserta dan daftar tunggu, drawing tim dan pot, pertandingan, MOTM, dokumentasi, kehadiran, Tandai selesai. Kelola merchandise dan pesanan. Drawing Tim tanpa event.</td><td>Mengubah status bayar (hanya melihat), keuangan, Kelola User, data pemain.</td></tr>
+          <tr><td><b>Keuangan</b></td><td>Ubah status bayar dan catatan peserta, rekap keuangan event, posting dan batal posting jurnal, menu Keuangan. Melihat event draft dan No. HP.</td><td>Mengubah event, Tandai selesai, kehadiran, merchandise dan laporan PO.</td></tr>
+          <tr><td><b>Pengurus</b></td><td>Membaca laporan keuangan dan laporan PO (rekap pesanan).</td><td>Mengubah apa pun, melihat event draft, No. HP, dan kolom admin di pesanan.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note" style="margin-top:12px">Beranda staf berisi Ringkasan, Event mendatang, Top 5 Leaderboard, dan Pintasan sesuai peran. Kartu "Perlu tindakan" (event lewat yang kehadirannya belum dikonfirmasi) tampil untuk Admin dan EO; baris "member belum diverifikasi" dan "permintaan reset password" di kartu itu hanya untuk Admin.</p>
+    <div class="two" style="margin-top:20px">
+      <div>
+        <h3>Mengubah peran (Admin)</h3>
+        <ol class="steps">
+          <li><b>Buka Kelola User</b>Cari akunnya lewat kotak "Cari user".</li>
+          <li><b>Pilih peran di kolom "Peran"</b>Pilihan: Admin, EO, Keuangan, Pengurus, Member. Perubahan langsung tersimpan.</li>
+          <li><b>Akun staf baru</b>Bisa juga lewat formulir "Tambah User" (Username, Password, Peran) lalu tekan "+ Tambah User".</li>
+        </ol>
+        <p class="note">Peran tidak bisa diubah untuk akun sendiri, dan akun Unverified harus diverifikasi dulu.</p>
+      </div>
+      <div>
+        <div class="tip w"><b>Password sementara harus diganti dulu</b>Member yang masih memakai password sementara 6 digit tidak bisa dinaikkan menjadi admin atau staf. Aplikasi menolak dengan pesan "Akun ini masih memakai password sementara 6 digit. Reset password manual dulu (isi password baru) sebelum mengubah role menjadi admin atau staf." Reset dulu dengan password yang diketik (minimal 8 karakter), lalu ubah perannya.</div>
+        <div class="tip"><b>Staf juga member</b>Bila akun staf terhubung ke data pemain, ia tetap bisa mendaftar event, memesan merchandise, dan ikut voting MOTM seperti member lain.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="band sec" id="siklus">
   <div class="wrap">
-    <span class="tag a">Admin</span>
+    <span class="tag a">Admin · EO · Keuangan</span>
     <h2>Siklus satu event, dari draft sampai jurnal</h2>
-    <p>Hampir semua pekerjaan admin mengikuti urutan ini. Setiap langkah ada bagiannya di bawah.</p>
+    <p>Hampir semua pekerjaan staf mengikuti urutan ini. Admin dan EO menjalankan event dari Draft sampai Selesai dan mengonfirmasi kehadiran; Admin dan Keuangan memposting jurnal. Setiap langkah ada bagiannya di bawah.</p>
     <figure>
       <div class="dwrap">
         <svg class="d" viewBox="0 0 1000 300" role="img" aria-label="Siklus event: draft, dibuka, ditutup setelah tim disimpan, selesai, konfirmasi kehadiran memberi poin, lalu posting jurnal keuangan">
@@ -275,7 +312,7 @@ footer b{color:#fff}
           </g>
         </svg>
       </div>
-      <figcaption>Status event berjalan dari Draft ke Selesai. Setelah Selesai, admin mengonfirmasi kehadiran (poin) dan memposting jurnal keuangan.</figcaption>
+      <figcaption>Status event berjalan dari Draft ke Selesai. Kehadiran (poin) dikonfirmasi Admin atau EO setelah tanggal event lewat, saat status Ditutup atau Selesai. Jurnal keuangan baru bisa diposting Admin atau Keuangan setelah event ditandai Selesai.</figcaption>
     </figure>
   </div>
 </section>
@@ -287,10 +324,11 @@ footer b{color:#fff}
       <h2>Kelola user dan pemain</h2>
       <h3>Verifikasi pendaftar baru</h3>
       <ol class="steps">
-        <li><b>Buka Kelola User</b>Pendaftar baru berstatus "Belum terverifikasi". Beranda admin juga menampilkan jumlahnya di "Perlu tindakan".</li>
-        <li><b>Periksa nama dan nomor HP</b>Pastikan orangnya benar anggota komunitas.</li>
-        <li><b>Tekan "Verifikasi akun" atau "Tolak pendaftaran"</b>Verifikasi membuka semua fitur member. Tolak menghapus akun yang belum punya data apa pun.</li>
+        <li><b>Buka Kelola User</b>Pendaftar baru berstatus "Unverified". Tombol saring "Unverified" menampilkan akun itu saja. Di Beranda admin, kartu "Perlu tindakan" menampilkan "N member belum diverifikasi" dengan tautan "Verifikasi member".</li>
+        <li><b>Periksa nama dan nomor HP</b>Pastikan nomor HP benar milik pendaftar (mis. cek lewat WhatsApp). Username akun daftar mandiri adalah nomor HP-nya.</li>
+        <li><b>Tekan ikon "Verifikasi akun" atau "Tolak pendaftaran"</b>Ikon ada di kolom Aksi; arahkan kursor atau tekan lama untuk melihat namanya. Verifikasi membuka semua fitur member. Tolak menghapus akun yang belum punya data apa pun.</li>
       </ol>
+      <div class="tip"><b>Akun nomor baru sudah bisa masuk</b>Akun daftar mandiri dengan nomor yang belum tercatat bisa login sebelum diverifikasi, tetapi belum bisa mendaftar event dan memesan merchandise. Akun klaim pemain (di bawah) belum bisa login sama sekali sampai disetujui.</div>
       <h3>Klaim pemain</h3>
       <p>Bila seseorang mendaftar dengan nomor HP yang sudah tercatat di data pemain tetapi belum punya akun, aplikasi membuat akun berlabel <b>"Klaim pemain"</b>. Akun ini belum bisa masuk sampai Anda menyetujuinya. Di bawah label tercantum No. HP yang tercatat di data pemain.</p>
       <ol class="steps">
@@ -303,9 +341,12 @@ footer b{color:#fff}
       <h3>Pekerjaan lain</h3>
       <ul>
         <li><b>Pemain</b>: tambah pemain (nama, nomor HP, email, posisi, skill pot 1 sampai 5), ubah, atau nonaktifkan. Menonaktifkan pemain ikut menonaktifkan akunnya.</li>
-        <li><b>Buat akun untuk pemain</b> yang belum punya: tombol Akun di daftar pemain. Pemain wajib ganti password saat pertama masuk.</li>
+        <li><b>Buat akun untuk pemain</b> yang belum punya: ikon "Buat akun untuk …" di kolom Akun daftar pemain. Pemain wajib ganti password saat pertama masuk.</li>
         <li><b>Reset password</b>: ikon kunci di Kelola User. Pilih "Buat password acak 6 digit" atau ketik password sendiri (minimal 8 karakter). Lihat <a href="#reset">Reset password</a>.</li>
+        <li><b>Nonaktifkan, hubungkan, atau lepas pemain</b>: ikon "Nonaktifkan", "Hubungkan … ke pemain", dan "Lepas … dari pemain" di kolom Aksi Kelola User.</li>
+        <li><b>Ubah peran</b>: kolom "Peran" di Kelola User. Lihat <a href="#peran">Peran staf</a>.</li>
       </ul>
+      <p class="note">Halaman Pemain bisa dibuka semua peran. No. HP pemain terlihat untuk Admin, EO, dan Keuangan; email dan tombol ubah hanya untuk Admin.</p>
       <div class="tip"><b>Skill pot</b>Pot 1 = pemain terkuat, pot 5 = paling baru belajar. Pot dipakai saat mengacak tim supaya kekuatan tim seimbang.</div>
     </div>
     <div class="stage">
@@ -314,11 +355,12 @@ footer b{color:#fff}
           <div class="sbar"><span>06.00</span><span>100%</span></div>
           <div class="atop"><i></i>Kelola User</div>
           <div class="body">
-            <div class="chips"><span class="chip">Semua</span><span class="chip on">Belum terverifikasi (2)</span><span class="chip">Minta reset password (1)</span></div>
-            <div class="k"><div class="row"><div><b>Pemain G</b><br><span style="color:#7b879b">0812 0000 0101 · FW</span></div><span class="pill y">Belum</span></div>
-              <div class="row" style="margin-top:8px;justify-content:flex-start"><span class="btn n">Verifikasi akun</span><span class="btn o" style="color:#c0262d">Tolak</span></div></div>
-            <div class="k"><div class="row"><div><b>Pemain H</b><br><span style="color:#7b879b">0812 0000 0102 · DEF</span></div><span class="pill y">Belum</span></div>
-              <div class="row" style="margin-top:8px;justify-content:flex-start"><span class="btn n">Verifikasi akun</span><span class="btn o" style="color:#c0262d">Tolak</span></div></div>
+            <div class="chips"><span class="chip on">Unverified (2)</span><span class="chip">Minta reset password (1)</span></div>
+            <div class="k"><div class="row"><div><b>081200000101</b><br><span style="color:#7b879b">Pemain G · Member</span></div><span class="pill y">Unverified</span></div>
+              <div class="row" style="margin-top:8px;justify-content:flex-start"><span class="btn n">Verifikasi akun</span><span class="btn o" style="color:#c0262d">Tolak pendaftaran</span></div></div>
+            <div class="k"><div class="row"><div><b>081200000102</b><br><span style="color:#7b879b">Pemain H · Member</span></div><span><span class="pill y">Unverified</span> <span class="pill y">Klaim pemain</span></span></div>
+              <div style="color:#4a5872;margin-top:4px">No. HP pemain tercatat: <b>081200000102</b>.</div>
+              <div class="row" style="margin-top:8px;justify-content:flex-start"><span class="btn n">Verifikasi akun</span><span class="btn o" style="color:#c0262d">Tolak pendaftaran</span></div></div>
             <div class="k"><div class="row"><div><b>Pemain A</b><br><span style="color:#7b879b">member</span></div><span class="pill g">Aktif</span></div>
               <div class="row" style="margin-top:8px;justify-content:flex-start"><span class="btn o">Reset password</span><span class="btn o">Nonaktifkan</span></div></div>
           </div>
@@ -360,8 +402,8 @@ footer b{color:#fff}
             <div class="sbar"><span>06.00</span><span>100%</span></div>
             <div class="atop"><i></i>Kelola User</div>
             <div class="body">
-              <div class="chips"><span class="chip">Semua</span><span class="chip">Belum terverifikasi</span><span class="chip on">Minta reset password (1)</span></div>
-              <div class="k"><div class="row"><div><b>081200000001</b><br><span style="color:#7b879b">Pemain A · member</span></div><span class="pill y">Minta reset password</span></div>
+              <div class="chips"><span class="chip">Unverified</span><span class="chip on">Minta reset password (1)</span></div>
+              <div class="k"><div class="row"><div><b>081200000001</b><br><span style="color:#7b879b">Pemain A · Member</span></div><span class="pill y">Minta reset password</span></div>
                 <div class="row" style="margin-top:8px;justify-content:flex-start"><span class="btn n">Setujui</span><span class="btn o" style="color:#c0262d">Tolak</span></div></div>
               <div class="k" style="border-color:#ffc400">
                 <h4>Password sementara</h4>
@@ -379,9 +421,9 @@ footer b{color:#fff}
 
 <section class="band sec" id="buat-event">
   <div class="wrap">
-    <span class="tag a">Admin</span>
+    <span class="tag a">Admin · EO</span>
     <h2>Buat event</h2>
-    <p>Menu Event, lalu "Buat event". Ada dua jenis event:</p>
+    <p>Menu Event (judul halaman "Kelola Event"), lalu tombol "+ Buat Event Baru". Pintasan "Buat event" di Beranda membuka halaman yang sama. Ada dua jenis event:</p>
     <div class="table-wrap scroll">
       <table class="t stack">
         <thead><tr><th>Isian</th><th>Fun football</th><th>Non-football (touring, jalan-jalan)</th></tr></thead>
@@ -396,48 +438,85 @@ footer b{color:#fff}
         </tbody>
       </table>
     </div>
-    <div class="tip"><b>Mulai dari Draft</b>Event Draft tidak terlihat member. Ubah status ke "Dibuka" saat siap menerima pendaftaran.</div>
+    <div class="tip"><b>Mulai dari Draft</b>Event Draft tidak terlihat member (dan Pengurus). Saat siap menerima pendaftaran, tekan ikon gembok "Buka pendaftaran" di kartu event, atau ubah Status ke "Dibuka" di formulir Edit.</div>
+  </div>
+</section>
+
+<section class="band sec" id="kartu-event">
+  <div class="wrap two">
+    <div>
+      <span class="tag a">Admin · EO</span>
+      <h2>Kartu event dan Tandai selesai</h2>
+      <p>Di halaman Event, setiap kartu punya baris tombol ikon. Nama tombol muncul saat kursor diarahkan (atau tekan lama di HP). Ikon hanya tampil bila langkahnya memang bisa dilakukan:</p>
+      <ul>
+        <li><b>Detail</b>, <b>Edit</b>, <b>Kelola peserta</b>, <b>Dokumentasi</b>, <b>Hapus</b>: selalu ada.</li>
+        <li><b>Tim dan drawing</b>: event fun football; nonaktif bila belum ada peserta.</li>
+        <li><b>Pertandingan</b>: event fun football yang timnya sudah disimpan, status Ditutup atau Selesai.</li>
+        <li><b>Buka pendaftaran</b> (gembok terbuka) untuk Draft atau Ditutup yang timnya belum disimpan dan kehadirannya belum dikonfirmasi; <b>Tutup pendaftaran</b> (gembok) untuk Dibuka.</li>
+        <li><b>Kehadiran</b>: status Ditutup atau Selesai. Lihat <a href="#kehadiran">Kehadiran &amp; poin</a>.</li>
+        <li><b>Tandai selesai</b>: status Ditutup dan tanggal event sudah lewat.</li>
+      </ul>
+      <h3>Tandai selesai</h3>
+      <ol class="steps">
+        <li><b>Tekan ikon "Tandai selesai"</b>Aplikasi bertanya: Tandai "…" selesai? Status menjadi Selesai.</li>
+        <li><b>Perhatikan peringatan kehadiran</b>Bila kehadiran belum dikonfirmasi, muncul peringatan bahwa poin peserta belum diberikan. Kehadiran tetap bisa dikonfirmasi setelah event selesai.</li>
+        <li><b>Setelah Selesai</b>Rekap keuangan event bisa diposting oleh Admin atau Keuangan.</li>
+      </ol>
+      <div class="tip"><b>Keuangan dan Pengurus</b>Kartu event mereka hanya punya tombol "Detail". Keuangan yang perlu memposting jurnal meminta EO atau Admin menandai event Selesai lebih dulu.</div>
+    </div>
+    <div>
+      <h3>Detail event untuk staf</h3>
+      <p>Halaman Detail hanya untuk melihat, tetapi memuat tautan ke halaman kerja sesuai peran:</p>
+      <ul>
+        <li>Admin dan EO: "Kelola peserta", "Drawing tim", "Kelola pertandingan" (setelah tim disimpan), "Kelola dokumentasi".</li>
+        <li>Keuangan: "Status bayar peserta".</li>
+        <li>Admin, Keuangan, dan Pengurus: "Keuangan" (rekap keuangan event).</li>
+      </ul>
+      <div class="tip w"><b>Hapus event bisa ditolak</b>Event tidak bisa dihapus bila kehadiran sudah dikonfirmasi, sudah ada pertandingan atau MOTM, ada peserta yang ditandai bayar, atau sudah punya baris rekap atau jurnal keuangan. Tanda bayar dan baris rekap yang belum diposting bisa dihapus dulu; dalam kasus lain event tetap disimpan sebagai riwayat.</div>
+    </div>
   </div>
 </section>
 
 <section class="band sec" id="peserta">
   <div class="wrap two">
     <div>
-      <span class="tag a">Admin</span>
+      <span class="tag a">Admin · EO · Keuangan</span>
       <h2>Peserta dan pembayaran HTM</h2>
+      <p>Admin dan EO membuka "Kelola Peserta" (ikon "Kelola peserta" di kartu event). Keuangan membuka halaman yang sama dengan judul "Status Bayar Peserta" lewat tautan "Status bayar peserta" di Detail event.</p>
       <ul>
-        <li><b>Tambah Peserta</b>: di Kelola Peserta, ketik sebagian nama di kotak <b>Pemain</b> lalu pilih dari hasil pencarian. Hanya pemain aktif dan terverifikasi yang <b>belum</b> menjadi peserta yang muncul. Kuota tetap berlaku, tetapi admin tidak terikat batas daftar dan minimum poin.</li>
-        <li><b>Status bayar</b>: centang "Sudah bayar" setelah pemain membayar HTM. HTM GK otomatis memakai harga GK.</li>
-        <li><b>Catatan</b>: catatan singkat per peserta, misalnya "bayar via transfer". Hanya admin yang melihat.</li>
-        <li><b>Hapus peserta</b>: tim yang sudah diacak untuk pemain itu ikut terhapus. Bila ada daftar tunggu, orang pertama di posisi itu otomatis naik (sebelum tim disimpan).</li>
+        <li><b>Tambah peserta (Admin, EO)</b>: ketik sebagian nama di kotak <b>Tambah pemain</b> lalu pilih dari hasil pencarian, pilih posisi, tekan "Tambah". Hanya pemain aktif dan terverifikasi yang <b>belum</b> menjadi peserta yang muncul. Kuota tetap berlaku, tetapi admin dan EO tidak terikat batas daftar dan minimum poin (pemain di bawah minimum diberi keterangan).</li>
+        <li><b>Status bayar (Admin, Keuangan)</b>: centang "Sudah bayar" setelah pemain membayar HTM; langsung tersimpan. HTM GK otomatis memakai harga GK. EO hanya melihat status bayar.</li>
+        <li><b>Catatan (Admin, Keuangan)</b>: catatan singkat per peserta, misalnya "bayar via transfer"; tersimpan saat Enter, saat pindah kolom, atau tombol "Simpan". Terlihat oleh Admin, EO, dan Keuangan, tidak oleh member.</li>
+        <li><b>Ganti posisi dan hapus peserta (Admin, EO)</b>: tim yang sudah diacak untuk pemain itu ikut terhapus. Bila ada daftar tunggu, orang pertama di posisi itu otomatis naik (sebelum tim disimpan). Posisi tidak bisa diganti setelah tim disimpan.</li>
       </ul>
-      <div class="tip"><b>Peserta yang sudah bayar tidak bisa batal sendiri</b>Bila perlu, admin yang menghapusnya (sebelum jurnal keuangan diposting).</div>
+      <div class="tip"><b>Peserta yang sudah bayar tidak bisa batal sendiri</b>Bila perlu, Admin atau EO yang menghapusnya (sebelum jurnal keuangan diposting).</div>
+      <div class="tip w"><b>Terkunci setelah posting</b>Selama rekap keuangan event sudah diposting, status bayar tidak bisa diubah. Batalkan posting dulu di halaman Keuangan event bila perlu koreksi.</div>
     </div>
     <div class="stage">
       <div class="phone" aria-label="Contoh daftar peserta dengan status bayar">
         <div class="scr">
           <div class="sbar"><span>06.00</span><span>100%</span></div>
-          <div class="atop"><i></i>Peserta · SIXAM 3 JAN</div>
+          <div class="atop"><i></i>Kelola Peserta · SIXAM 3 JAN</div>
           <div class="body">
-            <div class="k"><h4>Tambah Peserta</h4>
-              <div class="lbl">Pemain</div>
+            <div class="k">
+              <div class="lbl">Tambah pemain</div>
               <div class="inp" style="color:#0f1e3d">pem|</div>
               <div style="border:1px solid #c8d0dc;border-radius:8px;background:#fff;margin-top:2px">
                 <div style="padding:4px 8px;background:#e6eefc">Pemain G <span style="color:#7b879b">FW · Pot 3</span></div>
                 <div style="padding:4px 8px">Pemain H <span style="color:#7b879b">DEF · Pot 2</span></div>
                 <div style="padding:4px 8px">Pemain J <span class="pill y">di daftar tunggu #1</span></div>
               </div>
-              <div class="row" style="margin-top:6px"><span class="inp">DEF (penuh)</span><span class="btn">Masukkan ke daftar tunggu</span></div>
+              <div class="row" style="margin-top:6px"><span class="inp">DEF (penuh, antre 1)</span><span class="btn">Masukkan ke daftar tunggu</span></div>
             </div>
-            <div class="row"><span>21 peserta · 14 lunas</span></div>
+            <div class="row"><b>Peserta (21)</b></div>
             <div class="k" style="padding:4px 8px">
               <table class="mini">
                 <tr><th>Nama</th><th>Pos</th><th>Bayar</th></tr>
-                <tr><td>Pemain A</td><td>MID</td><td><span class="pill g">Lunas</span></td></tr>
-                <tr><td>Pemain B</td><td>FW</td><td><span class="pill g">Lunas</span></td></tr>
-                <tr><td>Pemain C</td><td>GK</td><td><span class="pill y">Belum</span></td></tr>
-                <tr><td>Pemain D</td><td>DEF</td><td><span class="pill g">Lunas</span></td></tr>
-                <tr><td>Pemain E</td><td>DEF</td><td><span class="pill y">Belum</span></td></tr>
+                <tr><td>Pemain A</td><td>MID</td><td><span class="pill g">Sudah bayar</span></td></tr>
+                <tr><td>Pemain B</td><td>FW</td><td><span class="pill g">Sudah bayar</span></td></tr>
+                <tr><td>Pemain C</td><td>GK</td><td><span class="pill y">Belum bayar</span></td></tr>
+                <tr><td>Pemain D</td><td>DEF</td><td><span class="pill g">Sudah bayar</span></td></tr>
+                <tr><td>Pemain E</td><td>DEF</td><td><span class="pill y">Belum bayar</span></td></tr>
               </table>
             </div>
           </div>
@@ -449,22 +528,22 @@ footer b{color:#fff}
 
 <section class="band sec" id="tunggu-admin">
   <div class="wrap">
-    <span class="tag a">Admin</span>
+    <span class="tag a">Admin · EO</span>
     <h2>Daftar tunggu</h2>
-    <p>Bila posisi (event football) atau kuota (event non-football) sudah penuh, member bisa masuk daftar tunggu sendiri, dan admin bisa memasukkan pemain lewat Kelola Peserta. Antrean dihitung per posisi, siapa cepat dia dapat.</p>
+    <p>Bila posisi (event football) atau kuota (event non-football) sudah penuh, member bisa masuk daftar tunggu sendiri, dan Admin atau EO bisa memasukkan pemain lewat Kelola Peserta. Antrean dihitung per posisi, siapa cepat dia dapat.</p>
     <div class="two">
       <div>
         <h3>Naik otomatis</h3>
         <p>Selama pendaftaran dibuka, batas daftar belum lewat, dan tim belum disimpan, orang pertama di antrean posisi itu <b>otomatis menjadi peserta</b> setiap kali slot terbuka:</p>
         <ul>
           <li>member membatalkan pendaftaran,</li>
-          <li>admin menghapus peserta atau memindahkan posisinya,</li>
-          <li>admin menambah kuota, formasi, atau jumlah tim.</li>
+          <li>Admin atau EO menghapus peserta atau memindahkan posisinya,</li>
+          <li>Admin atau EO menambah kuota, formasi, atau jumlah tim.</li>
         </ul>
         <p>Peserta itu diberi label <b>"naik dari daftar tunggu"</b>. Pemain yang sudah nonaktif dilewati dan dihapus dari antrean.</p>
       </div>
       <div>
-        <h3>Yang bisa dilakukan admin</h3>
+        <h3>Yang bisa dilakukan Admin dan EO</h3>
         <ol class="steps">
           <li><b>Masukkan ke daftar tunggu</b>Pilih pemain dan posisi yang penuh; tombol "Tambah" berubah menjadi "Masukkan ke daftar tunggu".</li>
           <li><b>Jadikan peserta</b>Di bagian Daftar tunggu pada Kelola Peserta. Dipakai setelah tim disimpan atau batas daftar lewat, saat naik otomatis sudah berhenti, asalkan masih ada slot.</li>
@@ -478,20 +557,23 @@ footer b{color:#fff}
 
 <section class="band sec" id="drawing">
   <div class="wrap">
-    <span class="tag a">Admin</span>
+    <span class="tag a">Admin · EO</span>
     <h2>Drawing tim: acak adil berdasarkan posisi dan pot</h2>
     <div class="two">
       <div>
         <ol class="steps">
-          <li><b>Buka event, lalu "Tim"</b>Atur jumlah tim dan warna jersey per tim.</li>
-          <li><b>Periksa pot pemain</b>Pot bisa diubah khusus untuk event ini tanpa mengubah data pemain. Tekan "Simpan pot". Bagian pot bisa dilipat agar layar lega.</li>
+          <li><b>Buka halaman Tim</b>Ikon "Tim dan drawing" di kartu event, tautan "Drawing tim" di Detail event, atau "Drawing Tim" di kartu Event mendatang pada Beranda.</li>
+          <li><b>Pengaturan Tim</b>Ubah "Jumlah tim" lalu tekan "Simpan" (kuota ikut berubah = formasi x jumlah tim). Pilih warna jersey per tim; warna hanya dipakai saat "Acak" dan tidak disimpan di event.</li>
+          <li><b>Periksa Pot Pemain</b>Pot bisa diubah khusus untuk event ini; data pemain (skill pot) tidak berubah. Tekan "Simpan pot (N)", N = jumlah perubahan. Bagian pot bisa dilipat agar layar lega.</li>
           <li><b>Tekan "Acak"</b>Animasi mengacak berjalan, lalu muncul pratinjau. Penghitung "Acak ke-N" mencatat berapa kali sudah diacak.</li>
           <li><b>Belum puas? "Acak ulang"</b>Ulangi sampai komposisi tim pas.</li>
-          <li><b>"Simpan hasil"</b>Tim tersimpan, event otomatis berstatus Ditutup, dan pendaftaran berhenti.</li>
-          <li><b>"Bagikan"</b>Kirim susunan tim sebagai teks ke WhatsApp.</li>
+          <li><b>"Simpan hasil"</b>Tim tersimpan dan diumumkan ke member, event otomatis berstatus Ditutup, dan pendaftaran berhenti.</li>
+          <li><b>"Bagikan"</b>Kirim susunan tim tersimpan sebagai teks ke WhatsApp.</li>
         </ol>
         <div class="tip"><b>Peserta cadangan</b>Pemain yang tidak muat di formasi atau tanpa posisi yang cocok tampil sebagai cadangan dan tidak ikut disimpan ke tim.</div>
-        <p class="note">Perlu mengacak tanpa membuat event (misalnya latihan dadakan)? Pakai menu <b>Drawing Tim</b> di menu samping.</p>
+        <h3>Drawing Tim tanpa event</h3>
+        <p>Perlu mengacak tanpa membuat event (misalnya latihan dadakan)? Pakai menu <b>Drawing Tim</b> di menu samping (halaman "Drawing Tim (tanpa event)"). Atur jumlah tim, warna, kiper, dan pot pemain, lalu tekan "Acak Tim". Hasilnya tidak tersimpan ke event mana pun.</p>
+        <p class="note">"Acak Tim" memakai pengaturan di layar tanpa menyimpannya. Hanya Admin yang melihat tombol "Simpan" agar pengaturan tetap ada saat halaman dibuka lagi. Bagi EO, perubahan pengaturan hilang bila halaman dimuat ulang (kembali ke pengaturan terakhir yang disimpan Admin), tetapi hasil acak terakhir tetap tampil selama tab browser belum ditutup dan belum logout.</p>
       </div>
       <figure>
         <div class="dwrap">
@@ -532,15 +614,25 @@ footer b{color:#fff}
 <section class="band sec" id="pertandingan">
   <div class="wrap two">
     <div>
-      <span class="tag a">Admin</span>
+      <span class="tag a">Admin · EO</span>
       <h2>Pertandingan, statistik, MOTM, dokumentasi</h2>
       <ol class="steps">
-        <li><b>Buat jadwal</b>Di halaman Pertandingan, tekan "Buat jadwal" untuk jadwal otomatis semua tim saling bertemu, atau "Tambah pertandingan manual" (misalnya Merah vs Hitam).</li>
-        <li><b>Catat kejadian saat main</b>"Tambah gol / kartu": pilih tim, pencetak gol, assist (opsional), menit. Gol bunuh diri dicatat dengan pemain dari tim lawan, tanpa assist.</li>
-        <li><b>Skor dihitung otomatis</b>dari gol yang dicatat. Salah catat? Hapus kejadiannya lalu catat ulang.</li>
-        <li><b>Pilih MOTM</b>Satu pemain terbaik per event.</li>
-        <li><b>Tambah link dokumentasi</b>Album foto atau video (Google Drive, YouTube, dan lainnya) di halaman Dokumentasi event.</li>
+        <li><b>Buka halaman Pertandingan</b>Ikon "Pertandingan" di kartu event atau tautan "Kelola pertandingan" di Detail. Tersedia setelah tim disimpan, untuk event berstatus Ditutup atau Selesai.</li>
+        <li><b>Buat jadwal</b>Di panel "Buat jadwal": pilih "1 putaran" atau "2 putaran (kandang-tandang)" lalu tekan "Buat round robin" agar semua tim saling bertemu, atau isi "Tambah pertandingan manual" lalu tekan "Tambah pertandingan" (misalnya Merah vs Hitam). Atur waktu mulai lewat tombol "Ubah".</li>
+        <li><b>Catat kejadian saat main</b>"Tambah gol / kartu": pilih tim, pencetak gol, assist (opsional), menit. Centang "Gol bunuh diri" untuk gol dengan pemain dari tim lawan, tanpa assist. Gol, kartu, dan MOTM baru bisa dicatat pada atau setelah tanggal event.</li>
+        <li><b>Tandai selesai setelah peluit akhir</b>Tekan tombol "Tandai selesai" di pertandingan itu (baru bisa pada atau setelah tanggal event). Salah tandai? Tekan "Tandai terjadwal". Tombol ini berbeda dengan ikon "Tandai selesai" di kartu event, yang menyelesaikan event secara keseluruhan.</li>
+        <li><b>Skor dan Klasemen</b>Skor pertandingan berasal dari gol yang dicatat. Hanya pertandingan berstatus Selesai yang dihitung di Klasemen dan tampil sebagai skor di Beranda. Klasemen: menang 3, seri 1, kalah 0; bila poin sama, dilihat head-to-head lalu gol dicetak. Salah catat? Hapus kejadiannya lalu catat ulang.</li>
+        <li><b>MOTM lewat voting peserta</b>Lihat di bawah.</li>
+        <li><b>Tambah link dokumentasi</b>Ikon "Dokumentasi" di kartu event: isi "Link (https)", judul opsional, dan jenis. Hanya alamat https (mis. album Google Photos, folder Drive, YouTube); pastikan albumnya bisa dibuka anggota.</li>
       </ol>
+      <h3>Voting MOTM</h3>
+      <ul>
+        <li>Voting terbuka otomatis bila event berstatus Ditutup atau Selesai, tanggal event sudah lewat, tim sudah disimpan, dan MOTM belum ditetapkan.</li>
+        <li>Yang memilih: pemain yang masuk tim event itu, tidak boleh memilih diri sendiri; suara bisa diubah selama voting dibuka.</li>
+        <li>Admin dan EO melihat perolehan suara dan "Daftar pemilih". Member hanya melihat pemenang setelah voting ditutup.</li>
+        <li>Tekan "Tutup voting": suara terbanyak menjadi MOTM. Bila seri, pilih salah satu dari "-- Suara seri, pilih MOTM --" lalu tekan "Tutup voting".</li>
+        <li>Kasus khusus (misalnya tidak ada yang memilih): bagian "Tetapkan manual", tombol "Tetapkan MOTM" atau "Ganti MOTM". Menetapkan MOTM menutup voting. "Hapus MOTM" membuka voting lagi.</li>
+      </ul>
       <p class="note">Semua statistik ini otomatis masuk ke Leaderboard, Beranda, dan Profil member.</p>
     </div>
     <div class="stage">
@@ -559,7 +651,15 @@ footer b{color:#fff}
               </table>
               <span class="btn" style="display:block;margin-top:8px">Tambah gol / kartu</span>
             </div>
-            <div class="k"><div class="row"><b>MOTM</b><span>Pemain B <span class="pill y">MOTM</span></span></div></div>
+            <div class="k"><h4>Man of the Match (MOTM)</h4>
+              <div class="row"><b>Voting peserta</b><span class="pill g">Dibuka</span></div>
+              <table class="mini">
+                <tr><th>Pemain</th><th class="n">Tim</th><th class="n">Suara</th></tr>
+                <tr><td>Pemain B <span class="pill y">Teratas</span></td><td class="n">1</td><td class="n">6</td></tr>
+                <tr><td>Pemain D</td><td class="n">2</td><td class="n">4</td></tr>
+              </table>
+              <span class="btn" style="display:block;margin-top:8px">Tutup voting</span>
+            </div>
           </div>
         </div>
       </div>
@@ -569,18 +669,19 @@ footer b{color:#fff}
 
 <section class="band sec" id="kehadiran">
   <div class="wrap">
-    <span class="tag a">Admin</span>
+    <span class="tag a">Admin · EO</span>
     <h2>Kehadiran dan poin</h2>
     <div class="two">
       <div>
         <ol class="steps">
-          <li><b>Setelah hari event lewat, buka "Tandai kehadiran"</b>Bisa untuk event berstatus Ditutup atau Selesai.</li>
-          <li><b>Tandai tiap peserta Hadir atau Tidak hadir</b>Simpan sebanyak yang perlu; member belum melihat apa-apa.</li>
-          <li><b>Tekan "Konfirmasi kehadiran"</b>Poin otomatis diberikan ke semua yang hadir.</li>
+          <li><b>Setelah hari event lewat, tekan ikon "Kehadiran" di kartu event</b>Bisa untuk event berstatus Ditutup atau Selesai. Dari Beranda, tautan "Tandai kehadiran" di kartu "Perlu tindakan" membuka daftar Event yang sudah disaring ke event itu.</li>
+          <li><b>Tandai tiap peserta Hadir atau Tidak hadir</b>Ada juga "Tandai semua hadir" dan "Tandai semua tidak hadir". Tekan "Simpan kehadiran" sebanyak yang perlu; member belum melihat apa-apa.</li>
+          <li><b>Tekan "Konfirmasi &amp; beri poin"</b>Aplikasi menampilkan jumlah yang hadir dan poinnya; peserta yang belum ditandai dianggap tidak hadir. Tekan "Ya, konfirmasi &amp; beri poin". Poin otomatis diberikan ke semua yang hadir.</li>
         </ol>
       </div>
       <div>
-        <div class="tip w"><b>Konfirmasi tidak bisa dibatalkan</b>Setelah konfirmasi, tanggal event tidak bisa diubah, event tidak bisa kembali ke Draft/Dibuka atau dihapus, dan peserta yang hadir tidak bisa dihapus. Mengubah nilai poin tetap boleh; selisihnya dicatat otomatis.</div>
+        <div class="tip w"><b>Konfirmasi tidak bisa dibatalkan</b>Kehadiran masih bisa dikoreksi setelahnya dan poin langsung disesuaikan. Tetapi tanggal event tidak bisa diubah, event tidak bisa kembali ke Draft/Dibuka atau dihapus, dan peserta yang hadir tidak bisa dihapus. Mengubah nilai poin tetap boleh; selisihnya dicatat otomatis.</div>
+        <div class="tip"><b>Lalu Tandai selesai</b>Setelah kehadiran beres, tandai event Selesai (lihat <a href="#kartu-event">Kartu event</a>) supaya rekap keuangan bisa diposting.</div>
       </div>
     </div>
   </div>
@@ -588,17 +689,19 @@ footer b{color:#fff}
 
 <section class="band sec" id="keuangan">
   <div class="wrap">
-    <span class="tag a">Admin</span>
+    <span class="tag a">Admin · Keuangan · Pengurus (baca)</span>
     <h2>Keuangan: rekap event dan posting jurnal</h2>
+    <p>Admin dan Keuangan mengisi rekap, memposting, dan membatalkan posting. Pengurus hanya membaca (halaman menampilkan "Hanya-baca: rekap dan posting jurnal diisi oleh bagian keuangan atau admin."). EO tidak membuka halaman keuangan.</p>
     <div class="two">
       <div>
         <h3>Rekap per event</h3>
         <ol class="steps">
-          <li><b>Buka event, lalu "Keuangan"</b></li>
+          <li><b>Buka Detail event, lalu tautan "Keuangan"</b>Halaman "Keuangan - nama event".</li>
           <li><b>Pemasukan</b>HTM dihitung otomatis dari peserta yang sudah bayar (harga GK ikut). Tambah baris donasi atau HTM tambahan (misalnya tamu) bila ada.</li>
           <li><b>Pengeluaran</b>Tambah baris sewa lapang, dokumentasi, logistik, atau lain-lain, dengan jumlah dan keterangan.</li>
-          <li><b>Setelah event Selesai, tekan "Posting jurnal"</b>Aplikasi membuat jurnal pembukuan otomatis, dan rekap terkunci.</li>
+          <li><b>Setelah event Selesai, tekan "Posting jurnal"</b>Aplikasi membuat jurnal pembukuan otomatis, dan rekap terkunci. Bila belum bisa, alasannya tampil di bawah tombol ("Belum bisa diposting: …"), misalnya event belum Selesai.</li>
         </ol>
+        <div class="tip"><b>Keuangan tidak bisa menandai event Selesai</b>Minta EO atau Admin menekan "Tandai selesai" di kartu event lebih dulu.</div>
         <div class="tip"><b>Salah input setelah posting?</b>Tekan "Batalkan posting". Aplikasi membuat jurnal pembalik (riwayat tetap tersimpan), rekap bisa diubah, lalu posting ulang.</div>
         <div class="tip w"><b>Yang terkunci selama jurnal terposting</b>Status bayar peserta, harga HTM, tanggal dan status event, serta posisi atau penghapusan peserta yang sudah bayar.</div>
       </div>
@@ -639,13 +742,14 @@ footer b{color:#fff}
     <h3 style="margin-top:28px">Menu Keuangan</h3>
     <div class="two">
       <div>
-        <p>Menu samping "Keuangan" merangkum semua jurnal yang sudah diposting:</p>
+        <p>Menu samping "Keuangan" (Admin, Keuangan, Pengurus) merangkum semua jurnal yang sudah diposting:</p>
         <ul>
           <li><b>Saldo kas</b> akumulasi, <b>total pemasukan</b>, <b>total pengeluaran</b>, dan <b>surplus/defisit</b>.</li>
           <li>Filter periode: bulan ini, tahun ini, semua, atau rentang tanggal.</li>
-          <li>Tabel per akun dan per event, plus daftar <b>event selesai yang belum diposting</b>.</li>
+          <li>Tabel "Per akun" dan "Per event", plus daftar "Belum diposting" (event selesai yang rekapnya belum diposting).</li>
           <li>Tab <b>Buku Jurnal</b> dengan tombol <b>Unduh CSV</b> untuk dibuka di Excel.</li>
         </ul>
+        <p class="note">Pengurus hanya membaca: event draft disembunyikan, dan username pembuat atau pemosting jurnal hanya terlihat oleh Admin dan Keuangan.</p>
       </div>
       <div class="dwrap" style="padding:18px">
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px" aria-label="Contoh kartu ringkasan keuangan">
@@ -662,13 +766,14 @@ footer b{color:#fff}
 
 <section class="band sec" id="merch-admin">
   <div class="wrap">
-    <span class="tag a">Admin</span>
+    <span class="tag a">Admin · EO · Pengurus (baca)</span>
     <h2>Merchandise: katalog, pesanan, rekap vendor</h2>
+    <p>Admin dan EO mengelola katalog dan pesanan. Pengurus hanya membaca pesanan dan rekap, tanpa No. HP dan tanpa kolom admin. Keuangan tidak punya akses ke laporan PO (tetap bisa memesan sebagai member).</p>
     <div class="two">
       <div>
         <h3>Buat barang</h3>
         <ol class="steps">
-          <li><b>Menu Merchandise, tambah barang</b>Nama, jenis (<b style="display:inline">Jersey</b> atau <b style="display:inline">Lainnya</b>), harga, pilihan ukuran, batas pesan.</li>
+          <li><b>Menu Merchandise, tombol "Tambah Barang"</b>Nama, jenis (<b style="display:inline">Jersey</b> atau <b style="display:inline">Lainnya</b>), harga, pilihan ukuran, batas pesan.</li>
           <li><b>Unggah foto</b>Foto otomatis diperkecil di HP sebelum dikirim (maksimal 1 MB).</li>
           <li><b>Aktifkan</b>Barang aktif terlihat member dan bisa dipesan sampai batas pesan.</li>
         </ol>
@@ -677,9 +782,9 @@ footer b{color:#fff}
       <div>
         <h3>Kelola pesanan</h3>
         <ol class="steps">
-          <li><b>Buka "Pesanan" pada barang</b>Lihat daftar pemesan beserta nomor HP, ukuran, jumlah, nomor punggung, dan nama set.</li>
-          <li><b>Ubah status</b>Satu per satu atau sekaligus (centang beberapa pesanan). Status maju atau mundur satu langkah; admin boleh membatalkan pesanan yang masih Dipesan atau Dibayar.</li>
-          <li><b>Rekap untuk vendor</b>Jumlah per ukuran, lalu unduh CSV untuk dikirim ke vendor.</li>
+          <li><b>Buka "Pesanan &amp; Rekap" pada barang</b>Tab "Pesanan" berisi daftar pemesan beserta ukuran, jumlah, nomor punggung, dan nama set. Kolom No. HP hanya untuk Admin dan EO.</li>
+          <li><b>Ubah status (Admin, EO)</b>Satu per satu atau sekaligus: centang beberapa pesanan, pilih "Ubah status ke", lalu "Terapkan". Status maju atau mundur satu langkah (Dipesan, Dibayar, Diproduksi, Siap diambil, Selesai); Admin dan EO boleh membatalkan pesanan yang masih Dipesan atau Dibayar.</li>
+          <li><b>Rekap untuk vendor</b>Tab "Rekap": jumlah per ukuran dan status, ringkasan untuk vendor, lalu "Unduh CSV".</li>
         </ol>
         <div class="tip w"><b>Barang yang sudah dipesan tidak bisa dihapus</b>Nonaktifkan saja. Ukuran yang dipakai pesanan aktif juga tidak bisa dihapus.</div>
       </div>
@@ -690,9 +795,10 @@ footer b{color:#fff}
 <section class="band sec" id="hak">
   <div class="wrap">
     <h2>Siapa bisa apa</h2>
+    <p>Ringkasan hak lima peran. "Member" di sini adalah member terverifikasi; akun Unverified hanya bisa masuk dan melihat (akun klaim pemain belum bisa masuk sama sekali). Semua staf juga punya hak member untuk dirinya sendiri.</p>
     <div class="scroll">
       <table class="t stack">
-        <thead><tr><th>Kegiatan</th><th>Member belum terverifikasi</th><th>Member aktif</th><th>Admin</th></tr></thead>
+        <thead><tr><th>Kegiatan</th><th>Member</th><th>Admin</th><th>EO</th><th>Keuangan</th><th>Pengurus</th></tr></thead>
         <tbody id="hak-body"></tbody>
       </table>
     </div>
@@ -709,7 +815,7 @@ footer b{color:#fff}
 <footer class="band">
   <div class="wrap cross">
     <div>
-      <p><b>6AM Football Community</b> · Panduan admin.</p>
+      <p><b>6AM Football Community</b> · Panduan admin dan staf. Diperbarui 28 Desember 2026.</p>
       <p>Nama pemain, nomor HP, password, dan angka pada gambar adalah contoh, bukan data asli.</p>
     </div>
     <a href="panduan-member.html">Buka panduan member</a>
@@ -722,7 +828,9 @@ footer b{color:#fff}
   const cls = v => v === "—" ? "x" : (v.startsWith("Ya") ? "y" : "");
   const hak = [
   [
-    "Masuk dan melihat Beranda, Event, Leaderboard, PO",
+    "Masuk dan melihat Beranda, Event, Leaderboard, Merchandise",
+    "Ya",
+    "Ya",
     "Ya",
     "Ya",
     "Ya"
@@ -730,68 +838,130 @@ footer b{color:#fff}
   [
     "Minta reset password lewat halaman Lupa password",
     "Ya",
-    "Ya",
-    "— (direset admin lain)"
+    "— (direset admin lain)",
+    "— (direset admin)",
+    "— (direset admin)",
+    "— (direset admin)"
   ],
   [
-    "Daftar dan batal daftar event",
-    "—",
+    "Daftar dan batal daftar event, daftar tunggu, pesan merchandise, voting MOTM",
     "Ya (diri sendiri)",
-    "Ya (untuk siapa pun)"
-  ],
-  [
-    "Daftar tunggu",
-    "—",
     "Ya (diri sendiri)",
-    "Ya: tambah, hapus, jadikan peserta"
+    "Ya (diri sendiri)",
+    "Ya (diri sendiri)",
+    "Ya (diri sendiri)"
   ],
   [
-    "Pesan merchandise",
+    "Melihat event Draft",
     "—",
     "Ya",
-    "Ya"
+    "Ya",
+    "Ya",
+    "—"
   ],
   [
-    "Melihat status bayar dan nomor HP",
-    "Milik sendiri",
-    "Milik sendiri",
-    "Semua pemain"
-  ],
-  [
-    "Membuat dan mengubah event",
+    "Membuat, mengubah, menghapus event; buka/tutup pendaftaran; Tandai selesai",
     "—",
+    "Ya",
+    "Ya",
     "—",
-    "Ya"
+    "—"
   ],
   [
-    "Drawing tim, pertandingan, MOTM, dokumentasi",
-    "Lihat saja",
-    "Lihat saja",
-    "Ya"
+    "Kelola peserta dan daftar tunggu untuk orang lain",
+    "—",
+    "Ya",
+    "Ya",
+    "—",
+    "—"
+  ],
+  [
+    "Drawing tim dan pot per event, pertandingan, MOTM, dokumentasi",
+    "Lihat saja (tim tanpa pot)",
+    "Ya",
+    "Ya",
+    "Lihat saja (tim tanpa pot)",
+    "Lihat saja (tim tanpa pot)"
   ],
   [
     "Menandai kehadiran dan memberi poin",
     "—",
+    "Ya",
+    "Ya",
     "—",
-    "Ya"
+    "—"
   ],
   [
-    "Kelola user, verifikasi, setujui reset password",
-    "—",
-    "—",
-    "Ya"
+    "Melihat status bayar dan catatan peserta",
+    "Status bayar sendiri",
+    "Ya",
+    "Ya (baca)",
+    "Ya",
+    "—"
   ],
   [
-    "Keuangan dan jurnal",
+    "Mengubah status bayar dan catatan peserta",
     "—",
+    "Ya",
     "—",
-    "Ya"
+    "Ya",
+    "—"
   ],
   [
-    "Katalog dan status pesanan merchandise",
+    "Rekap keuangan event, posting dan batal posting jurnal",
+    "—",
+    "Ya",
+    "—",
+    "Ya",
+    "—"
+  ],
+  [
+    "Laporan keuangan (menu Keuangan)",
+    "—",
+    "Ya",
+    "—",
+    "Ya",
+    "Ya (baca)"
+  ],
+  [
+    "Katalog merchandise dan status pesanan",
+    "—",
+    "Ya",
+    "Ya",
+    "—",
+    "—"
+  ],
+  [
+    "Laporan PO (daftar pesanan dan rekap)",
+    "Pesanan sendiri",
+    "Ya",
+    "Ya",
+    "—",
+    "Ya (tanpa No. HP)"
+  ],
+  [
+    "Melihat No. HP pemain lain",
+    "—",
+    "Ya",
+    "Ya",
+    "Ya",
+    "—"
+  ],
+  [
+    "Drawing Tim tanpa event",
+    "—",
+    "Ya (bisa simpan)",
+    "Ya (tanpa simpan)",
+    "—",
+    "—"
+  ],
+  [
+    "Data pemain, Kelola User dan peran, verifikasi dan klaim, setujui reset password",
+    "—",
+    "Ya",
     "—",
     "—",
-    "Ya"
+    "—"
   ]
 ];
   document.getElementById("hak-body").innerHTML = hak.map(r =>
@@ -811,7 +981,7 @@ footer b{color:#fff}
     "Password sementara berlaku 48 jam. Buat password acak baru dari Kelola User, atau minta member mengirim permintaan lagi."
   ],
   [
-    "Pemain tidak muncul di kotak cari Tambah Peserta.",
+    "Pemain tidak muncul di kotak cari Tambah pemain.",
     "Yang muncul hanya pemain aktif dan terverifikasi yang belum menjadi peserta event itu. Periksa status pemain di menu Pemain atau Kelola User."
   ],
   [
@@ -827,8 +997,32 @@ footer b{color:#fff}
     "HTM otomatis dihitung dari peserta yang ditandai sudah bayar. Periksa status bayar peserta. Bila jurnal sudah diposting, batalkan posting dulu, perbaiki, lalu posting ulang."
   ],
   [
+    "Tombol \"Posting jurnal\" tidak bisa ditekan.",
+    "Posting butuh event berstatus Selesai. Alasannya tampil di bawah tombol. Minta EO atau Admin menekan ikon \"Tandai selesai\" di kartu event (event harus Ditutup dan tanggalnya sudah lewat), lalu posting lagi."
+  ],
+  [
+    "Event tidak bisa dihapus.",
+    "Penghapusan ditolak bila kehadiran sudah dikonfirmasi, sudah ada pertandingan atau MOTM, ada peserta yang ditandai bayar, atau ada baris rekap atau jurnal keuangan. Pesan di layar menyebut penyebabnya."
+  ],
+  [
+    "Pengurus tidak melihat No. HP di daftar pesanan.",
+    "Memang begitu. No. HP pemain hanya untuk Admin, EO, dan Keuangan. Pengurus membaca laporan PO dan keuangan tanpa No. HP dan tanpa kolom admin."
+  ],
+  [
+    "EO tidak bisa mencentang \"Sudah bayar\".",
+    "Status bayar dan catatan peserta diubah oleh Admin atau Keuangan. EO hanya melihat. Keuangan membuka \"Status bayar peserta\" dari Detail event."
+  ],
+  [
+    "Voting MOTM berakhir seri.",
+    "Saat menutup voting, pilih salah satu pemain dari \"-- Suara seri, pilih MOTM --\" lalu tekan \"Tutup voting\". Bila tidak ada yang memilih, pakai \"Tetapkan manual\"."
+  ],
+  [
+    "Member tidak bisa dinaikkan menjadi staf.",
+    "Bila akunnya masih memakai password sementara 6 digit, reset dulu dengan password yang diketik (minimal 8 karakter), lalu ubah perannya. Akun Unverified juga harus diverifikasi dulu."
+  ],
+  [
     "Perlu mengacak tim tanpa membuat event.",
-    "Pakai menu Drawing Tim di menu samping. Hasilnya tidak tersimpan ke event mana pun."
+    "Pakai menu Drawing Tim di menu samping (Admin dan EO). Hasilnya tidak tersimpan ke event mana pun."
   ]
 ];
   document.getElementById("faq-list").innerHTML = faq.map(f =>
