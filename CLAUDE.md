@@ -42,9 +42,16 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
       `20261228090000_permintaan_reset_password`]
 2. **Manajemen member** [ada]
    1. Registrasi member: nama, no. HP, tanggal bergabung, posisi favorit, skill pot. [ada: data pemain; akun login dibuat admin per pemain]
-      Daftar mandiri dari halaman login: cek no. HP, isi data pemain, akun dibuat dengan no. HP sebagai username; nomor yang
-      sudah terdaftar tidak bisa diklaim; akun berstatus Unverified sampai disetujui admin. [ada: `services/daftarService.js`,
+      Daftar mandiri dari halaman login: cek no. HP, isi data pemain, akun dibuat dengan no. HP sebagai username; akun
+      berstatus Unverified sampai disetujui admin. [ada: `services/daftarService.js`,
       `POST /api/daftar/cek-nohp`, `POST /api/daftar` (publik, rate limit `rateLimitPublikService`)]
+      Nomor yang sudah dikenal: `cek-nohp` -> `{ terdaftar, bisaKlaim }` (tanpa data pemain). Pemain aktif tanpa akun bisa
+      diklaim (`POST /api/daftar/klaim`, hanya `{noHp, password}`): akun `klaimPemain` tertaut ke pemain itu, tidak bisa
+      login sampai admin menyetujui (login 403 `KLAIM_MENUNGGU_PERSETUJUAN` hanya setelah password cocok, token 401);
+      setujui 409 bila No. HP pemain berubah atau pemain hilang; tolak hanya menghapus akun; pemain tetap terlihat.
+      Nomor dikenal lainnya: layar gabungan Masuk / Lupa password (nomor lewat `location.state`, bukan URL). Akun tanpa
+      pemain melengkapi data setelah login: `POST /api/me/pemain`. [ada: `docs/rencana/2026-12-28-daftar-klaim-nohp.md`,
+      migrasi `20261230090000_klaim_pemain`; verifikasi DB dev tertunda]
    2. Setiap member memiliki akun user untuk login dengan tampilan member, termasuk halaman Profil Saya (data diri + riwayat event). [ada: `User.playerId`, `/profile`]
       Member bisa mengubah sendiri nama, email, dan posisi favorit lewat tombol "Ubah data". [ada: `PUT /api/me/profile`, `memberService.ubahProfilSaya`]
    3. Member dapat mendaftar (join) dan membatalkan pendaftaran event. [ada: `/api/events/:id/registration`, selama pendaftaran dibuka]
@@ -179,12 +186,15 @@ Migrasi database saat deploy:
     ditulis keras di `tests/accessControl.test.js` (`KAP_PER_ROLE`); route baru wajib diberi baris dengan
     `access` = `public`/`member`/`admin`/nama kapabilitas. Drawing generik: `POST /api/randomize` boleh membawa konfigurasi
     di body (dipakai tanpa disimpan).
-  - Publik tanpa token: `POST /api/login`, `GET /api/config/formations`, `/api/config/colors`, `/api/config/positions`, file statis.
+  - Publik tanpa token: `POST /api/login`, `POST /api/daftar/cek-nohp`, `POST /api/daftar`, `POST /api/daftar/klaim`,
+    `POST /api/lupa-password`, `GET /api/config/formations`, `/api/config/colors`, `/api/config/positions`, file statis.
   - Member: GET event, peserta, tim, pemain (tanpa `noHp`), `players-stats`; plus akun sendiri:
     `GET /api/me`, `GET /api/me/profile` (satu-satunya tempat `noHp` milik sendiri), `POST /api/me/password`, `POST /api/logout`.
   - Member boleh mengubah data pemainnya sendiri: `PUT /api/me/profile`, hanya `nama`, `email`, `posisiDefault`
     (`KOLOM_PROFIL_SAYA`). Kolom lain (`noHp` = username login, `skillPot`, `tglBergabung`, `isActive`, `playerId`) ditolak 400
-    tanpa menulis apa pun; akun tanpa pemain 404, pemain nonaktif 403. `playerId` dari akun. Respons sama dengan `GET /api/me/profile`.
+    tanpa menulis apa pun (pesan tetap, tidak menggemakan kunci); akun tanpa pemain 404, pemain nonaktif 403. `playerId` dari akun. Respons sama dengan `GET /api/me/profile`.
+  - Akun tanpa pemain: `GET /api/me/profile` -> `{ data: null, belumAdaPemain: true }`; `POST /api/me/pemain` hanya `nama`,
+    `posisiDefault`, `email?` (409 bila sudah punya pemain, akun belum diverifikasi, atau nomornya milik pemain lain).
   - Member juga boleh mendaftar/membatalkan DIRI SENDIRI: `POST/DELETE /api/events/:id/registration`, dan melihat
     `GET /api/events/:id/quota`. `playerId` selalu dari akun, bukan dari body. Event `draft` tidak terlihat oleh member.
   - Saat `mustChangePassword` true, hanya `GET /api/me`, `POST /api/me/password`, `POST /api/logout` yang diizinkan (403 `MUST_CHANGE_PASSWORD`).
