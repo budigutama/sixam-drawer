@@ -1,5 +1,6 @@
 // Ikon garis untuk tombol aksi tabel (SVG inline, warna mengikuti teks tombol).
-// Dekoratif: nama aksi wajib ada di aria-label/title tombol. Dipakai di tabel Pemain dan Kelola User.
+// Dekoratif: nama aksi wajib ada di aria-label/title tombol. Dipakai di tabel Pemain, Kelola User,
+// dan kartu daftar event (/events).
 
 const svgProps = {
   width: 20,
@@ -81,6 +82,66 @@ const IKON = {
       <circle cx="9" cy="8" r="4" />
       <path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1" />
       <path d="m17 8 4 4M21 8l-4 4" />
+    </>
+  ),
+  // Mata (lihat detail)
+  detail: (
+    <>
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  // Dua orang (peserta)
+  peserta: (
+    <>
+      <circle cx="9" cy="8" r="4" />
+      <path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1" />
+      <path d="M16 4.5a4 4 0 0 1 0 7" />
+      <path d="M19 14.5a6 6 0 0 1 3 5.5v1" />
+    </>
+  ),
+  // Kaos/jersey (tim dan drawing tim)
+  tim: (
+    <>
+      <path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 4 0 0 1-8 0Z" />
+    </>
+  ),
+  // Bola (pertandingan)
+  pertandingan: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m12 7.5 4 3-1.5 4.5h-5L8 10.5Z" />
+      <path d="M12 3v4.5M16 10.5l4.5-1.5M14.5 15l2.5 4M9.5 15 7 19M8 10.5 3.5 9" />
+    </>
+  ),
+  // Kamera (dokumentasi)
+  dokumentasi: (
+    <>
+      <path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </>
+  ),
+  // Gembok terbuka (buka pendaftaran)
+  gembokBuka: (
+    <>
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 7.5-2" />
+      <path d="M12 15v2" />
+    </>
+  ),
+  // Papan klip dengan centang (kehadiran)
+  kehadiran: (
+    <>
+      <rect x="5" y="4" width="14" height="17" rx="2" />
+      <path d="M9 4V3h6v1" />
+      <path d="m9 13 2 2 4-4" />
+    </>
+  ),
+  // Bendera finis (tandai event selesai)
+  selesai: (
+    <>
+      <path d="M5 21V4" />
+      <path d="M5 4h12l-2 4 2 4H5" />
     </>
   ),
   // Tempat sampah (hapus)

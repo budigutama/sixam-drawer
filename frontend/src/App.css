@@ -3722,6 +3722,22 @@ a.doc-link-title:focus-visible {
     color: var(--badge-bahaya-teks);
 }
 
+/* Kartu daftar event (/events): aksi berupa ikon 44x44 yang boleh terlipat ke baris berikutnya. */
+.aksi-kartu-event {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ruang-2);
+}
+
+/* Tombol ikon + teks (Detail untuk peran tanpa kelolaEvent). */
+.tombol-ikon-teks {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ruang-2);
+}
+
 .tabel-user .aksi-catatan {
     margin: var(--ruang-1) 0 0;
     font-size: 0.8em;
