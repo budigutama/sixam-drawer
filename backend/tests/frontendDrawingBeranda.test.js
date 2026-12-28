@@ -357,6 +357,8 @@ describe("BerandaPage.jsx: cabang member hanya memakai endpoint terlihat-member"
       "KartuEventSaya",
       "KartuEventTerbuka",
       "KartuHasilTerakhir",
+      "KlasemenRingkas",
+      "DokumentasiRingkas",
       "KartuLeaderboard",
       "DaftarLeaderboard",
       "Kartu",
@@ -399,6 +401,7 @@ describe("BerandaPage.jsx: cabang member hanya memakai endpoint terlihat-member"
     expect(nama).toEqual(
       [
         "cariEvent",
+        "getEventDokumentasi",
         "getEventPertandingan",
         "getLeaderboard",
         "getMyProfile",
@@ -443,11 +446,13 @@ describe("BerandaPage.jsx: cabang member hanya memakai endpoint terlihat-member"
   });
 
   it("loader cabang member tidak memanggil getPlayers (daftar pemain) dan hanya API terlihat-member", () => {
-    const IZIN = new Set(["cariEvent", "getLeaderboard", "getEventPertandingan", "getMyProfile"]);
+    const IZIN = new Set(["cariEvent", "getLeaderboard", "getEventPertandingan", "getEventDokumentasi", "getMyProfile"]);
     for (const nama of ["muatLeaderboard", "muatEventTerbuka", "muatHasilTerakhir"]) {
       const fn = blokFungsi(BERANDA, nama);
       expect(fn, nama).not.toBeNull();
-      const dipanggil = [...fn.matchAll(/\b(cariEvent|getLeaderboard|getEventPertandingan|getMyProfile|getPlayers)\(/g)].map(
+      const dipanggil = [
+        ...fn.matchAll(/\b(cariEvent|getLeaderboard|getEventPertandingan|getEventDokumentasi|getMyProfile|getPlayers|getUsers)\(/g),
+      ].map(
         (x) => x[1],
       );
       expect(dipanggil.length, nama).toBeGreaterThan(0);
@@ -457,13 +462,30 @@ describe("BerandaPage.jsx: cabang member hanya memakai endpoint terlihat-member"
     const pemanggilGetPlayers = [...BERANDA.matchAll(/getPlayers\(/g)].length;
     expect(pemanggilGetPlayers).toBe(1);
     expect(blokFungsi(BERANDA, "muatRingkasanAdmin")).toContain("getPlayers(");
+    // getEventDokumentasi (rencana 2026-12-28) hanya dipanggil loader hasil event terakhir.
+    expect([...BERANDA.matchAll(/getEventDokumentasi\(/g)].length).toBe(1);
+    expect(blokFungsi(BERANDA, "muatHasilTerakhir")).toContain("getEventDokumentasi(event.id)");
   });
 
-  it("komponen member tidak menampilkan kolom admin-only peserta (catatan, potUntukEvent, bayarDitandai, hadirDitandai, noHp)", () => {
-    const member = ["KartuSapaan", "KartuEventSaya", "KartuEventTerbuka", "KartuHasilTerakhir", "BerandaMember"]
-      .map((n) => blokFungsi(BERANDA, n))
-      .join("\n");
-    for (const f of ["catatan", "potUntukEvent", "bayarDitandai", "hadirDitandai", "noHp"]) {
+  it("komponen member tidak menampilkan kolom admin-only (catatan, potUntukEvent, bayarDitandai, hadirDitandai, noHp, dibuatOleh)", () => {
+    const nama = [
+      "KartuSapaan",
+      "KartuEventSaya",
+      "KartuEventTerbuka",
+      "KartuHasilTerakhir",
+      "KlasemenRingkas",
+      "DokumentasiRingkas",
+      "BerandaMember",
+      "muatHasilTerakhir",
+    ];
+    const blok = nama.map((n) => {
+      const b = blokFungsi(BERANDA, n);
+      expect(b, n).not.toBeNull();
+      return b;
+    });
+    const member = blok.join("\n");
+    // dibuatOleh (dokumentasi) dikirim server hanya ke lihatDataPesertaInternal; kartu member tidak merendernya.
+    for (const f of ["catatan", "potUntukEvent", "bayarDitandai", "hadirDitandai", "noHp", "dibuatOleh"]) {
       expect(member, f).not.toContain(f);
     }
   });
@@ -474,6 +496,7 @@ describe("BerandaPage.jsx: cabang member hanya memakai endpoint terlihat-member"
       getMyProfile: /apiJson\("\/me\/profile"\)/,
       getLeaderboard: /apiJson\(`\/points\/leaderboard\?\$\{params\}`\)/,
       getEventPertandingan: /apiJson\(`\/events\/\$\{eventId\}\/pertandingan`\)/,
+      getEventDokumentasi: /apiJson\(`\/events\/\$\{eventId\}\/dokumentasi`\)/,
       cariEvent: /apiJson\(qs \? `\/events\?\$\{qs\}` : "\/events", options\)/,
     };
     for (const [nama, re] of Object.entries(harap)) {

@@ -4,6 +4,7 @@ import {
   KAP,
   bisa,
   cariEvent,
+  getEventDokumentasi,
   getEventPertandingan,
   getLeaderboard,
   getMyProfile,
@@ -15,6 +16,7 @@ import {
   useCurrentUser,
 } from "./api";
 import BannerBelumTerverifikasi from "./BannerBelumTerverifikasi";
+import { BadgeJenisDokumentasi, DokumentasiLink } from "./EventDocsPage";
 import { formatRupiah, htmBerlaku, minPoinEvent } from "./format";
 import { hitungPerluVerifikasi, hitungPermintaanReset } from "./saringUser";
 import { ALASAN_BELUM_TERVERIFIKASI, belumTerverifikasi } from "./statusAkun";
@@ -199,18 +201,34 @@ async function muatEventTerbuka() {
   return { events: res.events, total: res.pagination?.total ?? res.events.length };
 }
 
+/**
+ * Hasil event terakhir (rencana 2026-12-28): event completed terbaru, lalu pertandingan
+ * (football saja; klasemen dari server) dan dokumentasi (semua jenis) secara paralel.
+ * Tiap bagian opsional: galat satu bagian hanya menampilkan pesan di bagian itu.
+ */
 async function muatHasilTerakhir() {
   const res = await cariEvent({ status: "completed", limit: 1 });
   const event = res.events[0] || null;
-  if (!event || !isFootball(event)) return { event, pertandingan: null };
-  // Ringkasan skor opsional: bila gagal, kartu tetap menampilkan event + tautan.
-  let pertandingan = null;
-  try {
-    pertandingan = await getEventPertandingan(event.id);
-  } catch (err) {
-    console.error("Gagal memuat skor event terakhir:", err);
+  if (!event) return { event, pertandingan: null, galatPertandingan: "", dokumentasi: [], galatDokumentasi: "" };
+  const football = isFootball(event);
+  const [hasilPertandingan, hasilDokumentasi] = await Promise.allSettled([
+    football ? getEventPertandingan(event.id) : Promise.resolve(null),
+    getEventDokumentasi(event.id),
+  ]);
+  if (hasilPertandingan.status === "rejected") {
+    console.error("Gagal memuat skor event terakhir:", hasilPertandingan.reason);
   }
-  return { event, pertandingan };
+  if (hasilDokumentasi.status === "rejected") {
+    console.error("Gagal memuat dokumentasi event terakhir:", hasilDokumentasi.reason);
+  }
+  return {
+    event,
+    pertandingan: hasilPertandingan.status === "fulfilled" ? hasilPertandingan.value : null,
+    galatPertandingan: hasilPertandingan.status === "rejected" ? "Skor gagal dimuat." : "",
+    dokumentasi:
+      hasilDokumentasi.status === "fulfilled" && Array.isArray(hasilDokumentasi.value) ? hasilDokumentasi.value : [],
+    galatDokumentasi: hasilDokumentasi.status === "rejected" ? "Dokumentasi gagal dimuat." : "",
+  };
 }
 
 // --- Komponen tampilan ---
@@ -669,11 +687,93 @@ function KartuEventTerbuka({ sumber, profil, belumVerifikasi }) {
   );
 }
 
+const namaTim = (nomor, warna) => `Tim ${nomor}${warna ? ` (${warna})` : ""}`;
+const formatSelisih = (n) => (n > 0 ? `+${n}` : String(n ?? 0));
+
+/**
+ * Klasemen ringkas untuk kartu: baris dan urutan apa adanya dari server (`ringkasan.klasemen`,
+ * sama dengan halaman detail), tanpa hitung ulang di klien.
+ */
+function KlasemenRingkas({ klasemen }) {
+  return (
+    <div className="beranda-klasemen">
+      <h4>Klasemen akhir</h4>
+      <div className="table-wrapper">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th className="num" scope="col">#</th>
+              <th scope="col">Tim</th>
+              <th className="num" scope="col" title="Menang">M</th>
+              <th className="num" scope="col" title="Seri">S</th>
+              <th className="num" scope="col" title="Kalah">K</th>
+              <th className="num" scope="col" title="Selisih gol">SG</th>
+              <th className="num" scope="col">Poin</th>
+            </tr>
+          </thead>
+          <tbody>
+            {klasemen.map((r) => (
+              <tr key={r.teamNumber}>
+                <td className="num">{r.peringkat}</td>
+                <td>{namaTim(r.teamNumber, r.teamColor)}</td>
+                <td className="num">{r.menang}</td>
+                <td className="num">{r.seri}</td>
+                <td className="num">{r.kalah}</td>
+                <td className="num">{formatSelisih(r.selisihGol)}</td>
+                <td className="num">
+                  <strong>{r.poin}</strong>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+const MAKS_DOKUMENTASI_BERANDA = 3;
+
+/** Maksimal 3 link dokumentasi (judul/hostname, jenis); `dibuatOleh` tidak pernah dirender. */
+function DokumentasiRingkas({ eventId, items, galat }) {
+  if (galat) {
+    return (
+      <div className="beranda-dokumentasi">
+        <h4>Dokumentasi</h4>
+        <p className="registration-muted">{galat}</p>
+      </div>
+    );
+  }
+  if (!items.length) return null;
+  const sisa = items.length - MAKS_DOKUMENTASI_BERANDA;
+  return (
+    <div className="beranda-dokumentasi">
+      <h4>Dokumentasi</h4>
+      <ul className="beranda-dokumentasi-daftar">
+        {items.slice(0, MAKS_DOKUMENTASI_BERANDA).map((item) => (
+          <li key={item.id}>
+            <BadgeJenisDokumentasi jenis={item.jenis} />
+            <DokumentasiLink item={item} />
+          </li>
+        ))}
+      </ul>
+      {sisa > 0 && (
+        <p className="form-hint">
+          <Link to={`/events/${eventId}`}>Dan {sisa} link lain</Link>
+        </p>
+      )}
+    </div>
+  );
+}
+
 function KartuHasilTerakhir({ sumber }) {
   const event = sumber.data?.event;
-  const ringkasan = sumber.data?.pertandingan;
+  const football = event ? isFootball(event) : false;
+  const ringkasan = football ? sumber.data?.pertandingan : null;
+  const galatPertandingan = football ? sumber.data?.galatPertandingan : "";
   const selesai = (ringkasan?.pertandingan || []).filter((m) => m.status === "selesai");
-  const namaTim = (nomor, warna) => `Tim ${nomor}${warna ? ` (${warna})` : ""}`;
+  const klasemen = Array.isArray(ringkasan?.klasemen) ? ringkasan.klasemen : [];
+  const tampilKlasemen = selesai.length > 0 && klasemen.length >= 2;
 
   return (
     <Kartu judul="Hasil event terakhir" sumber={sumber}>
@@ -684,6 +784,7 @@ function KartuHasilTerakhir({ sumber }) {
             <strong>{event.judul}</strong>
           </div>
           <p className="beranda-item-info">{formatTanggal(event.tglEvent)}</p>
+          {galatPertandingan && <p className="registration-muted">{galatPertandingan}</p>}
           {selesai.length > 0 && (
             <ul className="beranda-daftar beranda-skor">
               {selesai.slice(0, 4).map((m) => (
@@ -695,11 +796,17 @@ function KartuHasilTerakhir({ sumber }) {
             </ul>
           )}
           {selesai.length > 4 && <p className="form-hint">Dan {selesai.length - 4} pertandingan lain.</p>}
+          {tampilKlasemen && <KlasemenRingkas klasemen={klasemen} />}
           {ringkasan?.motm?.nama && (
             <p className="beranda-item-info">
               MOTM: <strong>{ringkasan.motm.nama}</strong>
             </p>
           )}
+          <DokumentasiRingkas
+            eventId={event.id}
+            items={sumber.data?.dokumentasi || []}
+            galat={sumber.data?.galatDokumentasi || ""}
+          />
           <div className="beranda-aksi">
             <Link to={`/events/${event.id}`}>Lihat detail</Link>
           </div>
