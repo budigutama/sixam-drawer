@@ -196,8 +196,9 @@ const PESAN_PROFIL = Object.freeze({
   NONAKTIF: "Data pemain Anda nonaktif. Hubungi admin.",
   KOSONG: "Tidak ada data yang diubah.",
   BODY_TIDAK_VALID: "Data tidak valid.",
-  KOLOM_TERLARANG: (kolom) =>
-    `Kolom berikut tidak bisa diubah sendiri: ${kolom.join(", ")}. No. HP, skill pot, tanggal bergabung, dan status hanya bisa diubah admin.`,
+  // Fixed text (rencana 2026-12-28 K13): never echoes the submitted keys.
+  KOLOM_TERLARANG:
+    "Hanya nama, email, dan posisi favorit yang bisa diubah sendiri. No. HP, skill pot, tanggal bergabung, dan status hanya bisa diubah admin.",
 });
 
 /**
@@ -211,8 +212,7 @@ function dataUbahProfilSaya(body) {
     throw validationError(PESAN_PROFIL.BODY_TIDAK_VALID);
   }
   const kunci = Object.keys(body);
-  const terlarang = kunci.filter((k) => !KOLOM_PROFIL_SAYA.includes(k));
-  if (terlarang.length > 0) throw validationError(PESAN_PROFIL.KOLOM_TERLARANG(terlarang));
+  if (kunci.some((k) => !KOLOM_PROFIL_SAYA.includes(k))) throw validationError(PESAN_PROFIL.KOLOM_TERLARANG);
   if (kunci.length === 0) throw validationError(PESAN_PROFIL.KOSONG);
   // Lazy require: daftarService -> userService (keeps this module light for its read-only users).
   const { validasiNama, validasiPosisi } = require("./daftarService");
@@ -241,8 +241,112 @@ async function ubahProfilSaya(user, body, deps = {}) {
   return getMyProfile(user, deps);
 }
 
+// --- Lengkapi data pemain (rencana 2026-12-28, D6/K8) ---
+
+/** Fields of POST /api/me/pemain. Anything else (noHp, skillPot, isActive, ...) -> 400. */
+const KOLOM_PEMAIN_BARU = Object.freeze(["nama", "posisiDefault", "email"]);
+
+const PESAN_PEMAIN_BARU = Object.freeze({
+  // Fixed text (rencana 2026-12-28 K13): never echoes the submitted keys.
+  KOLOM_TERLARANG: "Hanya nama, posisi favorit, dan email (opsional) yang bisa diisi sendiri.",
+  SUDAH_ADA: "Akun Anda sudah terhubung ke data pemain.",
+  BELUM_DIVERIFIKASI: "Akun Anda belum diverifikasi admin.",
+  NOMOR_DIPAKAI: "No. HP akun Anda sudah dipakai data pemain lain. Hubungi admin.",
+});
+
+/**
+ * Pure. true when the logged-in account has no linked player, i.e. the UI
+ * may offer "Lengkapi data pemain" (POST /api/me/pemain). Sent as
+ * `belumAdaPemain` next to `data` by GET /api/me/profile.
+ */
+function belumAdaPemain(user) {
+  return !(user && Number.isInteger(user.playerId));
+}
+
+/**
+ * Pure. Allowlist + validation of POST /api/me/pemain.
+ * @returns {{nama:string, posisiDefault:string, email:string|null}}
+ */
+function dataPemainBaru(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw validationError(PESAN_PROFIL.BODY_TIDAK_VALID);
+  }
+  if (Object.keys(body).some((k) => !KOLOM_PEMAIN_BARU.includes(k))) {
+    throw validationError(PESAN_PEMAIN_BARU.KOLOM_TERLARANG);
+  }
+  const { validasiNama, validasiPosisi } = require("./daftarService");
+  return {
+    nama: validasiNama(body.nama),
+    posisiDefault: validasiPosisi(body.posisiDefault),
+    email: normalisasiEmail(body.email),
+  };
+}
+
+/**
+ * POST /api/me/pemain (any logged-in account, rencana 2026-12-28 D6): an
+ * account without a player creates its own player and is linked to it, in
+ * one transaction. nama, posisiDefault and email? come from the body;
+ * skillPot 1, tglBergabung = today (WIB), active; noHp = the canonical form
+ * of the username when the username is a valid phone number, else null.
+ * 400 bad body; 409 when the account already has a player, is not verified
+ * (statusAkun), or the number is used by another player (any equivalent
+ * form). Returns the fresh profile (same shape as GET /api/me/profile).
+ */
+async function buatPemainSaya(user, body, deps = {}) {
+  const data = dataPemainBaru(body);
+  if (!user || !Number.isInteger(user.id)) throw notFoundError(PESAN_PROFIL.TIDAK_TERHUBUNG);
+  if (!belumAdaPemain(user)) throw new ServiceError(PESAN_PEMAIN_BARU.SUDAH_ADA, 409);
+  if (user.terverifikasi !== true) throw new ServiceError(PESAN_PEMAIN_BARU.BELUM_DIVERIFIKASI, 409);
+  const prisma = deps.prisma || require("./database");
+  const { hariIniWib, SKILL_POT_BAWAAN } = require("./daftarService");
+  const { uraiNoHp } = require("./nomorHp");
+  const { TX_OPTIONS } = require("./errors");
+  const nomor = uraiNoHp(user.username);
+  const now = nowOf(deps);
+
+  let playerId;
+  try {
+    playerId = await prisma.$transaction(async (tx) => {
+      if (nomor) {
+        const lain = await tx.player.findFirst({ where: { noHp: { in: nomor.setara } }, select: { id: true } });
+        if (lain) throw new ServiceError(PESAN_PEMAIN_BARU.NOMOR_DIPAKAI, 409);
+      }
+      const player = await tx.player.create({
+        data: {
+          nama: data.nama,
+          noHp: nomor ? nomor.kanonik : null,
+          tglBergabung: hariIniWib(now),
+          posisiDefault: data.posisiDefault,
+          skillPot: SKILL_POT_BAWAAN,
+          email: data.email,
+          isActive: true,
+        },
+        select: { id: true },
+      });
+      // Conditional: a parallel request that linked a player first wins; this
+      // one rolls back (its player is not kept).
+      const tautan = await tx.user.updateMany({
+        where: { id: user.id, playerId: null },
+        data: { playerId: player.id },
+      });
+      if (!tautan || tautan.count !== 1) throw new ServiceError(PESAN_PEMAIN_BARU.SUDAH_ADA, 409);
+      return player.id;
+    }, TX_OPTIONS);
+  } catch (err) {
+    // players.no_hp / users.player_id unique index: a parallel insert won.
+    if (err && err.code === "P2002") throw new ServiceError(PESAN_PEMAIN_BARU.NOMOR_DIPAKAI, 409);
+    throw err;
+  }
+  return getMyProfile({ ...user, playerId }, deps);
+}
+
 module.exports = {
   getMyProfile,
+  belumAdaPemain,
+  dataPemainBaru,
+  buatPemainSaya,
+  KOLOM_PEMAIN_BARU,
+  PESAN_PEMAIN_BARU,
   buildEventHistory,
   PROFILE_SELECT,
   ubahProfilSaya,

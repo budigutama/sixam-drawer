@@ -48,6 +48,14 @@ export function cekIsianDaftar({ nama, posisiDefault, password, ulangiPassword }
     return `Nama maksimal ${MAKS_NAMA_DAFTAR} karakter.`;
   }
   if (!POSISI_DAFTAR.includes(posisiDefault)) return "Pilih posisi favorit.";
+  return cekPasswordDaftar({ password, ulangiPassword });
+}
+
+/**
+ * Validasi password + ulangi password (form daftar dan layar buat akun untuk nomor yang sudah dikenal).
+ * Mengembalikan pesan galat, atau "" bila valid.
+ */
+export function cekPasswordDaftar({ password, ulangiPassword } = {}) {
   if (typeof password !== "string" || password.length < MIN_PASSWORD_DAFTAR) {
     return `Password minimal ${MIN_PASSWORD_DAFTAR} karakter.`;
   }

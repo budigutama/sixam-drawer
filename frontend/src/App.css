@@ -4635,7 +4635,8 @@ a.doc-link-title:focus-visible {
 }
 
 /* --- Lupa password (rencana 2026-12-23): halaman publik, aksi Kelola User, modal password sementara --- */
-.login-card h3.lupa-password-judul {
+.login-card h3.lupa-password-judul,
+.login-card h3.daftar-judul {
     margin: 0 0 0.5rem;
     color: var(--warna-teks-kuat);
 }
@@ -5307,6 +5308,16 @@ p.reset-atau {
     justify-content: flex-end;
 }
 
+/* Profil Saya: kartu "Lengkapi data pemain" untuk akun tanpa data pemain (rencana 2026-12-28). */
+.kartu-lengkapi-pemain {
+    padding: var(--ruang-2) 0;
+}
+
+.kartu-lengkapi-pemain h4 {
+    margin: 0 0 0.5rem;
+    color: var(--warna-teks-kuat);
+}
+
 /* Section yang bisa dilipat (SectionLipat.jsx), pola sama dengan Pot Pemain di drawing tim. */
 .section-lipat-judul {
     display: flex;
@@ -5351,4 +5362,17 @@ p.reset-atau {
 
 .section-lipat-tertutup > .badge-row {
     margin-bottom: 0;
+}
+
+/* Kelola User: No. HP pemain tercatat untuk akun klaim pemain (rencana 2026-12-28, K5). */
+.tabel-user .info-klaim-pemain {
+    margin: 0.4rem 0 0;
+    max-width: 260px;
+    overflow-wrap: anywhere;
+}
+
+/* Kelola User: klaim yang No. HP pemainnya berubah sejak klaim (rencana 2026-12-28, K10). */
+.tabel-user .peringatan-klaim-nomor {
+    color: var(--warna-bahaya);
+    font-weight: 600;
 }

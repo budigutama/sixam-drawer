@@ -275,6 +275,8 @@ const ROUTES = [
   // Daftar member mandiri (rencana 2026-12-19): public, rate limited per IP.
   { method: "post", path: "/api/daftar/cek-nohp", access: "public", body: { noHp: "081200000099" } },
   { method: "post", path: "/api/daftar", access: "public", body: { noHp: "081200000098", nama: "Calon Dummy", posisiDefault: "MID", password: "password-dummy-9" } },
+  // Klaim pemain (rencana 2026-12-28 K2): public, rate limit 'daftar'.
+  { method: "post", path: "/api/daftar/klaim", access: "public", body: { noHp: "081200000096", password: "password-dummy-9" } },
   // Lupa password (rencana 2026-12-23): public, rate limited per IP, same answer for every valid number.
   { method: "post", path: "/api/lupa-password", access: "public", body: { noHp: "081200000097" } },
 
@@ -283,6 +285,8 @@ const ROUTES = [
   { method: "get", path: "/api/me/profile", access: "member" },
   // Edit data pemain mandiri (rencana 2026-12-26): own player only (playerId from the account).
   { method: "put", path: "/api/me/profile", access: "member", body: { nama: "Pemain Dummy Baru" } },
+  // Lengkapi data pemain (rencana 2026-12-28 D6): account without a player creates its own.
+  { method: "post", path: "/api/me/pemain", access: "member", body: { nama: "Pemain Dummy Baru", posisiDefault: "MID" } },
   { method: "post", path: "/api/me/password", access: "member", body: { currentPassword: DUMMY_PASSWORD, newPassword: "password-dummy-baru-1" } },
   { method: "post", path: "/api/logout", access: "member" },
   { method: "get", path: "/api/players", access: "member" },

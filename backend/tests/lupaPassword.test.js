@@ -691,16 +691,36 @@ describe("lupaPasswordService admin side", () => {
     await lupa.ajukan("+6281200000001", IP_A, depsUntuk(fake)); // no-op
     const data = await lupa.daftarMenunggu({ prisma: fake });
     expect(data).toEqual([
-      { id: 1, dibuatPada: new Date(JAM_AWAL), user: { id: 3, username: "081200000003" }, pemain: null },
+      { id: 1, dibuatPada: new Date(JAM_AWAL), user: { id: 3, username: "081200000003" }, pemain: null, akunKlaimMenunggu: false },
       {
         id: 2,
         dibuatPada: new Date(JAM_AWAL + 1000),
         user: { id: 2, username: "member_dummy" },
         pemain: { id: 1, nama: "Pemain Dummy Satu", noHp: "+6281200000001" },
+        akunKlaimMenunggu: false,
       },
     ]);
     await lupa.tolak(admin, 1, depsUntuk(fake));
     expect((await lupa.daftarMenunggu({ prisma: fake })).map((r) => r.id)).toEqual([2]);
+  });
+
+  it("daftarMenunggu: akunKlaimMenunggu only for a claim account that is not verified yet (K12)", async () => {
+    const u2 = db.users.find((x) => x.id === 2);
+    const kasus = [
+      [{ daftarMandiri: true, disetujuiPada: null, klaimPemain: true }, true],
+      [{ daftarMandiri: true, disetujuiPada: new Date(JAM_AWAL), klaimPemain: true }, false], // verified claim
+      [{ daftarMandiri: true, disetujuiPada: null, klaimPemain: false }, false], // normal self-registration
+      [{ daftarMandiri: false, disetujuiPada: null, klaimPemain: true }, false],
+      [{ daftarMandiri: true, disetujuiPada: null, klaimPemain: "true" }, false], // only an exact true
+    ];
+    for (const [kolom, harapan] of kasus) {
+      Object.assign(u2, kolom);
+      const data = await lupa.daftarMenunggu({ prisma: fake });
+      expect(data.find((r) => r.user.id === 2).akunKlaimMenunggu).toBe(harapan);
+      expect(data.find((r) => r.user.id === 3).akunKlaimMenunggu).toBe(false);
+      // the raw account columns stay out of the response
+      expect(Object.keys(data.find((r) => r.user.id === 2).user).sort()).toEqual(["id", "username"]);
+    }
   });
 
   it("setujui: 6-digit password, hash matches, mustChangePassword, tokenVersion + 1, request approved", async () => {
@@ -1152,7 +1172,9 @@ describe("HTTP", () => {
       expect(daftar.status).toBe(200);
       expect(daftar.body.data).toHaveLength(1);
       expect(daftar.body.data[0]).toMatchObject({ user: { id: 2, username: "member_dummy" }, pemain: { id: 1, nama: "Pemain Dummy Satu", noHp: "+6281200000001" } });
-      expect(Object.keys(daftar.body.data[0]).sort()).toEqual(["dibuatPada", "id", "pemain", "user"]);
+      expect(Object.keys(daftar.body.data[0]).sort()).toEqual(["akunKlaimMenunggu", "dibuatPada", "id", "pemain", "user"]);
+      // no claim-state columns of the account leak through user (K12: only the derived flag)
+      expect(Object.keys(daftar.body.data[0].user).sort()).toEqual(["id", "username"]);
 
       const users = await sebagai(request(app).get("/api/users"), ADMIN());
       expect(users.body.data.find((u) => u.id === 2).permintaanResetMenunggu).toBe(true);

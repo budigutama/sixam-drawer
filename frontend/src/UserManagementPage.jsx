@@ -25,11 +25,19 @@ import {
   filterUnverified,
   hitungPerluVerifikasi,
   hitungPermintaanReset,
+  klaimMenunggu,
+  klaimNomorBerbeda,
   mintaResetPassword,
   perluVerifikasi,
+  permintaanAkunKlaim,
   saringUserLengkap,
   statusUser,
 } from "./saringUser";
+
+// Klaim pemain setelah review keamanan (rencana 2026-12-28, K10-K12).
+const PESAN_KLAIM_NOMOR_BERBEDA = "No. HP pemain berubah sejak klaim — tolak klaim ini.";
+const PETUNJUK_K11 =
+  "Setujui reset ini dulu (password dikirim ke nomor tercatat), lalu setujui klaimnya.";
 
 // Kelas badge per status akun (rencana 2026-12-20).
 const KELAS_BADGE_STATUS = {
@@ -151,6 +159,7 @@ function UserManagementPage() {
   );
   const jumlahUnverified = useMemo(() => hitungPerluVerifikasi(users), [users]);
   const jumlahMintaReset = useMemo(() => hitungPermintaanReset(users), [users]);
+  const adaKlaimMenunggu = useMemo(() => users.some(klaimMenunggu), [users]);
 
   const toggleUnverified = () => {
     const next = new URLSearchParams(searchParams);
@@ -188,11 +197,13 @@ function UserManagementPage() {
 
   const handleSetujuiReset = async (user, permintaan) => {
     const nama = user.player?.nama ? ` (${user.player.nama})` : "";
+    const pesanKlaim = permintaanAkunKlaim(permintaan) ? `\n\nAkun klaim menunggu. ${PETUNJUK_K11}` : "";
     if (
       !confirm(
         `Setujui permintaan reset password "${user.username}"${nama}? ` +
           "Password lama langsung tidak berlaku dan semua sesinya keluar. " +
-          "Pastikan permintaan ini benar dari pemilik akun (mis. cek lewat WhatsApp).",
+          "Pastikan permintaan ini benar dari pemilik akun (mis. cek lewat WhatsApp)." +
+          pesanKlaim,
       )
     ) {
       return;
@@ -305,12 +316,24 @@ function UserManagementPage() {
   };
 
   const handleVerifikasi = async (user) => {
+    // K10: nomor pemain berubah sejak klaim -> server pasti menolak (409). Tombol sudah nonaktif; jaga juga di sini.
+    if (klaimNomorBerbeda(user)) {
+      setMessage("");
+      setError(`Akun "${user.username}": ${PESAN_KLAIM_NOMOR_BERBEDA}`);
+      return;
+    }
     const nama = user.player?.nama ? ` (${user.player.nama})` : "";
+    // Klaim pemain (rencana 2026-12-28, K5): siapa pun yang tahu nomor bisa mengajukan klaim.
+    const pesanKlaim = klaimMenunggu(user)
+      ? `\n\nIni klaim atas data pemain yang sudah ada. Cek ke pemilik nomor ${user.player?.noHp || "yang tercatat"} ` +
+        "(mis. lewat WhatsApp) sebelum menyetujui."
+      : "";
     if (
       !confirm(
         `Verifikasi akun "${user.username}"${nama}? Status menjadi Aktif` +
           (user.isActive ? "" : " (akun dan data pemainnya ikut diaktifkan)") +
-          ", lalu member bisa mendaftar event dan memesan merchandise.",
+          ", lalu member bisa mendaftar event dan memesan merchandise." +
+          pesanKlaim,
       )
     ) {
       return;
@@ -331,7 +354,15 @@ function UserManagementPage() {
   };
 
   const handleTolak = async (user) => {
-    if (!confirm(`Pendaftaran ${user.username} akan dihapus permanen. Lanjutkan?`)) {
+    // Klaim pemain (K4): hanya akun klaim yang dihapus; data pemain dan riwayatnya tetap.
+    const klaim = klaimMenunggu(user);
+    const nama = user.player?.nama ? ` (${user.player.nama})` : "";
+    const setuju = klaim
+      ? confirm(
+          `Tolak klaim akun ${user.username}? Hanya akun ini yang dihapus; data pemain${nama} dan riwayatnya tetap. Lanjutkan?`,
+        )
+      : confirm(`Pendaftaran ${user.username} akan dihapus permanen. Lanjutkan?`);
+    if (!setuju) {
       return;
     }
     setError("");
@@ -339,7 +370,11 @@ function UserManagementPage() {
     setSaving(true);
     try {
       await tolakUser(user.id);
-      setMessage(`Pendaftaran "${user.username}" ditolak dan dihapus.`);
+      setMessage(
+        klaim
+          ? `Klaim akun "${user.username}" ditolak. Akun dihapus, data pemain tetap.`
+          : `Pendaftaran "${user.username}" ditolak dan dihapus.`,
+      );
     } catch (err) {
       setError(`Gagal menolak "${user.username}": ${err.message}`);
     }
@@ -593,6 +628,13 @@ function UserManagementPage() {
           Pastikan nomor HP benar milik pendaftar (mis. cek lewat WhatsApp) sebelum memverifikasi.
         </p>
       )}
+      {!gagalMuat && adaKlaimMenunggu && (
+        <p className="form-hint petunjuk-menunggu">
+          Akun bertanda Klaim pemain dibuat untuk data pemain yang sudah ada dan belum bisa login sampai disetujui.
+          Siapa pun yang tahu nomornya bisa mengajukan klaim: cek ke pemilik No. HP yang tercatat sebelum menyetujui.
+          Menolak klaim hanya menghapus akunnya; data pemain tetap.
+        </p>
+      )}
       {!gagalMuat && jumlahMintaReset > 0 && (
         <p className="form-hint petunjuk-menunggu">
           Permintaan reset password bisa dikirim siapa saja yang tahu nomor HP. Pastikan pemilik akun yang meminta
@@ -622,9 +664,12 @@ function UserManagementPage() {
               {hasil.map((user) => {
                 const self = isSelf(user);
                 const belumVerifikasi = perluVerifikasi(user);
+                const klaim = klaimMenunggu(user);
+                const nomorBerbeda = klaimNomorBerbeda(user);
                 const status = statusUser(user);
                 const mintaReset = mintaResetPassword(user);
                 const permintaan = permintaanPerUser.get(String(user.id)) || null;
+                const resetAkunKlaim = permintaanAkunKlaim(permintaan);
                 const toggleLabel = user.isActive
                   ? `Nonaktifkan ${user.username}${self ? " (tidak bisa untuk akun sendiri)" : ""}`
                   : `Aktifkan ${user.username}`;
@@ -662,9 +707,11 @@ function UserManagementPage() {
                         <span
                           className={KELAS_BADGE_STATUS[status]}
                           title={
-                            status === STATUS_USER.UNVERIFIED
-                              ? "Akun daftar mandiri, belum diverifikasi admin: bisa login, belum bisa daftar event dan PO"
-                              : undefined
+                            status !== STATUS_USER.UNVERIFIED
+                              ? undefined
+                              : klaim
+                                ? "Akun klaim pemain, belum disetujui admin: belum bisa login"
+                                : "Akun daftar mandiri, belum diverifikasi admin: bisa login, belum bisa daftar event dan PO"
                           }
                         >
                           {LABEL_STATUS_USER[status]}
@@ -673,6 +720,19 @@ function UserManagementPage() {
                         {belumVerifikasi && status !== STATUS_USER.UNVERIFIED && (
                           <span className="badge badge-peringatan" title="Akun daftar mandiri, belum diverifikasi admin">
                             Belum diverifikasi
+                          </span>
+                        )}
+                        {klaim && (
+                          <span
+                            className="badge badge-peringatan"
+                            title="Akun dibuat untuk data pemain yang sudah ada (klaim pemain)"
+                          >
+                            Klaim pemain
+                          </span>
+                        )}
+                        {nomorBerbeda && (
+                          <span className="badge badge-bahaya" title={PESAN_KLAIM_NOMOR_BERBEDA}>
+                            No. HP berubah
                           </span>
                         )}
                         {user.mustChangePassword && (
@@ -695,7 +755,28 @@ function UserManagementPage() {
                             Minta reset password
                           </span>
                         )}
+                        {resetAkunKlaim && (
+                          <span className="badge badge-peringatan" title={PETUNJUK_K11}>
+                            Akun klaim menunggu
+                          </span>
+                        )}
                       </span>
+                      {klaim && (
+                        <p className="form-hint info-klaim-pemain">
+                          No. HP pemain tercatat: <strong>{user.player?.noHp || "-"}</strong>.{" "}
+                          {nomorBerbeda ? "" : "Cek ke pemilik nomor ini sebelum menyetujui."}
+                        </p>
+                      )}
+                      {nomorBerbeda && (
+                        <p className="form-hint info-klaim-pemain peringatan-klaim-nomor" role="note">
+                          {PESAN_KLAIM_NOMOR_BERBEDA} Verifikasi pasti ditolak server.
+                        </p>
+                      )}
+                      {permintaan && resetAkunKlaim && (
+                        <p className="form-hint info-klaim-pemain">
+                          Akun klaim menunggu. {PETUNJUK_K11}
+                        </p>
+                      )}
                       {permintaan && (
                         <div className="aksi-minta-reset">
                           <button
@@ -726,16 +807,29 @@ function UserManagementPage() {
                         {/* Akun belum diverifikasi (aktif atau nonaktif): Verifikasi + Tolak. */}
                         {belumVerifikasi && (
                           <>
-                            <button
-                              type="button"
-                              onClick={() => handleVerifikasi(user)}
-                              disabled={saving}
-                              aria-label={`Verifikasi akun ${user.username}`}
-                              title="Verifikasi akun"
-                              className="tombol-ikon ikon-aksi"
-                            >
-                              <IkonAksi nama="verifikasi" />
-                            </button>
+                            {/* K10: No. HP pemain berubah sejak klaim -> Verifikasi pasti 409; tombol dinonaktifkan. */}
+                            {nomorBerbeda ? (
+                              <button
+                                type="button"
+                                disabled
+                                aria-label={`Verifikasi akun ${user.username} tidak tersedia: ${PESAN_KLAIM_NOMOR_BERBEDA}`}
+                                title={PESAN_KLAIM_NOMOR_BERBEDA}
+                                className="tombol-ikon ikon-aksi"
+                              >
+                                <IkonAksi nama="verifikasi" />
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleVerifikasi(user)}
+                                disabled={saving}
+                                aria-label={`Verifikasi akun ${user.username}`}
+                                title="Verifikasi akun"
+                                className="tombol-ikon ikon-aksi"
+                              >
+                                <IkonAksi nama="verifikasi" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleTolak(user)}

@@ -1,10 +1,21 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import ChangePasswordForm from "./ChangePasswordForm";
-import { apiJson, cancelEventRegistration, labelRole, logout, ubahProfilSaya, useCurrentUser } from "./api";
+import {
+  apiJson,
+  cancelEventRegistration,
+  getProfilSaya,
+  labelRole,
+  lengkapiDataPemain,
+  logout,
+  segarkanSesi,
+  ubahProfilSaya,
+  useCurrentUser,
+} from "./api";
 import BannerBelumTerverifikasi from "./BannerBelumTerverifikasi";
 import BayarBadge from "./BayarBadge";
 import { PilihTema } from "./PilihTema";
+import { MAKS_EMAIL, cekEmail, normalisasiEmail } from "./email";
 import { formatRupiah, htmBerlaku } from "./format";
 import { belumTerverifikasi } from "./statusAkun";
 import { STATISTIK_FIELDS, STATISTIK_TOTAL_FIELDS, nilaiStatistik } from "./statistikPemain";
@@ -142,6 +153,115 @@ function FormDataPemain({ profile, onBatal, onTersimpan }) {
   );
 }
 
+/**
+ * Lengkapi data pemain (rencana 2026-12-28, D6): akun yang belum punya data pemain mengisi nama,
+ * posisi favorit, dan email (opsional) -> POST /me/pemain. No. HP diambil server dari username;
+ * skill pot dan tanggal bergabung diatur server/admin. 409 (mis. akun belum diverifikasi admin)
+ * ditampilkan apa adanya.
+ */
+function FormLengkapiPemain({ onTersimpan }) {
+  const [nama, setNama] = useState("");
+  const [email, setEmail] = useState("");
+  const [posisi, setPosisi] = useState("");
+  const [menyimpan, setMenyimpan] = useState(false);
+  const [galat, setGalat] = useState("");
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (menyimpan) return;
+    const namaBersih = nama.trim();
+    let pesan = "";
+    if (!namaBersih) pesan = "Nama wajib diisi.";
+    else if (Array.from(namaBersih).length > MAKS_NAMA) pesan = `Nama maksimal ${MAKS_NAMA} karakter.`;
+    else if (!POSITION_LABELS[posisi]) pesan = "Pilih posisi favorit.";
+    else pesan = cekEmail(email);
+    if (pesan) {
+      setGalat(pesan);
+      return;
+    }
+    setMenyimpan(true);
+    setGalat("");
+    try {
+      const baru = await lengkapiDataPemain({
+        nama: namaBersih,
+        posisiDefault: posisi,
+        email: normalisasiEmail(email) || undefined,
+      });
+      onTersimpan(baru);
+    } catch (err) {
+      setGalat(err.message);
+      setMenyimpan(false);
+    }
+  };
+
+  return (
+    <form className="form-data-pemain" onSubmit={handleSubmit} noValidate>
+      <div className="form-group">
+        <label htmlFor="lengkapi-nama">Nama</label>
+        <input
+          id="lengkapi-nama"
+          type="text"
+          value={nama}
+          maxLength={MAKS_NAMA * 2}
+          onChange={(e) => {
+            setNama(e.target.value);
+            setGalat("");
+          }}
+          disabled={menyimpan}
+          required
+          autoComplete="name"
+        />
+      </div>
+      <div className="form-group">
+        <label htmlFor="lengkapi-posisi">Posisi favorit</label>
+        <select
+          id="lengkapi-posisi"
+          value={posisi}
+          onChange={(e) => {
+            setPosisi(e.target.value);
+            setGalat("");
+          }}
+          disabled={menyimpan}
+          required
+        >
+          <option value="">Pilih posisi</option>
+          {Object.entries(POSITION_LABELS).map(([kode, label]) => (
+            <option key={kode} value={kode}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="form-group">
+        <label htmlFor="lengkapi-email">Email (opsional)</label>
+        <input
+          id="lengkapi-email"
+          type="email"
+          value={email}
+          maxLength={MAKS_EMAIL}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setGalat("");
+          }}
+          disabled={menyimpan}
+          autoComplete="email"
+        />
+      </div>
+      {galat && (
+        <p className="login-error" role="alert">
+          {galat}
+        </p>
+      )}
+      <div className="form-data-pemain-aksi">
+        <button type="submit" className="primary-action" disabled={menyimpan}>
+          {menyimpan ? "Menyimpan..." : "Simpan data pemain"}
+        </button>
+      </div>
+      <p className="form-hint">No. HP diambil dari username akun. Skill pot dan tanggal bergabung diatur admin.</p>
+    </form>
+  );
+}
+
 /** Kolom kehadiran: hanya pasti setelah admin mengonfirmasi kehadiran event. */
 function KehadiranCell({ ev }) {
   if (!ev.kehadiranDikonfirmasi) {
@@ -201,13 +321,17 @@ function ProfilePage() {
   // Edit data pemain mandiri (rencana 2026-12-26).
   const [mengubahData, setMengubahData] = useState(false);
   const [pesanData, setPesanData] = useState("");
+  // Akun tanpa data pemain (rencana 2026-12-28, D6): tampilkan "Lengkapi data pemain".
+  const [belumAdaPemain, setBelumAdaPemain] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
     let cancelled = false;
-    apiJson("/me/profile")
-      .then((data) => {
-        if (!cancelled) setProfile(data?.data || null);
+    getProfilSaya()
+      .then((hasil) => {
+        if (cancelled) return;
+        setProfile(hasil.profile);
+        setBelumAdaPemain(hasil.belumAdaPemain);
       })
       .catch((err) => {
         if (!cancelled) setError(`Gagal memuat profil: ${err.message}`);
@@ -270,7 +394,24 @@ function ProfilePage() {
         </legend>
         {loading && <p>Memuat...</p>}
         {error && <p className="login-error">{error}</p>}
-        {!loading && !error && !profile && (
+        {!loading && !error && !profile && belumAdaPemain && (
+          <div className="kartu-lengkapi-pemain">
+            <h4>Lengkapi data pemain</h4>
+            <p className="teks-lemah">
+              Akun Anda belum punya data pemain. Isi data berikut agar bisa ikut event, poin, dan leaderboard.
+            </p>
+            <FormLengkapiPemain
+              onTersimpan={(baru) => {
+                setProfile(baru);
+                setBelumAdaPemain(false);
+                setPesanData("Data pemain disimpan.");
+                // playerId di sesi lokal ikut diperbarui dari GET /me.
+                segarkanSesi().catch((err) => console.error("Gagal menyegarkan sesi:", err));
+              }}
+            />
+          </div>
+        )}
+        {!loading && !error && !profile && !belumAdaPemain && (
           <p className="teks-lemah">
             Akun belum terhubung ke data pemain. Hubungi admin.
           </p>

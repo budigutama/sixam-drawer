@@ -7,6 +7,8 @@
  * password change/reset), otherwise 401. While users.must_change_password is
  * set, only the routes in MUST_CHANGE_PASSWORD_ALLOWED are let through; every
  * other protected route answers 403 { error, code: "MUST_CHANGE_PASSWORD" }.
+ * A claim account waiting for approval (statusAkun.klaimMenunggu) is
+ * refused with 401 { error, code: "KLAIM_MENUNGGU_PERSETUJUAN" }.
  * requireRole(...roles): 403 unless req.user.role is one of roles.
  * requireKapabilitas(kap): 403 unless the role of req.user (re-read from the
  * DB by requireAuth) grants kap (services/kapabilitas.js). An unknown kap
@@ -15,6 +17,7 @@
 
 const authService = require("../services/authService");
 const kapabilitas = require("../services/kapabilitas");
+const { klaimMenunggu, PESAN_KLAIM_MENUNGGU, KODE_KLAIM_MENUNGGU } = require("../services/statusAkun");
 
 const MUST_CHANGE_PASSWORD_CODE = "MUST_CHANGE_PASSWORD";
 const MUST_CHANGE_PASSWORD_ALLOWED = Object.freeze([
@@ -76,6 +79,12 @@ function createRequireAuth({ findUserById }) {
 
     if (!user || !user.isActive) {
       return res.status(401).json({ error: "User is not active or no longer exists." });
+    }
+
+    // A claim account waiting for approval never gets a token from login
+    // (rencana 2026-12-28, K3); refuse one anyway (defence in depth).
+    if (klaimMenunggu(user)) {
+      return res.status(401).json({ error: PESAN_KLAIM_MENUNGGU, code: KODE_KLAIM_MENUNGGU });
     }
 
     // Tokens without a `tv` claim (issued before F2) are rejected: the user
@@ -144,6 +153,8 @@ function requireAuth(req, res, next) {
             // For req.user.terverifikasi (statusAkun), read fresh per request.
             daftarMandiri: true,
             disetujuiPada: true,
+            // Claim waiting for approval -> 401 (statusAkun.klaimMenunggu).
+            klaimPemain: true,
           },
         }),
     });

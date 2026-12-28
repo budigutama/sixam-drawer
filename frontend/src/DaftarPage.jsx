@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { cekNoHpDaftar, daftarMember, isNetworkError } from "./api";
+import { cekNoHpDaftar, daftarMember, isNetworkError, klaimAkunPemain } from "./api";
 import KepalaKomunitas from "./KepalaKomunitas";
 import {
   LABEL_POSISI_DAFTAR,
@@ -10,6 +10,7 @@ import {
   POSISI_DAFTAR,
   cekIsianDaftar,
   cekNoHp,
+  cekPasswordDaftar,
   normalisasiNoHp,
   teksCobaLagi,
 } from "./daftar";
@@ -18,8 +19,12 @@ import { MAKS_EMAIL, cekEmail, normalisasiEmail } from "./email";
 /**
  * Daftar member mandiri (/daftar, publik; rencana 2026-12-19).
  * Langkah "nohp": cek nomor HP. Langkah "data": nama, email (opsional), posisi, password.
- * Langkah "terdaftar": nomor sudah dipakai. Langkah "selesai": akun dibuat (status Unverified):
- * bisa langsung login, tetapi daftar event dan PO menunggu verifikasi admin (rencana 2026-12-20).
+ * Langkah "terdaftar": nomor sudah dikenal (punya akun dan/atau data pemain): layar gabungan
+ * Masuk / Lupa password, tanpa memberi tahu mana yang ada (rencana 2026-12-28, K8).
+ * Langkah "klaim": pemain ada tanpa akun, buat akun dengan password saja; data pemain tidak
+ * ditampilkan (K1). Langkah "klaimSelesai": akun klaim dibuat, belum bisa login sampai disetujui (K3).
+ * Langkah "selesai": akun dibuat (status Unverified): bisa langsung login, tetapi daftar event
+ * dan PO menunggu verifikasi admin (rencana 2026-12-20).
  */
 
 /** Pesan galat dari ApiError: 429 -> perkiraan menit, jaringan -> pesan koneksi. */
@@ -73,8 +78,33 @@ function DaftarPage() {
       return;
     }
     kirim(async () => {
-      const { terdaftar } = await cekNoHpDaftar(normalisasiNoHp(noHp));
-      setLangkah(terdaftar ? "terdaftar" : "data");
+      const { terdaftar, bisaKlaim } = await cekNoHpDaftar(normalisasiNoHp(noHp));
+      setLangkah(!terdaftar ? "data" : bisaKlaim ? "klaim" : "terdaftar");
+    });
+  };
+
+  const handleKlaim = (e) => {
+    e.preventDefault();
+    const galat = cekPasswordDaftar({ password, ulangiPassword: ulangi });
+    if (galat) {
+      setError(galat);
+      return;
+    }
+    kirim(async () => {
+      try {
+        const data = await klaimAkunPemain({ noHp: normalisasiNoHp(noHp), password });
+        setHasil(data);
+        setLangkah("klaimSelesai");
+      } catch (err) {
+        // 409: nomor tidak bisa diklaim lagi (mis. baru saja dibuatkan akun): tampilkan layar
+        // Masuk / Lupa password beserta pesan server.
+        if (err?.status !== 409) throw err;
+        setLangkah("terdaftar");
+        setError(err.message);
+      } finally {
+        setPassword("");
+        setUlangi("");
+      }
     });
   };
 
@@ -114,6 +144,8 @@ function DaftarPage() {
     </p>
   ) : null;
 
+  const nomorKanonik = normalisasiNoHp(noHp) || noHp.trim();
+
   let isi;
   if (langkah === "selesai") {
     isi = (
@@ -128,19 +160,104 @@ function DaftarPage() {
         </Link>
       </div>
     );
+  } else if (langkah === "klaimSelesai") {
+    isi = (
+      <div className="daftar-selesai" role="status">
+        <p className="daftar-sukses">
+          Akun dibuat dan menunggu persetujuan admin. Anda bisa masuk setelah disetujui.
+        </p>
+        <p>
+          Username: <strong className="daftar-username">{hasil?.username || nomorKanonik}</strong>
+        </p>
+        <Link to="/login" replace className="tombol-utama daftar-tombol-tautan">
+          Ke halaman login
+        </Link>
+      </div>
+    );
   } else if (langkah === "terdaftar") {
     isi = (
-      <div className="daftar-selesai" role="alert">
+      <div className="daftar-selesai">
         <p className="daftar-peringatan">
-          Nomor ini sudah terdaftar. Hubungi admin untuk dibuatkan akun.
+          Nomor <span className="daftar-username">{nomorKanonik}</span> sudah terdaftar.
         </p>
-        <Link to="/login" className="tombol-utama daftar-tombol-tautan">
-          Kembali ke login
+        {galatEl}
+        <Link
+          to="/login"
+          state={{ username: nomorKanonik }}
+          className="tombol-utama daftar-tombol-tautan"
+        >
+          Sudah punya akun? Masuk
         </Link>
+        <Link
+          to="/lupa-password"
+          state={{ noHp: nomorKanonik }}
+          className="tombol-sekunder daftar-tombol-tautan"
+        >
+          Lupa password?
+        </Link>
+        <p className="daftar-petunjuk">
+          Akun yang dibuatkan admin bisa memakai username selain nomor HP. Bila tidak bisa masuk dengan nomor
+          ini, gunakan Lupa password.
+        </p>
         <button type="button" className="tombol-teks" onClick={ubahNomor}>
           Ubah nomor
         </button>
       </div>
+    );
+  } else if (langkah === "klaim") {
+    isi = (
+      <form onSubmit={handleKlaim} noValidate className="daftar-form">
+        <div className="daftar-nohp-terkunci">
+          <span>
+            Nomor HP (username): <strong>{nomorKanonik}</strong>
+          </span>
+          <button type="button" className="tombol-teks" onClick={ubahNomor} disabled={mengirim}>
+            Ubah nomor
+          </button>
+        </div>
+        <p className="daftar-petunjuk">
+          Nomor ini sudah tercatat sebagai pemain, tetapi belum punya akun. Buat password untuk akun Anda.
+          Akun baru bisa dipakai masuk setelah disetujui admin.
+        </p>
+        <div className="daftar-isian">
+          <label htmlFor={idPassword}>Password</label>
+          <input
+            id={idPassword}
+            type="password"
+            value={password}
+            minLength={MIN_PASSWORD_DAFTAR}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setError("");
+            }}
+            autoComplete="new-password"
+            aria-describedby={idPetunjukPassword}
+            autoFocus
+            required
+          />
+          <p id={idPetunjukPassword} className="daftar-petunjuk">
+            Minimal {MIN_PASSWORD_DAFTAR} karakter.
+          </p>
+        </div>
+        <div className="daftar-isian">
+          <label htmlFor={idUlangi}>Ulangi password</label>
+          <input
+            id={idUlangi}
+            type="password"
+            value={ulangi}
+            onChange={(e) => {
+              setUlangi(e.target.value);
+              setError("");
+            }}
+            autoComplete="new-password"
+            required
+          />
+        </div>
+        {galatEl}
+        <button type="submit" className="primary-action" disabled={mengirim}>
+          {mengirim ? "Memproses..." : "Buat akun"}
+        </button>
+      </form>
     );
   } else if (langkah === "data") {
     isi = (
@@ -290,8 +407,9 @@ function DaftarPage() {
               ? "Daftar sebagai member. Langkah 1 dari 2: cek nomor HP."
               : "Daftar sebagai member"}
         </p>
+        {langkah === "klaim" && <h3 className="daftar-judul">Buat akun untuk nomor ini</h3>}
         {isi}
-        {langkah !== "selesai" && langkah !== "terdaftar" && (
+        {(langkah === "nohp" || langkah === "data" || langkah === "klaim") && (
           <p className="login-tautan-daftar">
             Sudah punya akun? <Link to="/login">Masuk</Link>
           </p>

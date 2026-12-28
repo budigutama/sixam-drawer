@@ -61,7 +61,7 @@ describe("dataUbahProfilSaya (pure)", () => {
   });
 
   it.each([["noHp"], ["skillPot"], ["isActive"], ["tglBergabung"], ["playerId"], ["id"], ["username"]])(
-    "forbidden field %s -> 400 naming it, even next to allowed fields",
+    "forbidden field %s -> 400 with the fixed message (K13: the key is not echoed), even next to allowed fields",
     (kolom) => {
       let err;
       try {
@@ -70,7 +70,7 @@ describe("dataUbahProfilSaya (pure)", () => {
         err = e;
       }
       expect(err.status).toBe(400);
-      expect(err.message).toBe(PESAN_PROFIL.KOLOM_TERLARANG([kolom]));
+      expect(err.message).toBe(PESAN_PROFIL.KOLOM_TERLARANG);
     }
   );
 

@@ -14,7 +14,7 @@ const {
   passwordSementaraKedaluwarsa,
   batalkanPermintaanMenunggu,
 } = require("./permintaanResetPassword");
-const { belumDiverifikasi } = require("./statusAkun");
+const { belumDiverifikasi, klaimMenunggu, PESAN_KLAIM_MENUNGGU, KODE_KLAIM_MENUNGGU } = require("./statusAkun");
 const { kapabilitasUntuk } = require("./kapabilitas");
 
 const TOKEN_EXPIRES_IN = "7d";
@@ -112,7 +112,14 @@ function verifyToken(token) {
  * A 6-digit temporary password (users.password_sementara_sampai set) only
  * works until it expires (48 h, rencana 2026-12-23). Checked only AFTER the
  * password matched, so a wrong password never learns about the expiry.
+ * A claim account waiting for approval (statusAkun.klaimMenunggu, rencana
+ * 2026-12-28 K3) gets no token: { menungguPersetujuan, pesan, code }. Also
+ * checked only AFTER the password matched (and after the same bcrypt work as
+ * every other attempt), so only somebody who already knows the password,
+ * i.e. the claimant, learns that the claim is waiting; a wrong password gets
+ * the same null as any other failure.
  * @returns {Promise<null | {kedaluwarsa:true, pesan:string} |
+ *   {menungguPersetujuan:true, pesan:string, code:string} |
  *   {user:{id,username,role,playerId,mustChangePassword,terverifikasi}, token:string}>}
  *   null when credentials are wrong or the user is inactive;
  *   { kedaluwarsa, pesan } (no token) when the password is right but an
@@ -136,6 +143,9 @@ async function login(username, password, deps = {}) {
   const isValid = await hasher.compare(password, user.passwordHash);
   if (!isValid) {
     return null;
+  }
+  if (klaimMenunggu(user)) {
+    return { menungguPersetujuan: true, pesan: PESAN_KLAIM_MENUNGGU, code: KODE_KLAIM_MENUNGGU };
   }
   if (passwordSementaraKedaluwarsa(user.passwordSementaraSampai, deps.now || new Date())) {
     return { kedaluwarsa: true, pesan: PESAN_PASSWORD_SEMENTARA_KEDALUWARSA };

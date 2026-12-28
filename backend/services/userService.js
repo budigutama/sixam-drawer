@@ -15,7 +15,7 @@ const {
   passwordSementaraKedaluwarsa,
 } = require("./permintaanResetPassword");
 const loginRateLimit = require("./loginRateLimitService");
-const { belumDiverifikasi, statusAkun } = require("./statusAkun");
+const { belumDiverifikasi, statusAkun, klaimMenunggu, klaimNomorBerbeda } = require("./statusAkun");
 
 const MIN_PASSWORD_LENGTH = 8;
 // bcrypt only uses the first 72 bytes of the input; anything longer would be
@@ -44,14 +44,17 @@ const PUBLIC_USER_SELECT = Object.freeze({
   mustChangePassword: true,
 });
 
-// For the admin user list: also the linked player's name, the
-// self-registration state (admin only, rencana 2026-12-19) and the number of
-// waiting password reset requests (0 or 1, rencana 2026-12-23).
+// For the admin user list: also the linked player's name and recorded No.
+// HP (so the admin can check a claim with the real owner, rencana 2026-12-28
+// K5), the self-registration state and claim flag (admin only, rencana
+// 2026-12-19 / 2026-12-28) and the number of waiting password reset requests
+// (0 or 1, rencana 2026-12-23). GET /api/users is admin-only.
 const USER_LIST_SELECT = Object.freeze({
   ...PUBLIC_USER_SELECT,
   daftarMandiri: true,
   disetujuiPada: true,
-  player: { select: { id: true, nama: true } },
+  klaimPemain: true,
+  player: { select: { id: true, nama: true, noHp: true } },
   _count: { select: { permintaanResetPassword: { where: { status: "menunggu" } } } },
 });
 
@@ -209,19 +212,27 @@ function punyaPasswordSementaraAktif(user, now) {
 }
 
 /**
- * Shape of a user in the admin list: player = { id, nama } or null,
- * daftarMandiri boolean, disetujuiPada or null, and status
- * ('unverified' | 'aktif' | 'nonaktif', services/statusAkun.js).
+ * Shape of a user in the admin list: player = { id, nama, noHp } or null,
+ * daftarMandiri boolean, disetujuiPada or null, klaimPemain boolean (claim of
+ * an existing player, rencana 2026-12-28 K5), klaimNomorBerbeda boolean
+ * (K10: a waiting claim whose player is gone or whose player's number no
+ * longer has the account's username as canonical form; verifying it would be
+ * refused 409), and status ('unverified' | 'aktif' | 'nonaktif',
+ * services/statusAkun.js).
  */
 function toListUser(user) {
   const { player, _count, ...rest } = user;
   const daftarMandiri = rest.daftarMandiri === true;
   const disetujuiPada = rest.disetujuiPada ?? null;
+  const klaimPemain = rest.klaimPemain === true;
+  const menunggu = klaimMenunggu({ daftarMandiri, disetujuiPada, klaimPemain });
   return {
     ...rest,
     playerId: rest.playerId ?? null,
     daftarMandiri,
     disetujuiPada,
+    klaimPemain,
+    klaimNomorBerbeda: menunggu && klaimNomorBerbeda(rest, player || null),
     status: statusAkun({ ...rest, daftarMandiri, disetujuiPada }),
     player: player || null,
     permintaanResetMenunggu: Boolean(_count && _count.permintaanResetPassword > 0),
@@ -500,6 +511,7 @@ module.exports = {
   BCRYPT_ROUNDS,
   PANJANG_PASSWORD_SEMENTARA,
   PUBLIC_USER_SELECT,
+  USER_LIST_SELECT,
   PESAN_BELUM_DIVERIFIKASI,
   PESAN_PASSWORD_SEMENTARA_PROMOSI,
   ServiceError,

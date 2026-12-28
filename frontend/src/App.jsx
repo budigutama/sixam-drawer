@@ -234,9 +234,11 @@ function App() {
 
   // Logout otomatis bila server membalas 401.
   useEffect(() => {
-    const onLogout = () => {
+    const onLogout = (e) => {
       setMobileOpen(false);
-      navigate("/login", { replace: true });
+      // Pesan khusus (mis. akun klaim menunggu persetujuan admin) dibawa lewat state, bukan URL.
+      const pesan = typeof e?.detail?.pesan === "string" ? e.detail.pesan : "";
+      navigate("/login", pesan ? { replace: true, state: { pesan } } : { replace: true });
     };
     window.addEventListener(LOGOUT_EVENT, onLogout);
     return () => window.removeEventListener(LOGOUT_EVENT, onLogout);

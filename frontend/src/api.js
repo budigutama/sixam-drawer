@@ -1,7 +1,11 @@
 import { useSyncExternalStore } from "react";
 import { hapusHasilDrawing } from "./penyimpananDrawing";
 import { labelStatusPesanan } from "./format";
-import { KODE_BELUM_TERVERIFIKASI } from "./statusAkun";
+import {
+  KODE_BELUM_TERVERIFIKASI,
+  KODE_KLAIM_MENUNGGU_PERSETUJUAN,
+  PESAN_KLAIM_MENUNGGU_PERSETUJUAN,
+} from "./statusAkun";
 import { bisa, isStaf } from "./peran";
 
 // Helper kapabilitas murni (rencana 2026-12-27) ikut diekspor dari sini agar halaman cukup
@@ -305,7 +309,9 @@ function resolveUrl(input) {
  * Pengganti fetch() untuk API. Mengembalikan Response seperti fetch biasa.
  * - Memasang header Authorization bila ada token.
  * - 401 (token hilang/invalid/user nonaktif): sesi dihapus, event LOGOUT_EVENT
- *   dikirim (App mengarahkan ke /login), lalu melempar ApiError.
+ *   dikirim (App mengarahkan ke /login), lalu melempar ApiError. Bila code
+ *   KLAIM_MENUNGGU_PERSETUJUAN (akun klaim pemain belum disetujui admin), event membawa
+ *   `detail.pesan` agar halaman login menjelaskan alasannya.
  * - 403 dengan code MUST_CHANGE_PASSWORD: sesi ditandai wajib ganti password dan
  *   event MUST_CHANGE_PASSWORD_EVENT dikirim (App mengarahkan ke /change-password).
  *   Response tetap dikembalikan.
@@ -344,6 +350,16 @@ export async function apiFetch(input, opsi = {}) {
 
   if (res.status === 401 && token) {
     clearSession();
+    let data = null;
+    try {
+      data = await res.clone().json();
+    } catch {
+      data = null;
+    }
+    if (data?.code === KODE_KLAIM_MENUNGGU_PERSETUJUAN) {
+      window.dispatchEvent(new CustomEvent(LOGOUT_EVENT, { detail: { pesan: PESAN_KLAIM_MENUNGGU_PERSETUJUAN } }));
+      throw new ApiError(PESAN_KLAIM_MENUNGGU_PERSETUJUAN, 401, data);
+    }
     window.dispatchEvent(new Event(LOGOUT_EVENT));
     throw new ApiError("Sesi berakhir, silakan login kembali.", 401);
   }
@@ -1488,6 +1504,28 @@ export async function getMyProfile() {
 }
 
 /**
+ * GET /me/profile beserta tanda `belumAdaPemain` (rencana 2026-12-28, D6):
+ * -> { profile: object|null, belumAdaPemain: boolean }.
+ */
+export async function getProfilSaya() {
+  const res = await apiJson("/me/profile");
+  return { profile: res?.data || null, belumAdaPemain: res?.belumAdaPemain === true };
+}
+
+/**
+ * POST /me/pemain (rencana 2026-12-28, D6): lengkapi data pemain untuk akun yang belum punya pemain.
+ * Hanya { nama, posisiDefault, email? }; No. HP diambil server dari username. 409 bila akun sudah
+ * terhubung ke pemain, belum diverifikasi, atau nomornya dipakai pemain lain.
+ * @returns {Promise<object|null>} profil (bentuk sama dengan getMyProfile)
+ */
+export async function lengkapiDataPemain({ nama, posisiDefault, email }) {
+  const body = { nama, posisiDefault };
+  if (email) body.email = email;
+  const res = await apiJson("/me/pemain", { method: "POST", body });
+  return res?.data || null;
+}
+
+/**
  * PUT /me/profile (rencana 2026-12-26): ubah data pemain milik sendiri. Hanya field yang diizinkan dikirim:
  * { nama?, email? (""/null = hapus), posisiDefault? }; server menolak field lain (400).
  * @returns {Promise<object|null>} profil terbaru (bentuk sama dengan getMyProfile)
@@ -1703,10 +1741,26 @@ export async function changeOwnPassword(currentPassword, newPassword) {
 // tidak ada token yang terpasang. Galat 400/409/429 dilempar sebagai ApiError
 // (429: err.retryAfter berisi detik tunggu).
 
-/** POST /daftar/cek-nohp -> { terdaftar: boolean } */
+/**
+ * POST /daftar/cek-nohp -> { terdaftar, bisaKlaim } (rencana 2026-12-28):
+ * - { false, false }: nomor baru, form daftar biasa;
+ * - { true, true }: pemain ada tanpa akun, layar buat akun (klaim);
+ * - { true, false }: nomor dikenal lainnya, layar Masuk / Lupa password.
+ */
 export async function cekNoHpDaftar(noHp) {
   const data = await apiJson("/daftar/cek-nohp", { method: "POST", body: { noHp } });
-  return { terdaftar: data?.terdaftar === true };
+  const terdaftar = data?.terdaftar === true;
+  return { terdaftar, bisaKlaim: terdaftar && data?.bisaKlaim === true };
+}
+
+/**
+ * POST /daftar/klaim (rencana 2026-12-28, K1-K3): buat akun untuk pemain yang sudah ada tanpa akun.
+ * Hanya { noHp, password }. -> { username, terverifikasi: false, menungguPersetujuan: true }.
+ * Akun tidak bisa login sampai disetujui admin. 409 bila nomor tidak bisa diklaim.
+ */
+export async function klaimAkunPemain({ noHp, password }) {
+  const data = await apiJson("/daftar/klaim", { method: "POST", body: { noHp, password } });
+  return data?.data || null;
 }
 
 /**
@@ -1787,7 +1841,8 @@ export async function setujuiUser(id) {
 
 /**
  * POST /users/:id/tolak (admin): hapus permanen akun daftar mandiri yang belum
- * diverifikasi beserta pemainnya. -> { id, username }
+ * diverifikasi beserta pemainnya. Untuk akun klaim pemain (`klaimPemain`), hanya akunnya
+ * yang dihapus; data pemain tetap. -> { id, username }
  */
 export async function tolakUser(id) {
   const data = await apiJson(`/users/${encodeURIComponent(id)}/tolak`, { method: "POST" });

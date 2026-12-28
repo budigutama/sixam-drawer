@@ -319,7 +319,8 @@ describe("listUsers", () => {
     const { select } = db.user.findMany.mock.calls[0][0];
     expect(select).not.toHaveProperty("passwordHash");
     expect(select).not.toHaveProperty("tokenVersion");
-    expect(select.player).toEqual({ select: { id: true, nama: true } });
+    // noHp of the linked player: admin-only list, to check a claim (rencana 2026-12-28 K5)
+    expect(select.player).toEqual({ select: { id: true, nama: true, noHp: true } });
   });
 });
 
