@@ -1,7 +1,7 @@
 /**
  * T5 (penguji), panduan statis (docs/rencana/2026-12-28-update-panduan.md, D1-D7).
  * Mengunci tiga file panduan HTML di docs/panduan/:
- * - satu dokumen (<html sekali), CRLF di seluruh file, setiap href="#x" punya id="x", id unik;
+ * - satu dokumen (<html sekali), akhir baris konsisten (semua CRLF atau semua LF), setiap href="#x" punya id="x", id unik;
  * - semua nomor berbentuk HP adalah dummy 0812 0000 xxxx / 08120000xxxx (pagar pengaman 3);
  * - bagian dan teks tombol penting ada, di panduan DAN di frontend/src/<file> (pasangan [teks, file]);
  * - sel kunci tabel hak admin cocok dengan backend/services/kapabilitas.js;
@@ -78,10 +78,15 @@ describe("panduan statis: struktur ketiga file", () => {
         expect(src.match(/<!doctype/gi) || []).toHaveLength(1);
       });
 
-      it("CRLF di seluruh file (tanpa LF tunggal)", () => {
-        expect(src).toContain("\r\n");
-        const lfTunggal = src.split("\n").length - src.split("\r\n").length;
-        expect(lfTunggal).toBe(0);
+      // Git menyimpan file ini sebagai LF; checkout Windows (core.autocrlf=true) memberi CRLF,
+      // CI Linux memberi LF. Yang dikunci: satu gaya akhir baris di seluruh file, tidak campur.
+      it("akhir baris konsisten (semua CRLF atau semua LF, tidak campur)", () => {
+        const crlf = src.split("\r\n").length - 1;
+        const lf = src.split("\n").length - 1;
+        const crTunggal = src.split("\r").length - 1 - crlf;
+        expect(lf).toBeGreaterThan(0);
+        expect(crTunggal).toBe(0);
+        expect([0, lf]).toContain(crlf);
       });
 
       it("id unik dan setiap href=\"#x\" punya id=\"x\"", () => {
