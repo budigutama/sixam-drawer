@@ -217,11 +217,18 @@ model User {
   tokenVersion        Int       @default(0) @map("token_version")
 
   // Self-registration from the login page (rencana 2026-12-19). Admin only:
-  // never part of toSessionUser / requireAuth (tests/userPrivacyGuard.test.js).
-  // Waiting for approval = daftarMandiri && !isActive && disetujuiPada IS NULL.
+  // never part of toSessionUser (tests/userPrivacyGuard.test.js).
+  // Unverified (belum diverifikasi) = daftarMandiri && disetujuiPada IS NULL,
+  // whatever isActive is (services/statusAkun.js). An Unverified account can
+  // log in, except a claim account (klaimPemain below).
   daftarMandiri       Boolean   @default(false) @map("daftar_mandiri")
   disetujuiPada       DateTime? @map("disetujui_pada")
   disetujuiOleh       Int?      @map("disetujui_oleh") // users.id (no FK)
+  // Claim of an existing player without account (rencana 2026-12-28, K2):
+  // made by POST /api/daftar/klaim together with daftarMandiri = true. While
+  // not verified it cannot log in (K3), its player stays visible (K7), and
+  // rejecting it deletes only the account (K4). Admin only.
+  klaimPemain         Boolean   @default(false) @map("klaim_pemain")
 
   // Lupa password (rencana 2026-12-23): expiry of a 6-digit temporary
   // password made by the server (approved request or random admin reset),

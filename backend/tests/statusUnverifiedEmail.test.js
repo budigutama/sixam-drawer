@@ -68,7 +68,12 @@ describe("statusAkun", () => {
       OR: [{ daftarMandiri: false }, { disetujuiPada: { not: null } }],
     });
     expect(statusAkun.FILTER_PEMAIN_TERVERIFIKASI).toEqual({
-      OR: [{ user: { is: null } }, { user: { is: statusAkun.FILTER_USER_SUDAH_DIVERIFIKASI } }],
+      OR: [
+        { user: { is: null } },
+        { user: { is: statusAkun.FILTER_USER_SUDAH_DIVERIFIKASI } },
+        // K7 (rencana 2026-12-28): a claim waiting for approval does not hide the player
+        { user: { is: { klaimPemain: true } } },
+      ],
     });
     // no isActive in the filter: deactivated never-verified players stay hidden
     expect(JSON.stringify(statusAkun.FILTER_PEMAIN_TERVERIFIKASI)).not.toContain("isActive");

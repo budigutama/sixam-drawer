@@ -84,3 +84,27 @@ export function mintaResetPassword(user) {
 export function hitungPermintaanReset(users) {
   return Array.isArray(users) ? users.filter(mintaResetPassword).length : 0;
 }
+
+// --- Klaim pemain (rencana 2026-12-28, K5) ---
+
+/**
+ * true bila akun dibuat lewat klaim pemain (nomor pemain yang sudah ada) dan belum diverifikasi.
+ * Admin perlu mengecek ke pemilik nomor yang tercatat di data pemain sebelum menyetujui.
+ */
+export function klaimMenunggu(user) {
+  return perluVerifikasi(user) && user.klaimPemain === true;
+}
+
+/**
+ * true bila klaim belum diverifikasi tetapi No. HP pemain sudah berubah sejak klaim, atau pemainnya sudah tidak
+ * ada (`klaimNomorBerbeda` dari GET /users, rencana 2026-12-28 K10). Verifikasi pasti ditolak server (409):
+ * admin sebaiknya menolak klaim ini.
+ */
+export function klaimNomorBerbeda(user) {
+  return klaimMenunggu(user) && user.klaimNomorBerbeda === true;
+}
+
+/** true bila permintaan reset password milik akun klaim yang masih menunggu persetujuan (K12). */
+export function permintaanAkunKlaim(permintaan) {
+  return Boolean(permintaan) && permintaan.akunKlaimMenunggu === true;
+}

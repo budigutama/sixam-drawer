@@ -635,7 +635,8 @@ describe("daftarService.cekNoHp", () => {
   });
 
   it.each([["081200000013"], ["6281200000013"], ["+6281200000013"]])("player stored as +6208... found via %s", async (n) => {
-    expect(await daftarService.cekNoHp(n, { prisma })).toEqual({ terdaftar: true });
+    // active player without account, one form only -> claimable (rencana 2026-12-28)
+    expect(await daftarService.cekNoHp(n, { prisma })).toEqual({ terdaftar: true, bisaKlaim: true });
   });
 
   it("daftar with a number stored as +6208... -> 409, nothing created", async () => {
@@ -646,18 +647,18 @@ describe("daftarService.cekNoHp", () => {
   });
 
   it.each([
-    ["081200000011"], // player stored as +62...
-    ["6281200000011"],
-    ["+62 812 0000 0011"],
-    ["081200000012"], // player stored as 62...
-    ["081200000022"], // username only (no player)
-    ["+6281200000022"],
-  ])("%s -> terdaftar", async (n) => {
-    expect(await daftarService.cekNoHp(n, { prisma })).toEqual({ terdaftar: true });
+    ["081200000011", true], // player stored as +62... (no account: claimable)
+    ["6281200000011", true],
+    ["+62 812 0000 0011", true],
+    ["081200000012", true], // player stored as 62...
+    ["081200000022", false], // username only (no player)
+    ["+6281200000022", false],
+  ])("%s -> terdaftar (bisaKlaim %s)", async (n, bisaKlaim) => {
+    expect(await daftarService.cekNoHp(n, { prisma })).toEqual({ terdaftar: true, bisaKlaim });
   });
 
   it("unknown number -> not terdaftar, and the lookups use every form", async () => {
-    expect(await daftarService.cekNoHp("081200000099", { prisma })).toEqual({ terdaftar: false });
+    expect(await daftarService.cekNoHp("081200000099", { prisma })).toEqual({ terdaftar: false, bisaKlaim: false });
     const forms = ["081200000099", "+6281200000099", "6281200000099", "+62081200000099"];
     expect(prisma.player.findFirst).toHaveBeenCalledWith({ where: { noHp: { in: forms } }, select: { id: true } });
     expect(prisma.user.findFirst).toHaveBeenCalledWith({ where: { username: { in: forms } }, select: { id: true } });
@@ -1206,24 +1207,24 @@ describe("HTTP", () => {
     request(app).post("/api/login").set("x-vercel-forwarded-for", IP_B).send({ username, password });
 
   describe("POST /api/daftar/cek-nohp", () => {
-    it("player stored as +62 found via 08 form -> { terdaftar: true } only", async () => {
+    it("player stored as +62 found via 08 form (has an account) -> { terdaftar: true, bisaKlaim: false } only", async () => {
       const res = await cek("081200000001");
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ terdaftar: true });
+      expect(res.body).toEqual({ terdaftar: true, bisaKlaim: false });
     });
 
     it("player without account found via 628 form", async () => {
-      expect((await cek("6281200000002")).body).toEqual({ terdaftar: true });
+      expect((await cek("6281200000002")).body).toEqual({ terdaftar: true, bisaKlaim: true });
     });
 
     it("username of a self-registered account", async () => {
-      expect((await cek("+62 812 0000 0040")).body).toEqual({ terdaftar: true });
+      expect((await cek("+62 812 0000 0040")).body).toEqual({ terdaftar: true, bisaKlaim: false });
     });
 
     it("unknown number -> { terdaftar: false }", async () => {
       const res = await cek("081200000099");
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ terdaftar: false });
+      expect(res.body).toEqual({ terdaftar: false, bisaKlaim: false });
     });
 
     it.each([["abc"], ["0812"], [12345678901], [null]])("invalid %j -> 400 { error }", async (n) => {
@@ -1274,7 +1275,7 @@ describe("HTTP", () => {
 
     it("then cek-nohp says terdaftar and the account logs in right away (terverifikasi false)", async () => {
       await daftar(BODY_HTTP);
-      expect((await cek("+6281200000050")).body).toEqual({ terdaftar: true });
+      expect((await cek("+6281200000050")).body).toEqual({ terdaftar: true, bisaKlaim: false });
       const res = await login("081200000050", BODY_HTTP.password);
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -1574,7 +1575,7 @@ describe("HTTP", () => {
       expect(db.users.some((u) => u.id === 4)).toBe(false);
       expect(db.players.some((p) => p.id === 40)).toBe(false);
       // the number is free again
-      expect((await cek("081200000040")).body).toEqual({ terdaftar: false });
+      expect((await cek("081200000040")).body).toEqual({ terdaftar: false, bisaKlaim: false });
     });
 
     it("second time -> 404", async () => {

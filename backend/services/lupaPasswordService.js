@@ -41,6 +41,7 @@ const { BCRYPT_ROUNDS, buatPasswordSementara, bukaKunciLogin } = require("./user
 const { normalisasiIp } = require("./loginRateLimitService");
 const { kunciPublik } = require("./rateLimitPublikService");
 const { STATUS_PERMINTAAN, batasPasswordSementara } = require("./permintaanResetPassword");
+const { klaimMenunggu } = require("./statusAkun");
 
 const STATUS = STATUS_PERMINTAAN;
 
@@ -173,8 +174,12 @@ async function ajukan(noHp, ip, deps) {
 
 /**
  * GET /api/permintaan-reset-password (admin): waiting requests, oldest first.
+ * akunKlaimMenunggu (rencana 2026-12-28 K12): the account is a claim that is
+ * not verified yet; per K11 the admin approves this reset first (the
+ * temporary password goes to the recorded number and replaces the
+ * claimant's password), then the claim.
  * @returns {Promise<Array<{id:number, dibuatPada:Date, user:{id:number, username:string},
- *   pemain:{id:number, nama:string, noHp:string|null}|null}>>}
+ *   pemain:{id:number, nama:string, noHp:string|null}|null, akunKlaimMenunggu:boolean}>>}
  */
 async function daftarMenunggu(deps) {
   const rows = await getPrisma(deps).permintaanResetPassword.findMany({
@@ -183,7 +188,16 @@ async function daftarMenunggu(deps) {
     select: {
       id: true,
       dibuatPada: true,
-      user: { select: { id: true, username: true, player: { select: { id: true, nama: true, noHp: true } } } },
+      user: {
+        select: {
+          id: true,
+          username: true,
+          daftarMandiri: true,
+          disetujuiPada: true,
+          klaimPemain: true,
+          player: { select: { id: true, nama: true, noHp: true } },
+        },
+      },
     },
   });
   return rows.map((r) => {
@@ -194,6 +208,7 @@ async function daftarMenunggu(deps) {
       dibuatPada: r.dibuatPada,
       user: { id: user.id, username: user.username },
       pemain: p ? { id: p.id, nama: p.nama, noHp: p.noHp ?? null } : null,
+      akunKlaimMenunggu: klaimMenunggu(user),
     };
   });
 }

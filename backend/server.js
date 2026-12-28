@@ -122,10 +122,17 @@ app.post("/api/login", async (req, res) => {
       });
     }
     const result = await authService.login(username, password);
-    // Unverified self-registered accounts log in like any other account.
+    // Unverified self-registered accounts log in like any other account,
+    // except a claim waiting for approval (below).
     const berhasil = Boolean(result && result.token);
     if (berhasil) await loginRateLimit.catatSukses(keys);
     await loginRateLimit.bersihkan();
+    if (!berhasil && result && result.menungguPersetujuan) {
+      // Right password, but a claim account (rencana 2026-12-28, K3) an admin
+      // has not approved yet. Only reported when the password matched;
+      // counted as a failed attempt.
+      return res.status(403).json({ success: false, error: result.pesan, code: result.code });
+    }
     if (!berhasil && result && result.kedaluwarsa) {
       // Right password, but an expired 6-digit temporary password (only
       // reported when the password matched; counted as a failed attempt).
@@ -167,12 +174,14 @@ function sendDaftarError(res, error, logMessage) {
   return sendServiceError(res, error, logMessage);
 }
 
-// { noHp } -> { terdaftar: boolean }. 20 per IP per hour.
+// { noHp } -> { terdaftar: boolean, bisaKlaim: boolean } (rencana 2026-12-28:
+// bisaKlaim = an active player without account that POST /api/daftar/klaim
+// accepts). Never any player data. 20 per IP per hour.
 app.post("/api/daftar/cek-nohp", async (req, res) => {
   try {
     if (!(await lolosRateLimitPublik(req, res, "cek_hp"))) return;
     const hasil = await daftarService.cekNoHp((req.body || {}).noHp);
-    res.json({ terdaftar: hasil.terdaftar });
+    res.json({ terdaftar: hasil.terdaftar, bisaKlaim: hasil.bisaKlaim });
   } catch (error) {
     sendDaftarError(res, error, "Error checking phone number:");
   }
@@ -188,6 +197,21 @@ app.post("/api/daftar", async (req, res) => {
     res.status(201).json({ data });
   } catch (error) {
     sendDaftarError(res, error, "Error registering member:");
+  }
+});
+
+// Klaim pemain (public, rencana 2026-12-28 K2): { noHp, password } only (other
+// fields 400) -> 201 { data: { username, terverifikasi: false,
+// menungguPersetujuan: true } }. Creates an account linked to the existing
+// player of that number; it cannot log in until an admin verifies it.
+// 409 when the number cannot be claimed. Shares the 'daftar' rate limit.
+app.post("/api/daftar/klaim", async (req, res) => {
+  try {
+    if (!(await lolosRateLimitPublik(req, res, "daftar"))) return;
+    const data = await daftarService.klaim(req.body);
+    res.status(201).json({ data });
+  } catch (error) {
+    sendDaftarError(res, error, "Error claiming player:");
   }
 });
 
@@ -224,11 +248,13 @@ app.post("/api/me/password", requireAuth, async (req, res) => {
   }
 });
 
-// Own player profile + event history (read-only). { data: profile | null }
+// Own player profile + event history (read-only).
+// { data: profile | null, belumAdaPemain: boolean } (belumAdaPemain: the
+// account has no player yet, UI "Lengkapi data pemain", rencana 2026-12-28).
 app.get("/api/me/profile", memberOnly, async (req, res) => {
   try {
     const profile = await memberService.getMyProfile(req.user);
-    res.json({ data: profile });
+    res.json({ data: profile, belumAdaPemain: memberService.belumAdaPemain(req.user) });
   } catch (error) {
     sendServiceError(res, error, "Error fetching profile:");
   }
@@ -242,6 +268,19 @@ app.put("/api/me/profile", memberOnly, async (req, res) => {
     res.json({ data: profile });
   } catch (error) {
     sendServiceError(res, error, "Error updating profile:");
+  }
+});
+
+// Lengkapi data pemain (rencana 2026-12-28, D6): an account without a player
+// creates its own. Body { nama, posisiDefault, email? } only (other fields
+// 400); 409 when it already has a player, is not verified, or the number of
+// its username belongs to another player. 201 { data: profile }.
+app.post("/api/me/pemain", memberOnly, async (req, res) => {
+  try {
+    const profile = await memberService.buatPemainSaya(req.user, req.body);
+    res.status(201).json({ data: profile });
+  } catch (error) {
+    sendServiceError(res, error, "Error creating own player:");
   }
 });
 
@@ -1272,7 +1311,8 @@ app.post("/api/users/:id/setujui", adminOnly, async (req, res) => {
 });
 
 // Reject an unverified self-registered account (active or not): deletes the
-// account and its player -> { data: { id, username } }. 409 when not
+// account and its player -> { data: { id, username } }. A claim account
+// (klaimPemain, rencana 2026-12-28 K4) is deleted alone; its player is kept. 409 when not
 // unverified or when there is related data already (then deactivate instead).
 app.post("/api/users/:id/tolak", adminOnly, async (req, res) => {
   try {

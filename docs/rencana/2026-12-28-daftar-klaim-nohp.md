@@ -115,6 +115,18 @@ ini membuka siapa pun yang tahu nomor member untuk mengajukan klaim.
   `users.player_id`). Pemain nonaktif atau nomor ganda lintas bentuk tidak bisa diklaim (diperlakukan sebagai "nomor dikenal").
 - D3-D5 (perluasan lupa password, tabel `permintaan_akun_pemain`) **tidak dikerjakan**. D6-D8 tetap.
 
+## 4b. Keputusan pemilik setelah review keamanan (2026-12-28)
+
+- **K10 (C1).** Setujui akun klaim wajib menolak 409 ("No. HP pemain berubah sejak klaim; tolak klaim ini") bila pemain
+  sudah tidak ada/terlepas atau `uraiNoHp(players.no_hp).kanonik !== username` akun klaim; dicek dalam transaksi dengan
+  baris pemain dikunci. Kelola User menandai bila nomor berbeda.
+- **K11.** Prosedur bila pemilik asli menghubungi admin saat ada klaim menunggu: setujui reset lupa password dulu
+  (password sementara via WA ke nomor tercatat menimpa password pengklaim), lalu setujui klaim. Dicatat di panduan admin.
+- **K12.** Daftar permintaan reset password admin menandai akun yang masih klaim menunggu, dengan petunjuk K11.
+- **K13.** Pesan 400 `POST /api/me/pemain` dan `PUT /api/me/profile` tidak lagi menggemakan nama kolom kiriman secara bebas
+  (dibatasi atau pesan umum).
+- Ditunda: kunci lintas bentuk nomor (advisory lock) di `buatPemainSaya`/`daftar`; tombol tolak massal klaim.
+
 ## 5. Pertanyaan untuk pemilik (default awal; lihat 4a)
 
 1. Kasus 1 lewat permintaan + password dikirim admin via WA: ya.
@@ -155,4 +167,22 @@ uji DB bisa tertunda.
 
 ## Hasil
 
-(diisi setelah dikerjakan)
+Status 2026-12-28: 4a + 4b selesai dan direview; migrasi `20261230090000_klaim_pemain` ditulis tangan, **belum
+diterapkan ke DB mana pun** (DB di `backend/.env` tertinggal 14 migrasi; menunggu keputusan pemilik). Uji manual tertunda.
+
+- **api-dev:** `cek-nohp` tiga keadaan `{ terdaftar, bisaKlaim }`; `POST /api/daftar/klaim` (rate limit `daftar`,
+  allowlist `{noHp, password}`, transaksi + `FOR UPDATE`); kolom `User.klaimPemain`; login 403
+  `KLAIM_MENUNGGU_PERSETUJUAN` hanya setelah password cocok; `requireAuth` 401; tolak klaim hanya hapus akun;
+  `FILTER_PEMAIN_TERVERIFIKASI` tidak menyembunyikan pemain karena klaim; `POST /api/me/pemain`; `GET /api/users` +
+  `klaimPemain`, `player.noHp`, `klaimNomorBerbeda`. 4b: setujui klaim 409 bila nomor berubah/pemain hilang (K10),
+  `akunKlaimMenunggu` di daftar reset (K12), pesan 400 tetap (K13).
+- **web-dev:** `DaftarPage` (layar klaim, layar gabungan), `LoginPage`/`LupaPasswordPage` (`location.state`), `api.js`,
+  `App.jsx` (401 klaim), `ProfilePage` ("Lengkapi data pemain"), `UserManagementPage` (badge "Klaim pemain", "No. HP
+  berubah" + Verifikasi nonaktif, "Akun klaim menunggu" + petunjuk K11), panduan admin subbagian "Klaim pemain".
+- **penguji:** `daftarKlaim.test.js`, `daftarKlaimSerangan.test.js`, `frontendDaftarKlaim.test.js` (+ tes lama
+  disesuaikan); uji mutasi tertangkap kecuali mutan ekuivalen.
+- **reviewer:** C1 ditutup oleh K10; P1 (bundle untracked) ditutup saat commit. Saran tertunda: urutan kunci
+  setujui/tolak daftar mandiri biasa (sudah ada sebelum branch ini), advisory lock lintas bentuk nomor, tolak massal klaim.
+- **Cek akhir:** lint bersih; build tersalin (bundle `index-BhV3hasQ.js` / `index-BJF2U32v.css`, satu `<html`);
+  `npx vitest run --maxWorkers=4 --minWorkers=1`: 86 file, 8611 tes lulus. `npm test` default: 8610 lulus, 1 gagal
+  (`loginRateLimit.test.js` timeout 5 s, juga gagal di `main`; tidak terkait branch ini).

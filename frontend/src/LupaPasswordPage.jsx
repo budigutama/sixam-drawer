@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { isNetworkError, ajukanLupaPassword } from "./api";
 import KepalaKomunitas from "./KepalaKomunitas";
 import { MAKS_INPUT_NO_HP, cekNoHp, normalisasiNoHp } from "./daftar";
@@ -18,7 +18,11 @@ function pesanGalat(err) {
 }
 
 function LupaPasswordPage() {
-  const [noHp, setNoHp] = useState("");
+  const location = useLocation();
+  // Nomor awal dari halaman Daftar lewat `location.state` (tidak pernah dari URL).
+  const [noHp, setNoHp] = useState(() =>
+    typeof location.state?.noHp === "string" ? location.state.noHp : "",
+  );
   const [error, setError] = useState("");
   const [mengirim, setMengirim] = useState(false);
   const [terkirim, setTerkirim] = useState("");

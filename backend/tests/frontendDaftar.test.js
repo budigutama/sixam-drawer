@@ -337,7 +337,8 @@ describe("Login dan Daftar: judul, logo, tautan", () => {
 
   it("login menautkan ke /daftar; penanganan 403 MENUNGGU_PERSETUJUAN sudah dihapus", () => {
     expect(LOGIN).toMatch(/<Link to="\/daftar">Daftar sebagai member<\/Link>/);
-    expect(LOGIN).not.toMatch(/MENUNGGU_PERSETUJUAN|menunggu persetujuan/i);
+    // Hanya code klaim pemain (rencana 2026-12-28, K3) yang boleh ditangani; pesannya di statusAkun.js.
+    expect(LOGIN).not.toMatch(/(?<!KLAIM_)MENUNGGU_PERSETUJUAN|menunggu persetujuan/i);
     expect(LOGIN).not.toContain("status === 403");
     expect(LOGIN).toContain("status === 429");
   });
@@ -365,7 +366,10 @@ describe("Login dan Daftar: judul, logo, tautan", () => {
   it("layar sukses: bisa langsung login, event dan PO menunggu verifikasi", () => {
     expect(DAFTAR).toContain("Akun sudah dibuat dan bisa langsung login dengan username:");
     expect(DAFTAR).toContain("Untuk ikut event dan PO, tunggu verifikasi admin.");
-    expect(DAFTAR).not.toMatch(/menunggu persetujuan|Setelah disetujui/i);
+    // Hanya layar sukses daftar biasa; layar klaim pemain (rencana 2026-12-28, K3) memang menunggu persetujuan.
+    const selesai = DAFTAR.slice(DAFTAR.indexOf('langkah === "selesai"'), DAFTAR.indexOf("} else if", DAFTAR.indexOf('langkah === "selesai"')));
+    expect(selesai).toContain("Akun sudah dibuat dan bisa langsung login dengan username:");
+    expect(selesai).not.toMatch(/menunggu persetujuan|Setelah disetujui/i);
   });
 });
 

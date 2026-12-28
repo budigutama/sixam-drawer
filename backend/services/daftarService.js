@@ -9,12 +9,22 @@
  *   verifies it (POST /api/users/:id/setujui, setujuiPendaftaran below) or
  *   rejects it (POST /api/users/:id/tolak, tolakPendaftaran below: hard
  *   delete of the account and its player while they have no data yet).
- * - Q2: a number that is already known (as a player's no_hp in any form, or
- *   as a username) cannot be registered: no claiming of existing players.
+ * - POST /api/daftar never takes over a known number (a player's no_hp in
+ *   any form, or a username): 409.
+ * - Klaim pemain (rencana 2026-12-28, bagian 4a, replaces the old Q2 "no
+ *   claiming"): an active player without account whose number matches in
+ *   exactly one equivalent form, with no username in any of those forms, can
+ *   be claimed with POST /api/daftar/klaim (klaim below): an Unverified
+ *   account with klaimPemain = true, linked to that player. It cannot log in
+ *   until an admin verifies it (K3, statusAkun.klaimMenunggu); rejecting it
+ *   deletes only the account, never the player (K4).
  * - Q3: skillPot 1.
  * Only the fields noHp, nama, posisiDefault, password and email (optional)
- * are read from the body (allowlist); anything else (role, skillPot, isActive, playerId,
- * username, ...) is ignored. Responses never carry data of other people.
+ * are read from the body of POST /api/daftar (allowlist); anything else
+ * (role, skillPot, isActive, playerId, username, ...) is ignored. The claim
+ * body must be exactly { noHp, password } (anything else 400). Responses
+ * never carry data of other people (no player name or data at all for a
+ * claim).
  */
 
 const bcrypt = require("bcryptjs");
@@ -24,7 +34,7 @@ const { BCRYPT_ROUNDS, MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES, parseUserId } = 
 const { validationError, notFoundError, conflictError, TX_OPTIONS } = require("./errors");
 const { uraiNoHp, PESAN_TIDAK_VALID } = require("./nomorHp");
 const { normalisasiEmail, POLA_KARAKTER_KONTROL } = require("./emailPemain");
-const { belumDiverifikasi } = require("./statusAkun");
+const { belumDiverifikasi, klaimNomorBerbeda } = require("./statusAkun");
 
 const POSISI = Object.freeze(["GK", "DEF", "MID", "FW"]);
 const MAKS_NAMA = 100; // code points
@@ -44,7 +54,13 @@ const PESAN = Object.freeze({
   SUDAH_DIVERIFIKASI: "Akun ini sudah diverifikasi.",
   USER_TIDAK_ADA: "User not found.",
   PUNYA_DATA_TERKAIT: "Pendaftaran tidak bisa ditolak karena sudah punya data terkait. Nonaktifkan saja.",
+  TIDAK_BISA_KLAIM: "Nomor ini tidak bisa dipakai untuk membuat akun. Masuk atau gunakan Lupa password, atau hubungi admin.",
+  KLAIM_KOLOM_TERLARANG: "Data tidak valid. Hanya No. HP dan password yang diisi.",
+  KLAIM_NOMOR_BERUBAH: "No. HP pemain berubah sejak klaim; tolak klaim ini.",
 });
+
+/** The only fields of a claim body (POST /api/daftar/klaim). */
+const KOLOM_KLAIM = Object.freeze(["noHp", "password"]);
 
 /**
  * Every relation that points at a player (schema.prisma, model Player) or
@@ -159,12 +175,104 @@ async function nomorDipakai(db, setara) {
 }
 
 /**
- * POST /api/daftar/cek-nohp
- * @returns {Promise<{terdaftar:boolean}>} nothing else
+ * The player that a number may claim (rencana 2026-12-28, K1/K9), or null:
+ * - exactly one player has the number in an equivalent form (a number stored
+ *   twice in different forms is never claimable),
+ * - that player is active,
+ * - no account is linked to it, and no username uses any equivalent form.
+ * @returns {Promise<{id:number}|null>} never more than the id
+ */
+async function pemainBisaDiklaim(db, setara) {
+  const pemain = await db.player.findMany({
+    where: { noHp: { in: setara } },
+    select: { id: true, isActive: true },
+    take: 2,
+  });
+  if (!Array.isArray(pemain) || pemain.length !== 1) return null;
+  const [p] = pemain;
+  if (!p || p.isActive !== true || !Number.isInteger(p.id)) return null;
+  const akun = await db.user.findFirst({
+    where: { OR: [{ playerId: p.id }, { username: { in: setara } }] },
+    select: { id: true },
+  });
+  return akun ? null : { id: p.id };
+}
+
+/**
+ * POST /api/daftar/cek-nohp. Three states, nothing about the player itself:
+ * - { terdaftar: false, bisaKlaim: false }: unknown number (POST /api/daftar)
+ * - { terdaftar: true,  bisaKlaim: true }:  claimable player (POST /api/daftar/klaim)
+ * - { terdaftar: true,  bisaKlaim: false }: any other known number (log in /
+ *   lupa password; does not say whether there is an account or a player)
+ * @returns {Promise<{terdaftar:boolean, bisaKlaim:boolean}>}
  */
 async function cekNoHp(noHp, deps) {
   const { setara } = validasiNoHp(noHp);
-  return { terdaftar: await nomorDipakai(getPrisma(deps), setara) };
+  const db = getPrisma(deps);
+  if (!(await nomorDipakai(db, setara))) return { terdaftar: false, bisaKlaim: false };
+  return { terdaftar: true, bisaKlaim: Boolean(await pemainBisaDiklaim(db, setara)) };
+}
+
+/**
+ * Allowlist + validation of a claim body: exactly noHp + password.
+ * @returns {{noHp:string, setara:string[], password:string}}
+ */
+function validasiKlaim(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw validationError(PESAN.KLAIM_KOLOM_TERLARANG);
+  if (Object.keys(body).some((k) => !KOLOM_KLAIM.includes(k))) throw validationError(PESAN.KLAIM_KOLOM_TERLARANG);
+  const { kanonik, setara } = validasiNoHp(body.noHp);
+  return { noHp: kanonik, setara, password: validasiPassword(body.password) };
+}
+
+/**
+ * POST /api/daftar/klaim (public, rencana 2026-12-28 K2): creates an
+ * Unverified claim account for the claimable player of the number
+ * (pemainBisaDiklaim): username = the canonical number (every equivalent form
+ * of players.no_hp has the same canonical form), role member, playerId,
+ * daftarMandiri true, disetujuiPada null, klaimPemain true. The player is not
+ * changed. The conditions are checked again inside the transaction after a
+ * row lock on the player, so a parallel admin change (noHp, isActive, a new
+ * account) is seen; two claims at once lose on the unique users.player_id /
+ * users.username (P2002 -> 409).
+ * @returns {Promise<{username:string, terverifikasi:false, menungguPersetujuan:true}>}
+ *   no player name or data
+ */
+async function klaim(body, deps) {
+  const prisma = getPrisma(deps);
+  const data = validasiKlaim(body);
+  // Cheap check before bcrypt, so an unclaimable number costs no hashing.
+  if (!(await pemainBisaDiklaim(prisma, data.setara))) throw conflictError(PESAN.TIDAK_BISA_KLAIM);
+  const passwordHash = await getHasher(deps).hash(data.password, BCRYPT_ROUNDS);
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const calon = await pemainBisaDiklaim(tx, data.setara);
+      if (!calon) throw conflictError(PESAN.TIDAK_BISA_KLAIM);
+      await tx.$queryRaw(
+        Prisma.sql`/* daftar:klaim_kunci_pemain */ SELECT "id" FROM "players" WHERE "id" = ${calon.id}::int FOR UPDATE`,
+      );
+      // Read again after the lock (READ COMMITTED sees committed changes).
+      const pemain = await pemainBisaDiklaim(tx, data.setara);
+      if (!pemain || pemain.id !== calon.id) throw conflictError(PESAN.TIDAK_BISA_KLAIM);
+      await tx.user.create({
+        data: {
+          username: data.noHp,
+          passwordHash,
+          role: ROLES.MEMBER,
+          playerId: pemain.id,
+          mustChangePassword: false,
+          isActive: true,
+          daftarMandiri: true,
+          klaimPemain: true,
+        },
+        select: { id: true },
+      });
+    }, TX_OPTIONS);
+  } catch (err) {
+    if (err && err.code === "P2002") throw conflictError(PESAN.TIDAK_BISA_KLAIM);
+    throw err;
+  }
+  return { username: data.noHp, terverifikasi: false, menungguPersetujuan: true };
 }
 
 /**
@@ -229,7 +337,13 @@ const BELUM_DIVERIFIKASI = Object.freeze({ daftarMandiri: true, disetujuiPada: n
  * POST /api/users/:id/setujui (admin, UI "Verifikasi"): verifies a
  * self-registered account (active or not) in one transaction: records
  * disetujuiPada/Oleh and activates the account and its player.
- * 404 unknown user; 409 not self-registered / already verified.
+ * A claim account (klaimPemain, K10) is only verified while its player still
+ * exists and still has the claimed number: the player row is locked
+ * (FOR UPDATE, before the user row, same order as klaim) and read again, so a
+ * parallel admin change of the number or a delete either finished before
+ * (409) or waits until this transaction is done.
+ * 404 unknown user; 409 not self-registered / already verified / claim no
+ * longer matches (PESAN.KLAIM_NOMOR_BERUBAH).
  */
 async function setujuiPendaftaran(actor, id, deps) {
   const prisma = getPrisma(deps);
@@ -237,8 +351,27 @@ async function setujuiPendaftaran(actor, id, deps) {
   const now = (deps && deps.now) || new Date();
 
   return prisma.$transaction(async (tx) => {
+    const awal = await tx.user.findUnique({
+      where: { id: userId },
+      select: { id: true, username: true, playerId: true, daftarMandiri: true, disetujuiPada: true, klaimPemain: true },
+    });
+    const akunKlaim = belumDiverifikasi(awal) && awal.klaimPemain === true;
+    let syaratKlaim = {};
+    if (akunKlaim) {
+      const playerId = awal.playerId ?? null;
+      if (playerId === null) throw conflictError(PESAN.KLAIM_NOMOR_BERUBAH);
+      await tx.$queryRaw(
+        Prisma.sql`/* daftar:setujui_klaim_kunci_pemain */ SELECT "id" FROM "players" WHERE "id" = ${playerId}::int FOR UPDATE`,
+      );
+      // Read after the lock (READ COMMITTED sees committed changes).
+      const pemain = await tx.player.findUnique({ where: { id: playerId }, select: { id: true, noHp: true } });
+      if (klaimNomorBerbeda(awal, pemain)) throw conflictError(PESAN.KLAIM_NOMOR_BERUBAH);
+      // The account must still be this claim on this player.
+      syaratKlaim = { klaimPemain: true, playerId, username: awal.username };
+    }
+
     const hasil = await tx.user.updateMany({
-      where: { id: userId, ...BELUM_DIVERIFIKASI },
+      where: { id: userId, ...BELUM_DIVERIFIKASI, ...syaratKlaim },
       data: { isActive: true, disetujuiPada: now, disetujuiOleh: actor && actor.id ? actor.id : null },
     });
     const user = await tx.user.findUnique({
@@ -253,7 +386,10 @@ async function setujuiPendaftaran(actor, id, deps) {
         disetujuiPada: true,
       },
     });
-    if (!hasil || hasil.count !== 1) throw alasanSudahDiverifikasi(user);
+    if (!hasil || hasil.count !== 1) {
+      if (akunKlaim && belumDiverifikasi(user)) throw conflictError(PESAN.KLAIM_NOMOR_BERUBAH);
+      throw alasanSudahDiverifikasi(user);
+    }
     if (user.playerId !== null && user.playerId !== undefined) {
       await tx.player.update({
         where: { id: user.playerId },
@@ -270,6 +406,9 @@ async function setujuiPendaftaran(actor, id, deps) {
  * is not verified yet (active or not) by deleting the account and its player
  * in one transaction, but only while neither has any related data
  * (RELASI_TERKAIT).
+ * A claim account (klaimPemain, rencana 2026-12-28 K4) is deleted alone: its
+ * player existed before the claim and is never deleted or changed; only rows
+ * the account itself created block the rejection.
  * 400 bad id; 404 unknown user; 409 not unverified (same reasons as setujui)
  * or related data exists.
  * @returns {Promise<{id:number, username:string}>}
@@ -282,10 +421,21 @@ async function tolakPendaftaran(_actor, id, deps) {
     return await prisma.$transaction(async (tx) => {
       const user = await tx.user.findUnique({
         where: { id: userId },
-        select: { id: true, username: true, isActive: true, playerId: true, daftarMandiri: true, disetujuiPada: true },
+        select: {
+          id: true,
+          username: true,
+          isActive: true,
+          playerId: true,
+          daftarMandiri: true,
+          disetujuiPada: true,
+          klaimPemain: true,
+        },
       });
       if (!belumDiverifikasi(user)) throw alasanSudahDiverifikasi(user);
-      const playerId = user.playerId ?? null;
+      const akunKlaim = user.klaimPemain === true;
+      // For a claim the player is left out entirely (not locked, not
+      // counted, not deleted).
+      const playerId = akunKlaim ? null : (user.playerId ?? null);
 
       if (playerId !== null) {
         // Row lock: an insert that references this player (participant, order,
@@ -304,7 +454,9 @@ async function tolakPendaftaran(_actor, id, deps) {
 
       // Conditional: a parallel setujui (or a second tolak) wins or loses
       // on the row lock; the loser sees count 0.
-      const hapus = await tx.user.deleteMany({ where: { id: userId, ...BELUM_DIVERIFIKASI } });
+      const hapus = await tx.user.deleteMany({
+        where: { id: userId, ...BELUM_DIVERIFIKASI, ...(akunKlaim ? { klaimPemain: true } : {}) },
+      });
       if (!hapus || hapus.count !== 1) {
         const sekarang = await tx.user.findUnique({
           where: { id: userId },
@@ -329,6 +481,7 @@ module.exports = {
   MAKS_NAMA,
   SKILL_POT_BAWAAN,
   PESAN,
+  KOLOM_KLAIM,
   validasiNoHp,
   validasiNama,
   validasiPosisi,
@@ -336,8 +489,12 @@ module.exports = {
   validasiPendaftaran,
   hariIniWib,
   nomorDipakai,
+  pemainBisaDiklaim,
   cekNoHp,
+  validasiKlaim,
+  klaim,
   daftar,
+  klaimNomorBerbeda,
   setujuiPendaftaran,
   RELASI_TERKAIT,
   RELASI_IKUT_TERHAPUS,

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   getRetryAfterSeconds,
   homeFor,
@@ -9,6 +9,7 @@ import {
   translateError,
 } from "./api";
 import KepalaKomunitas from "./KepalaKomunitas";
+import { KODE_KLAIM_MENUNGGU_PERSETUJUAN, PESAN_KLAIM_MENUNGGU_PERSETUJUAN } from "./statusAkun";
 
 /** Pesan 429: "sekitar N menit" bila detik tunggu diketahui, selain itu pesan umum. */
 function tooManyAttemptsMessage(data, headers) {
@@ -28,13 +29,21 @@ function isStandaloneApp() {
   return window.navigator?.standalone === true;
 }
 
+/** Isian awal dari `location.state` (dari halaman Daftar atau logout otomatis), bukan dari URL. */
+function teksState(state, kunci) {
+  const nilai = state && typeof state === "object" ? state[kunci] : undefined;
+  return typeof nilai === "string" ? nilai : "";
+}
+
 function LoginPage() {
   const navigate = useNavigate();
-  const [username, setUsername] = useState("");
+  const location = useLocation();
+  const usernameAwal = teksState(location.state, "username");
+  const [username, setUsername] = useState(usernameAwal);
   const [password, setPassword] = useState("");
   // "Ingat saya": default tercentang di aplikasi terpasang, tidak di browser biasa (Q4).
   const [rememberMe, setRememberMe] = useState(isStandaloneApp);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => teksState(location.state, "pesan"));
   const [submitting, setSubmitting] = useState(false);
   // Penjaga sinkron: state belum ter-update bila tombol/Enter ditekan dua kali sangat cepat.
   const inFlight = useRef(false);
@@ -58,8 +67,11 @@ function LoginPage() {
         });
         return;
       }
-      // 429 dicek sebelum cabang "password salah".
-      if (status === 429) {
+      // Akun klaim pemain (password benar) yang belum disetujui admin; 429 dicek sebelum
+      // cabang "password salah".
+      if (data?.code === KODE_KLAIM_MENUNGGU_PERSETUJUAN) {
+        setError(PESAN_KLAIM_MENUNGGU_PERSETUJUAN);
+      } else if (status === 429) {
         setError(tooManyAttemptsMessage(data, headers));
       } else if (status === 401 && data?.error) {
         // Password sementara (lupa password) sudah lewat 48 jam: pesan dari server.
@@ -95,7 +107,7 @@ function LoginPage() {
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}
-            autoFocus
+            autoFocus={!usernameAwal}
           />
           <input
             type="password"
@@ -107,6 +119,7 @@ function LoginPage() {
             placeholder="Password"
             aria-label="Password"
             autoComplete="current-password"
+            autoFocus={Boolean(usernameAwal)}
           />
           <div className="login-remember">
             <label className="login-remember-label">

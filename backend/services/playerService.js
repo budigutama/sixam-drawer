@@ -5,7 +5,7 @@
 
 const prisma = require('./database');
 const { validationError, notFoundError } = require('./errors');
-const { belumDiverifikasi, FILTER_PEMAIN_TERVERIFIKASI } = require('./statusAkun');
+const { pemainDisembunyikan, FILTER_PEMAIN_TERVERIFIKASI } = require('./statusAkun');
 const { batalkanPermintaanMenunggu } = require('./permintaanResetPassword');
 const { normalisasiEmail, emailValid, PESAN_EMAIL_TIDAK_VALID, POLA_KARAKTER_KONTROL } = require('./emailPemain');
 
@@ -138,7 +138,8 @@ class PlayerService {
 
   /**
    * Get player by ID. options.sembunyikanUnverified (non-admin readers): a
-   * player of a self-registered account not verified yet is 404.
+   * player of a self-registered account not verified yet is 404 (except
+   * a claim account waiting for approval, statusAkun.pemainDisembunyikan).
    */
   async getPlayerById(id, options = {}) {
     const playerId = parsePlayerId(id);
@@ -151,9 +152,9 @@ class PlayerService {
     }
     const found = await prisma.player.findUnique({
       where: { id: playerId },
-      include: { user: { select: { daftarMandiri: true, isActive: true, disetujuiPada: true } } },
+      include: { user: { select: { daftarMandiri: true, isActive: true, disetujuiPada: true, klaimPemain: true } } },
     });
-    if (!found || belumDiverifikasi(found.user)) {
+    if (!found || pemainDisembunyikan(found.user)) {
       throw notFoundError('Player not found');
     }
     const { user: _user, ...player } = found;

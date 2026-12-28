@@ -718,11 +718,11 @@ describe("staff as members: own registration and profile", () => {
     expect(fake.prisma.eventParticipant.create).not.toHaveBeenCalled();
   });
 
-  it("staff without a player: /api/me/profile -> { data: null } like an admin without a player", async () => {
+  it("staff without a player: /api/me/profile -> { data: null, belumAdaPemain: true } like an admin without a player", async () => {
     for (const k of ["eoTanpa", "keuTanpa", "pengTanpa", "admin"]) {
       const res = await panggil(ID[k], "get", "/api/me/profile");
       expect(res.status, k).toBe(200);
-      expect(res.body, k).toEqual({ data: null });
+      expect(res.body, k).toEqual({ data: null, belumAdaPemain: true });
     }
     expect(fake.prisma.player.findUnique).not.toHaveBeenCalled();
   });

@@ -24,3 +24,12 @@ export function belumTerverifikasi(user) {
 export function galatBelumTerverifikasi(err) {
   return Boolean(err) && err.status === 403 && err.data?.code === KODE_BELUM_TERVERIFIKASI;
 }
+
+// --- Akun klaim pemain (rencana 2026-12-28, K3) ---
+// Akun yang dibuat lewat layar "Buat akun untuk nomor ini" tidak bisa login sampai disetujui admin:
+// login dibalas 403 dan token lama di route terlindungi dibalas 401, keduanya dengan code ini.
+export const KODE_KLAIM_MENUNGGU_PERSETUJUAN = "KLAIM_MENUNGGU_PERSETUJUAN";
+
+/** Pesan di halaman login untuk akun klaim yang belum disetujui admin. */
+export const PESAN_KLAIM_MENUNGGU_PERSETUJUAN =
+  "Akun Anda menunggu persetujuan admin. Anda bisa masuk setelah disetujui.";

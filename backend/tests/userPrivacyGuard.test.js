@@ -19,8 +19,13 @@ const SESSION = Object.freeze(["id", "username", "role", "playerId", "mustChange
 // computed from daftarMandiri + disetujuiPada, which stay admin-only;
 // kapabilitas is computed from role (services/kapabilitas.js).
 const SESSION_TURUNAN = Object.freeze(["terverifikasi", "kapabilitas"]);
-// Admin only (user management).
-const ADMIN_ONLY = Object.freeze(["isActive", "createdAt", "lastLogin", "daftarMandiri", "disetujuiPada", "disetujuiOleh"]);
+// Admin only (user management). klaimPemain: claim of an existing player
+// (rencana 2026-12-28, K2/K5), shown in the admin user list only.
+const ADMIN_ONLY = Object.freeze(["isActive", "createdAt", "lastLogin", "daftarMandiri", "disetujuiPada", "disetujuiOleh", "klaimPemain"]);
+// Derived values in the admin user list only (toListUser, GET /api/users),
+// not columns. klaimNomorBerbeda: a waiting claim no longer matches its
+// player (rencana 2026-12-28 K10).
+const ADMIN_TURUNAN = Object.freeze(["status", "permintaanResetMenunggu", "klaimNomorBerbeda"]);
 // Never sent to anybody. passwordSementaraSampai: expiry of a 6-digit
 // temporary password (lupa password, rencana 2026-12-23), internal to login.
 const RAHASIA = Object.freeze(["passwordHash", "tokenVersion", "passwordSementaraSampai"]);
@@ -62,7 +67,7 @@ describe("users privacy guard", () => {
   });
 
   it("PUBLIC_USER_SELECT has no secret and no self-registration column", () => {
-    for (const f of [...RAHASIA, "daftarMandiri", "disetujuiPada", "disetujuiOleh"]) {
+    for (const f of [...RAHASIA, "daftarMandiri", "disetujuiPada", "disetujuiOleh", "klaimPemain"]) {
       expect(userService.PUBLIC_USER_SELECT).not.toHaveProperty(f);
     }
   });
@@ -76,6 +81,32 @@ describe("users privacy guard", () => {
     expect(userService.toListUser({ ...basis, isActive: false, daftarMandiri: true, disetujuiPada: null }).status).toBe("nonaktif");
     expect(userService.toListUser({ ...basis, isActive: false })).toMatchObject({ daftarMandiri: false, disetujuiPada: null, status: "nonaktif" });
     expect(userService.toListUser({ ...basis })).toMatchObject({ daftarMandiri: false, disetujuiPada: null, status: "aktif" });
+  });
+
+  it("toListUser carries klaimPemain as a boolean (K5); the admin list selects the player's noHp", () => {
+    const basis = { id: 1, username: "081200000001", role: "user", isActive: true, playerId: 1, player: { id: 1, nama: "Calon Dummy", noHp: "+6281200000001" } };
+    const u = userService.toListUser({ ...basis, daftarMandiri: true, disetujuiPada: null, klaimPemain: true });
+    expect(u).toMatchObject({ klaimPemain: true, status: "unverified", player: { id: 1, nama: "Calon Dummy", noHp: "+6281200000001" } });
+    expect(userService.toListUser({ ...basis }).klaimPemain).toBe(false);
+    expect(userService.toListUser({ ...basis, klaimPemain: "true" }).klaimPemain).toBe(false);
+    expect(userService.USER_LIST_SELECT).toMatchObject({ klaimPemain: true, player: { select: { id: true, nama: true, noHp: true } } });
+  });
+
+  it("klaimPemain is never part of the session user (GET /api/me, login)", () => {
+    const out = authService.toSessionUser({ id: 1, username: "081200000001", role: "user", playerId: 1, daftarMandiri: true, disetujuiPada: new Date(), klaimPemain: true });
+    expect(out).not.toHaveProperty("klaimPemain");
+  });
+
+  it("admin-only derived values (toListUser) are not columns and never in the session user", () => {
+    for (const f of ADMIN_TURUNAN) expect(kolom).not.toContain(f);
+    const basis = { id: 1, username: "081200000001", role: "user", isActive: true, playerId: 1, mustChangePassword: false, daftarMandiri: true, disetujuiPada: null, klaimPemain: true };
+    const daftar = userService.toListUser({ ...basis, player: { id: 1, nama: "Calon Dummy", noHp: "081200000099" }, _count: { permintaanResetPassword: 0 } });
+    for (const f of ADMIN_TURUNAN) expect(daftar).toHaveProperty(f);
+    expect(Object.keys(daftar).sort()).toEqual(
+      [...Object.keys(basis), "player", ...ADMIN_TURUNAN].sort(),
+    );
+    const sesi = authService.toSessionUser(basis);
+    for (const f of ADMIN_TURUNAN) expect(sesi).not.toHaveProperty(f);
   });
 
   it("the old 'menunggu persetujuan' helpers are gone (one rule: services/statusAkun.js)", () => {
