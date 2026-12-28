@@ -66,6 +66,10 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
          - MOTM dipilih lewat voting peserta. [ada: `services/motmVotingService.js`, migrasi `20261229090000_motm_voting`, verifikasi DB dev tertunda]
       7. Menyimpan link dokumentasi event (foto/video). [ada: `services/dokumentasiService.js`]
       8. Riwayat event dapat dicari dan dilihat kembali: peserta, tim, jadwal, skor, dan statistik. [ada: filter di `GET /api/events` (`buildEventListQuery`), halaman `/events` (cari + paging) dan `/events/:id`; verifikasi DB dev tertunda]
+         - Kartu event di `/events`: tanpa `kelolaEvent` hanya panel pendaftaran + Detail; admin/EO tombol ikon
+           (`frontend/src/ikonAksi.jsx`, wajib `aria-label` + `title`) termasuk "Tandai selesai" (`closed` + tanggal lewat
+           -> `PUT /api/events/:id {status:"completed"}`, `frontend/src/aksiEvent.js`). Event tidak `open`: kotak
+           pendaftaran satu baris "Ditutup" tanpa panggilan `/quota`. [ada: `docs/rencana/2026-12-28-kartu-event-aksi.md`]
    2. **Event non-football** (misalnya touring motor atau jalan-jalan)
       1. Data event: tanggal, nama event, jenis kegiatan, nilai poin, dan kuota peserta (opsional). [ada: `jenis = non_football`]
       2. Member dapat mendaftar. [ada]
@@ -89,6 +93,10 @@ Status: **[ada]** sudah berjalan, **[sebagian]** ada tapi belum lengkap, **[renc
    1. Beranda (`/`) berupa dashboard: admin (ringkasan, event mendatang, perlu tindakan, top 5, pintasan) dan
       member (poin dan peringkat, event saya berikutnya, event yang bisa didaftar, hasil event terakhir, top 5).
       Hanya memakai endpoint yang sudah ada. [ada: `frontend/src/BerandaPage.jsx`]
+      Kartu "Hasil event terakhir" (member saja): skor, klasemen ringkas dari `klasemen` respons pertandingan (jangan
+      hitung ulang di frontend), MOTM, maks. 3 link dokumentasi (`DokumentasiLink`, https saja); pertandingan dan
+      dokumentasi dimuat `Promise.allSettled` dengan galat + "Coba lagi" per bagian.
+      [ada: `docs/rencana/2026-12-28-beranda-hasil-event.md`]
    2. PWA Android: manifest, ikon, `offline.html`, service worker, navigasi bawah member
       (Beranda / Event / Leaderboard / PO / Profil), "Ingat saya" saat login. [ada; uji di HP tertunda]
    3. Tema terang (default) dan gelap: Otomatis / Terang / Gelap di Profil Saya dan sidebar. [ada: `frontend/src/tema.js`]
@@ -226,6 +234,8 @@ Migrasi database saat deploy:
 - Pendaftaran event: hanya bila status `open`, sebelum `batasDaftar ?? tglEvent`, dan sebelum tim diacak/disimpan.
   Kuota dicek di dalam transaksi dengan `SELECT ... FOR UPDATE` pada baris event; admin juga tidak boleh melebihi kuota.
   Status event: `draft` -> `open` -> `closed` -> `completed`. Event `non_football` tidak bisa diacak.
+  Server tidak memaksa urutan status atau tanggal untuk `completed` (penjaga "Tandai selesai" hanya di UI); posting
+  keuangan butuh `completed`, dan setelah diposting status terkunci `completed` (409).
 - Drawing tim (F5a, `services/randomizerService.js`): kapasitas dari `formasi` x `jumlahTim` (sumber sama dengan kuota;
   formasi null/rusak -> 400). Peserta yang tidak muat atau tanpa posisi valid menjadi `cadangan` (tidak disimpan).
   `save-teams` divalidasi setelah `lockEvent` (jumlah tim, `teamId`, warna unik, posisi, pemain = peserta, tanpa duplikat);
