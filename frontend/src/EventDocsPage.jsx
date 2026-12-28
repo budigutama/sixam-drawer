@@ -145,8 +145,16 @@ function DokumentasiForm({ initial, submitLabel, busy, onSubmit, onCancel, idPre
   );
 }
 
-/** Teks/tautan satu link. Hanya URL https yang menjadi <a>; hostname selalu ditampilkan. */
-function DokumentasiLink({ item }) {
+/** Badge jenis dokumentasi (Foto/Video/Lainnya). Dipakai juga di kartu Beranda. */
+export function BadgeJenisDokumentasi({ jenis }) {
+  return <span className={`badge doc-jenis doc-jenis-${jenis}`}>{JENIS_LABEL[jenis] || "Lainnya"}</span>;
+}
+
+/**
+ * Teks/tautan satu link. Hanya URL https yang menjadi <a>; hostname selalu ditampilkan.
+ * Diekspor untuk kartu "Hasil event terakhir" di Beranda.
+ */
+export function DokumentasiLink({ item }) {
   const parsed = parseHttpsUrl(item.url);
   if (!parsed) {
     return (
@@ -184,9 +192,7 @@ export function DokumentasiList({ items, bisaKelolaEvent = false, busy = false, 
           ) : (
             <>
               <div className="doc-item-main">
-                <span className={`badge doc-jenis doc-jenis-${item.jenis}`}>
-                  {JENIS_LABEL[item.jenis] || "Lainnya"}
-                </span>
+                <BadgeJenisDokumentasi jenis={item.jenis} />
                 <DokumentasiLink item={item} />
               </div>
               {bisaKelolaEvent && (

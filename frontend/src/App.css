@@ -3350,6 +3350,59 @@ a.doc-link-title:focus-visible {
     color: var(--warna-sorot);
 }
 
+/* Kartu "Hasil event terakhir": klasemen ringkas dan dokumentasi (rencana 2026-12-28). */
+.beranda-klasemen,
+.beranda-dokumentasi {
+    margin: 0.6rem 0;
+    min-width: 0;
+}
+
+.beranda-klasemen h4,
+.beranda-dokumentasi h4 {
+    margin: 0 0 0.35rem;
+    color: var(--warna-teks-lemah);
+    font-size: 0.85em;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.beranda-klasemen .table-wrapper {
+    max-width: 100%;
+}
+
+.beranda-klasemen .data-table {
+    font-size: 0.85em;
+}
+
+.beranda-klasemen .data-table th,
+.beranda-klasemen .data-table td {
+    padding: 0.35rem 0.45rem;
+}
+
+.beranda-klasemen .data-table th {
+    position: static;
+}
+
+.beranda-dokumentasi-daftar {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.beranda-dokumentasi-daftar > li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--warna-garis);
+    min-width: 0;
+}
+
+.beranda-dokumentasi-daftar > li:last-child {
+    border-bottom: none;
+}
+
 @media (max-width: 768px) {
     .drawing-lipat-toggle {
         display: inline-flex;
