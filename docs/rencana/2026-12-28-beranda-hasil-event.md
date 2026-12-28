@@ -66,6 +66,14 @@ hanya memakai endpoint yang sudah ada.
 - Ekspor dari `EventDocsPage.jsx` menyentuh halaman detail/dokumentasi; ekspor saja.
 - `backend/public/` di-build ulang dan disalin (pelajaran 2026-12-18).
 
+## Tambahan (disetujui 2026-12-28, dari saran reviewer)
+
+- **D8.** Keterangan kecil (`form-hint`) di bawah tabel klasemen ringkas: "M menang, S seri, K kalah, SG selisih gol".
+- **D9.** Galat sebagian (skor atau dokumentasi gagal dimuat) mendapat tombol "Coba lagi" yang memuat ulang kartu
+  (`sumber.cobaLagi` dari `useMuat`).
+- **T6 (web-dev)** D8 dan D9 di `BerandaPage.jsx` (token CSS saja). **T7 (penguji)** tes untuk D8/D9; status tiruan
+  `"dijadwalkan"` diganti `"terjadwal"`. **T8 (reviewer)** review tambahan.
+
 ## Hasil
 
 Status 2026-12-28: T1-T5 selesai; uji visual di HP (~360px) tertunda.
@@ -81,3 +89,16 @@ Status 2026-12-28: T1-T5 selesai; uji visual di HP (~360px) tertunda.
   `"dijadwalkan"` (server `"terjadwal"`), sebagian regex tes bergantung format kode.
 - **Cek akhir:** lint bersih, build tanpa warning CSS (bundle `index-D1jeO4lo.js` / `index-COdkHTOw.css`, satu `<html`),
   `npx vitest run --maxWorkers=4 --minWorkers=1`: 83 file, 8134 tes lulus.
+
+Tambahan T6-T8 (2026-12-28, branch `feat/beranda-hasil-event-2`):
+
+- **web-dev (T6):** D8 keterangan di `KlasemenRingkas`; D9 komponen `GalatSebagian` dengan tombol "Coba lagi"
+  (`sumber.cobaLagi`); bila skor dan dokumentasi sama-sama gagal hanya satu tombol, di bagian dokumentasi. CSS
+  `.beranda-galat-sebagian` (tata letak saja).
+- **penguji (T7):** `frontendBerandaHasilEvent.test.js` jadi 79 tes; potongan JSX dirender lewat `esbuild.transformSync`
+  dan `h()` tiruan. 25 mutasi tertangkap.
+- **reviewer (T8):** tidak ada bug. Saran: `role="status"` pada galat sebagian; `esbuild` bukan dependensi langsung
+  backend (datang lewat vitest -> vite; berisiko saat upgrade ke vite 8), pertimbangkan devDependency; sebagian asersi
+  string tes bisa dilonggarkan.
+- **Cek akhir:** lint bersih, build (bundle `index-C1lTdGd7.js` / `index-DiwRqoqX.css`, satu `<html`),
+  `npx vitest run --maxWorkers=4 --minWorkers=1`: 83 file, 8156 tes lulus.
