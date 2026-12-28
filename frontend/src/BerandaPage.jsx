@@ -728,6 +728,24 @@ function KlasemenRingkas({ klasemen }) {
           </tbody>
         </table>
       </div>
+      <p className="form-hint">M menang, S seri, K kalah, SG selisih gol</p>
+    </div>
+  );
+}
+
+/**
+ * Galat sebagian di kartu hasil event (skor atau dokumentasi): pesan + "Coba lagi" opsional.
+ * `cobaLagi` = `sumber.cobaLagi` dari useMuat (memuat ulang seluruh kartu, request lewat api.js).
+ */
+function GalatSebagian({ pesan, cobaLagi }) {
+  return (
+    <div className="beranda-galat beranda-galat-sebagian">
+      <p className="registration-muted">{pesan}</p>
+      {cobaLagi && (
+        <button type="button" onClick={cobaLagi}>
+          Coba lagi
+        </button>
+      )}
     </div>
   );
 }
@@ -735,12 +753,12 @@ function KlasemenRingkas({ klasemen }) {
 const MAKS_DOKUMENTASI_BERANDA = 3;
 
 /** Maksimal 3 link dokumentasi (judul/hostname, jenis); `dibuatOleh` tidak pernah dirender. */
-function DokumentasiRingkas({ eventId, items, galat }) {
+function DokumentasiRingkas({ eventId, items, galat, cobaLagi }) {
   if (galat) {
     return (
       <div className="beranda-dokumentasi">
         <h4>Dokumentasi</h4>
-        <p className="registration-muted">{galat}</p>
+        <GalatSebagian pesan={galat} cobaLagi={cobaLagi} />
       </div>
     );
   }
@@ -774,6 +792,9 @@ function KartuHasilTerakhir({ sumber }) {
   const selesai = (ringkasan?.pertandingan || []).filter((m) => m.status === "selesai");
   const klasemen = Array.isArray(ringkasan?.klasemen) ? ringkasan.klasemen : [];
   const tampilKlasemen = selesai.length > 0 && klasemen.length >= 2;
+  const galatDokumentasi = sumber.data?.galatDokumentasi || "";
+  // Satu tombol "Coba lagi" per kartu: keduanya memuat ulang seluruh kartu, jadi bila skor dan
+  // dokumentasi sama-sama gagal, tombol hanya di bagian dokumentasi (paling bawah).
 
   return (
     <Kartu judul="Hasil event terakhir" sumber={sumber}>
@@ -784,7 +805,9 @@ function KartuHasilTerakhir({ sumber }) {
             <strong>{event.judul}</strong>
           </div>
           <p className="beranda-item-info">{formatTanggal(event.tglEvent)}</p>
-          {galatPertandingan && <p className="registration-muted">{galatPertandingan}</p>}
+          {galatPertandingan && (
+            <GalatSebagian pesan={galatPertandingan} cobaLagi={galatDokumentasi ? null : sumber.cobaLagi} />
+          )}
           {selesai.length > 0 && (
             <ul className="beranda-daftar beranda-skor">
               {selesai.slice(0, 4).map((m) => (
@@ -806,6 +829,7 @@ function KartuHasilTerakhir({ sumber }) {
             eventId={event.id}
             items={sumber.data?.dokumentasi || []}
             galat={sumber.data?.galatDokumentasi || ""}
+            cobaLagi={sumber.cobaLagi}
           />
           <div className="beranda-aksi">
             <Link to={`/events/${event.id}`}>Lihat detail</Link>
