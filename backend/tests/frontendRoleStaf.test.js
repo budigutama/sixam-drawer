@@ -87,6 +87,14 @@ describe("peran.js: bisa dengan sesi tiruan dari server", () => {
     expect(bisa(sesiDari("pengurus"), KAP.KELOLA_USER)).toBe(false);
   });
 
+  it("ubahStatusEventTerkunci hanya admin (rencana 2026-12-29 K2)", () => {
+    expect(KAP.UBAH_STATUS_EVENT_TERKUNCI).toBe("ubahStatusEventTerkunci");
+    expect(bisa(sesiDari("admin"), KAP.UBAH_STATUS_EVENT_TERKUNCI)).toBe(true);
+    for (const role of ["eo", "keuangan", "pengurus", "user"]) {
+      expect(bisa(sesiDari(role), KAP.UBAH_STATUS_EVENT_TERKUNCI)).toBe(false);
+    }
+  });
+
   it("server adalah sumber kebenaran: kapabilitas dari sesi dipakai apa adanya, bukan dari role", () => {
     // Role eo tetapi server mengirim daftar kosong -> tidak bisa apa-apa.
     expect(bisa({ role: "eo", kapabilitas: [] }, KAP.KELOLA_EVENT)).toBe(false);

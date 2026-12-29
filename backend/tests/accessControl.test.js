@@ -241,7 +241,7 @@ const KAP_PER_ROLE = {
   admin: [
     "lihatEventDraft", "kelolaEvent", "lihatDataPesertaInternal", "lihatPembayaran", "ubahPembayaran",
     "kelolaKeuangan", "lihatLaporanKeuangan", "kelolaMerchandise", "lihatLaporanPO", "lihatNoHp",
-    "drawingGenerik", "lihatPemainUnverified", "kelolaPemain", "kelolaUser",
+    "drawingGenerik", "lihatPemainUnverified", "kelolaPemain", "kelolaUser", "ubahStatusEventTerkunci",
   ],
   eo: [
     "lihatEventDraft", "kelolaEvent", "lihatDataPesertaInternal", "lihatPembayaran", "kelolaMerchandise",
@@ -512,13 +512,13 @@ describe("five-role route matrix (admin, eo, keuangan, pengurus, member)", () =>
   });
 
   it("matrix sanity: admin has every capability, member none, staff a strict subset", () => {
-    expect(new Set(ALL_KAP).size).toBe(14);
+    expect(new Set(ALL_KAP).size).toBe(15);
     expect(KAP_PER_ROLE.member).toEqual([]);
     for (const role of ["eo", "keuangan", "pengurus"]) {
       for (const k of KAP_PER_ROLE[role]) expect(ALL_KAP).toContain(k);
       expect(KAP_PER_ROLE[role].length).toBeLessThan(ALL_KAP.length);
       // Admin-only capabilities are never given to staff.
-      for (const k of ["lihatPemainUnverified", "kelolaPemain", "kelolaUser"]) expect(KAP_PER_ROLE[role]).not.toContain(k);
+      for (const k of ["lihatPemainUnverified", "kelolaPemain", "kelolaUser", "ubahStatusEventTerkunci"]) expect(KAP_PER_ROLE[role]).not.toContain(k);
     }
   });
 
@@ -587,6 +587,7 @@ describe("ROUTES covers every route of server.js", () => {
     LIHAT_PEMAIN_UNVERIFIED: "lihatPemainUnverified",
     KELOLA_PEMAIN: "kelolaPemain",
     KELOLA_USER: "kelolaUser",
+    UBAH_STATUS_EVENT_TERKUNCI: "ubahStatusEventTerkunci",
   };
   const re = /app\.(get|post|put|delete|patch)\(\s*"(\/api[^"]*)",\s*([A-Za-z]+(?:\(KAP\.[A-Z_]+\))?)?/g;
   const declared = [...src.matchAll(re)].map((m) => {
@@ -669,7 +670,7 @@ describe("/api/me", () => {
   const KAP_ADMIN = [
     "drawingGenerik", "kelolaEvent", "kelolaKeuangan", "kelolaMerchandise", "kelolaPemain", "kelolaUser",
     "lihatDataPesertaInternal", "lihatEventDraft", "lihatLaporanKeuangan", "lihatLaporanPO", "lihatNoHp",
-    "lihatPemainUnverified", "lihatPembayaran", "ubahPembayaran",
+    "lihatPemainUnverified", "lihatPembayaran", "ubahPembayaran", "ubahStatusEventTerkunci",
   ];
   const KAP_EO = [
     "drawingGenerik", "kelolaEvent", "kelolaMerchandise", "lihatDataPesertaInternal", "lihatEventDraft",
@@ -694,6 +695,7 @@ describe("/api/me", () => {
   });
 
   it.each([
+    ["admin_dummy", KAP_ADMIN],
     ["eo_dummy", ["drawingGenerik", "kelolaEvent", "kelolaMerchandise", "lihatDataPesertaInternal", "lihatEventDraft", "lihatLaporanPO", "lihatNoHp", "lihatPembayaran"]],
     ["pengurus_dummy", ["lihatLaporanKeuangan", "lihatLaporanPO"]],
   ])("POST /api/login for %s returns kapabilitas", async (username, kap) => {

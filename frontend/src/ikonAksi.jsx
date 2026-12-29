@@ -144,6 +144,23 @@ const IKON = {
       <path d="M5 4h12l-2 4 2 4H5" />
     </>
   ),
+  // Tumpukan koin (keuangan event)
+  keuangan: (
+    <>
+      <ellipse cx="12" cy="6" rx="7" ry="3" />
+      <path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6" />
+      <path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" />
+    </>
+  ),
+  // Dua panah melingkar (ubah status event)
+  ubahStatus: (
+    <>
+      <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" />
+      <path d="M4 3v5h5" />
+      <path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" />
+      <path d="M20 21v-5h-5" />
+    </>
+  ),
   // Tempat sampah (hapus)
   sampah: (
     <>

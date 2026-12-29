@@ -161,10 +161,20 @@ describe("EventDetailPage.jsx: tautan dan kolom per kapabilitas", () => {
   const SRC_D = hapusKomentar(baca("EventDetailPage.jsx"));
 
   it("tautan kelola hanya kelolaEvent, Keuangan hanya lihatLaporanKeuangan", () => {
-    expect(SRC_D).toMatch(/\{bisaKelolaEvent && football && <Link to=\{`\/events\/\$\{id\}\/tim`\}>Drawing tim<\/Link>\}/);
+    // Event Selesai (rencana 2026-12-29, K7): tiga tautan kelola disembunyikan, dokumentasi tetap.
+    // Syarat kelolaEvent tetap di depan setiap tautan kelola.
+    expect(SRC_D).toMatch(/\{bisaKelolaEvent && !eventSelesai && football && <Link to=\{`\/events\/\$\{id\}\/tim`\}>Drawing tim<\/Link>\}/);
     expect(SRC_D).toMatch(/\{bisaKelolaEvent && <Link to=\{`\/events\/\$\{id\}\/dokumentasi`\}>Kelola dokumentasi<\/Link>\}/);
-    expect(SRC_D).toMatch(/\{bisaKelolaEvent && <Link to=\{`\/events\/\$\{id\}\/peserta`\}>Kelola peserta<\/Link>\}/);
-    expect(SRC_D).toMatch(/\{bisaKelolaEvent && football && teams\.length > 0 && \(\s*<Link to=\{`\/events\/\$\{id\}\/pertandingan`\}>Kelola pertandingan/);
+    expect(SRC_D).toMatch(/\{bisaKelolaEvent && !eventSelesai && <Link to=\{`\/events\/\$\{id\}\/peserta`\}>Kelola peserta<\/Link>\}/);
+    expect(SRC_D).toMatch(/\{bisaKelolaEvent && !eventSelesai && football && teams\.length > 0 && \(\s*<Link to=\{`\/events\/\$\{id\}\/pertandingan`\}>Kelola pertandingan/);
+    // Tidak ada tautan kelola yang hanya dijaga !eventSelesai tanpa kelolaEvent.
+    const tautanKelola = [
+      ...SRC_D.matchAll(/\{([^{}]*?)&& (?:\(\s*)?<Link to=\{`\/events\/\$\{id\}\/(tim|peserta|pertandingan|dokumentasi)`\}>(Drawing tim|Kelola [a-z]+)</g),
+    ];
+    expect(tautanKelola).toHaveLength(4);
+    for (const m of tautanKelola) {
+      expect(m[1], m[0]).toMatch(/^bisaKelolaEvent &&|^bisaKelolaEvent\s*$/);
+    }
     expect(SRC_D).toMatch(/\{bisaLaporanKeuangan && <Link to=\{`\/events\/\$\{id\}\/keuangan`\}>Keuangan<\/Link>\}/);
   });
 

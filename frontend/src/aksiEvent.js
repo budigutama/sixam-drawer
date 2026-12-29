@@ -28,7 +28,52 @@ export function teksKonfirmasiSelesai(event) {
   const judul = event?.judul || "";
   const dasar = `Tandai "${judul}" selesai? Status menjadi Selesai.`;
   if (event?.kehadiranDikonfirmasiPada) return dasar;
-  return `${dasar}\n\nPerhatian: kehadiran belum dikonfirmasi, jadi poin peserta belum diberikan. Kehadiran tetap bisa dikonfirmasi setelah event selesai.`;
+  return `${dasar}\n\nPerhatian: kehadiran belum dikonfirmasi, jadi poin peserta belum diberikan. Setelah Selesai, kartu event hanya untuk melihat; koreksi harus lewat Admin, yang bisa mengembalikan status ke Ditutup.`;
+}
+
+/** Label status event, sama dengan STATUS_OPTIONS di EventManagementPage.jsx dan halaman event lain. */
+export const LABEL_STATUS_EVENT = Object.freeze({
+  draft: "Draft",
+  open: "Dibuka",
+  closed: "Ditutup",
+  completed: "Selesai",
+});
+
+const URUTAN_STATUS = ["draft", "open", "closed", "completed"];
+
+/**
+ * true bila kartu event hanya untuk melihat (rencana 2026-12-29-kartu-event-tutup-keuangan, K1):
+ * status `completed`. Event kosong -> false.
+ */
+export function kartuHanyaLihat(event) {
+  return event?.status === "completed";
+}
+
+/** true bila aksi Keuangan boleh tampil di kartu: event ada dan statusnya bukan `draft`. */
+export function bolehAksiKeuangan(event) {
+  return Boolean(event) && event.status !== "draft";
+}
+
+/**
+ * Pilihan dialog "Ubah status" (admin): `[{ value, label, disabled, alasan }]` untuk
+ * draft/open/closed/completed. Status saat ini nonaktif. Draft/Dibuka nonaktif bila kehadiran
+ * sudah dikonfirmasi (server: status hanya Ditutup/Selesai) atau tim sudah disimpan
+ * (`_count.assignments` > 0). Petunjuk UI saja; server tetap penentu akhir (409).
+ */
+export function pilihanUbahStatus(event) {
+  const sekarang = event?.status;
+  const dikonfirmasi = Boolean(event?.kehadiranDikonfirmasiPada);
+  const nTim = event?._count?.assignments;
+  const timTersimpan = typeof nTim === "number" && nTim > 0;
+  return URUTAN_STATUS.map((value) => {
+    let alasan = "";
+    if (value === sekarang) alasan = "Status saat ini";
+    else if (value === "draft" || value === "open") {
+      if (dikonfirmasi) alasan = "Kehadiran sudah dikonfirmasi; status hanya bisa Ditutup atau Selesai.";
+      else if (timTersimpan) alasan = "Tim sudah disimpan; status tidak bisa kembali ke Draft atau Dibuka.";
+    }
+    return { value, label: LABEL_STATUS_EVENT[value], disabled: alasan !== "", alasan };
+  });
 }
 
 /**

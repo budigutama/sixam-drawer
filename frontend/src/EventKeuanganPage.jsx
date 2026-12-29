@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import {
   ambilKeuanganEvent,
   batalPostingJurnalEvent,
@@ -233,6 +233,15 @@ export function TabelJurnal({ jurnal }) {
 }
 
 /**
+ * Tujuan tautan "Kembali": daftar event dengan filternya bila dibuka dari kartu event
+ * (location.state.kembaliKe, hanya path internal "/events..."), selain itu null.
+ */
+function tujuanKembali(state) {
+  const ke = typeof state?.kembaliKe === "string" ? state.kembaliKe : "";
+  return /^\/events(\?[^#]*)?$/.test(ke) ? ke : null;
+}
+
+/**
  * Keuangan satu event, route /events/:id/keuangan (lihatLaporanKeuangan: admin, keuangan, pengurus).
  * - kelolaKeuangan (admin, keuangan): tambah/ubah/hapus baris rekap, posting, batal posting.
  * - Tanpa kelolaKeuangan (pengurus): hanya-baca, tanpa tombol tulis.
@@ -240,6 +249,8 @@ export function TabelJurnal({ jurnal }) {
  */
 function EventKeuanganPage() {
   const { id } = useParams();
+  const location = useLocation();
+  const kembaliKe = tujuanKembali(location.state);
   const bisaKelolaKeuangan = useBisa(KAP.KELOLA_KEUANGAN);
   const bisaUbahPembayaran = useBisa(KAP.UBAH_PEMBAYARAN);
 
@@ -331,7 +342,11 @@ function EventKeuanganPage() {
 
   const header = (
     <p className="match-nav mt-0">
-      <Link to="/keuangan">&larr; Keuangan</Link>
+      {kembaliKe ? (
+        <Link to={kembaliKe}>&larr; Kembali ke daftar event</Link>
+      ) : (
+        <Link to="/keuangan">&larr; Keuangan</Link>
+      )}
       <Link to={`/events/${id}`}>Ringkasan event</Link>
       {bisaUbahPembayaran && <Link to={`/events/${id}/peserta`}>Status bayar peserta</Link>}
     </p>

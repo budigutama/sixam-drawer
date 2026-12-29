@@ -20,6 +20,8 @@ export const KAP = Object.freeze({
   LIHAT_PEMAIN_UNVERIFIED: "lihatPemainUnverified",
   KELOLA_PEMAIN: "kelolaPemain",
   KELOLA_USER: "kelolaUser",
+  // Admin only (rencana 2026-12-29 K2): UI hint for "Ubah status" on a finished (completed) event card.
+  UBAH_STATUS_EVENT_TERKUNCI: "ubahStatusEventTerkunci",
 });
 
 export const SEMUA_KAPABILITAS = Object.freeze(Object.values(KAP).slice().sort());
