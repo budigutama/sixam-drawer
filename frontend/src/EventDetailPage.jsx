@@ -15,6 +15,7 @@ import {
   useCurrentUser,
 } from "./api";
 import BayarBadge from "./BayarBadge";
+import { kartuHanyaLihat } from "./aksiEvent";
 import { KAP } from "./peran";
 import { DokumentasiList } from "./EventDocsPage";
 import RingkasanPertandingan from "./RingkasanPertandingan";
@@ -845,6 +846,8 @@ function EventDetailPage() {
   }
 
   const football = isFootball(event);
+  // Event Selesai hanya untuk dilihat (rencana 2026-12-29-kartu-event-tutup-keuangan, K7).
+  const eventSelesai = kartuHanyaLihat(event);
   const teams = [...(Array.isArray(event.teams) ? event.teams : [])].sort((a, b) => a.teamNumber - b.teamNumber);
   const jumlahPeserta = Array.isArray(event.participants) ? event.participants.length : 0;
 
@@ -880,9 +883,10 @@ function EventDetailPage() {
       {(bisaKelolaEvent || bisaLaporanKeuangan || bisaUbahPembayaran) && (
         <div className="detail-admin-actions">
           <div className="event-actions">
-            {bisaKelolaEvent && <Link to={`/events/${id}/peserta`}>Kelola peserta</Link>}
-            {bisaKelolaEvent && football && <Link to={`/events/${id}/tim`}>Drawing tim</Link>}
-            {bisaKelolaEvent && football && teams.length > 0 && (
+            {/* Event Selesai: hanya dokumentasi yang masih dikelola (tautan foto/video sering datang belakangan). */}
+            {bisaKelolaEvent && !eventSelesai && <Link to={`/events/${id}/peserta`}>Kelola peserta</Link>}
+            {bisaKelolaEvent && !eventSelesai && football && <Link to={`/events/${id}/tim`}>Drawing tim</Link>}
+            {bisaKelolaEvent && !eventSelesai && football && teams.length > 0 && (
               <Link to={`/events/${id}/pertandingan`}>Kelola pertandingan</Link>
             )}
             {bisaKelolaEvent && <Link to={`/events/${id}/dokumentasi`}>Kelola dokumentasi</Link>}
@@ -891,10 +895,17 @@ function EventDetailPage() {
             )}
             {bisaLaporanKeuangan && <Link to={`/events/${id}/keuangan`}>Keuangan</Link>}
           </div>
-          {bisaKelolaEvent && (
+          {bisaKelolaEvent && !eventSelesai && (
             <p className="form-hint">
               Halaman ini hanya untuk melihat. Edit event, peserta, dan kehadiran ada di halaman{" "}
               <Link to="/events">Event</Link>.
+            </p>
+          )}
+          {bisaKelolaEvent && eventSelesai && (
+            <p className="form-hint">
+              Event ini sudah Selesai dan hanya untuk dilihat; yang masih bisa ditambah hanya dokumentasi.
+              Untuk koreksi (peserta, tim, pertandingan, kehadiran), minta Admin mengembalikan status ke
+              Ditutup lewat tombol Ubah status di halaman <Link to="/events">Event</Link>.
             </p>
           )}
         </div>

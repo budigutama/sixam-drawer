@@ -33,6 +33,8 @@ const MATRIKS = {
   lihatPemainUnverified: { admin: true, eo: false, keuangan: false, pengurus: false, user: false },
   kelolaPemain: { admin: true, eo: false, keuangan: false, pengurus: false, user: false },
   kelolaUser: { admin: true, eo: false, keuangan: false, pengurus: false, user: false },
+  // Rencana 2026-12-29 K2: only admin may change the status of a finished event from the card (UI hint).
+  ubahStatusEventTerkunci: { admin: true, eo: false, keuangan: false, pengurus: false, user: false },
 };
 const SEMUA_KAP = Object.keys(MATRIKS);
 
@@ -84,6 +86,26 @@ describe("kapabilitas: role x capability matrix (table 3.3)", () => {
     a.push("kelolaUser");
     expect(kapabilitasUntuk({ role: "pengurus" })).toEqual(["lihatLaporanKeuangan", "lihatLaporanPO"]);
     expect(bisa({ role: "pengurus" }, "kelolaUser")).toBe(false);
+  });
+});
+
+describe("kapabilitas: ubahStatusEventTerkunci (rencana 2026-12-29 K2)", () => {
+  it("only admin has it; eo, keuangan, pengurus, member and unknown roles do not", () => {
+    expect(kapabilitas.KAP.UBAH_STATUS_EVENT_TERKUNCI).toBe("ubahStatusEventTerkunci");
+    expect(bisa({ role: "admin" }, "ubahStatusEventTerkunci")).toBe(true);
+    for (const role of ["eo", "keuangan", "pengurus", "user", "superadmin"]) {
+      expect(bisa({ role }, "ubahStatusEventTerkunci")).toBe(false);
+      expect(kapabilitasUntuk({ role })).not.toContain("ubahStatusEventTerkunci");
+    }
+    expect(kapabilitasUntuk({ role: "admin" })).toContain("ubahStatusEventTerkunci");
+  });
+
+  it("toSessionUser (login and /api/me) sends it for admin only", () => {
+    const basis = { id: 31, username: "staf_dummy", playerId: null, mustChangePassword: false, daftarMandiri: false };
+    expect(authService.toSessionUser({ ...basis, role: "admin" }).kapabilitas).toContain("ubahStatusEventTerkunci");
+    for (const role of ["eo", "keuangan", "pengurus", "user"]) {
+      expect(authService.toSessionUser({ ...basis, role }).kapabilitas).not.toContain("ubahStatusEventTerkunci");
+    }
   });
 });
 

@@ -3803,6 +3803,66 @@ a.doc-link-title:focus-visible {
     gap: var(--ruang-2);
 }
 
+/* Dialog kecil "Ubah status" di dalam kartu event (admin, rencana 2026-12-29-kartu-event-tutup-keuangan). */
+.dialog-ubah-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--ruang-2);
+    margin-top: var(--ruang-2);
+    padding: var(--ruang-2);
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-kecil);
+    background-color: var(--warna-cekung);
+    color: var(--warna-teks);
+}
+
+.dialog-ubah-status .bidang-status {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ruang-1);
+    flex: 1 1 10rem;
+    min-width: 0;
+}
+
+.dialog-ubah-status label {
+    font-size: 0.85em;
+    font-weight: 600;
+    color: var(--warna-teks-lemah);
+}
+
+.dialog-ubah-status select {
+    width: 100%;
+    min-height: var(--tinggi-sentuh);
+}
+
+.dialog-ubah-status .tombol-dialog {
+    display: flex;
+    gap: var(--ruang-2);
+    flex: 0 0 auto;
+}
+
+.dialog-ubah-status .tombol-dialog button {
+    min-height: var(--tinggi-sentuh);
+}
+
+.dialog-ubah-status .alasan-status {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 0.8em;
+    color: var(--warna-teks-lemah);
+}
+
+@media (max-width: 480px) {
+    .dialog-ubah-status .tombol-dialog {
+        flex: 1 1 100%;
+    }
+
+    .dialog-ubah-status .tombol-dialog button {
+        flex: 1 1 0;
+    }
+}
+
 .tabel-user .aksi-catatan {
     margin: var(--ruang-1) 0 0;
     font-size: 0.8em;
