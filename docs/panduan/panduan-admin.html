@@ -169,7 +169,7 @@ footer b{color:#fff}
       <div class="logo"><b>6AM</b> 6AM Football Community</div>
       <h1>Panduan <span>admin dan staf</span></h1>
       <p>Cara mengelola komunitas di aplikasi 6AM Football untuk Admin, EO, Keuangan, dan Pengurus: verifikasi member dan permintaan reset password, buat event, kelola peserta dan daftar tunggu, drawing tim, pertandingan dan MOTM, kehadiran dan poin, keuangan, serta merchandise.</p>
-      <p>Menu samping menyesuaikan peran: Beranda, Pemain, Event, Leaderboard, Merchandise, dan Profil Saya untuk semua; <b>Drawing Tim</b> untuk Admin dan EO; <b>Keuangan</b> untuk Admin, Keuangan, dan Pengurus; <b>Kelola User</b> hanya Admin. Setiap bagian di bawah diberi label peran yang bisa mengerjakannya. Semua staf juga member: profil, daftar event, dan pesan merchandise tetap tersedia.</p>
+      <p>Menu samping menyesuaikan peran: Beranda, Pemain, Event, Leaderboard, Merchandise, dan Profil Saya untuk semua; <b>Drawing Tim</b> untuk Admin dan EO; <b>Keuangan</b> untuk Admin, Keuangan, dan Pengurus; <b>Kelola User</b> hanya Admin. Setiap bagian di bawah diberi label peran yang bisa mengerjakannya. Semua staf juga member: Profil Saya, pesan merchandise, dan voting MOTM tetap tersedia. Keuangan dan Pengurus mendaftar event seperti member; Admin dan EO menambahkan diri lewat Kelola Peserta (lihat tip "Staf juga member").</p>
       <div class="pick">
         <a href="#peran"><strong>Peran staf</strong><span>Siapa mengerjakan apa: Admin, EO, Keuangan, Pengurus</span></a>
         <a href="#siklus" class="adm"><strong>Siklus event</strong><span>Urutan kerja dari draft sampai jurnal</span></a>
@@ -220,6 +220,8 @@ footer b{color:#fff}
     <a class="m" href="#hak">Siapa bisa apa</a>
     <a class="m" href="#faq">Tanya jawab</a>
     <a class="m" href="panduan-member.html">Panduan member</a>
+    <a class="m" href="panduan-eo.html">Panduan EO</a>
+    <a class="m" href="panduan-pengurus.html">Panduan Pengurus</a>
   </div>
 </nav>
 
@@ -252,7 +254,8 @@ footer b{color:#fff}
       </div>
       <div>
         <div class="tip w"><b>Password sementara harus diganti dulu</b>Member yang masih memakai password sementara 6 digit tidak bisa dinaikkan menjadi admin atau staf. Aplikasi menolak dengan pesan "Akun ini masih memakai password sementara 6 digit. Reset password manual dulu (isi password baru) sebelum mengubah role menjadi admin atau staf." Reset dulu dengan password yang diketik (minimal 8 karakter), lalu ubah perannya.</div>
-        <div class="tip"><b>Staf juga member</b>Bila akun staf terhubung ke data pemain, ia tetap bisa mendaftar event, memesan merchandise, dan ikut voting MOTM seperti member lain.</div>
+        <div class="tip"><b>Staf juga member</b>Bila akun staf terhubung ke data pemain, ia tetap bisa memesan merchandise dan ikut voting MOTM seperti member lain. Keuangan dan Pengurus mendaftar event seperti member. Admin dan EO tidak melihat tombol daftar di kartu event: untuk ikut bermain, tambahkan diri sendiri sebagai peserta lewat Kelola Peserta, dan untuk batal, hapus diri sendiri di halaman yang sama.</div>
+        <div class="tip"><b>Panduan khusus EO dan Pengurus</b>Panduan ini memuat semua peran staf. EO dan Pengurus bisa memakai panduan ringkas yang hanya berisi pekerjaan perannya: <a href="panduan-eo.html">Panduan EO</a> dan <a href="panduan-pengurus.html">Panduan Pengurus</a>.</div>
       </div>
     </div>
   </div>
@@ -462,7 +465,7 @@ footer b{color:#fff}
         <li><b>Perhatikan peringatan kehadiran</b>Bila kehadiran belum dikonfirmasi, muncul peringatan bahwa poin peserta belum diberikan. Kehadiran tetap bisa dikonfirmasi setelah event selesai.</li>
         <li><b>Setelah Selesai</b>Rekap keuangan event bisa diposting oleh Admin atau Keuangan.</li>
       </ol>
-      <div class="tip"><b>Keuangan dan Pengurus</b>Kartu event mereka hanya punya tombol "Detail". Keuangan yang perlu memposting jurnal meminta EO atau Admin menandai event Selesai lebih dulu.</div>
+      <div class="tip"><b>Keuangan dan Pengurus</b>Kartu event mereka berisi tombol "Detail" dan, bila akun terhubung ke data pemain, panel pendaftaran seperti member; tanpa tombol ubah, hapus, atau kehadiran. Keuangan yang perlu memposting jurnal meminta EO atau Admin menandai event Selesai lebih dulu.</div>
     </div>
     <div>
       <h3>Detail event untuk staf</h3>
@@ -487,9 +490,9 @@ footer b{color:#fff}
         <li><b>Tambah peserta (Admin, EO)</b>: ketik sebagian nama di kotak <b>Tambah pemain</b> lalu pilih dari hasil pencarian, pilih posisi, tekan "Tambah". Hanya pemain aktif dan terverifikasi yang <b>belum</b> menjadi peserta yang muncul. Kuota tetap berlaku, tetapi admin dan EO tidak terikat batas daftar dan minimum poin (pemain di bawah minimum diberi keterangan).</li>
         <li><b>Status bayar (Admin, Keuangan)</b>: centang "Sudah bayar" setelah pemain membayar HTM; langsung tersimpan. HTM GK otomatis memakai harga GK. EO hanya melihat status bayar.</li>
         <li><b>Catatan (Admin, Keuangan)</b>: catatan singkat per peserta, misalnya "bayar via transfer"; tersimpan saat Enter, saat pindah kolom, atau tombol "Simpan". Terlihat oleh Admin, EO, dan Keuangan, tidak oleh member.</li>
-        <li><b>Ganti posisi dan hapus peserta (Admin, EO)</b>: tim yang sudah diacak untuk pemain itu ikut terhapus. Bila ada daftar tunggu, orang pertama di posisi itu otomatis naik (sebelum tim disimpan). Posisi tidak bisa diganti setelah tim disimpan.</li>
+        <li><b>Ganti posisi dan hapus peserta (Admin, EO)</b>: tim yang sudah diacak untuk pemain itu ikut terhapus. Bila ada daftar tunggu, orang pertama di posisi itu otomatis naik, selama pendaftaran Dibuka, batas daftar belum lewat, dan tim belum disimpan. Posisi tidak bisa diganti setelah tim disimpan.</li>
       </ul>
-      <div class="tip"><b>Peserta yang sudah bayar tidak bisa batal sendiri</b>Bila perlu, Admin atau EO yang menghapusnya (sebelum jurnal keuangan diposting).</div>
+      <div class="tip"><b>Peserta yang sudah bayar tidak bisa batal sendiri</b>Bila perlu, Admin atau EO yang menghapusnya. Selama rekap keuangan event sudah diposting (dan belum dibatalkan oleh Keuangan), peserta yang sudah bayar tidak bisa dihapus atau dipindah posisinya.</div>
       <div class="tip w"><b>Terkunci setelah posting</b>Selama rekap keuangan event sudah diposting, status bayar tidak bisa diubah. Batalkan posting dulu di halaman Keuangan event bila perlu koreksi.</div>
     </div>
     <div class="stage">
@@ -815,7 +818,7 @@ footer b{color:#fff}
 <footer class="band">
   <div class="wrap cross">
     <div>
-      <p><b>6AM Football Community</b> · Panduan admin dan staf. Diperbarui 28 Desember 2026.</p>
+      <p><b>6AM Football Community</b> · Panduan admin dan staf. Diperbarui 29 Desember 2026.</p>
       <p>Nama pemain, nomor HP, password, dan angka pada gambar adalah contoh, bukan data asli.</p>
     </div>
     <a href="panduan-member.html">Buka panduan member</a>
