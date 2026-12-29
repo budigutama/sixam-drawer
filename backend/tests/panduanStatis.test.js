@@ -1,11 +1,14 @@
 /**
  * T5 (penguji), panduan statis (docs/rencana/2026-12-28-update-panduan.md, D1-D7).
- * Mengunci tiga file panduan HTML di docs/panduan/:
+ * Mengunci lima file panduan HTML di docs/panduan/ (member, admin dan staf, indeks, EO, Pengurus;
+ * perluasan T3 docs/rencana/2026-12-29-panduan-eo-pengurus.md bagian 4):
  * - satu dokumen (<html sekali), akhir baris konsisten (semua CRLF atau semua LF), setiap href="#x" punya id="x", id unik;
  * - semua nomor berbentuk HP adalah dummy 0812 0000 xxxx / 08120000xxxx (pagar pengaman 3);
  * - bagian dan teks tombol penting ada, di panduan DAN di frontend/src/<file> (pasangan [teks, file]);
  * - sel kunci tabel hak admin cocok dengan backend/services/kapabilitas.js;
- * - teks usang tidak muncul lagi.
+ * - teks usang tidak muncul lagi;
+ * - panduan EO dan Pengurus tidak menyebut aksi di luar perannya kecuali di #tidak-bisa dan array faq,
+ *   dan klaim peran dicocokkan dengan bisa()/KAP.
  * Tidak menyentuh database. Data dummy saja.
  */
 import { describe, it, expect } from "vitest";
@@ -27,10 +30,14 @@ const FILES = {
   "panduan-member.html": baca("panduan-member.html"),
   "panduan-admin.html": baca("panduan-admin.html"),
   "panduan-pengguna.html": baca("panduan-pengguna.html"),
+  "panduan-eo.html": baca("panduan-eo.html"),
+  "panduan-pengurus.html": baca("panduan-pengurus.html"),
 };
 const MEMBER = FILES["panduan-member.html"];
 const ADMIN = FILES["panduan-admin.html"];
 const INDEKS = FILES["panduan-pengguna.html"];
+const EO = FILES["panduan-eo.html"];
+const PENGURUS = FILES["panduan-pengurus.html"];
 
 const RE_FOOTER = /Diperbarui (\d{1,2} \S+ \d{4})/;
 
@@ -69,7 +76,51 @@ function nomorHp(src) {
   return hasil;
 }
 
-describe("panduan statis: struktur ketiga file", () => {
+/**
+ * Sumber panduan tanpa <section id="tidak-bisa"> dan tanpa array JS `const faq = [...]`:
+ * dua tempat yang memang boleh menyebut aksi di luar peran.
+ */
+function tanpaTidakBisaDanFaq(src) {
+  let hasil = src;
+  const idx = hasil.indexOf('id="tidak-bisa"');
+  if (idx >= 0) {
+    const awal = hasil.lastIndexOf("<section", idx);
+    const akhir = hasil.indexOf("</section>", idx);
+    hasil = hasil.slice(0, awal) + hasil.slice(akhir + "</section>".length);
+  }
+  return hasil.replace(/const faq = \[[\s\S]*?\r?\n\];/, "");
+}
+
+/** Label yang muncul di luar #tidak-bisa dan faq. `abaikanKapital` untuk pencarian case-insensitive. */
+function labelDiLuarBatas(src, label, abaikanKapital = false) {
+  const sisa = tanpaTidakBisaDanFaq(src);
+  const cari = abaikanKapital ? sisa.toLowerCase() : sisa;
+  return label.filter((t) => cari.includes(abaikanKapital ? t.toLowerCase() : t));
+}
+
+/** Teks H1 tanpa tag dan spasi berlebih. */
+function teksH1(src) {
+  const h1 = (src.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1] || "";
+  return h1.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+}
+
+const LABEL_LARANGAN_EO = ["Posting jurnal", "Batalkan posting", "Laporan keuangan"];
+// Label khas aksi tulis. "Terapkan" sengaja tidak dimasukkan: tombol filter Periode di KeuanganPage.jsx
+// (sah untuk pengurus) memakai label yang sama dengan tombol ubah status pesanan. "Konfirmasi" polos terlalu umum.
+// Entity ditulis seperti di panduan dan JSX ("&amp;").
+const LABEL_LARANGAN_PENGURUS = [
+  "+ Buat Event Baru",
+  "Posting jurnal",
+  "Batalkan posting",
+  "Ubah status ke",
+  "Tambah Barang",
+  "Simpan hasil",
+  "Simpan kehadiran",
+  "Konfirmasi &amp; beri poin",
+  "Sudah bayar",
+];
+
+describe("panduan statis: struktur kelima file", () => {
   for (const [nama, src] of Object.entries(FILES)) {
     describe(nama, () => {
       it("tepat satu dokumen HTML", () => {
@@ -117,7 +168,7 @@ describe("panduan statis: struktur ketiga file", () => {
     });
   }
 
-  it("ketiga file memakai tanggal footer yang sama", () => {
+  it("kelima file memakai tanggal footer yang sama", () => {
     const tgl = Object.values(FILES).map((src) => (src.match(RE_FOOTER) || [])[1]);
     expect(tgl.every(Boolean)).toBe(true);
     expect(new Set(tgl).size).toBe(1);
@@ -299,5 +350,203 @@ describe("indeks panduan", () => {
     for (const p of ["Admin", "EO", "Keuangan", "Pengurus"]) expect(staf).toContain(p);
     const member = (INDEKS.match(/<strong>Saya member<\/strong><span>([^<]*)<\/span>/) || [])[1] || "";
     expect(member).toContain("voting MOTM");
+  });
+});
+
+describe("indeks panduan: kartu EO dan Pengurus", () => {
+  it('kartu "Saya EO" -> panduan-eo.html dan "Saya pengurus" -> panduan-pengurus.html, file ada', () => {
+    expect(INDEKS).toMatch(/<a href="panduan-eo\.html"[^>]*><strong>Saya EO<\/strong>/);
+    expect(INDEKS).toMatch(/<a href="panduan-pengurus\.html"[^>]*><strong>Saya pengurus<\/strong>/);
+    expect(fs.existsSync(path.join(DIR, "panduan-eo.html"))).toBe(true);
+    expect(fs.existsSync(path.join(DIR, "panduan-pengurus.html"))).toBe(true);
+  });
+
+  it("panduan admin: #peran menautkan panduan-eo.html dan panduan-pengurus.html", () => {
+    const s = bagian(ADMIN, "peran");
+    expect(s).toContain('href="panduan-eo.html"');
+    expect(s).toContain('href="panduan-pengurus.html"');
+  });
+});
+
+describe("panduan EO", () => {
+  it('judul dan H1 "Panduan EO"', () => {
+    expect(EO).toMatch(/<title>Panduan EO[^<]*<\/title>/);
+    expect(teksH1(EO)).toBe("Panduan EO");
+  });
+
+  it("semua bagian rencana 3.1 ada", () => {
+    for (const id of [
+      "mulai", "siklus", "buat-event", "kartu-event", "peserta", "tunggu", "drawing",
+      "pertandingan", "motm", "kehadiran", "merch", "tidak-bisa", "faq",
+    ]) {
+      expect(EO, `#${id}`).toMatch(new RegExp(`<section[^>]*\\sid="${id}"`));
+    }
+  });
+
+  it("label per bagian ada di panduan dan di frontend/src", () => {
+    cekPasangan(bagian(EO, "buat-event"), [["+ Buat Event Baru", "EventManagementPage.jsx"]]);
+    cekPasangan(bagian(EO, "kartu-event"), [["Tandai selesai", "EventManagementPage.jsx"]]);
+    cekPasangan(bagian(EO, "peserta"), [["Kelola Peserta", "KelolaPesertaPage.jsx"]]);
+    cekPasangan(bagian(EO, "tunggu"), [
+      ["Masukkan ke daftar tunggu", "daftarTunggu.js"],
+      ["Jadikan peserta", "KelolaPesertaPage.jsx"],
+    ]);
+    cekPasangan(bagian(EO, "drawing"), [
+      ["Simpan pot (N)", "EventTeamsPage.jsx", "`Simpan pot${"],
+      ["Acak ulang", "EventTeamsPage.jsx"],
+      ["Simpan hasil", "EventTeamsPage.jsx"],
+      ["Acak Tim", "PengaturanDrawing.jsx"],
+      [
+        "Pengaturan hanya dipakai untuk mengacak dan tidak disimpan. Perubahan hilang bila halaman dimuat ulang.",
+        "PengaturanDrawing.jsx",
+      ],
+    ]);
+    cekPasangan(bagian(EO, "pertandingan"), [
+      ["Buat round robin", "EventMatchesPage.jsx"],
+      ["Tambah gol / kartu", "EventMatchesPage.jsx"],
+      ["Tandai selesai", "EventMatchesPage.jsx"],
+      ["Tandai terjadwal", "EventMatchesPage.jsx"],
+    ]);
+    cekPasangan(bagian(EO, "motm"), [
+      ["Tutup voting", "MotmVoting.jsx"],
+      ["Daftar pemilih", "MotmVoting.jsx"],
+      ["Suara seri, pilih MOTM", "MotmVoting.jsx"],
+      ["Tetapkan MOTM", "EventMatchesPage.jsx"],
+      ["Hapus MOTM", "EventMatchesPage.jsx"],
+    ]);
+    // Entity HTML di kedua sisi: panduan dan JSX sama-sama menulis "&amp;".
+    cekPasangan(bagian(EO, "kehadiran"), [
+      ["Simpan kehadiran", "AttendancePanel.jsx"],
+      ["Konfirmasi &amp; beri poin", "AttendancePanel.jsx"],
+    ]);
+    cekPasangan(bagian(EO, "merch"), [
+      ["Tambah Barang", "MerchandisePage.jsx"],
+      ["Pesanan &amp; Rekap", "MerchandisePage.jsx"],
+      ["Ubah status ke", "MerchandiseOrdersPage.jsx"],
+      ["Terapkan", "MerchandiseOrdersPage.jsx"],
+      ["Unduh CSV", "MerchandiseOrdersPage.jsx"],
+    ]);
+  });
+
+  it('#peserta: status bayar "hanya dilihat"', () => {
+    expect(bagian(EO, "peserta")).toContain("hanya dilihat");
+  });
+
+  it("di luar #tidak-bisa dan faq tidak ada label keuangan (case-insensitive)", () => {
+    expect(labelDiLuarBatas(EO, LABEL_LARANGAN_EO, true)).toEqual([]);
+  });
+
+  it("#tidak-bisa EO memang menyebut posting dan laporan keuangan (pemotong tidak kosong)", () => {
+    const s = bagian(EO, "tidak-bisa");
+    expect(s).toContain("Posting jurnal");
+    expect(s).toContain("Batalkan posting");
+    expect(s).toContain("Laporan keuangan");
+    expect(tanpaTidakBisaDanFaq(EO)).not.toContain('id="tidak-bisa"');
+    expect(tanpaTidakBisaDanFaq(EO)).not.toContain("const faq = [");
+  });
+
+  it("klaim peran EO cocok dengan kapabilitas.js", () => {
+    const eo = { role: "eo" };
+    for (const kap of [KAP.UBAH_PEMBAYARAN, KAP.KELOLA_KEUANGAN, KAP.LIHAT_LAPORAN_KEUANGAN, KAP.KELOLA_USER, KAP.KELOLA_PEMAIN]) {
+      expect(kap, "konstanta KAP ada").toBeTruthy();
+      expect(bisa(eo, kap), kap).toBe(false);
+    }
+    for (const kap of [KAP.KELOLA_EVENT, KAP.KELOLA_MERCHANDISE, KAP.LIHAT_NO_HP, KAP.DRAWING_GENERIK, KAP.LIHAT_PEMBAYARAN]) {
+      expect(kap, "konstanta KAP ada").toBeTruthy();
+      expect(bisa(eo, kap), kap).toBe(true);
+    }
+  });
+
+  it("FAQ dari array JS berbentuk benar", () => {
+    const faq = arrayJs(EO, "faq");
+    expect(Array.isArray(faq) && faq.length > 0).toBe(true);
+    for (const r of faq) expect(r).toHaveLength(2);
+  });
+});
+
+describe("panduan Pengurus", () => {
+  it('judul dan H1 "Panduan Pengurus"', () => {
+    expect(PENGURUS).toMatch(/<title>Panduan Pengurus[^<]*<\/title>/);
+    expect(teksH1(PENGURUS)).toBe("Panduan Pengurus");
+  });
+
+  it("semua bagian rencana 3.2 ada", () => {
+    for (const id of ["mulai", "laporan-keuangan", "keuangan-event", "laporan-po", "tidak-bisa", "faq"]) {
+      expect(PENGURUS, `#${id}`).toMatch(new RegExp(`<section[^>]*\\sid="${id}"`));
+    }
+  });
+
+  it("label per bagian ada di panduan dan di frontend/src", () => {
+    cekPasangan(bagian(PENGURUS, "laporan-keuangan"), [
+      ["Buku Jurnal", "KeuanganPage.jsx"],
+      // Tombol filter Periode (hanya menerapkan filter, bukan aksi tulis).
+      ['"Terapkan"', "KeuanganPage.jsx", "Terapkan"],
+      ['"Dari"', "KeuanganPage.jsx", ">Dari</label>"],
+      ['"Sampai"', "KeuanganPage.jsx", ">Sampai</label>"],
+      ["Unduh CSV", "KeuanganPage.jsx"],
+      ["Belum diposting", "KeuanganPage.jsx"],
+    ]);
+    cekPasangan(bagian(PENGURUS, "keuangan-event"), [
+      ["Hanya-baca: rekap dan posting jurnal diisi oleh bagian keuangan atau admin.", "EventKeuanganPage.jsx"],
+      ["Belum diposting", "EventKeuanganPage.jsx"],
+    ]);
+    cekPasangan(bagian(PENGURUS, "laporan-po"), [
+      ["Hanya-baca: status pesanan diubah oleh EO atau admin.", "MerchandiseOrdersPage.jsx"],
+      ["Pesanan &amp; Rekap", "MerchandisePage.jsx"],
+      ["Unduh CSV", "MerchandiseOrdersPage.jsx"],
+    ]);
+  });
+
+  it("di luar #tidak-bisa dan faq tidak ada label aksi tulis", () => {
+    expect(labelDiLuarBatas(PENGURUS, LABEL_LARANGAN_PENGURUS)).toEqual([]);
+  });
+
+  it("klaim peran Pengurus cocok dengan kapabilitas.js: hanya dua laporan", () => {
+    const boleh = new Set([KAP.LIHAT_LAPORAN_KEUANGAN, KAP.LIHAT_LAPORAN_PO]);
+    const semua = Object.values(KAP);
+    expect(semua.length).toBeGreaterThan(2);
+    for (const kap of semua) expect(bisa({ role: "pengurus" }, kap), kap).toBe(boleh.has(kap));
+  });
+
+  it("FAQ dari array JS berbentuk benar", () => {
+    const faq = arrayJs(PENGURUS, "faq");
+    expect(Array.isArray(faq) && faq.length > 0).toBe(true);
+    for (const r of faq) expect(r).toHaveLength(2);
+  });
+});
+
+describe("panduan EO dan Pengurus: kontrol negatif pemeriksa label", () => {
+  /** Sisipkan paragraf tepat sesudah tag pembuka <section ... id="<id>">, pada salinan string. */
+  function sisipkan(src, id, teks) {
+    const m = src.match(new RegExp(`<section[^>]*\\sid="${id}"[^>]*>`));
+    expect(m, `#${id}`).toBeTruthy();
+    const i = m.index + m[0].length;
+    return `${src.slice(0, i)}<p>Tekan "${teks}".</p>${src.slice(i)}`;
+  }
+
+  it("EO: label keuangan di #peserta terdeteksi, di #tidak-bisa tidak", () => {
+    for (const label of LABEL_LARANGAN_EO) {
+      expect(labelDiLuarBatas(sisipkan(EO, "peserta", label), LABEL_LARANGAN_EO, true)).toEqual([label]);
+      // huruf kecil juga tertangkap (case-insensitive)
+      expect(labelDiLuarBatas(sisipkan(EO, "merch", label.toLowerCase()), LABEL_LARANGAN_EO, true)).toEqual([label]);
+      expect(labelDiLuarBatas(sisipkan(EO, "tidak-bisa", label), LABEL_LARANGAN_EO, true)).toEqual([]);
+    }
+  });
+
+  it("Pengurus: label tulis di #laporan-keuangan terdeteksi, di #tidak-bisa tidak", () => {
+    for (const label of LABEL_LARANGAN_PENGURUS) {
+      expect(labelDiLuarBatas(sisipkan(PENGURUS, "laporan-keuangan", label), LABEL_LARANGAN_PENGURUS)).toContain(label);
+      expect(labelDiLuarBatas(sisipkan(PENGURUS, "mulai", label), LABEL_LARANGAN_PENGURUS)).toContain(label);
+      expect(labelDiLuarBatas(sisipkan(PENGURUS, "tidak-bisa", label), LABEL_LARANGAN_PENGURUS)).toEqual([]);
+    }
+  });
+
+  it("isi faq hanya dikecualikan di dalam array faq, bukan bila disalin ke luar", () => {
+    const faqEo = (EO.match(/const faq = (\[[\s\S]*?\r?\n\]);/) || [])[1];
+    expect(faqEo).toBeTruthy();
+    expect(labelDiLuarBatas(EO.replace("</footer>", `</footer><p>${faqEo}</p>`), LABEL_LARANGAN_EO, true).length).toBeGreaterThan(0);
+    const faqPg = (PENGURUS.match(/const faq = (\[[\s\S]*?\r?\n\]);/) || [])[1];
+    expect(faqPg).toBeTruthy();
+    expect(labelDiLuarBatas(PENGURUS.replace("</footer>", `</footer><p>${faqPg}</p>`), LABEL_LARANGAN_PENGURUS).length).toBeGreaterThan(0);
   });
 });
