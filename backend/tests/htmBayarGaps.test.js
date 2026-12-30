@@ -57,7 +57,10 @@ const playerRow = (id) => ({
   isActive: true,
   tglBergabung: "2026-01-01T00:00:00.000Z",
 });
+// The event's updatedAt; PUT /api/events/:id sends it back as updatedAtAwal.
+const EVENT_UPDATED_AT = "2025-12-01T00:00:00.123Z";
 const eventRow = (over = {}) => ({
+  updatedAt: EVENT_UPDATED_AT,
   id: 1,
   judul: "Fun Football Dummy",
   jenis: "football",
@@ -523,6 +526,7 @@ describe("HTTP: payment fields cannot be written through old endpoints", () => {
   it("PUT /api/events/:id (confirmed, completed) with htm + payment keys: only htm is written, no points, participants untouched (A3)", async () => {
     const before = JSON.parse(JSON.stringify(participantsOf(3)));
     const res = await send("put", "/api/events/3", "admin", {
+      updatedAtAwal: EVENT_UPDATED_AT,
       htm: 75000,
       ...HOSTILE,
       sudahBayar: false,
@@ -541,7 +545,7 @@ describe("HTTP: payment fields cannot be written through old endpoints", () => {
     "PUT /api/events/1 { htm: %j } leaves every sudahBayar/catatan as it was (A3)",
     async (htm) => {
       const before = JSON.parse(JSON.stringify(S.participants));
-      const res = await send("put", "/api/events/1", "admin", { htm });
+      const res = await send("put", "/api/events/1", "admin", { htm, updatedAtAwal: EVENT_UPDATED_AT });
       expect(res.status).toBe(200);
       expect(S.participants).toEqual(before);
       expect(participantWrites()).toEqual([]);

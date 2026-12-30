@@ -247,6 +247,8 @@ export class ApiError extends Error {
     this.name = "ApiError";
     this.status = status;
     this.data = data;
+    // Kode galat dari server (mis. "EVENT_BERUBAH"), atau null.
+    this.code = typeof data?.code === "string" ? data.code : null;
     // Detik tunggu dari 429 (body retryAfter / header Retry-After), atau null.
     this.retryAfter = retryAfter;
   }
@@ -1037,10 +1039,12 @@ export async function simpanPotEvent(eventId, pot) {
 /**
  * PUT /events/:id (admin) hanya untuk jumlah tim (2..10). Ditolak 409 bila kapasitas
  * turun di bawah jumlah peserta atau event sudah punya pertandingan.
+ * updatedAtAwal: `updatedAt` event yang sedang tampil; bila event sudah berubah di server,
+ * ditolak 409 dengan code "EVENT_BERUBAH" (lihat galatEventBerubah di aksiEvent.js).
  * @returns {Promise<object|null>} event terbaru
  */
-export async function ubahJumlahTimEvent(eventId, jumlahTim) {
-  const res = await apiJson(`/events/${eventId}`, { method: "PUT", body: { jumlahTim } });
+export async function ubahJumlahTimEvent(eventId, jumlahTim, updatedAtAwal) {
+  const res = await apiJson(`/events/${eventId}`, { method: "PUT", body: { jumlahTim, updatedAtAwal } });
   return res?.data || null;
 }
 
