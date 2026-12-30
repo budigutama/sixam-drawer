@@ -244,7 +244,7 @@ footer b{color:#fff}
       <h3>Beranda EO</h3>
       <ol class="steps">
         <li><b>Ringkasan</b>Jumlah pemain aktif, event akan datang, dan event selesai tahun ini.</li>
-        <li><b>Perlu tindakan</b>Event yang tanggalnya sudah lewat, punya peserta, tetapi kehadirannya belum dikonfirmasi. Tautan "Tandai kehadiran" membuka daftar Event yang sudah disaring ke event itu.</li>
+        <li><b>Perlu tindakan</b>Event yang tanggalnya sudah lewat, punya peserta, tetapi kehadirannya belum dikonfirmasi. Tautan "Tandai kehadiran" membuka daftar Event yang sudah disaring ke event itu. Bila event itu sudah Selesai, ikon "Kehadiran" tidak ada; minta Admin mengembalikan status ke Ditutup dulu.</li>
         <li><b>Event mendatang</b>Setiap event punya tautan "Detail", dan untuk event fun football juga "Drawing Tim" ke halaman Tim event itu.</li>
         <li><b>Top 5 Leaderboard</b>Lima pemain dengan poin tertinggi.</li>
         <li><b>Pintasan</b>"Buat event", "Drawing Tim", dan "Merchandise".</li>
@@ -274,7 +274,7 @@ footer b{color:#fff}
       <div role="listitem" class="end"><b>Tandai selesai</b><span>Status Selesai</span></div>
       <div role="listitem" class="bad"><b>Keuangan</b><span>Bagian Keuangan memposting rekap event</span></div>
     </div>
-    <p class="note">Kotak bergaris putus-putus: Draft belum terlihat member, dan langkah Keuangan bukan pekerjaan EO. Keuangan baru bisa memposting rekap setelah event berstatus Selesai, jadi jangan lupa "Tandai selesai".</p>
+    <p class="note">Kotak bergaris putus-putus: Draft belum terlihat member, dan langkah Keuangan bukan pekerjaan EO. Keuangan baru bisa memposting rekap setelah event berstatus Selesai, jadi jangan lupa "Tandai selesai". Lakukan paling akhir, setelah skor, MOTM, dan kehadiran beres, karena sesudahnya kartu event hanya untuk melihat.</p>
   </div>
 </section>
 
@@ -311,26 +311,29 @@ footer b{color:#fff}
     <div>
       <span class="tag a">EO</span>
       <h2>Kartu event dan Tandai selesai</h2>
-      <p>Di halaman Event, setiap kartu punya baris tombol ikon. Nama tombol muncul saat kursor diarahkan (atau tekan lama di HP). Ikon hanya tampil bila langkahnya memang bisa dilakukan:</p>
+      <p>Di halaman Event, setiap kartu punya baris tombol ikon. Nama tombol muncul saat kursor diarahkan (atau tekan lama di HP). Ikon hanya tampil bila langkahnya memang bisa dilakukan, dan sebagian besar hilang setelah event Selesai:</p>
       <ul>
-        <li><b>Detail</b>, <b>Edit</b>, <b>Kelola peserta</b>, <b>Dokumentasi</b>, <b>Hapus</b>: selalu ada.</li>
-        <li><b>Tim dan drawing</b>: event fun football; nonaktif bila belum ada peserta.</li>
-        <li><b>Pertandingan</b>: event fun football yang timnya sudah disimpan, status Ditutup atau Selesai.</li>
+        <li><b>Detail</b>: selalu ada.</li>
+        <li><b>Edit</b>, <b>Kelola peserta</b>, <b>Dokumentasi</b>, <b>Hapus</b>: semua event yang belum Selesai.</li>
+        <li><b>Tim dan drawing</b>: event fun football yang belum Selesai; nonaktif bila belum ada peserta.</li>
+        <li><b>Pertandingan</b>: event fun football yang timnya sudah disimpan, status Ditutup.</li>
         <li><b>Buka pendaftaran</b> (gembok terbuka) untuk Draft atau Ditutup yang timnya belum disimpan dan kehadirannya belum dikonfirmasi; <b>Tutup pendaftaran</b> (gembok) untuk Dibuka.</li>
-        <li><b>Kehadiran</b>: status Ditutup atau Selesai. Lihat <a href="#kehadiran">Kehadiran &amp; poin</a>.</li>
+        <li><b>Kehadiran</b>: status Ditutup. Lihat <a href="#kehadiran">Kehadiran &amp; poin</a>.</li>
         <li><b>Tandai selesai</b>: status Ditutup dan tanggal event sudah lewat.</li>
       </ul>
       <h3>Tandai selesai</h3>
       <ol class="steps">
+        <li><b>Periksa dulu sebelum menekan</b>Pastikan skor pertandingan, MOTM (voting sudah ditutup), dan kehadiran (sudah dikonfirmasi) beres. Setelah Selesai, tombol untuk mengubahnya tidak tampil lagi.</li>
         <li><b>Tekan ikon "Tandai selesai"</b>Aplikasi bertanya: Tandai "…" selesai? Status menjadi Selesai.</li>
-        <li><b>Perhatikan peringatan kehadiran</b>Bila kehadiran belum dikonfirmasi, muncul peringatan bahwa poin peserta belum diberikan. Kehadiran tetap bisa dikonfirmasi setelah event selesai.</li>
+        <li><b>Perhatikan peringatan kehadiran</b>Bila kehadiran belum dikonfirmasi, muncul peringatan bahwa poin peserta belum diberikan. Sebaiknya batalkan, konfirmasi kehadiran dulu, lalu tandai selesai.</li>
         <li><b>Beri tahu Keuangan</b>Setelah Selesai, bagian Keuangan bisa memproses rekap uang event.</li>
       </ol>
+      <div class="tip w"><b>Setelah Selesai, kartu hanya untuk melihat</b>Tombol yang tersisa untuk EO hanya "Detail". Bila ada yang perlu dikoreksi, minta Admin mengembalikan status ke Ditutup. Bila rekap uang event sudah diposting, posting itu perlu dibatalkan dulu oleh Keuangan atau Admin. Setelah Ditutup, tombol kerja muncul lagi dan EO bisa mengoreksi skor, MOTM, kehadiran (juga setelah dikonfirmasi; poin ikut disesuaikan), dan data event seperti nilai poin atau catatan. Aturan lain tetap berlaku: selama event punya pertandingan, tim tidak bisa disimpan ulang dan peserta tidak bisa dihapus. Tanggal event juga tetap terkunci bila kehadiran sudah dikonfirmasi. Setelah diperbaiki, tekan "Tandai selesai" sekali lagi.</div>
     </div>
     <div>
       <h3>Detail event</h3>
-      <p>Halaman Detail hanya untuk melihat, tetapi memuat tautan kerja untuk EO: "Kelola peserta", "Drawing tim", "Kelola pertandingan" (setelah tim disimpan), dan "Kelola dokumentasi".</p>
-      <div class="tip w"><b>Hapus event bisa ditolak</b>Event tidak bisa dihapus bila kehadiran sudah dikonfirmasi, sudah ada pertandingan atau MOTM, ada peserta yang ditandai bayar, atau sudah ada catatan keuangan untuk event itu. Pesan di layar menyebut penyebabnya. Tanda bayar dan baris rekap yang belum diposting hanya bisa dihapus oleh Keuangan atau Admin; dalam kasus lain event tetap disimpan sebagai riwayat.</div>
+      <p>Halaman Detail hanya untuk melihat, tetapi memuat tautan kerja untuk EO: "Kelola peserta", "Drawing tim", "Kelola pertandingan" (setelah tim disimpan), dan "Kelola dokumentasi". Setelah event Selesai, hanya "Kelola dokumentasi" yang tersisa, karena foto dan video sering datang belakangan.</p>
+      <div class="tip w"><b>Hapus event bisa ditolak</b>Event tidak bisa dihapus bila kehadiran sudah dikonfirmasi, sudah ada pertandingan atau MOTM, ada peserta yang ditandai bayar, atau sudah ada catatan keuangan untuk event itu. Pesan di layar menyebut penyebabnya. Tanda bayar dan baris rekap yang belum diposting hanya bisa dihapus oleh Keuangan atau Admin; dalam kasus lain event tetap disimpan sebagai riwayat. Kartu event Selesai tidak punya ikon "Hapus".</div>
     </div>
   </div>
 </section>
@@ -436,12 +439,12 @@ footer b{color:#fff}
       <span class="tag a">EO</span>
       <h2>Pertandingan dan dokumentasi</h2>
       <ol class="steps">
-        <li><b>Buka halaman Pertandingan</b>Ikon "Pertandingan" di kartu event atau tautan "Kelola pertandingan" di Detail. Tersedia setelah tim disimpan, untuk event berstatus Ditutup atau Selesai.</li>
+        <li><b>Buka halaman Pertandingan</b>Ikon "Pertandingan" di kartu event atau tautan "Kelola pertandingan" di Detail. Tersedia setelah tim disimpan, selama event berstatus Ditutup. Setelah event Selesai, tombol dan tautan ini tidak tampil lagi.</li>
         <li><b>Buat jadwal</b>Di panel "Buat jadwal": pilih "1 putaran" atau "2 putaran (kandang-tandang)" lalu tekan "Buat round robin", atau isi "Tambah pertandingan manual" lalu tekan "Tambah pertandingan". Atur waktu mulai lewat tombol "Ubah".</li>
         <li><b>Catat kejadian saat main</b>"Tambah gol / kartu": pilih tim, pencetak gol, assist (opsional), menit. Centang "Gol bunuh diri" untuk gol dengan pemain dari tim lawan. Gol, kartu, dan MOTM baru bisa dicatat pada atau setelah tanggal event.</li>
         <li><b>Tandai selesai setelah peluit akhir</b>Tekan "Tandai selesai" di pertandingan itu. Salah tandai? Tekan "Tandai terjadwal". Tombol ini berbeda dengan ikon "Tandai selesai" di kartu event, yang menyelesaikan event secara keseluruhan.</li>
         <li><b>Skor dan Klasemen</b>Skor berasal dari gol yang dicatat. Hanya pertandingan berstatus Selesai yang dihitung di Klasemen: menang 3, seri 1, kalah 0; bila poin sama, dilihat head-to-head lalu gol dicetak. Salah catat? Hapus kejadiannya lalu catat ulang.</li>
-        <li><b>Tambah link dokumentasi</b>Ikon "Dokumentasi" di kartu event: isi "Link (https)", judul opsional, dan jenis. Hanya alamat https (mis. album Google Photos, folder Drive, YouTube); pastikan albumnya bisa dibuka anggota.</li>
+        <li><b>Tambah link dokumentasi</b>Ikon "Dokumentasi" di kartu event: isi "Link (https)", judul opsional, dan jenis. Hanya alamat https (mis. album Google Photos, folder Drive, YouTube); pastikan albumnya bisa dibuka anggota. Setelah event Selesai, link masih bisa ditambah lewat tautan "Kelola dokumentasi" di Detail event.</li>
       </ol>
       <p class="note">Statistik otomatis masuk ke Leaderboard, Beranda, dan Profil member.</p>
     </div>
@@ -489,6 +492,7 @@ footer b{color:#fff}
         <li><b>Tidak ada yang memilih?</b>Pakai bagian "Tetapkan manual": tombol "Tetapkan MOTM" (atau "Ganti MOTM"). Menetapkan MOTM menutup voting.</li>
         <li><b>Salah pilih?</b>"Hapus MOTM" membuka voting lagi.</li>
       </ol>
+      <div class="tip w"><b>Tutup voting sebelum Tandai selesai</b>Setelah event Selesai, halaman Pertandingan tidak bisa dibuka lagi dari kartu maupun Detail event, jadi EO tidak bisa menutup voting atau menetapkan MOTM tanpa bantuan Admin.</div>
     </div>
     <div class="stage">
       <div class="phone" aria-label="Contoh panel voting MOTM untuk EO">
@@ -522,14 +526,14 @@ footer b{color:#fff}
     <div class="two">
       <div>
         <ol class="steps">
-          <li><b>Setelah hari event lewat, tekan ikon "Kehadiran" di kartu event</b>Bisa untuk event berstatus Ditutup atau Selesai. Dari Beranda, tautan "Tandai kehadiran" di kartu "Perlu tindakan" membuka event itu.</li>
+          <li><b>Setelah hari event lewat, tekan ikon "Kehadiran" di kartu event</b>Untuk event berstatus Ditutup. Dari Beranda, tautan "Tandai kehadiran" di kartu "Perlu tindakan" membuka event itu.</li>
           <li><b>Tandai tiap peserta Hadir atau Tidak hadir</b>Ada juga "Tandai semua hadir" dan "Tandai semua tidak hadir". Tekan "Simpan kehadiran" sebanyak yang perlu; member belum melihat apa-apa.</li>
           <li><b>Tekan "Konfirmasi &amp; beri poin"</b>Aplikasi menampilkan jumlah yang hadir dan poinnya; peserta yang belum ditandai dianggap tidak hadir. Tekan "Ya, konfirmasi &amp; beri poin". Poin otomatis diberikan ke semua yang hadir.</li>
-          <li><b>Lalu Tandai selesai</b>Kembali ke kartu event dan tekan "Tandai selesai" (lihat <a href="#kartu-event">Kartu event</a>).</li>
+          <li><b>Lalu Tandai selesai</b>Pastikan skor dan MOTM juga sudah beres, kembali ke kartu event, dan tekan "Tandai selesai" (lihat <a href="#kartu-event">Kartu event</a>).</li>
         </ol>
       </div>
       <div>
-        <div class="tip w"><b>Konfirmasi tidak bisa dibatalkan</b>Kehadiran masih bisa dikoreksi setelahnya (ubah lalu "Simpan kehadiran"), dan poin langsung disesuaikan. Tetapi tanggal event tidak bisa diubah, event tidak bisa kembali ke Draft/Dibuka atau dihapus, dan peserta yang hadir tidak bisa dihapus. Mengubah nilai poin tetap boleh; selisihnya dicatat otomatis.</div>
+        <div class="tip w"><b>Konfirmasi tidak bisa dibatalkan</b>Selama event masih Ditutup, kehadiran masih bisa dikoreksi setelahnya (ubah lalu "Simpan kehadiran"), dan poin langsung disesuaikan. Tetapi tanggal event tidak bisa diubah, event tidak bisa kembali ke Draft/Dibuka atau dihapus, dan peserta yang hadir tidak bisa dihapus. Mengubah nilai poin tetap boleh; selisihnya dicatat otomatis.</div>
       </div>
     </div>
   </div>
@@ -583,6 +587,7 @@ footer b{color:#fff}
         </tbody>
       </table>
     </div>
+    <div class="tip"><b>Event yang sudah Selesai</b>Berbeda dari daftar di atas, ini aturan tampilan. Tombol "Ubah status" di kartu event hanya tampil untuk Admin. Untuk mengoreksi event Selesai, minta Admin mengembalikan statusnya ke Ditutup.</div>
     <div class="tip w"><b>Lupa password</b>Halaman Lupa password tidak berlaku untuk akun EO: layar tetap menampilkan "Permintaan terkirim. Admin akan mengirim password baru lewat WhatsApp ke nomor ini.", tetapi permintaan tidak sampai ke Admin. Hubungi Admin langsung untuk reset dari Kelola User.</div>
   </div>
 </section>
@@ -597,7 +602,7 @@ footer b{color:#fff}
 <footer class="band">
   <div class="wrap cross">
     <div>
-      <p><b>6AM Football Community</b> · Panduan EO. Diperbarui 29 Desember 2026.</p>
+      <p><b>6AM Football Community</b> · Panduan EO. Diperbarui 30 Desember 2026.</p>
       <p>Nama pemain, nomor HP, dan angka pada gambar adalah contoh, bukan data asli.</p>
     </div>
     <div class="cross">
@@ -618,19 +623,23 @@ footer b{color:#fff}
   ],
   [
     "Keuangan bilang belum bisa \"Posting jurnal\".",
-    "Posting butuh event berstatus Selesai. Tekan ikon \"Tandai selesai\" di kartu event (event harus Ditutup dan tanggalnya sudah lewat), lalu minta Keuangan mencoba lagi."
+    "Posting butuh event berstatus Selesai. Tekan ikon \"Tandai selesai\" di kartu event (event harus Ditutup dan tanggalnya sudah lewat) setelah skor, MOTM, dan kehadiran beres, lalu minta Keuangan mencoba lagi."
   ],
   [
     "Saya salah menandai kehadiran dan sudah konfirmasi.",
-    "Konfirmasi tidak bisa dibatalkan, tetapi kehadiran masih bisa dikoreksi. Buka lagi \"Kehadiran\", ubah Hadir atau Tidak hadir, lalu tekan \"Simpan kehadiran\". Poin langsung disesuaikan."
+    "Konfirmasi tidak bisa dibatalkan, tetapi kehadiran masih bisa dikoreksi selama event masih Ditutup. Buka lagi \"Kehadiran\", ubah Hadir atau Tidak hadir, lalu tekan \"Simpan kehadiran\". Poin langsung disesuaikan. Bila event sudah Selesai, minta Admin mengembalikan status ke Ditutup dulu."
   ],
   [
     "Voting MOTM berakhir seri.",
     "Saat menutup voting, pilih salah satu pemain dari \"-- Suara seri, pilih MOTM --\" lalu tekan \"Tutup voting\". Bila tidak ada yang memilih, pakai \"Tetapkan manual\"."
   ],
   [
+    "Tombol di kartu event hilang, tinggal \"Detail\".",
+    "Event itu sudah Selesai, jadi kartunya hanya untuk melihat. Link foto dan video masih bisa ditambah lewat Detail, \"Kelola dokumentasi\". Untuk koreksi skor, MOTM, kehadiran, atau data event, minta Admin mengembalikan status ke Ditutup. Bila rekap uangnya sudah diposting, Keuangan atau Admin perlu membatalkan posting dulu. Aturan lain tetap berlaku: selama event punya pertandingan, tim tidak bisa disimpan ulang dan peserta tidak bisa dihapus."
+  ],
+  [
     "Event tidak bisa dihapus.",
-    "Penghapusan ditolak bila kehadiran sudah dikonfirmasi, sudah ada pertandingan atau MOTM, ada peserta yang ditandai bayar, atau ada catatan keuangan untuk event itu. Pesan di layar menyebut penyebabnya. Tanda bayar dan baris rekap yang belum diposting hanya bisa dihapus Keuangan atau Admin."
+    "Penghapusan ditolak bila kehadiran sudah dikonfirmasi, sudah ada pertandingan atau MOTM, ada peserta yang ditandai bayar, atau ada catatan keuangan untuk event itu. Pesan di layar menyebut penyebabnya. Tanda bayar dan baris rekap yang belum diposting hanya bisa dihapus Keuangan atau Admin. Kartu event Selesai tidak punya ikon \"Hapus\"."
   ],
   [
     "Ada slot kosong setelah tim disimpan, tapi daftar tunggu tidak naik.",
