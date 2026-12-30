@@ -1,6 +1,7 @@
 // Ikon garis untuk tombol aksi tabel (SVG inline, warna mengikuti teks tombol).
 // Dekoratif: nama aksi wajib ada di aria-label/title tombol. Dipakai di tabel Pemain, Kelola User,
 // dan kartu daftar event (/events).
+// Kelas `ikon-<nama>` dan `ikon-bagian` dipakai animasi di animasi.css.
 
 const svgProps = {
   width: 20,
@@ -34,7 +35,7 @@ const IKON = {
   kunci: (
     <>
       <rect x="4" y="11" width="16" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+      <path className="ikon-bagian ikon-belenggu" d="M8 11V7a4 4 0 0 1 8 0v4" />
       <path d="M12 15v2" />
     </>
   ),
@@ -125,7 +126,7 @@ const IKON = {
   gembokBuka: (
     <>
       <rect x="4" y="11" width="16" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 7.5-2" />
+      <path className="ikon-bagian ikon-belenggu" d="M8 11V7a4 4 0 0 1 7.5-2" />
       <path d="M12 15v2" />
     </>
   ),
@@ -141,7 +142,7 @@ const IKON = {
   selesai: (
     <>
       <path d="M5 21V4" />
-      <path d="M5 4h12l-2 4 2 4H5" />
+      <path className="ikon-bagian ikon-kain" d="M5 4h12l-2 4 2 4H5" />
     </>
   ),
   // Tumpukan koin (keuangan event)
@@ -164,10 +165,9 @@ const IKON = {
   // Tempat sampah (hapus)
   sampah: (
     <>
-      <path d="M4 7h16" />
+      <path className="ikon-bagian ikon-tutup" d="M4 7h16M9 7V4h6v3" />
       <path d="M10 11v6M14 11v6" />
       <path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13" />
-      <path d="M9 7V4h6v3" />
     </>
   ),
 };
@@ -176,5 +176,9 @@ const IKON = {
 export function IkonAksi({ nama }) {
   const isi = IKON[nama];
   if (!isi) return null;
-  return <svg {...svgProps}>{isi}</svg>;
+  return (
+    <svg {...svgProps} className={`ikon-animasi ikon-${nama}`}>
+      {isi}
+    </svg>
+  );
 }

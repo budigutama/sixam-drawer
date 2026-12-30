@@ -14,6 +14,7 @@ import {
   useNavigate,
 } from "react-router-dom";
 import "./App.css";
+import "./animasi.css";
 import BerandaPage from "./BerandaPage";
 import DrawingTimPage from "./DrawingTimPage";
 import LoginPage from "./LoginPage";

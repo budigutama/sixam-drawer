@@ -31,6 +31,15 @@
     --ruang-5: 24px;
     --ruang-6: 32px;
 
+    /* Gerak (dipakai src/animasi.css): sama di kedua tema. */
+    --durasi-instan: 80ms;
+    --durasi-cepat: 150ms;
+    --durasi-sedang: 220ms;
+    --durasi-lambat: 320ms;
+    --durasi-ikon: 420ms;
+    --easing-standar: cubic-bezier(0.2, 0, 0, 1);
+    --easing-pantul: cubic-bezier(0.34, 1.56, 0.64, 1);
+
     /* Warna fisik kartu kuning/merah (statistik pertandingan): sama di kedua tema. */
     --warna-kartu-kuning: #ffca00;
     --warna-kartu-merah: #e53935;
