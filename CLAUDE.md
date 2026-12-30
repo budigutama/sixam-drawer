@@ -265,8 +265,9 @@ Migrasi database saat deploy:
     admin boleh `dibatalkan` dari `dipesan`/`dibayar`; `dibatalkan` final. Barang yang sudah punya pesanan tidak bisa dihapus
     (nonaktifkan saja); ukuran yang masih dipakai pesanan aktif tidak bisa dihapus.
 - Animasi (`frontend/src/animasi.css`, diimpor setelah `App.css`; `animasiIkon.js` untuk layar sentuh): hanya `transform`/`opacity`,
-  durasi/easing dari token `--durasi-*`/`--easing-*` di `:root` bersama `index.css`, mati saat `prefers-reduced-motion`, tanpa
-  `infinite`. Tombol yang mengecil saat ditekan memakai `::before` transparan agar klik di tepi tidak hilang; setiap
+  durasi/easing dari token `--durasi-*`/`--easing-*` di `:root` bersama `index.css`, mati saat `prefers-reduced-motion`.
+  `infinite` hanya untuk spinner `.sedang-memuat::after`; tombol yang memproses memakai `{...propMemuat(aktif, kelas)}`
+  (`sedangMemuat.js`), tanpa `className` kedua. Tombol yang mengecil saat ditekan memakai `::before` transparan agar klik di tepi tidak hilang; setiap
   `transform: none` baru pada tombol hover/tekan wajib disertai `::before { content: none; }`, kalau tidak lapisan itu menutupi
   seluruh layar. Dijaga `tests/frontendAnimasi.test.js`.
 - PWA: service worker TIDAK pernah menangani `/api`, request ber-`Authorization`, non-GET, atau origin lain; navigasi
