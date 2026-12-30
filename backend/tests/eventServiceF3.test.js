@@ -660,6 +660,18 @@ describe("updateEvent: events already over quota stay editable", () => {
     expect(f.tx.event.update.mock.calls[0][0].data).toMatchObject({ judul: "Judul Baru", status: "closed" });
   });
 
+  it.each(["draft", "open", "closed", "completed"])(
+    "full frontend payload without status keeps the stored status (%s)",
+    async (status) => {
+      const f = makeDb({ event: storedFootball({ status }) });
+      eventService.db = f.db;
+      const { status: _tidakDikirim, ...body } = fullPayload({ judul: "Judul Baru" });
+      await expect(eventService.updateEvent(1, body)).resolves.toMatchObject({ judul: "Judul Baru", status });
+      expect(f.tx.event.update).toHaveBeenCalledTimes(1);
+      expect(f.tx.event.update.mock.calls[0][0].data).not.toHaveProperty("status");
+    },
+  );
+
   it("lowering jumlahTim below the registered participants -> 409", async () => {
     const f = makeDb({ event: storedFootball({ jumlahTim: 3 }), participants: peserta(3, "GK") });
     eventService.db = f.db;

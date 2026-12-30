@@ -11,6 +11,7 @@ import {
   kartuHanyaLihat,
   pilihanUbahStatus,
   statusAwalUbahStatus,
+  statusUntukDisimpan,
   teksKonfirmasiSelesai,
 } from "./aksiEvent";
 
@@ -152,7 +153,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
   const statusLocked = kehadiranDikonfirmasi(editingEvent);
   // Selesai tidak bisa dipilih di formulir; jalannya ikon "Tandai selesai" di kartu, yang memberi peringatan
   // (rencana 2026-12-30-perbaikan-event-selesai, M5). Bila formulir tetap terbuka untuk event Selesai, status
-  // dikunci di Selesai agar yang tampil sama dengan yang dikirim.
+  // dikunci di Selesai dan tidak dikirim (statusUntukDisimpan).
   const statusSelesai = kartuHanyaLihat(editingEvent);
   const opsiStatus = STATUS_OPTIONS.filter((o) => (o.value === "completed") === statusSelesai);
   // Setelah kehadiran dikonfirmasi, tanggal event juga dikunci (server 409).
@@ -225,7 +226,8 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
       notes: eventData.notes,
       jenis: eventData.jenis,
       nilaiPoin: Number(eventData.nilaiPoin),
-      status: eventData.status,
+      // Saat edit, status hanya dikirim bila diubah di formulir ini.
+      ...statusUntukDisimpan(editingEvent, eventData.status),
       batasDaftar: localInputToIso(eventData.batasDaftar),
       // Kosong = null (belum ditentukan), 0 = gratis.
       htm: parseHtmInput(eventData.htm).value ?? null,
