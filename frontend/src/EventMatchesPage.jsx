@@ -16,6 +16,7 @@ import {
 import { KAP } from "./peran";
 import KlasemenPanel from "./KlasemenPanel";
 import MotmVoting from "./MotmVoting";
+import { propMemuat } from "./sedangMemuat";
 
 const STATUS_LABEL = {
   draft: "Draft",
@@ -141,7 +142,7 @@ function KejadianText({ k }) {
 }
 
 /** Form tambah gol/kartu (admin). */
-function KejadianForm({ match, pemainPerTim, colorMap, busy, onSubmit, onCancel }) {
+function KejadianForm({ match, pemainPerTim, colorMap, busy, memuat, onSubmit, onCancel }) {
   const [jenis, setJenis] = useState("gol");
   const [tim, setTim] = useState(match.timA);
   const [bunuhDiri, setBunuhDiri] = useState(false);
@@ -306,7 +307,7 @@ function KejadianForm({ match, pemainPerTim, colorMap, busy, onSubmit, onCancel 
         <button type="button" onClick={onCancel} disabled={busy}>
           Tutup
         </button>
-        <button type="submit" className="primary-action" disabled={busy}>
+        <button type="submit" {...propMemuat(memuat, "primary-action")} disabled={busy}>
           {busy ? "Menyimpan..." : "Simpan"}
         </button>
       </div>
@@ -315,7 +316,7 @@ function KejadianForm({ match, pemainPerTim, colorMap, busy, onSubmit, onCancel 
 }
 
 /** Form ubah tim / waktu mulai (admin). Tim terkunci bila pertandingan sudah punya gol/kartu (A3). */
-function EditMatchForm({ match, tim, busy, onSubmit, onCancel }) {
+function EditMatchForm({ match, tim, busy, memuat, onSubmit, onCancel }) {
   const [timA, setTimA] = useState(match.timA);
   const [timB, setTimB] = useState(match.timB);
   // Nilai awal input disimpan agar hanya field yang benar-benar diubah yang dikirim
@@ -399,7 +400,7 @@ function EditMatchForm({ match, tim, busy, onSubmit, onCancel }) {
         <button type="button" onClick={onCancel} disabled={busy}>
           Batal
         </button>
-        <button type="submit" className="primary-action" disabled={busy}>
+        <button type="submit" {...propMemuat(memuat, "primary-action")} disabled={busy}>
           {busy ? "Menyimpan..." : "Simpan perubahan"}
         </button>
       </div>
@@ -474,7 +475,7 @@ function MatchCard({ match, data, bisaKelolaEvent, colorMap, pemainPerTim, busyK
                   type="button"
                   onClick={() => handleDeleteKejadian(k)}
                   disabled={busy}
-                  className="tombol-bahaya"
+                  {...propMemuat(busyKey === `hapus-k-${k.id}`, "tombol-bahaya")}
                   aria-label="Hapus gol/kartu ini"
                 >
                   {busyKey === `hapus-k-${k.id}` ? "..." : "Hapus"}
@@ -504,6 +505,7 @@ function MatchCard({ match, data, bisaKelolaEvent, colorMap, pemainPerTim, busyK
             <button
               type="button"
               onClick={handleStatus}
+              {...propMemuat(busyKey === `status-${match.id}`)}
               disabled={busy || (!selesai && !data.bolehDicatat)}
               title={
                 !selesai && !data.bolehDicatat
@@ -518,7 +520,7 @@ function MatchCard({ match, data, bisaKelolaEvent, colorMap, pemainPerTim, busyK
               onClick={handleDelete}
               disabled={busy || punyaKejadian}
               title={punyaKejadian ? "Hapus dulu semua gol dan kartu pertandingan ini." : undefined}
-              className="tombol-bahaya"
+              {...propMemuat(busyKey === `hapus-${match.id}`, "tombol-bahaya")}
             >
               {busyKey === `hapus-${match.id}` ? "Menghapus..." : "Hapus"}
             </button>
@@ -530,6 +532,7 @@ function MatchCard({ match, data, bisaKelolaEvent, colorMap, pemainPerTim, busyK
               pemainPerTim={pemainPerTim}
               colorMap={colorMap}
               busy={busy}
+              memuat={busyKey === `kejadian-${match.id}`}
               onCancel={() => setMode(null)}
               onSubmit={(body) =>
                 run(`kejadian-${match.id}`, () => addKejadian(eventId, match.id, body), "Gol/kartu dicatat.")
@@ -541,6 +544,7 @@ function MatchCard({ match, data, bisaKelolaEvent, colorMap, pemainPerTim, busyK
               match={match}
               tim={data.tim}
               busy={busy}
+              memuat={busyKey === `edit-${match.id}`}
               onCancel={() => setMode(null)}
               onSubmit={(changes) =>
                 run(
@@ -630,7 +634,7 @@ function SchedulePanel({ data, busyKey, run, eventId }) {
             </select>
             <button
               type="button"
-              className="primary-action"
+              {...propMemuat(busyKey === "round-robin", "primary-action")}
               onClick={handleRoundRobin}
               disabled={busy || roundRobinTerlaluBanyak}
             >
@@ -679,7 +683,7 @@ function SchedulePanel({ data, busyKey, run, eventId }) {
         {formError && <p className="login-error">{formError}</p>}
         {penuh && <p className="login-error">Event ini sudah punya {MAX_PERTANDINGAN} pertandingan (batas maksimal).</p>}
         <div className="event-actions">
-          <button type="submit" className="primary-action" disabled={busy || penuh}>
+          <button type="submit" {...propMemuat(busyKey === "manual", "primary-action")} disabled={busy || penuh}>
             {busyKey === "manual" ? "Menambahkan..." : "Tambah pertandingan"}
           </button>
         </div>
@@ -750,14 +754,14 @@ function MotmPanel({ data, bisaKelolaEvent, colorMap, pemainPerTim, busyKey, run
             </select>
             <button
               type="button"
-              className="primary-action"
+              {...propMemuat(busyKey === "motm", "primary-action")}
               onClick={handleSet}
               disabled={busy || !pilihan || !data.bolehDicatat}
             >
               {busyKey === "motm" ? "Menyimpan..." : motm ? "Ganti MOTM" : "Tetapkan MOTM"}
             </button>
             {motm && (
-              <button type="button" onClick={handleRemove} disabled={busy}>
+              <button type="button" onClick={handleRemove} {...propMemuat(busyKey === "motm-hapus")} disabled={busy}>
                 {busyKey === "motm-hapus" ? "Menghapus..." : "Hapus MOTM"}
               </button>
             )}
@@ -970,7 +974,7 @@ function EventMatchesPage() {
       <div className="page-header">
         <h2>Pertandingan - {event?.judul}</h2>
         <div className="header-actions">
-          <button type="button" onClick={load} disabled={loading || busyKey !== null}>
+          <button type="button" onClick={load} {...propMemuat(loading)} disabled={loading || busyKey !== null}>
             {loading ? "Memuat..." : "Muat ulang"}
           </button>
         </div>

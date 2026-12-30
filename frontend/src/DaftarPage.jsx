@@ -15,6 +15,7 @@ import {
   teksCobaLagi,
 } from "./daftar";
 import { MAKS_EMAIL, cekEmail, normalisasiEmail } from "./email";
+import { propMemuat } from "./sedangMemuat";
 
 /**
  * Daftar member mandiri (/daftar, publik; rencana 2026-12-19).
@@ -254,7 +255,7 @@ function DaftarPage() {
           />
         </div>
         {galatEl}
-        <button type="submit" className="primary-action" disabled={mengirim}>
+        <button type="submit" {...propMemuat(mengirim, "primary-action")} disabled={mengirim}>
           {mengirim ? "Memproses..." : "Buat akun"}
         </button>
       </form>
@@ -362,7 +363,7 @@ function DaftarPage() {
           />
         </div>
         {galatEl}
-        <button type="submit" className="primary-action" disabled={mengirim}>
+        <button type="submit" {...propMemuat(mengirim, "primary-action")} disabled={mengirim}>
           {mengirim ? "Memproses..." : "Daftar"}
         </button>
       </form>
@@ -389,7 +390,7 @@ function DaftarPage() {
           />
         </div>
         {galatEl}
-        <button type="submit" className="primary-action" disabled={mengirim}>
+        <button type="submit" {...propMemuat(mengirim, "primary-action")} disabled={mengirim}>
           {mengirim ? "Memeriksa..." : "Lanjut"}
         </button>
       </form>

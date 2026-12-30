@@ -5,6 +5,7 @@ import {
   saveEventAttendance,
   translateError,
 } from "./api";
+import { propMemuat } from "./sedangMemuat";
 
 const formatDateTime = (value) =>
   value
@@ -274,7 +275,7 @@ function AttendancePanel({ event, onClose, onChanged }) {
             Tutup
           </button>
           {data && bisa && (
-            <button type="button" onClick={handleSave} disabled={busy || perubahan.length === 0}>
+            <button type="button" onClick={handleSave} {...propMemuat(saving && !showConfirm)} disabled={busy || perubahan.length === 0}>
               {saving ? "Menyimpan..." : "Simpan kehadiran"}
             </button>
           )}
@@ -321,7 +322,7 @@ function AttendancePanel({ event, onClose, onChanged }) {
               <button type="button" onClick={() => setShowConfirm(false)} disabled={saving}>
                 Batal
               </button>
-              <button type="button" className="primary-action" onClick={handleConfirm} disabled={busy}>
+              <button type="button" {...propMemuat(saving, "primary-action")} onClick={handleConfirm} disabled={busy}>
                 {saving ? "Memproses..." : "Ya, konfirmasi & beri poin"}
               </button>
             </div>

@@ -9,6 +9,7 @@ import {
   useBisa,
 } from "./api";
 import { KAP } from "./peran";
+import { propMemuat } from "./sedangMemuat";
 
 const STATUS_LABEL = {
   draft: "Draft",
@@ -393,7 +394,7 @@ function EventDocsPage() {
       <div className="page-header">
         <h2>Dokumentasi{event?.judul ? ` - ${event.judul}` : ""}</h2>
         <div className="header-actions">
-          <button type="button" onClick={load} disabled={loading || busy}>
+          <button type="button" onClick={load} {...propMemuat(loading)} disabled={loading || busy}>
             {loading ? "Memuat..." : "Muat ulang"}
           </button>
         </div>

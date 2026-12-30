@@ -33,6 +33,7 @@ import {
   saringUserLengkap,
   statusUser,
 } from "./saringUser";
+import { propMemuat } from "./sedangMemuat";
 
 // Klaim pemain setelah review keamanan (rencana 2026-12-28, K10-K12).
 const PESAN_KLAIM_NOMOR_BERBEDA = "No. HP pemain berubah sejak klaim — tolak klaim ini.";
@@ -83,6 +84,8 @@ function UserManagementPage() {
   const [formData, setFormData] = useState(emptyForm);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  // Tombol berteks yang memicu `saving` (hanya untuk spinner): "tambah", "reset", "acak", atau "".
+  const [aksi, setAksi] = useState("");
 
   const [resetTarget, setResetTarget] = useState(null);
   const [resetPassword, setResetPassword] = useState("");
@@ -266,6 +269,7 @@ function UserManagementPage() {
       setFormError(`Password minimal ${MIN_PASSWORD} karakter.`);
       return;
     }
+    setAksi("tambah");
     setSaving(true);
     try {
       await apiJson("/users", {
@@ -279,6 +283,7 @@ function UserManagementPage() {
       setFormError(err.message);
     }
     setSaving(false);
+    setAksi("");
   };
 
   const updateUser = async (user, changes, successText) => {
@@ -472,6 +477,7 @@ function UserManagementPage() {
       setResetError(`Password minimal ${MIN_PASSWORD} karakter.`);
       return;
     }
+    setAksi("reset");
     setSaving(true);
     try {
       await resetPasswordUser(resetTarget.id, resetPassword);
@@ -483,6 +489,7 @@ function UserManagementPage() {
       setResetError(err.message);
     }
     setSaving(false);
+    setAksi("");
   };
 
   /** Reset dengan password acak 6 digit buatan server (body tanpa password). */
@@ -497,6 +504,7 @@ function UserManagementPage() {
     ) {
       return;
     }
+    setAksi("acak");
     setSaving(true);
     try {
       const { passwordSementara } = await resetPasswordUser(target.id);
@@ -515,6 +523,7 @@ function UserManagementPage() {
       setResetError(err.message);
     }
     setSaving(false);
+    setAksi("");
   };
 
   return (
@@ -564,7 +573,7 @@ function UserManagementPage() {
           </div>
           {formError && <p className="login-error">{formError}</p>}
           <div className="actions">
-            <button type="submit" className="primary-action" disabled={saving}>
+            <button type="submit" {...propMemuat(saving && aksi === "tambah", "primary-action")} disabled={saving}>
               {saving ? "Menyimpan..." : "+ Tambah User"}
             </button>
           </div>
@@ -953,7 +962,7 @@ function UserManagementPage() {
                 </button>
                 <button
                   type="submit"
-                  className="primary-action"
+                  {...propMemuat(saving, "primary-action")}
                   disabled={saving || availablePlayers.length === 0}
                 >
                   {saving ? "Menyimpan..." : "Hubungkan"}
@@ -970,7 +979,7 @@ function UserManagementPage() {
             <h3>Reset Password - {resetTarget.username}</h3>
             {/* Password acak 6 digit hanya untuk akun member (role user), sama dengan server. */}
             {bolehResetAcak(resetTarget) && <div className="reset-acak">
-              <button type="button" className="tombol-sekunder" onClick={handleResetAcak} disabled={saving}>
+              <button type="button" {...propMemuat(saving && aksi === "acak", "tombol-sekunder")} onClick={handleResetAcak} disabled={saving}>
                 Buat password acak 6 digit
               </button>
               <p className="form-hint">
@@ -996,7 +1005,7 @@ function UserManagementPage() {
                 <button type="button" onClick={closeReset}>
                   Batal
                 </button>
-                <button type="submit" className="primary-action" disabled={saving}>
+                <button type="submit" {...propMemuat(saving && aksi === "reset", "primary-action")} disabled={saving}>
                   {saving ? "Menyimpan..." : "Simpan Password"}
                 </button>
               </div>

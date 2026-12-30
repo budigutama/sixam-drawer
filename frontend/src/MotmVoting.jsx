@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { getMotmVoting, pilihMotm, tutupMotmVoting } from "./api";
+import { propMemuat } from "./sedangMemuat";
 
 /**
  * Voting MOTM oleh peserta event (GET/POST /events/:id/motm/...).
@@ -36,6 +37,8 @@ function MotmVoting({ eventId, kelola = false, versi = 0, onDitutup }) {
   const [pilihan, setPilihan] = useState("");
   const [pilihanSeri, setPilihanSeri] = useState("");
   const [busy, setBusy] = useState(false);
+  // Aksi yang sedang berjalan (hanya untuk spinner): true = "Tutup voting", false = kirim suara.
+  const [menutup, setMenutup] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -81,6 +84,7 @@ function MotmVoting({ eventId, kelola = false, versi = 0, onDitutup }) {
   const kirimSuara = async (e) => {
     e.preventDefault();
     if (!pilihan) return;
+    setMenutup(false);
     const ok = await jalankan(() => pilihMotm(eventId, Number(pilihan)), "Suara kamu tersimpan.");
     if (ok) setPilihan("");
   };
@@ -157,7 +161,7 @@ function MotmVoting({ eventId, kelola = false, versi = 0, onDitutup }) {
                   </option>
                 ))}
               </select>
-              <button type="submit" className="primary-action" disabled={busy || !pilihan}>
+              <button type="submit" {...propMemuat(busy && !menutup, "primary-action")} disabled={busy || !pilihan}>
                 {busy ? "Menyimpan..." : saya.pilihan ? "Ubah suara" : "Kirim suara"}
               </button>
             </form>
@@ -231,8 +235,11 @@ function MotmVoting({ eventId, kelola = false, versi = 0, onDitutup }) {
                   </select>
                   <button
                     type="button"
-                    className="primary-action"
-                    onClick={() => tutup(Number(pilihanSeri))}
+                    {...propMemuat(busy && menutup, "primary-action")}
+                    onClick={() => {
+                      setMenutup(true);
+                      tutup(Number(pilihanSeri));
+                    }}
                     disabled={busy || !pilihanSeri}
                   >
                     Tutup voting
@@ -241,8 +248,11 @@ function MotmVoting({ eventId, kelola = false, versi = 0, onDitutup }) {
               ) : (
                 <button
                   type="button"
-                  className="primary-action"
-                  onClick={() => tutup()}
+                  {...propMemuat(busy && menutup, "primary-action")}
+                  onClick={() => {
+                    setMenutup(true);
+                    tutup();
+                  }}
                   disabled={busy || data.jumlahSuara === 0}
                 >
                   Tutup voting

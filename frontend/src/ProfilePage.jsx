@@ -19,6 +19,7 @@ import { MAKS_EMAIL, cekEmail, normalisasiEmail } from "./email";
 import { formatRupiah, htmBerlaku } from "./format";
 import { belumTerverifikasi } from "./statusAkun";
 import { STATISTIK_FIELDS, STATISTIK_TOTAL_FIELDS, nilaiStatistik } from "./statistikPemain";
+import { propMemuat } from "./sedangMemuat";
 
 const POSITION_LABELS = {
   GK: "Goalkeeper (GK)",
@@ -145,7 +146,7 @@ function FormDataPemain({ profile, onBatal, onTersimpan }) {
         <button type="button" onClick={onBatal} disabled={menyimpan}>
           Batal
         </button>
-        <button type="submit" className="primary-action" disabled={menyimpan}>
+        <button type="submit" {...propMemuat(menyimpan, "primary-action")} disabled={menyimpan}>
           {menyimpan ? "Menyimpan..." : "Simpan"}
         </button>
       </div>
@@ -253,7 +254,7 @@ function FormLengkapiPemain({ onTersimpan }) {
         </p>
       )}
       <div className="form-data-pemain-aksi">
-        <button type="submit" className="primary-action" disabled={menyimpan}>
+        <button type="submit" {...propMemuat(menyimpan, "primary-action")} disabled={menyimpan}>
           {menyimpan ? "Menyimpan..." : "Simpan data pemain"}
         </button>
       </div>
@@ -594,6 +595,7 @@ function ProfilePage() {
                             <button
                               type="button"
                               onClick={() => handleCancelRegistration(ev)}
+                              {...propMemuat(cancellingId === ev.eventId)}
                               disabled={cancellingId !== null}
                             >
                               {cancellingId === ev.eventId ? "Membatalkan..." : "Batalkan"}
@@ -661,7 +663,7 @@ function ProfilePage() {
       </fieldset>
 
       <div className="profile-logout">
-        <button type="button" className="logout-button" onClick={handleLogout} disabled={keluar}>
+        <button type="button" {...propMemuat(keluar, "logout-button")} onClick={handleLogout} disabled={keluar}>
           {keluar ? "Keluar..." : "Keluar"}
         </button>
         <p className="form-hint">Keluar mengakhiri sesi Anda di semua perangkat (butuh koneksi internet).</p>

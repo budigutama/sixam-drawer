@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { acakTimDrawing, isNetworkError, NETWORK_ERROR_MESSAGE } from "./api";
+import { propMemuat } from "./sedangMemuat";
 
 const positionDisplayNames = {
   "#CLR": "WARNA",
@@ -97,7 +98,7 @@ function HasilDrawing({ teams, onTeamsChange, sibuk, onSibukChange, adaPerubahan
           <button
             type="button"
             onClick={handleRandomizeAgain}
-            className="primary-action"
+            {...propMemuat(isRandomizing, "primary-action")}
             disabled={isRandomizing || sibuk}
           >
             {isRandomizing ? "Mengacak..." : "Acak Ulang"}

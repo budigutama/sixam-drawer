@@ -154,3 +154,11 @@ Isi tes T6:
   `.pot-bar button` dan `.pendaftaran-aksi button` tidak bergerak karena `overflow: hidden`.
 - Belum dicek: halaman setelah login, dua tema, dan HP Android asli.
 - Berikutnya: PR 2 = T5 (spinner loading).
+
+## Hasil (PR 2: T5)
+- Selesai 2026-12-31. 63 tombol memakai `propMemuat(aktif, kelas)` (`frontend/src/sedangMemuat.js`): kelas `sedang-memuat` +
+  `aria-busy`; spinner `::after` di `animasi.css`, satu-satunya `infinite`. Suite backend 9045 tes lulus, lint bersih.
+- Tombol yang berbagi satu state loading memakai penanda kecil (`keDrawing`, `menutup`, `massal`, `aksi`, `potDariAcak`).
+- Ikut diperbaiki: modal Buat Akun tidak bisa ditutup atau diganti selama menyimpan.
+- Belum punya spinner: tombol ikon, tombol per baris, dan beberapa tombol simpan tanpa teks loading (state bersama).
+- Belum dicek: halaman setelah login, tema gelap, dan HP Android asli.

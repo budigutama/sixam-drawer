@@ -21,6 +21,7 @@ import {
   tanpaMutasiAkun,
   totalJurnal,
 } from "./keuangan";
+import { propMemuat } from "./sedangMemuat";
 
 const TAB = [
   { kunci: "ringkasan", label: "Ringkasan" },
@@ -151,7 +152,7 @@ function TabRingkasan({ periode }) {
   return (
     <div>
       <div className="merch-orders-toolbar">
-        <button type="button" onClick={load} disabled={loading}>
+        <button type="button" onClick={load} {...propMemuat(loading)} disabled={loading}>
           {loading ? "Memuat..." : "Muat ulang"}
         </button>
         <span className="form-hint">Periode: {labelPeriode(data.periode || periode)}</span>
@@ -339,10 +340,10 @@ function TabJurnal({ periode }) {
   return (
     <div>
       <div className="merch-orders-toolbar">
-        <button type="button" onClick={load} disabled={loading || mengekspor}>
+        <button type="button" onClick={load} {...propMemuat(loading)} disabled={loading || mengekspor}>
           {loading ? "Memuat..." : "Muat ulang"}
         </button>
-        <button type="button" onClick={unduhCsv} disabled={mengekspor || loading || !data?.total}>
+        <button type="button" onClick={unduhCsv} {...propMemuat(mengekspor)} disabled={mengekspor || loading || !data?.total}>
           {mengekspor ? "Menyiapkan CSV..." : "Unduh CSV"}
         </button>
         <span className="form-hint">

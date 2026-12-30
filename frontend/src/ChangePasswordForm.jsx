@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MIN_PASSWORD, changeOwnPassword } from "./api";
+import { propMemuat } from "./sedangMemuat";
 
 const emptyForm = { currentPassword: "", newPassword: "", confirmPassword: "" };
 
@@ -91,7 +92,7 @@ function ChangePasswordForm({ onSuccess, submitLabel = "Simpan Password" }) {
       {error && <p className="login-error">{error}</p>}
       {message && <p className="teks-sukses">{message}</p>}
       <div className="actions">
-        <button type="submit" className="primary-action" disabled={saving}>
+        <button type="submit" {...propMemuat(saving, "primary-action")} disabled={saving}>
           {saving ? "Menyimpan..." : submitLabel}
         </button>
       </div>

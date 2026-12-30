@@ -2,7 +2,7 @@
  * T6 (rencana docs/rencana/2026-12-30-animasi-tombol-ikon.md).
  *
  * - Bagian 1: token gerak di index.css.
- * - Bagian 2: aturan animasi.css (token durasi, properti yang boleh bergerak, tanpa infinite,
+ * - Bagian 2: aturan animasi.css (token durasi, properti yang boleh bergerak, infinite hanya untuk spinner,
  *   tanpa hex, reduced-motion, keyframes) dan urutan impornya.
  * - Bagian 3: ikonAksi.jsx dan hasil build di backend/public.
  * - Bagian 4: perilaku animasiIkon.js dengan dokumen tiruan.
@@ -208,9 +208,29 @@ describe("animasi.css: aturan gerak", () => {
     );
   });
 
-  // PR 2 (spinner .sedang-memuat): longgarkan hanya untuk aturan itu.
-  it("tidak ada animasi `infinite`", () => {
-    expect(ratakan(blokAtas).flatMap((b) => b.deklarasi).filter(([, v]) => /\binfinite\b/.test(v))).toEqual([]);
+  it("`infinite` tepat satu: spinner .sedang-memuat::after, durasi token, dimatikan reduced-motion", () => {
+    const tanpaHenti = ratakan(blokAtas).flatMap((b) =>
+      b.deklarasi.filter(([, v]) => /\binfinite\b/.test(v)).map(([p, v]) => [b.kepala, p, v]),
+    );
+    expect(tanpaHenti).toHaveLength(1);
+    const [[kepala, properti, nilai]] = tanpaHenti;
+    expect([kepala, properti]).toEqual([".sedang-memuat::after", "animation"]);
+    expect(nilai).toContain("var(--durasi-");
+    // Blok global mencakup ::after dengan !important; spinner tidak boleh menandinginya.
+    const global = blokReduce[0].anak.find((b) => pisahSelektor(b.kepala).includes("*::after"));
+    expect(Object.fromEntries(global.deklarasi)["animation-iteration-count"]).toBe("1 !important");
+    const spinner = ratakan(blokAtas).filter((b) => b.kepala.includes(".sedang-memuat"));
+    expect(spinner.flatMap((b) => b.deklarasi).filter(([, v]) => v.includes("!important"))).toEqual([]);
+  });
+
+  it("spinner hanya memakai ::after; ::before milik lapisan area klik", () => {
+    const milik = ratakan(blokAtas).filter((b) => b.kepala.includes(".sedang-memuat"));
+    const selektor = milik.flatMap((b) => jabarkan(b.kepala)).filter((s) => s.includes(".sedang-memuat"));
+    expect(selektor).toContain(".sedang-memuat::after");
+    expect(selektor.filter((s) => s.includes("::before"))).toEqual([]);
+    // Satu-satunya aturan pada tombolnya sendiri: spinner tidak turun ke baris kedua.
+    const tombol = milik.filter((b) => jabarkan(b.kepala).some((s) => !s.endsWith("::after")));
+    expect(tombol.map((b) => [b.kepala, b.deklarasi])).toEqual([[".sedang-memuat", [["white-space", "nowrap"]]]]);
   });
 
   it("tanpa warna literal (hex/rgb/hsl)", () => {
