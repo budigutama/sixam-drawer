@@ -241,7 +241,7 @@ footer b{color:#fff}
         </tbody>
       </table>
     </div>
-    <p class="note" style="margin-top:12px">Beranda staf berisi Ringkasan, Event mendatang, Top 5 Leaderboard, dan Pintasan sesuai peran. Kartu "Perlu tindakan" (event lewat yang kehadirannya belum dikonfirmasi) tampil untuk Admin dan EO; baris "member belum diverifikasi" dan "permintaan reset password" di kartu itu hanya untuk Admin.</p>
+    <p class="note" style="margin-top:12px">Beranda staf berisi Ringkasan, Event mendatang, Top 5 Leaderboard, dan Pintasan sesuai peran. Kartu "Perlu tindakan" (event Ditutup yang sudah lewat dan kehadirannya belum dikonfirmasi) tampil untuk Admin dan EO; baris "member belum diverifikasi" dan "permintaan reset password" di kartu itu hanya untuk Admin.</p>
     <div class="two" style="margin-top:20px">
       <div>
         <h3>Mengubah peran (Admin)</h3>
@@ -460,12 +460,12 @@ footer b{color:#fff}
         <li><b>Pertandingan</b>: event fun football yang timnya sudah disimpan, status Ditutup.</li>
         <li><b>Buka pendaftaran</b> (gembok terbuka) untuk Draft atau Ditutup yang timnya belum disimpan dan kehadirannya belum dikonfirmasi; <b>Tutup pendaftaran</b> (gembok) untuk Dibuka.</li>
         <li><b>Kehadiran</b>: status Ditutup. Lihat <a href="#kehadiran">Kehadiran &amp; poin</a>.</li>
-        <li><b>Tandai selesai</b>: status Ditutup dan tanggal event sudah lewat.</li>
+        <li><b>Tandai selesai</b>: status Ditutup dan tanggal event sudah lewat. Status Selesai tidak ada di formulir Edit.</li>
         <li><b>Ubah status</b> (hanya Admin): semua status. Lihat <a href="#ubah-status">Ubah status</a>.</li>
       </ul>
       <h3>Tandai selesai</h3>
       <ol class="steps">
-        <li><b>Periksa dulu sebelum menekan</b>Pastikan skor pertandingan, MOTM (voting sudah ditutup), dan kehadiran (sudah dikonfirmasi) beres. Setelah Selesai, tombol untuk mengubahnya tidak tampil lagi.</li>
+        <li><b>Periksa dulu sebelum menekan</b>Pastikan skor pertandingan, MOTM (voting sudah ditutup), dan kehadiran (sudah dikonfirmasi) beres. Setelah Selesai, tombol untuk mengubahnya tidak tampil lagi, kecuali "Tutup voting" di Detail event selama voting masih terbuka.</li>
         <li><b>Tekan ikon "Tandai selesai"</b>Aplikasi bertanya: Tandai "…" selesai? Status menjadi Selesai.</li>
         <li><b>Perhatikan peringatan kehadiran</b>Bila kehadiran belum dikonfirmasi, muncul peringatan bahwa poin peserta belum diberikan. Sebaiknya batalkan, konfirmasi kehadiran dulu, lalu tandai selesai.</li>
         <li><b>Setelah Selesai</b>Rekap keuangan event bisa diposting oleh Admin atau Keuangan. Koreksi event harus lewat Admin, yang mengembalikan status ke Ditutup.</li>
@@ -484,7 +484,7 @@ footer b{color:#fff}
       <p>Dipakai terutama untuk membuka lagi event Selesai yang perlu dikoreksi.</p>
       <ol class="steps">
         <li><b>Tekan ikon "Ubah status" di kartu event</b>Kotak "Status baru" terbuka di bawah tombol.</li>
-        <li><b>Pilih status</b>Untuk koreksi event Selesai, pilih "Ditutup". Pilihan yang tidak bisa dipakai tampil nonaktif dan alasannya tertulis di bawahnya: Draft dan Dibuka tidak bisa dipilih bila tim sudah disimpan atau kehadiran sudah dikonfirmasi.</li>
+        <li><b>Pilih status</b>Untuk koreksi event Selesai, pakai "Ditutup" (sudah terpilih). Pilihan yang tidak bisa dipakai tampil nonaktif dan alasannya tertulis di bawahnya: Draft dan Dibuka tidak bisa dipilih bila tim sudah disimpan atau kehadiran sudah dikonfirmasi.</li>
         <li><b>Tekan "Simpan"</b>Aplikasi meminta konfirmasi. Bila ditolak, pesannya tampil di kotak yang sama.</li>
         <li><b>Perbaiki, lalu tandai selesai lagi</b>Selama Ditutup, tombol kerja muncul kembali untuk Admin dan EO. Yang bisa dikoreksi: skor, MOTM, kehadiran (juga setelah dikonfirmasi; poin ikut disesuaikan), dan data event seperti nilai poin atau catatan. Aturan lain tetap berlaku: selama event punya pertandingan, tim tidak bisa disimpan ulang dan peserta tidak bisa dihapus. Tanggal event juga tetap terkunci bila kehadiran sudah dikonfirmasi.</li>
       </ol>
@@ -492,7 +492,7 @@ footer b{color:#fff}
       <h3>Detail event untuk staf</h3>
       <p>Halaman Detail hanya untuk melihat, tetapi memuat tautan ke halaman kerja sesuai peran:</p>
       <ul>
-        <li>Admin dan EO: "Kelola peserta", "Drawing tim", "Kelola pertandingan" (setelah tim disimpan), "Kelola dokumentasi". Setelah event Selesai, dari keempatnya hanya "Kelola dokumentasi" yang tersisa.</li>
+        <li>Admin dan EO: "Kelola peserta", "Drawing tim", "Kelola pertandingan" (setelah tim disimpan), "Kelola dokumentasi". Setelah event Selesai, dari keempatnya hanya "Kelola dokumentasi" yang tersisa. Bila voting MOTM event Selesai itu masih terbuka, tombol "Tutup voting" tampil di bagian MOTM (aktif bila sudah ada suara).</li>
         <li>Keuangan: "Status bayar peserta".</li>
         <li>Admin, Keuangan, dan Pengurus: "Keuangan" (rekap keuangan event).</li>
       </ul>
@@ -656,7 +656,7 @@ footer b{color:#fff}
         <li>Admin dan EO melihat perolehan suara dan "Daftar pemilih". Member hanya melihat pemenang setelah voting ditutup.</li>
         <li>Tekan "Tutup voting": suara terbanyak menjadi MOTM. Bila seri, pilih salah satu dari "-- Suara seri, pilih MOTM --" lalu tekan "Tutup voting".</li>
         <li>Kasus khusus (misalnya tidak ada yang memilih): bagian "Tetapkan manual", tombol "Tetapkan MOTM" atau "Ganti MOTM". Menetapkan MOTM menutup voting. "Hapus MOTM" membuka voting lagi.</li>
-        <li>Tutup voting sebelum menandai event Selesai. Setelah Selesai, panel untuk menutup voting atau menetapkan MOTM tidak bisa dibuka dari kartu maupun Detail event.</li>
+        <li>Sebaiknya tutup voting sebelum "Tandai selesai". Bila terlewat, Admin atau EO bisa menekan "Tutup voting" di bagian MOTM pada Detail event, asalkan sudah ada suara. Menetapkan MOTM manual tetap perlu status Ditutup.</li>
       </ul>
       <p class="note">Semua statistik ini otomatis masuk ke Leaderboard, Beranda, dan Profil member.</p>
     </div>
@@ -699,7 +699,7 @@ footer b{color:#fff}
     <div class="two">
       <div>
         <ol class="steps">
-          <li><b>Setelah hari event lewat, tekan ikon "Kehadiran" di kartu event</b>Untuk event berstatus Ditutup. Dari Beranda, tautan "Tandai kehadiran" di kartu "Perlu tindakan" membuka daftar Event yang sudah disaring ke event itu. Bila event sudah telanjur Selesai, ikon "Kehadiran" tidak ada; Admin perlu mengembalikan status ke Ditutup dulu.</li>
+          <li><b>Setelah hari event lewat, tekan ikon "Kehadiran" di kartu event</b>Untuk event berstatus Ditutup. Dari Beranda, tautan "Tandai kehadiran" di kartu "Perlu tindakan" membuka daftar Event yang sudah disaring ke event itu. Event yang telanjur Selesai tidak muncul di "Perlu tindakan" dan tidak punya ikon "Kehadiran"; Admin perlu mengembalikan status ke Ditutup dulu.</li>
           <li><b>Tandai tiap peserta Hadir atau Tidak hadir</b>Ada juga "Tandai semua hadir" dan "Tandai semua tidak hadir". Tekan "Simpan kehadiran" sebanyak yang perlu; member belum melihat apa-apa.</li>
           <li><b>Tekan "Konfirmasi &amp; beri poin"</b>Aplikasi menampilkan jumlah yang hadir dan poinnya; peserta yang belum ditandai dianggap tidak hadir. Tekan "Ya, konfirmasi &amp; beri poin". Poin otomatis diberikan ke semua yang hadir.</li>
         </ol>
@@ -820,7 +820,7 @@ footer b{color:#fff}
 <section class="band sec" id="hak">
   <div class="wrap">
     <h2>Siapa bisa apa</h2>
-    <p>Ringkasan hak lima peran. "Member" di sini adalah member terverifikasi; akun Unverified hanya bisa masuk dan melihat (akun klaim pemain belum bisa masuk sama sekali). Semua staf juga punya hak member untuk dirinya sendiri. Setelah event Selesai, semua tombol kelola event hilang dari kartu; yang tersisa hanya tautan "Kelola dokumentasi" di Detail event. Untuk koreksi, Admin mengembalikan status ke Ditutup.</p>
+    <p>Ringkasan hak lima peran. "Member" di sini adalah member terverifikasi; akun Unverified hanya bisa masuk dan melihat (akun klaim pemain belum bisa masuk sama sekali). Semua staf juga punya hak member untuk dirinya sendiri. Setelah event Selesai, semua tombol kelola event hilang dari kartu; yang tersisa di Detail event hanya tautan "Kelola dokumentasi" dan, bila voting MOTM event itu masih terbuka, tombol "Tutup voting" (aktif bila sudah ada suara). Untuk koreksi, Admin mengembalikan status ke Ditutup.</p>
     <div class="scroll">
       <table class="t stack">
         <thead><tr><th>Kegiatan</th><th>Member</th><th>Admin</th><th>EO</th><th>Keuangan</th><th>Pengurus</th></tr></thead>
@@ -1051,7 +1051,7 @@ footer b{color:#fff}
   ],
   [
     "Tombol Edit, Peserta, atau Kehadiran hilang dari kartu event.",
-    "Event itu sudah Selesai, jadi kartunya hanya untuk melihat. Bila ada yang perlu dikoreksi, Admin menekan ikon \"Ubah status\" dan memilih \"Ditutup\". Setelah itu skor, MOTM, kehadiran, dan data event bisa diperbaiki, lalu tandai selesai lagi. Aturan lain tetap berlaku: selama event punya pertandingan, tim tidak bisa disimpan ulang dan peserta tidak bisa dihapus."
+    "Event itu sudah Selesai, jadi kartunya hanya untuk melihat. Link foto dan video masih bisa ditambah lewat Detail, \"Kelola dokumentasi\". Voting MOTM yang belum ditutup juga bisa ditutup di Detail, bagian MOTM, asalkan sudah ada suara. Bila ada yang perlu dikoreksi, Admin menekan ikon \"Ubah status\" dan memilih \"Ditutup\". Setelah itu skor, MOTM, kehadiran, dan data event bisa diperbaiki, lalu tandai selesai lagi. Aturan lain tetap berlaku: selama event punya pertandingan, tim tidak bisa disimpan ulang dan peserta tidak bisa dihapus."
   ],
   [
     "Event Selesai tidak bisa dikembalikan ke Ditutup.",

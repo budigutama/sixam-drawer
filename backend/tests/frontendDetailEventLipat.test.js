@@ -195,6 +195,15 @@ describe("EventDetailPage.jsx: section Peserta dan Tim bisa dilipat", () => {
     expect(tim).not.toMatch(/showPot/);
   });
 
+  it("TimEvent: tautan drawing tim hanya untuk kelolaEvent dan event belum Selesai (rencana 2026-12-30, M4)", () => {
+    const panggil = src.match(/<TimEvent\b[\s\S]*?\/>/g) || [];
+    expect(panggil).toHaveLength(1);
+    expect(panggil[0]).toContain("kelolaEvent={bisaKelolaEvent && !eventSelesai}");
+    // Di dalam komponen, satu-satunya tautan /tim ada di cabang kelolaEvent; selain itu teks peran lain.
+    expect(tim).toMatch(/\{kelolaEvent \? \(\s*<>[\s\S]*?<Link to=\{`\/events\/\$\{eventId\}\/tim`\}>drawing tim<\/Link>[\s\S]*?<\/>\s*\) : \(\s*"Tim belum diumumkan\."\s*\)\}/);
+    expect(tim.match(/<Link\b/g)).toHaveLength(1);
+  });
+
   it("TimCard: hanya nama pemain, tanpa pot", () => {
     expect(timCard).toMatch(/function\s+TimCard\s*\(\s*\{\s*team\s*,\s*colorMap\s*\}\s*\)/);
     expect(timCard).not.toMatch(/\bpot\b/i);

@@ -1,0 +1,334 @@
+/* ============================================================
+   Animasi tombol, ikon, navigasi, dan dialog (rencana 2026-12-30)
+
+   - Diimpor setelah App.css. Durasi/easing dari token --durasi-* / --easing-* di index.css.
+   - Hanya transform dan opacity yang bergerak; warna memakai transisi yang sudah ada di App.css.
+   - Hover hanya untuk perangkat ber-mouse, agar tidak "menempel" di layar sentuh.
+   - Animasi masuk tanpa fill-mode: sesudah selesai tidak ada transform yang tertinggal
+     (transform pada leluhur mengubah acuan elemen position: fixed).
+   ============================================================ */
+
+/* --- Tombol: daftar transisi warna lama (App.css) + transform --- */
+:where(button),
+.tombol-sekunder,
+.tombol-utama,
+.tombol-bahaya,
+.tombol-teks,
+.detail-admin-actions .event-actions a,
+.beranda-aksi a,
+.beranda-pintasan a,
+.registration-panel .pilih-posisi-tombol,
+.daftar-posisi .pilih-posisi-tombol {
+    transition:
+        background-color var(--durasi-cepat),
+        border-color var(--durasi-cepat),
+        color var(--durasi-cepat),
+        box-shadow var(--durasi-cepat),
+        transform var(--durasi-cepat) var(--easing-standar);
+}
+
+.sidebar-toggle {
+    transition:
+        background-color var(--durasi-sedang),
+        border-color var(--durasi-sedang),
+        transform var(--durasi-cepat) var(--easing-standar);
+}
+
+.sidebar-link {
+    transition:
+        background-color var(--durasi-sedang),
+        color var(--durasi-sedang),
+        border-color var(--durasi-sedang);
+}
+
+.nav-bawah-tab {
+    transition:
+        color var(--durasi-cepat),
+        transform var(--durasi-cepat) var(--easing-standar);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    :where(.tombol-utama, .primary-action, .tombol-bahaya, .merch-pesan):hover:not(:disabled) {
+        transform: translateY(-1px);
+    }
+
+    /* Area hover tetap mencakup posisi semula; tanpa ini tombol bergetar saat kursor di tepi bawahnya. */
+    :where(.tombol-utama, .primary-action, .tombol-bahaya, .merch-pesan):hover:not(:disabled)::before {
+        content: "";
+        position: absolute;
+        inset: -1px -1px -3px;
+    }
+
+    /* overflow: hidden (App.css) memotong ::before, jadi tombol ini tidak naik dan tidak mengecil. ::before WAJIB
+       ikut dimatikan: tanpa transform, acuannya bukan tombol lagi dan ia bisa menutupi seluruh layar. */
+    .pot-bar button:hover:not(:disabled),
+    .registration-panel .pendaftaran-aksi button:hover:not(:disabled) {
+        transform: none;
+    }
+
+    .pot-bar button:hover:not(:disabled)::before,
+    .registration-panel .pendaftaran-aksi button:hover:not(:disabled)::before {
+        content: none;
+    }
+}
+
+/* Tekan: sesudah hover, agar menang saat keduanya berlaku.
+   Tombol yang mengecil juga mengecilkan area kliknya: mouse dilepas di tepi = klik hilang. Karena itu ::before
+   transparan mengembalikan area ke ukuran semula: inset = (1/skala - 1)/2 per sisi, + 2px untuk garis tepi.
+   (transform pada tombol sudah menjadi acuan position: absolute, jadi tidak perlu position: relative.) */
+@media (prefers-reduced-motion: no-preference) {
+    :where(
+            button,
+            .tombol-sekunder,
+            .tombol-utama,
+            .tombol-bahaya,
+            .tombol-teks,
+            .detail-admin-actions .event-actions a,
+            .beranda-aksi a,
+            .beranda-pintasan a
+        ):active:not(:disabled) {
+        transform: scale(0.96);
+        transition-duration: var(--durasi-instan);
+    }
+
+    :where(
+            button,
+            .tombol-sekunder,
+            .tombol-utama,
+            .tombol-bahaya,
+            .tombol-teks,
+            .detail-admin-actions .event-actions a,
+            .beranda-aksi a,
+            .beranda-pintasan a,
+            .nav-bawah-tab
+        ):active:not(:disabled)::before {
+        content: "";
+        position: absolute;
+        inset: calc(-2.1% - 2px);
+    }
+
+    .ikon-aksi:active:not(:disabled),
+    .sidebar-toggle:active:not(:disabled) {
+        transform: scale(0.92);
+    }
+
+    .ikon-aksi:active:not(:disabled)::before,
+    .sidebar-toggle:active:not(:disabled)::before {
+        inset: calc(-4.4% - 2px);
+    }
+
+    .nav-bawah-tab:active {
+        transform: scale(0.94);
+        transition-duration: var(--durasi-instan);
+    }
+
+    .nav-bawah-tab:active::before {
+        inset: calc(-3.2% - 2px);
+    }
+
+    /* overflow: hidden, lihat aturan hover di atas. */
+    .pot-bar button:active:not(:disabled),
+    .registration-panel .pendaftaran-aksi button:active:not(:disabled) {
+        transform: none;
+    }
+
+    .pot-bar button:active:not(:disabled)::before,
+    .registration-panel .pendaftaran-aksi button:active:not(:disabled)::before {
+        content: none;
+    }
+}
+
+/* --- Ikon aksi (ikonAksi.jsx) ---
+   Tiap ikon memilih keyframes lewat --gerak; diputar sekali saat hover (mouse) atau saat kelas
+   .ikon-berjalan dipasang (sentuh, animasiIkon.js). */
+.ikon-animasi {
+    --gerak: ikon-pop;
+}
+
+.ikon-animasi .ikon-bagian {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.ikon-sampah { --gerak: ikon-goyang; }
+.ikon-pensil { --gerak: ikon-miring; }
+.ikon-ubahStatus { --gerak: ikon-putar-setengah; }
+.ikon-detail { --gerak: ikon-kedip; }
+.ikon-keuangan { --gerak: ikon-lompat; }
+.ikon-pertandingan { --gerak: ikon-gelinding; }
+.ikon-peserta,
+.ikon-tim,
+.ikon-dokumentasi,
+.ikon-tautan,
+.ikon-tautanPutus { --gerak: ikon-naik; }
+
+/* Hanya bagiannya yang bergerak. */
+.ikon-kunci,
+.ikon-gembokBuka,
+.ikon-selesai { --gerak: none; }
+
+.ikon-animasi .ikon-tutup,
+.ikon-animasi .ikon-belenggu { --gerak: ikon-naik; }
+.ikon-animasi .ikon-kain {
+    --gerak: ikon-kibar;
+    transform-origin: left center;
+}
+
+.ikon-berjalan,
+.ikon-berjalan .ikon-bagian {
+    animation: var(--gerak) var(--durasi-ikon) ease-in-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    :is(button, a):hover:not(:disabled) .ikon-animasi,
+    :is(button, a):hover:not(:disabled) .ikon-bagian {
+        animation: var(--gerak) var(--durasi-ikon) ease-in-out;
+    }
+}
+
+@keyframes ikon-goyang {
+    20%, 60% { transform: rotate(-8deg); }
+    40%, 80% { transform: rotate(8deg); }
+}
+
+@keyframes ikon-naik {
+    50% { transform: translateY(-2px); }
+}
+
+@keyframes ikon-lompat {
+    40% { transform: translateY(-3px); }
+    70% { transform: translateY(0); }
+    85% { transform: translateY(-1px); }
+}
+
+@keyframes ikon-miring {
+    50% { transform: rotate(-12deg); }
+}
+
+/* Ikon ubahStatus simetris 180 derajat, jadi akhir putaran sama dengan posisi awal. */
+@keyframes ikon-putar-setengah {
+    to { transform: rotate(180deg); }
+}
+
+@keyframes ikon-gelinding {
+    50% { transform: rotate(90deg); }
+}
+
+@keyframes ikon-kedip {
+    50% { transform: scaleY(0.2); }
+}
+
+@keyframes ikon-kibar {
+    30% { transform: skewY(-6deg); }
+    70% { transform: skewY(6deg); }
+}
+
+@keyframes ikon-pop {
+    50% { transform: scale(1.15); }
+}
+
+/* --- Navigasi bawah: diputar saat tab mendapat kelas .aktif, tidak pada render berikutnya --- */
+.nav-bawah-tab.aktif .nav-bawah-ikon {
+    animation: nav-pil var(--durasi-sedang) var(--easing-standar);
+}
+
+.nav-bawah-tab.aktif .nav-bawah-ikon svg {
+    animation: nav-pantul var(--durasi-lambat) var(--easing-pantul);
+}
+
+@keyframes nav-pil {
+    from {
+        opacity: 0;
+        transform: scaleX(0.6);
+    }
+}
+
+@keyframes nav-pantul {
+    50% { transform: translateY(-3px); }
+}
+
+/* --- Tema --- */
+.tombol-tema-ikon {
+    animation: tema-ganti var(--durasi-lambat) var(--easing-standar);
+}
+
+.pilih-tema-input:checked + span {
+    animation: tema-pilih var(--durasi-sedang) var(--easing-pantul);
+}
+
+@keyframes tema-ganti {
+    from {
+        opacity: 0;
+        transform: rotate(-90deg);
+    }
+}
+
+@keyframes tema-pilih {
+    from { transform: scale(0.96); }
+}
+
+/* --- Section lipat --- */
+.section-lipat-chevron,
+.pot-chevron {
+    transition: transform var(--durasi-sedang) var(--easing-standar);
+}
+
+.section-lipat-isi:not([hidden]),
+.dialog-ubah-status {
+    animation: masuk-turun var(--durasi-sedang) var(--easing-standar);
+}
+
+@keyframes masuk-turun {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+}
+
+/* --- Dialog (hanya masuk). Overlay drawing (.acak-overlay) punya animasi sendiri. --- */
+.modal-overlay:not(.acak-overlay) {
+    animation: tirai-masuk var(--durasi-cepat) var(--easing-standar);
+}
+
+.modal {
+    animation: dialog-masuk var(--durasi-sedang) var(--easing-standar);
+}
+
+@keyframes tirai-masuk {
+    from { opacity: 0; }
+}
+
+@keyframes dialog-masuk {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+}
+
+/* --- Banner "Versi baru tersedia": translateX(-50%) dari App.css wajib ikut di keyframes. --- */
+.pembaruan-aplikasi {
+    animation: banner-masuk var(--durasi-lambat) var(--easing-standar);
+}
+
+@keyframes banner-masuk {
+    from {
+        opacity: 0;
+        transform: translate(-50%, 16px);
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+}
+
+/* --- Kurangi gerak: semua animasi dan transisi praktis mati. Biarkan di akhir file. --- */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

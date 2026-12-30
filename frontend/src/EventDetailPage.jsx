@@ -706,6 +706,7 @@ function PendaftaranDetail({ event, user, onChanged, adaAntreSaya = false }) {
  * - Football: juga Tim, Jadwal & skor, MOTM, Statistik pemain.
  * - Kapabilitas kelolaEvent (admin, EO): tautan ke halaman kelola (Drawing tim, Peserta, Pertandingan, Dokumentasi).
  * - lihatLaporanKeuangan: tautan Keuangan. ubahPembayaran tanpa kelolaEvent (keuangan): tautan status bayar peserta.
+ * - Event Selesai: kelolaEvent hanya punya tautan Dokumentasi dan "Tutup voting" bila MOTM belum ada.
  * - Panel daftar/batal daftar untuk yang tidak punya kelolaEvent (member, keuangan, pengurus).
  * Data sudah disaring server per peran; halaman ini tidak menampilkan field yang tidak dikirim.
  */
@@ -780,6 +781,20 @@ function EventDetailPage() {
     else setMatches({ error: matchRes.status === "rejected" ? pesanGalat(matchRes.reason) : "Data kosong." });
   }, [id, idValid]);
 
+  // Setelah voting MOTM ditutup: hanya data pertandingan, tanpa mengosongkannya dulu, supaya pesan di
+  // panel voting tetap terbaca dan gulir tidak melompat.
+  const muatUlangPertandingan = useCallback(async () => {
+    const req = requestRef.current;
+    let hasil;
+    try {
+      const data = await getEventPertandingan(id);
+      hasil = data ? { data } : { error: "Data kosong." };
+    } catch (err) {
+      hasil = { error: pesanGalat(err) };
+    }
+    if (requestRef.current === req) setMatches(hasil);
+  }, [id]);
+
   useEffect(() => {
     load();
   }, [load]);
@@ -848,6 +863,10 @@ function EventDetailPage() {
   const football = isFootball(event);
   // Event Selesai hanya untuk dilihat (rencana 2026-12-29-kartu-event-tutup-keuangan, K7).
   const eventSelesai = kartuHanyaLihat(event);
+  // Pengecualian (rencana 2026-12-30-perbaikan-event-selesai, M2): voting MOTM yang belum ditutup.
+  // Hanya selama MOTM kosong, karena Detail tidak punya "Hapus MOTM" untuk membuka voting lagi.
+  // bolehDicatat dari server memakai syarat yang sama dengan voting (status dan tanggal event sudah lewat).
+  const kelolaVoting = bisaKelolaEvent && eventSelesai && Boolean(matches?.data?.bolehDicatat) && !matches.data.motm;
   const teams = [...(Array.isArray(event.teams) ? event.teams : [])].sort((a, b) => a.teamNumber - b.teamNumber);
   const jumlahPeserta = Array.isArray(event.participants) ? event.participants.length : 0;
 
@@ -906,6 +925,8 @@ function EventDetailPage() {
               Event ini sudah Selesai dan hanya untuk dilihat; yang masih bisa ditambah hanya dokumentasi.
               Untuk koreksi (peserta, tim, pertandingan, kehadiran), minta Admin mengembalikan status ke
               Ditutup lewat tombol Ubah status di halaman <Link to="/events">Event</Link>.
+              {kelolaVoting &&
+                " Voting MOTM yang masih terbuka bisa ditutup di bagian MOTM di bawah, bila sudah ada suara."}
             </p>
           )}
         </div>
@@ -922,7 +943,7 @@ function EventDetailPage() {
         myPlayerId={user?.playerId ?? null}
       />
 
-      {football && <TimEvent teams={teams} colorMap={colorMap} kelolaEvent={bisaKelolaEvent} eventId={id} />}
+      {football && <TimEvent teams={teams} colorMap={colorMap} kelolaEvent={bisaKelolaEvent && !eventSelesai} eventId={id} />}
 
       {football && teams.length === 0 && (
         <fieldset className="config-section">
@@ -945,7 +966,14 @@ function EventDetailPage() {
           </button>
         </fieldset>
       )}
-      {football && matches?.data && <RingkasanPertandingan data={matches.data} colorMap={colorMap} />}
+      {football && matches?.data && (
+        <RingkasanPertandingan
+          data={matches.data}
+          colorMap={colorMap}
+          kelolaVoting={kelolaVoting}
+          onDitutup={muatUlangPertandingan}
+        />
+      )}
 
       <fieldset className="config-section">
         <legend>

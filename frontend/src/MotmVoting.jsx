@@ -4,8 +4,9 @@ import { getMotmVoting, pilihMotm, tutupMotmVoting } from "./api";
 /**
  * Voting MOTM oleh peserta event (GET/POST /events/:id/motm/...).
  * - Semua: status voting, daftar kandidat, dan pilihan sendiri (bila akun punya pemain).
- * - `kelola` (halaman pertandingan, admin): perolehan suara, daftar pemilih, dan tombol tutup voting.
- *   Jumlah suara hanya dikirim server ke admin; member hanya melihat pemenang setelah ditutup.
+ * - `kelola` (admin dan EO; halaman pertandingan, atau Detail event Selesai yang belum punya MOTM):
+ *   perolehan suara, daftar pemilih, dan tombol tutup voting.
+ *   Jumlah suara hanya dikirim server ke admin dan EO; member hanya melihat pemenang setelah ditutup.
  * `versi` berubah -> data dimuat ulang (mis. MOTM dihapus admin sehingga voting dibuka lagi).
  * `onDitutup()` dipanggil setelah voting ditutup agar ringkasan pertandingan ikut diperbarui.
  */
@@ -28,6 +29,8 @@ const namaPemain = (p) => (p ? p.nama || `Pemain #${p.id}` : "-");
 function MotmVoting({ eventId, kelola = false, versi = 0, onDitutup }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  // Galat memuat dipisah dari galat aksi, agar muat ulang tidak menghapus pesan aksi yang gagal.
+  const [galatMuat, setGalatMuat] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [pilihan, setPilihan] = useState("");
@@ -36,11 +39,11 @@ function MotmVoting({ eventId, kelola = false, versi = 0, onDitutup }) {
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError("");
+    setGalatMuat("");
     try {
       setData(await getMotmVoting(eventId));
     } catch (err) {
-      setError(err.message);
+      setGalatMuat(err.message);
     } finally {
       setLoading(false);
     }
@@ -49,6 +52,14 @@ function MotmVoting({ eventId, kelola = false, versi = 0, onDitutup }) {
   useEffect(() => {
     load();
   }, [load, versi]);
+
+  // MOTM dihapus (versi kembali 0) = voting terbuka lagi: pesan aksi lama tidak berlaku. Saat versi berubah
+  // dari 0 ke id MOTM pesan dibiarkan, agar hasil atau galat "Tutup voting" tetap terbaca.
+  useEffect(() => {
+    if (versi !== 0) return;
+    setError("");
+    setMessage("");
+  }, [versi]);
 
   const jalankan = async (fn, pesan) => {
     setBusy(true);
@@ -77,9 +88,19 @@ function MotmVoting({ eventId, kelola = false, versi = 0, onDitutup }) {
   const tutup = async (playerId = null) => {
     if (!window.confirm("Tutup voting dan tetapkan MOTM dari suara terbanyak?")) return;
     const ok = await jalankan(() => tutupMotmVoting(eventId, playerId), "Voting ditutup. MOTM ditetapkan.");
+    setPilihanSeri("");
     if (ok) {
-      setPilihanSeri("");
       onDitutup?.();
+      return;
+    }
+    // Gagal (mis. suara baru membuat seri, atau voting sudah ditutup orang lain): ambil keadaan terbaru,
+    // pesan galat tetap tampil.
+    try {
+      const terbaru = await getMotmVoting(eventId);
+      setData(terbaru);
+      if (terbaru?.status === "ditutup") onDitutup?.();
+    } catch {
+      // Data lama tetap dipakai; pesan galat aksi sudah tampil.
     }
   };
 
@@ -87,7 +108,7 @@ function MotmVoting({ eventId, kelola = false, versi = 0, onDitutup }) {
   if (!data) {
     return (
       <p className="login-error">
-        Gagal memuat voting MOTM: {error || "data kosong"}{" "}
+        Gagal memuat voting MOTM: {galatMuat || "data kosong"}{" "}
         <button type="button" onClick={load}>
           Coba lagi
         </button>
@@ -229,12 +250,14 @@ function MotmVoting({ eventId, kelola = false, versi = 0, onDitutup }) {
               )}
             </div>
           )}
-          {data.status === "ditutup" && (
+          {/* versi > 0 = MOTM sudah tampil di atas panel ini. */}
+          {data.status === "ditutup" && versi > 0 && (
             <p className="form-hint">Hapus MOTM di atas untuk membuka voting lagi.</p>
           )}
         </div>
       )}
 
+      {galatMuat && <p className="login-error">Gagal memuat voting MOTM: {galatMuat}</p>}
       {error && <p className="login-error">{error}</p>}
       {message && <p className="registration-info">{message}</p>}
     </div>

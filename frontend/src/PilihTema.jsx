@@ -48,7 +48,8 @@ export function TombolTema() {
       aria-label={`Tampilan: ${LABEL_TEMA[pilihan]}. Ganti ke ${LABEL_TEMA[berikut]}`}
       title={`Ganti tampilan ke ${LABEL_TEMA[berikut]}`}
     >
-      <span aria-hidden="true" className="tombol-tema-ikon">
+      {/* key: ikon dipasang ulang saat pilihan berganti, sehingga animasinya diputar lagi. */}
+      <span key={pilihan} aria-hidden="true" className="tombol-tema-ikon">
         {pilihan === "gelap" ? "☾" : pilihan === "terang" ? "☀" : "◐"}
       </span>
       <span>Tampilan: {LABEL_TEMA[pilihan]}</span>

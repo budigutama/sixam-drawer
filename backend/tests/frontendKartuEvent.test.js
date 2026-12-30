@@ -1,6 +1,7 @@
 /**
  * Aksi kartu event di daftar event /events (rencana docs/rencana/2026-12-28-kartu-event-aksi.md, T5, dan
- * docs/rencana/2026-12-29-kartu-event-tutup-keuangan.md, T5).
+ * docs/rencana/2026-12-29-kartu-event-tutup-keuangan.md, T5; perbaikan M2, M3, M5 dari
+ * docs/rencana/2026-12-30-perbaikan-event-selesai.md).
  *
  * - Bagian 1: modul murni frontend/src/aksiEvent.js (bolehTandaiSelesai, teksKonfirmasiSelesai, alasanTutupKartu,
  *   kartuHanyaLihat, bolehAksiKeuangan, pilihanUbahStatus, LABEL_STATUS_EVENT).
@@ -13,7 +14,7 @@
  * - Bagian 4: build tersalin ke backend/public.
  * Data dummy saja.
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { createRequire } from "module";
 import {
   LABEL_STATUS_EVENT,
@@ -22,6 +23,7 @@ import {
   bolehTandaiSelesai,
   kartuHanyaLihat,
   pilihanUbahStatus,
+  statusAwalUbahStatus,
   teksKonfirmasiSelesai,
 } from "../../frontend/src/aksiEvent.js";
 
@@ -294,6 +296,48 @@ describe("aksiEvent: pilihanUbahStatus", () => {
   it("event null tidak melempar; empat pilihan semuanya aktif", () => {
     expect(() => pilihanUbahStatus(null)).not.toThrow();
     expect(pilihanUbahStatus(null).every((x) => x.disabled === false)).toBe(true);
+  });
+});
+
+describe("aksiEvent: statusAwalUbahStatus (rencana 2026-12-30, M3)", () => {
+  it.each([
+    ["tanpa tim dan tanpa konfirmasi", {}],
+    ["non-football, belum dikonfirmasi", { jenis: "non_football", kehadiranDikonfirmasiPada: null, _count: { assignments: 0 } }],
+    ["tim tersimpan", { _count: { assignments: 12 } }],
+    ["kehadiran dikonfirmasi", { kehadiranDikonfirmasiPada: "2026-12-27T12:00:00Z" }],
+    ["tim tersimpan dan dikonfirmasi", { kehadiranDikonfirmasiPada: "2026-12-27T12:00:00Z", _count: { assignments: 12 } }],
+  ])("completed, %s -> closed, dan pilihan itu aktif", (_n, over) => {
+    const e = ev({ status: "completed", ...over });
+    expect(statusAwalUbahStatus(e)).toBe("closed");
+    expect(pilihanUbahStatus(e).find((p) => p.value === "closed").disabled).toBe(false);
+  });
+
+  it.each([
+    ["draft", {}, "open"],
+    ["open", {}, "draft"],
+    ["closed", {}, "draft"],
+    ["draft", { _count: { assignments: 1 } }, "closed"],
+    ["open", { _count: { assignments: 1 } }, "closed"],
+    ["closed", { _count: { assignments: 1 } }, "completed"],
+    ["closed", { kehadiranDikonfirmasiPada: "2026-12-27T12:00:00Z" }, "completed"],
+  ])("%s dengan %j -> %s (aturan lama: pilihan aktif pertama)", (status, over, harap) => {
+    const e = ev({ status, ...over });
+    expect(statusAwalUbahStatus(e)).toBe(harap);
+    expect(pilihanUbahStatus(e).find((p) => !p.disabled).value).toBe(harap);
+  });
+
+  it("event null/undefined tidak melempar -> pilihan pertama", () => {
+    expect(statusAwalUbahStatus(null)).toBe("draft");
+    expect(statusAwalUbahStatus(undefined)).toBe("draft");
+  });
+
+  it("bukaDialogUbahStatus memakai fungsi ini, tanpa menghitung pilihan awal sendiri", () => {
+    const i = PAGE.indexOf("const bukaDialogUbahStatus = (event) =>");
+    expect(i).toBeGreaterThan(0);
+    const fn = ambilBlok(PAGE, PAGE.indexOf("{", i));
+    expect(fn).toMatch(/setStatusPilihan\(statusAwalUbahStatus\(event\)\);/);
+    expect(fn).not.toMatch(/pilihanUbahStatus/);
+    expect((fn.match(/setStatusPilihan\(/g) || []).length).toBe(1);
   });
 });
 
@@ -761,6 +805,66 @@ describe("EventManagementPage: Tandai selesai dan pesan status", () => {
   });
 });
 
+describe("EventManagementPage: Selesai tidak bisa dipilih di formulir (rencana 2026-12-30, M5)", () => {
+  const iForm = PAGE.indexOf("function EventFormPage(");
+  const FORM = iForm >= 0 ? PAGE.slice(iForm, PAGE.indexOf("\nfunction ", iForm + 1)) : "";
+  const ambilSelect = (src, id) => {
+    const m = src.match(new RegExp(`<select\\s+id="${id}"[\\s\\S]*?</select>`));
+    return m ? m[0] : "";
+  };
+  const iOpsi = PAGE.indexOf("const STATUS_OPTIONS = [");
+  const STATUS_OPTIONS = new Function(`return ${ambilBlok(PAGE, PAGE.indexOf("[", iOpsi), "[", "]")};`)();
+
+  // Ekspresi statusSelesai dan opsiStatus diambil dari sumber lalu dijalankan.
+  const eksprSelesai = (FORM.match(/const statusSelesai = ([^;]+);/) || [])[1];
+  const eksprOpsi = (FORM.match(/const opsiStatus = ([^;]+);/) || [])[1];
+  const opsiUntuk = (editingEvent) => {
+    const statusSelesai = new Function("kartuHanyaLihat", "editingEvent", `return ${eksprSelesai};`)(kartuHanyaLihat, editingEvent);
+    return new Function("STATUS_OPTIONS", "statusSelesai", `return ${eksprOpsi};`)(STATUS_OPTIONS, statusSelesai).map((o) => o.value);
+  };
+
+  it("ekspresi statusSelesai dan opsiStatus ditemukan di EventFormPage", () => {
+    expect(FORM).not.toBe("");
+    expect(eksprSelesai).toBeTruthy();
+    expect(eksprOpsi).toBeTruthy();
+    expect(STATUS_OPTIONS.map((o) => o.value)).toEqual(["draft", "open", "closed", "completed"]);
+  });
+
+  it.each([
+    ["buat baru (null)", null],
+    ["edit draft", ev({ status: "draft" })],
+    ["edit open", ev({ status: "open" })],
+    ["edit closed", ev({ status: "closed" })],
+    ["edit closed, kehadiran dikonfirmasi", ev({ status: "closed", kehadiranDikonfirmasiPada: "2026-12-27T12:00:00Z" })],
+  ])("%s: Draft, Dibuka, Ditutup; tanpa Selesai", (_n, e) => {
+    expect(opsiUntuk(e)).toEqual(["draft", "open", "closed"]);
+  });
+
+  it("formulir yang terbuka untuk event Selesai: hanya Selesai dan select dikunci", () => {
+    expect(opsiUntuk(ev({ status: "completed" }))).toEqual(["completed"]);
+    expect(ambilSelect(FORM, "ev-status")).toMatch(/disabled=\{statusSelesai\}/);
+  });
+
+  it("select ev-status memakai opsiStatus, bukan STATUS_OPTIONS; kunci setelah konfirmasi tetap ada", () => {
+    const sel = ambilSelect(FORM, "ev-status");
+    expect(sel).toMatch(/\{opsiStatus\.map\(\(opt\) =>/);
+    expect(sel).not.toMatch(/STATUS_OPTIONS|completed/);
+    expect(sel).toMatch(/disabled=\{statusLocked && !STATUS_KEHADIRAN\.includes\(opt\.value\)\}/);
+  });
+
+  it("filter daftar event tetap memakai STATUS_OPTIONS (empat status)", () => {
+    const sel = ambilSelect(PAGE, "cari-status");
+    expect(sel).toMatch(/\{STATUS_OPTIONS\.map\(\(opt\) =>/);
+    expect(sel).not.toMatch(/opsiStatus|\.filter\(/);
+  });
+
+  it("catatan formulir mengarahkan ke Tandai selesai; catatan lama hilang", () => {
+    expect(FORM).toContain('!statusSelesai && "Untuk menyelesaikan event, pakai ikon Tandai selesai di kartu event; ikon tampil setelah status Ditutup dan tanggal event lewat."');
+    expect(FORM).toContain('statusLocked && !statusSelesai && "Status tetap Ditutup."');
+    expect(PAGE).not.toContain("Status hanya Ditutup atau Selesai.");
+  });
+});
+
 describe("EventManagementPage: panel kehadiran dijaga event Selesai", () => {
   it("AttendancePanel hanya dirender bila kelolaEvent dan event bukan Selesai", () => {
     expect(PAGE).toMatch(
@@ -884,8 +988,153 @@ describe("EventDetailPage.jsx: event Selesai hanya-lihat", () => {
     expect(blok).toMatch(/<Link to="\/events">Event<\/Link>/);
   });
 
+  // Rencana 2026-12-30, M2: ekspresi kelolaVoting diambil dari sumber lalu dijalankan.
+  const eksprVoting = (DETAIL.match(/const kelolaVoting = ([^;]+);/) || [])[1];
+  const hitungVoting = (bisaKelolaEvent, eventSelesai, matches) =>
+    new Function("bisaKelolaEvent", "eventSelesai", "matches", `return ${eksprVoting};`)(bisaKelolaEvent, eventSelesai, matches);
+  const MOTM = { id: 7, nama: "Pemain 7" };
+
+  it.each([
+    ["kelola, Selesai, MOTM null", true, true, { data: { bolehDicatat: true, motm: null } }, true],
+    ["kelola, Selesai, tanpa field motm", true, true, { data: { bolehDicatat: true } }, true],
+    ["kelola, Selesai, bolehDicatat false (tanggal event belum lewat)", true, true, { data: { bolehDicatat: false, motm: null } }, false],
+    ["kelola, Selesai, tanpa field bolehDicatat", true, true, { data: { motm: null } }, false],
+    ["kelola, Selesai, MOTM sudah ada", true, true, { data: { bolehDicatat: true, motm: MOTM } }, false],
+    ["kelola, belum Selesai", true, false, { data: { bolehDicatat: true, motm: null } }, false],
+    ["tanpa kelolaEvent, Selesai", false, true, { data: { bolehDicatat: true, motm: null } }, false],
+    ["data belum dimuat (null)", true, true, null, false],
+    ["data sedang dimuat", true, true, { loading: true }, false],
+    ["data gagal dimuat", true, true, { error: "galat uji" }, false],
+  ])("kelolaVoting: %s", (_n, kelola, selesai, matches, harap) => {
+    expect(eksprVoting).toBeTruthy();
+    expect(hitungVoting(kelola, selesai, matches)).toBe(harap);
+  });
+
+  it("kelolaVoting diteruskan ke RingkasanPertandingan (muat ulang lewat muatUlangPertandingan) lalu ke MotmVoting; default false", () => {
+    const el = (DETAIL.match(/<RingkasanPertandingan\b[\s\S]*?\/>/) || [""])[0];
+    expect(el).toMatch(/kelolaVoting=\{kelolaVoting\}/);
+    expect(el).toMatch(/onDitutup=\{muatUlangPertandingan\}/);
+    const RINGKAS = hapusKomentar(baca("RingkasanPertandingan.jsx"));
+    expect(RINGKAS).toMatch(/function RingkasanPertandingan\(\{[^}]*\bkelolaVoting = false\b[^}]*\bonDitutup\b[^}]*\}\)/);
+    const voting = RINGKAS.match(/<MotmVoting\b[\s\S]*?\/>/g) || [];
+    expect(voting).toHaveLength(1);
+    expect(voting[0]).toMatch(/kelola=\{kelolaVoting\}/);
+    expect(voting[0]).toMatch(/onDitutup=\{onDitutup\}/);
+    expect(hapusKomentar(baca("MotmVoting.jsx"))).toMatch(/function MotmVoting\(\{[^}]*\bkelola = false\b/);
+  });
+
+  // muatUlangPertandingan diambil dari sumber lalu dijalankan dengan state tiruan.
+  const jalankanMuatUlang = async (getEventPertandingan, requestRef = { current: 3 }) => {
+    const i = DETAIL.indexOf("const muatUlangPertandingan = useCallback(async () => {");
+    expect(i).toBeGreaterThan(0);
+    const badan = ambilBlok(DETAIL, DETAIL.indexOf("=> {", i) + 3);
+    const setMatches = vi.fn();
+    const fn = new Function("requestRef", "getEventPertandingan", "id", "pesanGalat", "setMatches", `return async () => ${badan};`)(
+      requestRef, getEventPertandingan, 5, (e) => e.message, setMatches
+    );
+    await fn();
+    return setMatches.mock.calls.map((c) => c[0]);
+  };
+
+  it("muatUlangPertandingan: satu kali setMatches berisi data baru, tanpa mengosongkan dulu; galat dicatat", async () => {
+    const data = { motm: MOTM };
+    const ambil = vi.fn(async () => data);
+    expect(await jalankanMuatUlang(ambil)).toEqual([{ data }]);
+    expect(ambil).toHaveBeenCalledWith(5);
+    expect(await jalankanMuatUlang(async () => null)).toEqual([{ error: "Data kosong." }]);
+    expect(await jalankanMuatUlang(async () => { throw new Error("galat uji"); })).toEqual([{ error: "galat uji" }]);
+  });
+
+  it("muatUlangPertandingan: hasil diabaikan bila halaman sudah memuat ulang (requestRef berubah)", async () => {
+    const ref = { current: 3 };
+    expect(await jalankanMuatUlang(async () => { ref.current = 4; return { motm: MOTM }; }, ref)).toEqual([]);
+  });
+
+  it("menetapkan manual dan menghapus MOTM tidak ada di Detail", () => {
+    for (const nama of ["EventDetailPage.jsx", "RingkasanPertandingan.jsx"]) {
+      expect(hapusKomentar(baca(nama)), nama).not.toMatch(/setEventMotm|Tetapkan (manual|MOTM)|Hapus MOTM/);
+    }
+    // Kontrol: fungsi itu memang ada di halaman Pertandingan.
+    expect(baca("EventMatchesPage.jsx")).toMatch(/setEventMotm/);
+  });
+
+  it("petunjuk tutup voting di teks Selesai hanya bila kelolaVoting", () => {
+    const blok = ambilBlok(DETAIL, DETAIL.indexOf("{bisaKelolaEvent && eventSelesai && ("));
+    expect(blok).toMatch(/\{kelolaVoting &&\s*" Voting MOTM yang masih terbuka bisa ditutup di bagian MOTM di bawah, bila sudah ada suara\."\}/);
+  });
+
   it("tanpa pembandingan .role ===", () => {
     expect(DETAIL).not.toMatch(/\.role\s*===/);
+  });
+});
+
+// ===========================================================================
+// Bagian 2b-2: MotmVoting.jsx, tutup voting gagal dan petunjuk Hapus MOTM (rencana 2026-12-30, M2)
+// ===========================================================================
+describe("MotmVoting.jsx: tutup voting", () => {
+  const VOTING = hapusKomentar(baca("MotmVoting.jsx"));
+  const i = VOTING.indexOf("const tutup = async (playerId = null) =>");
+  const SRC_TUTUP = i >= 0 ? VOTING.slice(i, VOTING.indexOf("=> {", i) + 3) + ambilBlok(VOTING, VOTING.indexOf("=> {", i) + 3) : "";
+
+  /** Jalankan tutup() dari sumber. `hasil` = keluaran jalankan (null = gagal), `ambil` = getMotmVoting tiruan. */
+  const jalankanTutup = async ({ setuju = true, hasil, ambil = vi.fn() }) => {
+    const m = { setData: vi.fn(), setError: vi.fn(), setPilihanSeri: vi.fn(), onDitutup: vi.fn(), jalankan: vi.fn(async () => hasil), ambil };
+    const tutup = new Function(
+      "window", "jalankan", "tutupMotmVoting", "eventId", "setPilihanSeri", "onDitutup", "getMotmVoting", "setData", "setError",
+      `${SRC_TUTUP};\nreturn tutup;`
+    )({ confirm: () => setuju }, m.jalankan, vi.fn(), 5, m.setPilihanSeri, m.onDitutup, ambil, m.setData, m.setError);
+    await tutup();
+    return m;
+  };
+
+  it("berhasil: onDitutup sekali, tanpa mengambil ulang voting", async () => {
+    const m = await jalankanTutup({ hasil: { status: "ditutup" } });
+    expect(m.onDitutup).toHaveBeenCalledTimes(1);
+    expect(m.ambil).not.toHaveBeenCalled();
+  });
+
+  it("gagal, voting masih dibuka (mis. jadi seri): data terbaru dipakai, galat tidak dihapus, onDitutup tidak dipanggil", async () => {
+    const terbaru = { status: "dibuka", teratas: [1, 2] };
+    const m = await jalankanTutup({ hasil: null, ambil: vi.fn(async () => terbaru) });
+    expect(m.ambil.mock.calls).toEqual([[5]]);
+    expect(m.setData.mock.calls).toEqual([[terbaru]]);
+    expect(m.setPilihanSeri).toHaveBeenCalledWith("");
+    expect(m.setError).not.toHaveBeenCalled();
+    expect(m.onDitutup).not.toHaveBeenCalled();
+  });
+
+  it("gagal karena sudah ditutup orang lain: onDitutup dipanggil, galat tidak dihapus", async () => {
+    const m = await jalankanTutup({ hasil: null, ambil: vi.fn(async () => ({ status: "ditutup" })) });
+    expect(m.onDitutup).toHaveBeenCalledTimes(1);
+    expect(m.setError).not.toHaveBeenCalled();
+  });
+
+  it("gagal dan pengambilan ulang juga gagal: tidak melempar, data lama dan galat tetap", async () => {
+    const m = await jalankanTutup({ hasil: null, ambil: vi.fn(async () => { throw new Error("galat uji"); }) });
+    expect(m.setData).not.toHaveBeenCalled();
+    expect(m.setError).not.toHaveBeenCalled();
+    expect(m.onDitutup).not.toHaveBeenCalled();
+  });
+
+  it("konfirmasi ditolak: tidak ada permintaan", async () => {
+    const m = await jalankanTutup({ setuju: false, hasil: null });
+    expect(m.jalankan).not.toHaveBeenCalled();
+    expect(m.ambil).not.toHaveBeenCalled();
+  });
+
+  it("load memakai galatMuat, bukan galat aksi; keduanya ditampilkan", () => {
+    const iLoad = VOTING.indexOf("const load = useCallback(async () => {");
+    expect(iLoad).toBeGreaterThan(0);
+    const load = ambilBlok(VOTING, VOTING.indexOf("=> {", iLoad) + 3);
+    expect(load).toMatch(/setGalatMuat\(err\.message\)/);
+    expect(load).not.toMatch(/setError\(/);
+    expect(VOTING).toMatch(/\{galatMuat && <p className="login-error">/);
+    expect(VOTING).toMatch(/\{error && <p className="login-error">\{error\}<\/p>\}/);
+  });
+
+  it("petunjuk 'Hapus MOTM di atas' hanya bila ditutup dan versi > 0 (MOTM tampil di atas panel)", () => {
+    expect(VOTING).toMatch(/\{data\.status === "ditutup" && versi > 0 && \(\s*<p className="form-hint">Hapus MOTM di atas untuk membuka voting lagi\.<\/p>\s*\)\}/);
+    expect(VOTING.match(/Hapus MOTM di atas/g)).toHaveLength(1);
   });
 });
 
@@ -1068,6 +1317,15 @@ describe("build frontend tersalin ke backend/public", () => {
     const js = fs.readFileSync(path.join(PUBLIC, "assets", mJs[1]), "utf8");
     expect(js).toContain("Bila rekap keuangan sudah diposting, batalkan posting dulu sebelum mengembalikan ke Ditutup.");
     expect(js).toContain("Kembali ke daftar event");
+  });
+
+  it("bundle JS memuat teks rencana 2026-12-30 (formulir, petunjuk voting, Perlu tindakan)", () => {
+    const js = fs.readFileSync(path.join(PUBLIC, "assets", mJs[1]), "utf8");
+    expect(js).toContain("Untuk menyelesaikan event, pakai ikon Tandai selesai di kartu event; ikon tampil setelah status Ditutup dan tanggal event lewat.");
+    expect(js).toContain("Voting MOTM yang masih terbuka bisa ditutup di bagian MOTM di bawah");
+    expect(js).toContain("Tidak ada event Ditutup yang sudah lewat dan kehadirannya belum dikonfirmasi.");
+    expect(js).not.toContain("Status hanya Ditutup atau Selesai.");
+    expect(js).not.toContain("Tidak ada event lewat yang kehadirannya belum dikonfirmasi.");
   });
 
   it("bundle CSS memuat .aksi-kartu-event dan .tombol-ikon-teks", () => {
