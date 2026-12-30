@@ -24,6 +24,7 @@ import {
   kartuHanyaLihat,
   pilihanUbahStatus,
   statusAwalUbahStatus,
+  statusUntukDisimpan,
   teksKonfirmasiSelesai,
 } from "../../frontend/src/aksiEvent.js";
 
@@ -862,6 +863,35 @@ describe("EventManagementPage: Selesai tidak bisa dipilih di formulir (rencana 2
     expect(FORM).toContain('!statusSelesai && "Untuk menyelesaikan event, pakai ikon Tandai selesai di kartu event; ikon tampil setelah status Ditutup dan tanggal event lewat."');
     expect(FORM).toContain('statusLocked && !statusSelesai && "Status tetap Ditutup."');
     expect(PAGE).not.toContain("Status hanya Ditutup atau Selesai.");
+  });
+});
+
+describe("Formulir event: status hanya dikirim bila diubah (statusUntukDisimpan)", () => {
+  it.each([null, undefined])("event baru (%s): status selalu dikirim", (awal) => {
+    expect(statusUntukDisimpan(awal, "draft")).toEqual({ status: "draft" });
+    expect(statusUntukDisimpan(awal, "open")).toEqual({ status: "open" });
+  });
+
+  it.each(["draft", "open", "closed", "completed"])("edit %s tanpa mengubah status: {}", (status) => {
+    expect(statusUntukDisimpan(ev({ status }), status)).toEqual({});
+  });
+
+  it.each([
+    ["draft", "open"],
+    ["open", "closed"],
+    ["closed", "draft"],
+  ])("edit %s -> %s: status baru dikirim", (awal, baru) => {
+    expect(statusUntukDisimpan(ev({ status: awal }), baru)).toEqual({ status: baru });
+  });
+
+  it("buildEventPayload memakainya dengan editingEvent, tanpa menulis status langsung", () => {
+    const awal = "const buildEventPayload = () => {";
+    const i = PAGE.indexOf(awal);
+    expect(i).toBeGreaterThanOrEqual(0);
+    const fn = ambilBlok(PAGE, i + awal.length - 1);
+    expect(fn).toContain("...statusUntukDisimpan(editingEvent, eventData.status),");
+    expect(fn).not.toMatch(/\bstatus:|payload\.status\b/);
+    expect(fn.match(/eventData\.status\b/g)).toHaveLength(1);
   });
 });
 

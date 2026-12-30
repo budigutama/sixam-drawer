@@ -162,6 +162,11 @@ Setelah selesai, usulkan ke pemilik pembaruan CLAUDE.md: aturan kartu Selesai, p
 - Tambahan dari review: `kelolaVoting` juga butuh `matches.data.bolehDicatat`; `tutup` yang gagal di `MotmVoting` mengambil
   ulang data tanpa menghapus galat; `onDitutup` di Detail memakai `muatUlangPertandingan`; teks kosong Beranda menyebut
   "sudah lewat".
-- Belum dikerjakan, menunggu keputusan pemilik: formulir Edit selalu mengirim `status`, jadi formulir lama yang disimpan EO
-  bisa mengembalikan event Selesai ke Ditutup.
+- Susulan 2026-12-31 (disetujui pemilik): formulir Edit mengirim `status` hanya bila diubah dari status saat formulir dibuka
+  (`statusUntukDisimpan` di `aksiEvent.js`), jadi formulir lama tidak lagi mengembalikan event Selesai ke Ditutup.
+- Masih tersisa: bila EO memang mengganti pilihan Status di formulir lama, status itu tetap dikirim. Server menerima
+  Selesai ke Ditutup kecuali keuangan sudah diposting. Menutupnya butuh pemeriksaan di server.
 - Belum dikerjakan: pembaruan CLAUDE.md (pengecualian Tutup voting, formulir tanpa Selesai).
+- Catatan review 2026-12-31: dari formulir lama EO juga masih bisa memilih Draft/Dibuka, dan kolom lain (termasuk
+  `nilaiPoin`) masih menimpa nilai terbaru. Karena `status` tidak lagi ikut terkirim, simpan seperti itu pada event yang
+  sudah diposting tidak lagi tertolak 409. Perbaikan tuntas di server (mis. membandingkan `updatedAt`), tugas terpisah.

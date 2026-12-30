@@ -89,6 +89,16 @@ export function statusAwalUbahStatus(event) {
 }
 
 /**
+ * Potongan payload `status` untuk formulir event. Event baru (`eventAwal` kosong): selalu `{ status }`.
+ * Edit: `{ status }` hanya bila pilihan berbeda dari status saat formulir dibuka, selain itu `{}`, agar
+ * formulir lama tidak menimpa status yang sudah diubah orang lain (mis. Selesai kembali ke Ditutup).
+ */
+export function statusUntukDisimpan(eventAwal, statusDipilih) {
+  if (eventAwal && eventAwal.status === statusDipilih) return {};
+  return { status: statusDipilih };
+}
+
+/**
  * Alasan singkat pendaftaran tutup di kartu event untuk event yang tidak `open`.
  * Event `open` -> "" (kartu memakai status dari /quota).
  */
