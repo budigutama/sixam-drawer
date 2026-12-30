@@ -77,6 +77,18 @@ export function pilihanUbahStatus(event) {
 }
 
 /**
+ * Pilihan awal dialog "Ubah status" (rencana 2026-12-30-perbaikan-event-selesai, M3). Event Selesai
+ * dibuka lagi untuk koreksi, jadi awalnya selalu Ditutup. Status lain: pilihan aktif pertama, lalu
+ * status saat ini. Event kosong -> pilihan pertama.
+ */
+export function statusAwalUbahStatus(event) {
+  if (event?.status === "completed") return "closed";
+  const pilihan = pilihanUbahStatus(event);
+  const awal = pilihan.find((p) => !p.disabled) || pilihan.find((p) => p.value === event?.status);
+  return awal?.value || "";
+}
+
+/**
  * Alasan singkat pendaftaran tutup di kartu event untuk event yang tidak `open`.
  * Event `open` -> "" (kartu memakai status dari /quota).
  */

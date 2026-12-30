@@ -244,7 +244,7 @@ footer b{color:#fff}
       <h3>Beranda EO</h3>
       <ol class="steps">
         <li><b>Ringkasan</b>Jumlah pemain aktif, event akan datang, dan event selesai tahun ini.</li>
-        <li><b>Perlu tindakan</b>Event yang tanggalnya sudah lewat, punya peserta, tetapi kehadirannya belum dikonfirmasi. Tautan "Tandai kehadiran" membuka daftar Event yang sudah disaring ke event itu. Bila event itu sudah Selesai, ikon "Kehadiran" tidak ada; minta Admin mengembalikan status ke Ditutup dulu.</li>
+        <li><b>Perlu tindakan</b>Event Ditutup yang tanggalnya sudah lewat, punya peserta, tetapi kehadirannya belum dikonfirmasi. Tautan "Tandai kehadiran" membuka daftar Event yang sudah disaring ke event itu. Event yang telanjur Selesai tidak muncul di sini; minta Admin mengembalikan status ke Ditutup dulu.</li>
         <li><b>Event mendatang</b>Setiap event punya tautan "Detail", dan untuk event fun football juga "Drawing Tim" ke halaman Tim event itu.</li>
         <li><b>Top 5 Leaderboard</b>Lima pemain dengan poin tertinggi.</li>
         <li><b>Pintasan</b>"Buat event", "Drawing Tim", dan "Merchandise".</li>
@@ -319,20 +319,20 @@ footer b{color:#fff}
         <li><b>Pertandingan</b>: event fun football yang timnya sudah disimpan, status Ditutup.</li>
         <li><b>Buka pendaftaran</b> (gembok terbuka) untuk Draft atau Ditutup yang timnya belum disimpan dan kehadirannya belum dikonfirmasi; <b>Tutup pendaftaran</b> (gembok) untuk Dibuka.</li>
         <li><b>Kehadiran</b>: status Ditutup. Lihat <a href="#kehadiran">Kehadiran &amp; poin</a>.</li>
-        <li><b>Tandai selesai</b>: status Ditutup dan tanggal event sudah lewat.</li>
+        <li><b>Tandai selesai</b>: status Ditutup dan tanggal event sudah lewat. Status Selesai tidak ada di formulir Edit.</li>
       </ul>
       <h3>Tandai selesai</h3>
       <ol class="steps">
-        <li><b>Periksa dulu sebelum menekan</b>Pastikan skor pertandingan, MOTM (voting sudah ditutup), dan kehadiran (sudah dikonfirmasi) beres. Setelah Selesai, tombol untuk mengubahnya tidak tampil lagi.</li>
+        <li><b>Periksa dulu sebelum menekan</b>Pastikan skor pertandingan, MOTM (voting sudah ditutup), dan kehadiran (sudah dikonfirmasi) beres. Setelah Selesai, tombol untuk mengubahnya tidak tampil lagi, kecuali "Tutup voting" di Detail event selama voting masih terbuka.</li>
         <li><b>Tekan ikon "Tandai selesai"</b>Aplikasi bertanya: Tandai "…" selesai? Status menjadi Selesai.</li>
         <li><b>Perhatikan peringatan kehadiran</b>Bila kehadiran belum dikonfirmasi, muncul peringatan bahwa poin peserta belum diberikan. Sebaiknya batalkan, konfirmasi kehadiran dulu, lalu tandai selesai.</li>
         <li><b>Beri tahu Keuangan</b>Setelah Selesai, bagian Keuangan bisa memproses rekap uang event.</li>
       </ol>
-      <div class="tip w"><b>Setelah Selesai, kartu hanya untuk melihat</b>Tombol yang tersisa untuk EO hanya "Detail". Bila ada yang perlu dikoreksi, minta Admin mengembalikan status ke Ditutup. Bila rekap uang event sudah diposting, posting itu perlu dibatalkan dulu oleh Keuangan atau Admin. Setelah Ditutup, tombol kerja muncul lagi dan EO bisa mengoreksi skor, MOTM, kehadiran (juga setelah dikonfirmasi; poin ikut disesuaikan), dan data event seperti nilai poin atau catatan. Aturan lain tetap berlaku: selama event punya pertandingan, tim tidak bisa disimpan ulang dan peserta tidak bisa dihapus. Tanggal event juga tetap terkunci bila kehadiran sudah dikonfirmasi. Setelah diperbaiki, tekan "Tandai selesai" sekali lagi.</div>
+      <div class="tip w"><b>Setelah Selesai, kartu hanya untuk melihat</b>Tombol yang tersisa untuk EO hanya "Detail". Voting MOTM yang masih terbuka bisa ditutup di sana. Bila ada yang perlu dikoreksi, minta Admin mengembalikan status ke Ditutup. Bila rekap uang event sudah diposting, posting itu perlu dibatalkan dulu oleh Keuangan atau Admin. Setelah Ditutup, tombol kerja muncul lagi dan EO bisa mengoreksi skor, MOTM, kehadiran (juga setelah dikonfirmasi; poin ikut disesuaikan), dan data event seperti nilai poin atau catatan. Aturan lain tetap berlaku: selama event punya pertandingan, tim tidak bisa disimpan ulang dan peserta tidak bisa dihapus. Tanggal event juga tetap terkunci bila kehadiran sudah dikonfirmasi. Setelah diperbaiki, tekan "Tandai selesai" sekali lagi.</div>
     </div>
     <div>
       <h3>Detail event</h3>
-      <p>Halaman Detail hanya untuk melihat, tetapi memuat tautan kerja untuk EO: "Kelola peserta", "Drawing tim", "Kelola pertandingan" (setelah tim disimpan), dan "Kelola dokumentasi". Setelah event Selesai, hanya "Kelola dokumentasi" yang tersisa, karena foto dan video sering datang belakangan.</p>
+      <p>Halaman Detail hanya untuk melihat, tetapi memuat tautan kerja untuk EO: "Kelola peserta", "Drawing tim", "Kelola pertandingan" (setelah tim disimpan), dan "Kelola dokumentasi". Setelah event Selesai, hanya "Kelola dokumentasi" yang tersisa, karena foto dan video sering datang belakangan. Bila voting MOTM event Selesai itu masih terbuka, tombol "Tutup voting" tampil di bagian MOTM (aktif bila sudah ada suara).</p>
       <div class="tip w"><b>Hapus event bisa ditolak</b>Event tidak bisa dihapus bila kehadiran sudah dikonfirmasi, sudah ada pertandingan atau MOTM, ada peserta yang ditandai bayar, atau sudah ada catatan keuangan untuk event itu. Pesan di layar menyebut penyebabnya. Tanda bayar dan baris rekap yang belum diposting hanya bisa dihapus oleh Keuangan atau Admin; dalam kasus lain event tetap disimpan sebagai riwayat. Kartu event Selesai tidak punya ikon "Hapus".</div>
     </div>
   </div>
@@ -480,7 +480,7 @@ footer b{color:#fff}
     <div>
       <span class="tag a">EO</span>
       <h2>Voting MOTM</h2>
-      <p>Man of the Match dipilih lewat voting peserta. Panelnya ada di halaman Pertandingan.</p>
+      <p>Man of the Match dipilih lewat voting peserta. Panelnya ada di halaman Pertandingan; untuk event Selesai, di bagian MOTM pada Detail event.</p>
       <ul>
         <li>Voting terbuka otomatis bila event berstatus Ditutup atau Selesai, tanggal event sudah lewat, tim sudah disimpan, dan MOTM belum ditetapkan.</li>
         <li>Yang memilih: pemain yang masuk tim event itu, tidak boleh memilih diri sendiri; suara bisa diubah selama voting dibuka.</li>
@@ -492,7 +492,7 @@ footer b{color:#fff}
         <li><b>Tidak ada yang memilih?</b>Pakai bagian "Tetapkan manual": tombol "Tetapkan MOTM" (atau "Ganti MOTM"). Menetapkan MOTM menutup voting.</li>
         <li><b>Salah pilih?</b>"Hapus MOTM" membuka voting lagi.</li>
       </ol>
-      <div class="tip w"><b>Tutup voting sebelum Tandai selesai</b>Setelah event Selesai, halaman Pertandingan tidak bisa dibuka lagi dari kartu maupun Detail event, jadi EO tidak bisa menutup voting atau menetapkan MOTM tanpa bantuan Admin.</div>
+      <div class="tip w"><b>Sebaiknya tutup voting sebelum Tandai selesai</b>Bila terlewat, EO atau Admin bisa menekan "Tutup voting" di bagian MOTM pada Detail event, asalkan sudah ada suara. Menetapkan MOTM manual tetap perlu status Ditutup, jadi minta bantuan Admin.</div>
     </div>
     <div class="stage">
       <div class="phone" aria-label="Contoh panel voting MOTM untuk EO">
@@ -635,7 +635,7 @@ footer b{color:#fff}
   ],
   [
     "Tombol di kartu event hilang, tinggal \"Detail\".",
-    "Event itu sudah Selesai, jadi kartunya hanya untuk melihat. Link foto dan video masih bisa ditambah lewat Detail, \"Kelola dokumentasi\". Untuk koreksi skor, MOTM, kehadiran, atau data event, minta Admin mengembalikan status ke Ditutup. Bila rekap uangnya sudah diposting, Keuangan atau Admin perlu membatalkan posting dulu. Aturan lain tetap berlaku: selama event punya pertandingan, tim tidak bisa disimpan ulang dan peserta tidak bisa dihapus."
+    "Event itu sudah Selesai, jadi kartunya hanya untuk melihat. Link foto dan video masih bisa ditambah lewat Detail, \"Kelola dokumentasi\". Voting MOTM yang belum ditutup juga bisa ditutup di Detail, bagian MOTM, asalkan sudah ada suara. Untuk koreksi skor, MOTM, kehadiran, atau data event, minta Admin mengembalikan status ke Ditutup. Bila rekap uangnya sudah diposting, Keuangan atau Admin perlu membatalkan posting dulu. Aturan lain tetap berlaku: selama event punya pertandingan, tim tidak bisa disimpan ulang dan peserta tidak bisa dihapus."
   ],
   [
     "Event tidak bisa dihapus.",

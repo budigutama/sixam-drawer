@@ -163,20 +163,16 @@ async function muatEventMendatang() {
 }
 
 /**
- * Perlu tindakan: event closed/completed yang tanggalnya sudah lewat, punya peserta,
- * dan kehadirannya belum dikonfirmasi. Diambil maks. 100 event terbaru per status.
+ * Perlu tindakan: event Ditutup yang tanggalnya sudah lewat, punya peserta, dan kehadirannya
+ * belum dikonfirmasi. Diambil maks. 100 event terbaru. Event Selesai tidak dimuat karena kartunya
+ * hanya untuk melihat, tanpa ikon Kehadiran (rencana 2026-12-30-perbaikan-event-selesai, M1).
  */
 async function muatPerluTindakan() {
-  const [closed, completed] = await Promise.all([
-    cariEvent({ waktu: "lalu", status: "closed", limit: BATAS_HALAMAN_EVENT }),
-    cariEvent({ waktu: "lalu", status: "completed", limit: BATAS_HALAMAN_EVENT }),
-  ]);
-  const events = [...closed.events, ...completed.events]
+  const res = await cariEvent({ waktu: "lalu", status: "closed", limit: BATAS_HALAMAN_EVENT });
+  const events = res.events
     .filter((e) => !e.kehadiranDikonfirmasiPada && (e._count?.participants || 0) > 0)
     .sort((a, b) => (waktuOf(b.tglEvent) ?? 0) - (waktuOf(a.tglEvent) ?? 0));
-  const terpotong = [closed, completed].some(
-    (r) => (r.pagination?.total ?? 0) > r.events.length
-  );
+  const terpotong = (res.pagination?.total ?? 0) > res.events.length;
   return { events, terpotong };
 }
 
@@ -423,7 +419,7 @@ function BerandaAdmin({ user }) {
           >
             {tindakan.data && tindakan.data.events.length === 0 && (
               <p className="registration-muted">
-                Tidak ada event lewat yang kehadirannya belum dikonfirmasi.
+                Tidak ada event Ditutup yang sudah lewat dan kehadirannya belum dikonfirmasi.
               </p>
             )}
             {tindakan.data && tindakan.data.events.length > 0 && (
@@ -457,7 +453,7 @@ function BerandaAdmin({ user }) {
                 {(tindakan.data.events.length > MAKS_DAFTAR || tindakan.data.terpotong) && (
                   <p className="form-hint">
                     Menampilkan {Math.min(MAKS_DAFTAR, tindakan.data.events.length)} event terbaru.
-                    Event lain ada di halaman <Link to="/events?waktu=lalu">Event</Link>.
+                    Event lain ada di halaman <Link to="/events?waktu=lalu&status=closed">Event</Link>.
                   </p>
                 )}
               </>

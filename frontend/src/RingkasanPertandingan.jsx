@@ -124,10 +124,12 @@ const punyaStatistik = (r) =>
   angka(r.gol) + angka(r.assist) + angka(r.golBunuhDiri) + angka(r.kartuKuning) + angka(r.kartuMerah) > 0;
 
 /**
- * @param {{ data: object, colorMap: Record<string,string> }} props
+ * @param {{ data: object, colorMap: Record<string,string>, kelolaVoting?: boolean, onDitutup?: () => void }} props
  *   data: ringkasan dari getEventPertandingan (tim, pertandingan, rekapPemain, motm).
+ *   kelolaVoting: tampilkan perolehan suara dan tombol "Tutup voting" (Detail event Selesai).
+ *   onDitutup: dipanggil setelah voting ditutup, untuk memuat ulang data.
  */
-function RingkasanPertandingan({ data, colorMap }) {
+function RingkasanPertandingan({ data, colorMap, kelolaVoting = false, onDitutup }) {
   const tim = Array.isArray(data?.tim) ? data.tim : [];
   const pertandingan = Array.isArray(data?.pertandingan) ? data.pertandingan : [];
   const rekap = Array.isArray(data?.rekapPemain) ? data.rekapPemain : [];
@@ -182,7 +184,14 @@ function RingkasanPertandingan({ data, colorMap }) {
         ) : (
           <p className="registration-muted">Belum ditetapkan.</p>
         )}
-        {data?.eventId != null && <MotmVoting eventId={data.eventId} versi={motm?.id ?? 0} />}
+        {data?.eventId != null && (
+          <MotmVoting
+            eventId={data.eventId}
+            kelola={kelolaVoting}
+            versi={motm?.id ?? 0}
+            onDitutup={onDitutup}
+          />
+        )}
       </fieldset>
 
       <fieldset className="config-section">

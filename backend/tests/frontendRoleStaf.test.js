@@ -398,6 +398,48 @@ describe("BerandaPage.jsx: dashboard staf disaring per kapabilitas", () => {
     expect(a).toMatch(/\{bisaKelolaEvent && \(\s*<Kartu\s+judul="Perlu tindakan"/);
   });
 
+  describe("muatPerluTindakan: hanya event Ditutup (rencana 2026-12-30, M1)", () => {
+    const SRC_MUAT = blokFungsi(BERANDA, "muatPerluTindakan");
+    /** Jalankan muatPerluTindakan dari sumber dengan cariEvent tiruan. */
+    const jalankan = async (events, total = events.length) => {
+      const cariEvent = vi.fn(async () => ({ events, pagination: { total } }));
+      const waktuOf = (t) => (t ? new Date(t).getTime() : null);
+      const fn = new Function("cariEvent", "BATAS_HALAMAN_EVENT", "waktuOf", `${SRC_MUAT}\nreturn muatPerluTindakan;`)(cariEvent, 100, waktuOf);
+      return { hasil: await fn(), cariEvent };
+    };
+    const acara = (id, over = {}) => ({
+      id, judul: `Event Uji ${id}`, status: "closed", tglEvent: `2026-12-0${id}T07:00:00Z`,
+      kehadiranDikonfirmasiPada: null, _count: { participants: 2 }, ...over,
+    });
+
+    it("satu permintaan: status closed, waktu lalu; completed tidak diminta", async () => {
+      const { cariEvent } = await jalankan([]);
+      expect(cariEvent.mock.calls).toEqual([[{ waktu: "lalu", status: "closed", limit: 100 }]]);
+      expect(SRC_MUAT).not.toMatch(/completed/);
+    });
+
+    it("event tanpa peserta atau sudah dikonfirmasi dibuang; terbaru lebih dulu", async () => {
+      const { hasil } = await jalankan([
+        acara(1), acara(2, { _count: { participants: 0 } }), acara(3),
+        acara(4, { kehadiranDikonfirmasiPada: "2026-12-05T00:00:00Z" }), acara(5, { _count: undefined }),
+      ]);
+      expect(hasil.events.map((e) => e.id)).toEqual([3, 1]);
+      expect(hasil.terpotong).toBe(false);
+    });
+
+    it("terpotong hanya bila total melebihi yang diterima", async () => {
+      expect((await jalankan([acara(1)], 1)).hasil.terpotong).toBe(false);
+      expect((await jalankan([acara(1)], 2)).hasil.terpotong).toBe(true);
+    });
+
+    it("teks kosong menyebut event Ditutup yang sudah lewat; tautan event lain memakai saringan yang sama", () => {
+      expect(BERANDA).toContain("Tidak ada event Ditutup yang sudah lewat dan kehadirannya belum dikonfirmasi.");
+      expect(BERANDA).toContain('<Link to="/events?waktu=lalu&status=closed">Event</Link>');
+      expect(BERANDA).not.toContain('to="/events?waktu=lalu"');
+      expect(BERANDA).not.toContain("Tidak ada event lewat yang kehadirannya belum dikonfirmasi.");
+    });
+  });
+
   it("tautan Drawing Tim per event hanya kelolaEvent", () => {
     expect(ADMIN()).toMatch(/\{bisaKelolaEvent && isFootball\(event\) && \(\s*<Link to=\{`\/events\/\$\{event\.id\}\/tim`\}>Drawing Tim<\/Link>/);
   });

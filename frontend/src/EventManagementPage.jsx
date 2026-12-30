@@ -10,6 +10,7 @@ import {
   bolehTandaiSelesai,
   kartuHanyaLihat,
   pilihanUbahStatus,
+  statusAwalUbahStatus,
   teksKonfirmasiSelesai,
 } from "./aksiEvent";
 
@@ -149,6 +150,11 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
   const jenisLocked = Boolean(editingEvent && (editingEvent._count?.participants || 0) > 0);
   // Setelah kehadiran dikonfirmasi, status tidak bisa kembali ke draft/open (server 409).
   const statusLocked = kehadiranDikonfirmasi(editingEvent);
+  // Selesai tidak bisa dipilih di formulir; jalannya ikon "Tandai selesai" di kartu, yang memberi peringatan
+  // (rencana 2026-12-30-perbaikan-event-selesai, M5). Bila formulir tetap terbuka untuk event Selesai, status
+  // dikunci di Selesai agar yang tampil sama dengan yang dikirim.
+  const statusSelesai = kartuHanyaLihat(editingEvent);
+  const opsiStatus = STATUS_OPTIONS.filter((o) => (o.value === "completed") === statusSelesai);
   // Setelah kehadiran dikonfirmasi, tanggal event juga dikunci (server 409).
   const tglLocked = kehadiranDikonfirmasi(editingEvent);
   const nilaiPoinAwal = editingEvent?.nilaiPoin ?? 0;
@@ -329,7 +335,8 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     football &&
       "Kuota = formasi x jumlah tim; tidak boleh turun di bawah jumlah peserta. Formasi dan jumlah tim terkunci setelah ada pertandingan.",
     tglLocked && "Kehadiran sudah dikonfirmasi: tanggal terkunci.",
-    statusLocked && "Status hanya Ditutup atau Selesai.",
+    statusLocked && !statusSelesai && "Status tetap Ditutup.",
+    !statusSelesai && "Untuk menyelesaikan event, pakai ikon Tandai selesai di kartu event; ikon tampil setelah status Ditutup dan tanggal event lewat.",
   ].filter(Boolean);
 
   return (
@@ -445,8 +452,13 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
           )}
           <div className="form-group">
             <label htmlFor="ev-status">Status</label>
-            <select id="ev-status" value={eventData.status} onChange={setField("status")}>
-              {STATUS_OPTIONS.map((opt) => (
+            <select
+              id="ev-status"
+              value={eventData.status}
+              onChange={setField("status")}
+              disabled={statusSelesai}
+            >
+              {opsiStatus.map((opt) => (
                 <option
                   key={opt.value}
                   value={opt.value}
@@ -1280,16 +1292,14 @@ function EventManagementPage() {
     return galat;
   };
 
-  /** Buka dialog "Ubah status" (admin) di kartu; pilihan awal = status aktif pertama selain status saat ini. */
+  /** Buka dialog "Ubah status" (admin) di kartu; pilihan awal dari statusAwalUbahStatus (event Selesai -> Ditutup). */
   const bukaDialogUbahStatus = (event) => {
     setGalatUbahStatus("");
     if (ubahStatusEventId === event.id) {
       setUbahStatusEventId(null);
       return;
     }
-    const pilihan = pilihanUbahStatus(event);
-    const awal = pilihan.find((p) => !p.disabled) || pilihan.find((p) => p.value === event.status);
-    setStatusPilihan(awal?.value || "");
+    setStatusPilihan(statusAwalUbahStatus(event));
     setUbahStatusEventId(event.id);
   };
 

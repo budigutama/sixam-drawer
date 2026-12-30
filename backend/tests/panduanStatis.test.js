@@ -15,7 +15,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { createRequire } from "module";
-import { bolehAksiKeuangan, kartuHanyaLihat, pilihanUbahStatus, teksKonfirmasiSelesai } from "../../frontend/src/aksiEvent.js";
+import { bolehAksiKeuangan, kartuHanyaLihat, pilihanUbahStatus, statusAwalUbahStatus, teksKonfirmasiSelesai } from "../../frontend/src/aksiEvent.js";
 
 const require = createRequire(import.meta.url);
 const fs = require("fs");
@@ -656,6 +656,46 @@ describe("panduan admin dan EO: kartu event Selesai, Keuangan, Ubah status", () 
     expect(bagian(EO, "tidak-bisa")).toContain("minta Admin mengembalikan statusnya ke Ditutup");
     const faq = arrayJs(EO, "faq") || [];
     expect(faq.some(([, jawab]) => jawab.includes("minta Admin mengembalikan status ke Ditutup"))).toBe(true);
+  });
+
+  // Rencana 2026-12-30-perbaikan-event-selesai, bagian 4.
+  it("admin dan EO: Tutup voting di Detail event Selesai, manual tetap perlu Ditutup (M2)", () => {
+    for (const [nama, src, idMotm] of [["admin", ADMIN, "pertandingan"], ["EO", EO, "motm"]]) {
+      const s = bagian(src, idMotm);
+      expect(s, nama).toMatch(/bisa menekan "Tutup voting" di bagian MOTM pada Detail event, asalkan sudah ada suara\./);
+      expect(s, nama).toContain("Menetapkan MOTM manual tetap perlu status Ditutup");
+      expect(bagian(src, "kartu-event"), nama).toContain('Bila voting MOTM event Selesai itu masih terbuka, tombol "Tutup voting" tampil di bagian MOTM (aktif bila sudah ada suara).');
+      expect(src, nama).not.toContain("EO tidak bisa menutup voting");
+    }
+    expect(bagian(EO, "kartu-event")).toContain("Voting MOTM yang masih terbuka bisa ditutup di sana.");
+    const faq = arrayJs(EO, "faq") || [];
+    expect(faq.some(([, jawab]) => jawab.includes("Voting MOTM yang belum ditutup juga bisa ditutup di Detail"))).toBe(true);
+    // Fakta di layar: tombolnya ada, butuh suara, dan admin serta EO punya kelolaEvent.
+    const voting = bacaFe("MotmVoting.jsx");
+    expect(voting).toContain("Tutup voting");
+    expect(voting).toContain("disabled={busy || data.jumlahSuara === 0}");
+    expect(bacaFe("EventDetailPage.jsx")).toContain("kelolaVoting={kelolaVoting}");
+    for (const role of ["admin", "eo"]) expect(bisa({ role }, KAP.KELOLA_EVENT), role).toBe(true);
+  });
+
+  it("admin dan EO: status Selesai tidak ada di formulir Edit (M5)", () => {
+    for (const src of [ADMIN, EO]) {
+      expect(bagian(src, "kartu-event")).toMatch(/<b>Tandai selesai<\/b>[^<]*Status Selesai tidak ada di formulir Edit\./);
+    }
+    expect(bacaFe(KARTU)).toContain("Untuk menyelesaikan event, pakai ikon Tandai selesai di kartu event; ikon tampil setelah status Ditutup dan tanggal event lewat.");
+  });
+
+  it("admin dan EO: Perlu tindakan hanya event Ditutup (M1)", () => {
+    expect(bagian(ADMIN, "peran")).toContain('Kartu "Perlu tindakan" (event Ditutup yang sudah lewat dan kehadirannya belum dikonfirmasi)');
+    expect(bagian(ADMIN, "kehadiran")).toContain('Event yang telanjur Selesai tidak muncul di "Perlu tindakan"');
+    expect(bagian(EO, "mulai")).toMatch(/<b>Perlu tindakan<\/b>Event Ditutup yang tanggalnya sudah lewat/);
+    expect(bagian(EO, "mulai")).toContain("Event yang telanjur Selesai tidak muncul di sini");
+    expect(bacaFe("BerandaPage.jsx")).toContain("Tidak ada event Ditutup yang sudah lewat dan kehadirannya belum dikonfirmasi.");
+  });
+
+  it('admin: dialog Ubah status event Selesai sudah memilih "Ditutup" (M3)', () => {
+    expect(bagian(ADMIN, "kartu-event")).toContain('Untuk koreksi event Selesai, pakai "Ditutup" (sudah terpilih).');
+    expect(statusAwalUbahStatus({ status: "completed" })).toBe("closed");
   });
 
   it("kontrol negatif: aksi terlarang di kartu EO terdeteksi, label pesanan merchandise tidak", () => {
