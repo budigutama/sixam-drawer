@@ -230,8 +230,15 @@ Migrasi database saat deploy:
   Kartu event (`/events`, `frontend/src/aksiEvent.js`): event `completed` hanya lihat (`kartuHanyaLihat`): semua role hanya
   Detail; admin juga Keuangan dan "Ubah status" (dialog, `ubahStatusEventTerkunci`); keuangan juga Keuangan. Tombol Keuangan
   (`kelolaKeuangan`) muncul di kartu selain `draft` (`bolehAksiKeuangan`). Detail event `completed` hanya menyisakan kelola
-  dokumentasi. Aturan ini hanya di layar; server tetap memakai aturan status yang ada (rencana
-  `docs/rencana/2026-12-29-kartu-event-tutup-keuangan.md`).
+  dokumentasi dan "Tutup voting" MOTM selama voting masih terbuka (`kelolaVoting`, `EventDetailPage.jsx`). Status `completed`
+  tidak bisa dipilih di formulir event; hanya lewat "Tandai selesai" atau "Ubah status". "Perlu tindakan" di Beranda hanya
+  memuat event `closed`. Aturan ini hanya di layar; server tetap memakai aturan status yang ada (rencana
+  `docs/rencana/2026-12-29-kartu-event-tutup-keuangan.md`, `docs/rencana/2026-12-30-perbaikan-event-selesai.md`).
+- Simpan event dari layar usang: `PUT /api/events/:id` wajib membawa `updatedAtAwal` (= `event.updatedAt` dari data yang sedang
+  tampil). Kosong/tidak sah (`assertAdaPembanding`, di route) atau berbeda (`updateEvent`, setelah `lockEvent`, harus sama
+  persis) -> 409 `EVENT_BERUBAH` tanpa menulis apa pun. Pemanggil baru wajib mengirimnya (dijaga
+  `tests/frontendFormulirUsang.test.js`); tombol pengirim status nonaktif saat `loading || memuatDaftar`. Formulir Edit
+  mengirim `status` hanya bila diubah (`statusUntukDisimpan`). Rencana: `docs/rencana/2026-12-31-cek-formulir-usang.md`.
 - Drawing tim (F5a, `services/randomizerService.js`): kapasitas dari `formasi` x `jumlahTim` (sumber sama dengan kuota;
   formasi null/rusak -> 400). Peserta yang tidak muat atau tanpa posisi valid menjadi `cadangan` (tidak disimpan).
   `save-teams` divalidasi setelah `lockEvent` (jumlah tim, `teamId`, warna unik, posisi, pemain = peserta, tanpa duplikat);
@@ -257,6 +264,11 @@ Migrasi database saat deploy:
     batal saat `dipesan` dan sebelum `batasPesan` (baris barang dikunci `lockMerchandise`). Status maju/mundur satu langkah;
     admin boleh `dibatalkan` dari `dipesan`/`dibayar`; `dibatalkan` final. Barang yang sudah punya pesanan tidak bisa dihapus
     (nonaktifkan saja); ukuran yang masih dipakai pesanan aktif tidak bisa dihapus.
+- Animasi (`frontend/src/animasi.css`, diimpor setelah `App.css`; `animasiIkon.js` untuk layar sentuh): hanya `transform`/`opacity`,
+  durasi/easing dari token `--durasi-*`/`--easing-*` di `:root` bersama `index.css`, mati saat `prefers-reduced-motion`, tanpa
+  `infinite`. Tombol yang mengecil saat ditekan memakai `::before` transparan agar klik di tepi tidak hilang; setiap
+  `transform: none` baru pada tombol hover/tekan wajib disertai `::before { content: none; }`, kalau tidak lapisan itu menutupi
+  seluruh layar. Dijaga `tests/frontendAnimasi.test.js`.
 - PWA: service worker TIDAK pernah menangani `/api`, request ber-`Authorization`, non-GET, atau origin lain; navigasi
   network-first tanpa cache (fallback `offline.html`); hanya `/assets/*` yang di-cache. Tidak ada `skipWaiting` otomatis
   (hanya lewat banner "Versi baru tersedia"). Logout menghapus sesi di `localStorage` dan `sessionStorage`.
