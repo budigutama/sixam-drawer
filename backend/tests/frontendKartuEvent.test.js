@@ -607,7 +607,7 @@ describe("EventManagementPage: kapabilitas Keuangan dan Ubah status", () => {
     const tombol = tagTombol(DIALOG);
     expect(tombol).toHaveLength(2);
     for (const { tag } of tombol) expect(tag).toMatch(/type="button"/);
-    expect(tombol[0].tag).toMatch(/disabled=\{loading \|\| !statusTerpilih \|\| statusTerpilih\.disabled\}/);
+    expect(tombol[0].tag).toMatch(/disabled=\{loading \|\| memuatDaftar \|\| !statusTerpilih \|\| statusTerpilih\.disabled\}/);
     expect(DIALOG).toMatch(/>\s*Simpan\s*</);
     expect(DIALOG).toMatch(/>\s*Batal\s*</);
     // Alasan nonaktif dihubungkan ke select lewat aria-describedby.
@@ -711,7 +711,7 @@ describe("EventManagementPage: tombol ikon aksesibel", () => {
     expect(keuLain.tag).toMatch(/aria-label=\{`Keuangan \$\{event\.judul\}`\}/);
     expect(keuLain.tag).toMatch(/title=\{`Keuangan \$\{event\.judul\}`\}/);
     expect(VAR_UBAH_STATUS.jsx).toMatch(/aria-label=\{`Ubah status \$\{event\.judul\}`\}/);
-    expect(VAR_UBAH_STATUS.jsx).toMatch(/title=\{loading \? "Sedang memproses\.\.\." : `Ubah status \$\{event\.judul\}`\}/);
+    expect(VAR_UBAH_STATUS.jsx).toMatch(/title=\{loading \|\| memuatDaftar \? "Sedang memproses\.\.\." : `Ubah status \$\{event\.judul\}`\}/);
     expect(VAR_UBAH_STATUS.jsx).toMatch(/aria-expanded=\{dialogUbahStatusTerbuka\}/);
     expect(VAR_UBAH_STATUS.jsx).toMatch(/className="tombol-ikon ikon-aksi"/);
   });
@@ -719,13 +719,49 @@ describe("EventManagementPage: tombol ikon aksesibel", () => {
   it("tombol yang bisa nonaktif punya title alasan", () => {
     const tim = tagTombol(CABANG_KELOLA).find((t) => /disabled=\{!timAktif\}/.test(t.tag));
     expect(tim.tag).toMatch(/belum ada peserta/);
-    const bisaNonaktif = [CABANG_KELOLA, VAR_UBAH_STATUS.jsx]
-      .flatMap((b) => tagTombol(b))
-      .filter((t) => /disabled=\{loading\}/.test(t.tag));
-    expect(bisaNonaktif.length).toBeGreaterThanOrEqual(5);
-    for (const { tag } of bisaNonaktif) {
-      expect(tag, tag).toMatch(/title=\{loading \? "Sedang memproses\.\.\." :/);
+  });
+
+  // Tombol yang mengirim (atau membuka dialog yang mengirim) PUT status wajib menunggu daftar selesai dimuat, agar
+  // updatedAtAwal tidak diambil dari baris usang (rencana 2026-12-31).
+  const KIRIM_STATUS = /onClick=\{[^}]*\b(?:handleSetStatus|handleTandaiSelesai|bukaDialogUbahStatus|simpanUbahStatus)\(/;
+  const DIALOG = ambilBlok(PAGE, PAGE.indexOf("{dialogUbahStatusTerbuka && ("));
+  const TOMBOL_KARTU = [CABANG_KELOLA, VAR_UBAH_STATUS.jsx, DIALOG].flatMap((b) => tagTombol(b)).map((t) => t.tag);
+
+  it("tombol yang mengirim PUT status: disabled dan title memakai loading || memuatDaftar", () => {
+    const kirim = TOMBOL_KARTU.filter((t) => KIRIM_STATUS.test(t));
+    const aksi = kirim.map((t) => t.match(/onClick=\{(?:\(\) => )?([^}]*)\}/)[1]);
+    expect(aksi.sort()).toEqual([
+      "bukaDialogUbahStatus(event)",
+      'handleSetStatus(event, "closed")',
+      'handleSetStatus(event, "open")',
+      "handleTandaiSelesai(event)",
+      "simpanUbahStatus(event)",
+    ]);
+    for (const tag of kirim) {
+      const simpan = /simpanUbahStatus/.test(tag);
+      expect(tag, tag).toMatch(
+        simpan
+          ? /disabled=\{loading \|\| memuatDaftar \|\| !statusTerpilih \|\| statusTerpilih\.disabled\}/
+          : /disabled=\{loading \|\| memuatDaftar\}/
+      );
+      expect(tag, tag).toMatch(
+        simpan
+          ? /title=\{loading \|\| memuatDaftar \? "Sedang memproses\.\.\." : undefined\}/
+          : /title=\{loading \|\| memuatDaftar \? "Sedang memproses\.\.\." : `/
+      );
     }
+    // Tidak ada tombol pengirim status di luar kartu dan dialog.
+    expect(tagTombol(PAGE).filter((t) => KIRIM_STATUS.test(t.tag))).toHaveLength(kirim.length);
+  });
+
+  it("hanya Kehadiran dan Batal dialog yang boleh disabled={loading} saja", () => {
+    const hanyaLoading = TOMBOL_KARTU.filter((t) => /disabled=\{loading\}/.test(t));
+    expect(hanyaLoading.map((t) => t.match(/onClick=\{(?:\(\) => )?(\w+)/)[1]).sort()).toEqual([
+      "setAttendanceEventId",
+      "tutupDialogUbahStatus",
+    ]);
+    const kehadiran = hanyaLoading.find((t) => /setAttendanceEventId/.test(t));
+    expect(kehadiran).toMatch(/title=\{loading \? "Sedang memproses\.\.\." : `Kehadiran/);
   });
 });
 
@@ -745,12 +781,12 @@ describe("EventManagementPage: Tandai selesai dan pesan status", () => {
     expect(fn.indexOf("confirm(")).toBeLessThan(fn.indexOf('handleSetStatus(event, "completed")'));
   });
 
-  it("handleSetStatus mengirim { status } lewat PUT, pesan dari pesanStatusBerhasil, galat 'Gagal: ...', mengembalikan teks galat (kosong bila berhasil)", () => {
+  it("handleSetStatus mengirim { status, updatedAtAwal } lewat PUT, pesan dari pesanStatusBerhasil, galat 'Gagal: ...', mengembalikan teks galat (kosong bila berhasil)", () => {
     const i = PAGE.indexOf("const handleSetStatus = async (event, status) =>");
     expect(i).toBeGreaterThan(0);
     const fn = ambilBlok(PAGE, PAGE.indexOf("{", i));
     expect(fn).toMatch(/let galat = "";/);
-    expect(fn).toMatch(/apiJson\(`\/events\/\$\{event\.id\}`, \{ method: "PUT", body: \{ status \} \}\)/);
+    expect(fn).toMatch(/apiJson\(`\/events\/\$\{event\.id\}`, \{\s*method: "PUT",\s*body: \{ status, updatedAtAwal: event\.updatedAt \},?\s*\}\)/);
     expect(fn).toMatch(/setMessage\(pesanStatusBerhasil\(event, status\)\);/);
     expect(fn).toMatch(/galat = `Gagal: \$\{translateError\(err\.message\)\}`;\s*setMessage\(galat, true\);/);
     expect(fn).toMatch(/return galat;\s*\}$/);

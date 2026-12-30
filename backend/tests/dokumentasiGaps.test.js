@@ -388,7 +388,10 @@ const PLAYERS = [1, 2, 3].map((id) => ({
 
 const PAST = "2026-01-01T00:00:00.000Z";
 const H = { events: new Map(), docs: [], nextId: 500, fail: {} };
+// The event's updatedAt; PUT /api/events/:id sends it back as updatedAtAwal.
+const EVENT_UPDATED_AT = "2025-12-01T00:00:00.123Z";
 const baseEvent = (over = {}) => ({
+  updatedAt: EVENT_UPDATED_AT,
   id: 1,
   judul: "Event Dummy",
   jenis: "football",
@@ -1022,7 +1025,7 @@ describe("K6: old endpoints never touch dokumentasi_event", () => {
     ["get", "/api/events", "member", undefined],
     ["get", "/api/events/1", "admin", undefined],
     ["get", "/api/events/1", "linkedMember", undefined],
-    ["put", "/api/events/1", "admin", { judul: "Event Dummy Baru" }],
+    ["put", "/api/events/1", "admin", { judul: "Event Dummy Baru", updatedAtAwal: EVENT_UPDATED_AT }],
     ["delete", "/api/events/1", "admin", undefined],
     ["get", "/api/me/profile", "linkedMember", undefined],
     ["get", "/api/me/profile", "linkedAdmin", undefined],

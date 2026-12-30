@@ -74,6 +74,7 @@ const EVENT = {
   status: "open",
   formasi: "2-2-1",
   jumlahTim: 2,
+  updatedAt: "2025-12-01T00:00:00.123Z",
   participants: [{ id: 1, playerId: 1, posisiUntukEvent: "GK", player: PLAYERS[0] }],
   assignments: [],
   teams: [],
@@ -339,7 +340,7 @@ const ROUTES = [
   { method: "delete", path: "/api/players/1", access: "admin" },
   { method: "post", path: "/api/players/2/account", access: "admin", body: { username: "akun_dummy", password: "password-dummy-3" } },
   { method: "post", path: "/api/events", access: "kelolaEvent", body: { judul: "Event Dummy" } },
-  { method: "put", path: "/api/events/1", access: "kelolaEvent", body: { judul: "Event Dummy" } },
+  { method: "put", path: "/api/events/1", access: "kelolaEvent", body: { judul: "Event Dummy", updatedAtAwal: EVENT.updatedAt } },
   { method: "delete", path: "/api/events/1", access: "kelolaEvent" },
   { method: "post", path: "/api/events/1/participants", access: "kelolaEvent", body: { playerId: 1, posisiUntukEvent: "GK" } },
   { method: "put", path: "/api/events/1/participants/1", access: "kelolaEvent", body: { posisiUntukEvent: "DEF" } },
@@ -1688,7 +1689,7 @@ describe("transaction timeout (Prisma P2028) -> 503", () => {
     ["post", "/api/events/1/registration", "linkedMember", { posisi: "DEF" }],
     ["delete", "/api/events/1/registration", "linkedMember", undefined],
     ["post", "/api/events/1/participants", "admin", { playerId: 2, posisiUntukEvent: "DEF" }],
-    ["put", "/api/events/1", "admin", { judul: "Event Dummy" }],
+    ["put", "/api/events/1", "admin", { judul: "Event Dummy", updatedAtAwal: EVENT.updatedAt }],
     ["post", "/api/events/1/save-teams", "admin", { teams: [] }],
   ])("%s %s -> 503 busy, no details", async (method, path, t, body) => {
     // The event lock/load inside the transaction fails as Prisma does when
@@ -1853,7 +1854,7 @@ describe("F4: extra HTTP checks", () => {
   it.each(["open", "draft"])("PUT /api/events/:id status=%s on a confirmed event -> 409", async (status) => {
     fakePrisma.event.findUnique.mockResolvedValueOnce(CONFIRMED());
     fakePrisma.event.update.mockClear();
-    const res = await as("admin")(request(app).put("/api/events/1").send({ status }));
+    const res = await as("admin")(request(app).put("/api/events/1").send({ status, updatedAtAwal: EVENT.updatedAt }));
     expect(res.status).toBe(409);
     expect(res.body.error).toMatch(/status can only be closed or completed/);
     expect(fakePrisma.event.update).not.toHaveBeenCalled();
@@ -2269,8 +2270,9 @@ describe("F5b: pertandingan routes", () => {
     fakePrisma.event.findUnique.mockResolvedValueOnce(PLAYED());
     fakePrisma.pertandingan.count.mockResolvedValueOnce(1);
     fakePrisma.event.update.mockClear();
-    const res = await as("admin")(request(app).put("/api/events/1").send({ jumlahTim: 3 }));
+    const res = await as("admin")(request(app).put("/api/events/1").send({ jumlahTim: 3, updatedAtAwal: EVENT.updatedAt }));
     expect(res.status).toBe(409);
+    expect(res.body.code).toBeUndefined(); // the match guard, not the stale form check
     expect(fakePrisma.event.update).not.toHaveBeenCalled();
   });
 });

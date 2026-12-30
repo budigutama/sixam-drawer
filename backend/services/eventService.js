@@ -11,7 +11,7 @@ const pertandinganService = require('./pertandinganService');
 const keuanganService = require('./keuanganService');
 const daftarTungguService = require('./daftarTungguService');
 const { htmUntukPeserta } = require('./pembayaranService');
-const { validationError, notFoundError, conflictError, TX_OPTIONS } = require('./errors');
+const { ServiceError, validationError, notFoundError, conflictError, TX_OPTIONS } = require('./errors');
 const { KAP, bisa } = require('./kapabilitas');
 
 const {
@@ -211,6 +211,13 @@ function buildEventListQuery(options = {}, viewer = null, now = new Date()) {
   };
 }
 
+// Stale form check (PUT /api/events/:id): the screen sends back the event's
+// updatedAt as `updatedAtAwal`. Both cases are 409 with the same code.
+const KODE_EVENT_BERUBAH = 'EVENT_BERUBAH';
+const MSG_EVENT_BERUBAH =
+  'Event ini sudah diubah sejak halaman dibuka. Perubahan Anda belum disimpan. Muat data terbaru lalu coba lagi.';
+const MSG_APLIKASI_LAMA =
+  'Aplikasi ini versi lama. Muat ulang halaman, atau tutup lalu buka lagi aplikasinya, kemudian coba lagi.';
 const MSG_JENIS_DAFTAR_TUNGGU = 'Event type (jenis) cannot be changed while the event has a waiting list.';
 
 /** Pure. Whether an update changes a capacity field (kuota, formasi, jumlahTim). */
@@ -277,6 +284,17 @@ function isValidDate(value) {
 function timeOf(value) {
   if (value === null || value === undefined || value === '') return null;
   return new Date(value).getTime();
+}
+
+/**
+ * PUT /api/events/:id must carry `updatedAtAwal` (the updatedAt the screen
+ * received). Missing or not a date -> 409: an app version from before the
+ * stale form check, which could overwrite newer data.
+ */
+function assertAdaPembanding(body) {
+  if (!isValidDate(body && body.updatedAtAwal)) {
+    throw new ServiceError(MSG_APLIKASI_LAMA, 409, KODE_EVENT_BERUBAH);
+  }
 }
 
 /** Integer in [min, max] from a query value; fallback when missing or invalid. */
@@ -694,6 +712,10 @@ class EventService {
    *   applies when the event has a MOTM without matches (S3, UPDATE_HAS_MOTM).
    * - Keuangan: while the event has an active posting, htm / htmGk / jenis /
    *   tglEvent cannot change and status cannot leave completed (409).
+   * - Stale form: when `updatedAtAwal` is sent it must equal the stored
+   *   updatedAt (to the millisecond), read under the row lock, else 409
+   *   EVENT_BERUBAH before any other check. It is never written. The route
+   *   requires it (assertAdaPembanding).
    * @param {object|null} actor req.user (recorded as dibuatOleh)
    */
   async updateEvent(id, data, actor = null) {
@@ -702,6 +724,9 @@ class EventService {
 
     return this.db.$transaction(async (tx) => {
       const existing = await lockEvent(tx, eventId);
+      if (body.updatedAtAwal !== undefined && timeOf(body.updatedAtAwal) !== timeOf(existing.updatedAt)) {
+        throw new ServiceError(MSG_EVENT_BERUBAH, 409, KODE_EVENT_BERUBAH);
+      }
       const participants = await tx.eventParticipant.findMany({
         where: { eventId },
         select: { id: true, playerId: true, posisiUntukEvent: true }
@@ -860,6 +885,10 @@ eventService.MSG_HTM_GK = MSG_HTM_GK;
 eventService.MSG_HTM_GK_NON_FOOTBALL = MSG_HTM_GK_NON_FOOTBALL;
 eventService.MSG_MIN_POIN = MSG_MIN_POIN;
 eventService.MSG_JENIS_DAFTAR_TUNGGU = MSG_JENIS_DAFTAR_TUNGGU;
+eventService.assertAdaPembanding = assertAdaPembanding;
+eventService.KODE_EVENT_BERUBAH = KODE_EVENT_BERUBAH;
+eventService.MSG_EVENT_BERUBAH = MSG_EVENT_BERUBAH;
+eventService.MSG_APLIKASI_LAMA = MSG_APLIKASI_LAMA;
 eventService.kapasitasBerubah = kapasitasBerubah;
 
 module.exports = eventService;

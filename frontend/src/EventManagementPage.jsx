@@ -8,6 +8,9 @@ import {
   alasanTutupKartu,
   bolehAksiKeuangan,
   bolehTandaiSelesai,
+  eventUntukFormulir,
+  gabungEventTersimpan,
+  galatEventBerubah,
   kartuHanyaLihat,
   pilihanUbahStatus,
   statusAwalUbahStatus,
@@ -19,6 +22,7 @@ import {
   apiJson,
   cancelEventRegistration,
   cariEvent,
+  getEventDetail,
   getEventQuota,
   keluarDaftarTunggu,
   masukDaftarTunggu,
@@ -119,12 +123,28 @@ const kuotaRingkas = (event) => {
   return event.kuota ? `${terisi}/${event.kuota}` : `${terisi} (tanpa batas)`;
 };
 
-function EventFormPage({ editingEvent, onSaved, onCancel }) {
+/**
+ * Formulir buat/edit event. onSaved(event) menerima event dari respons server. Bila simpan ditolak karena
+ * event sudah berubah, isian tetap dan tombol "Muat data terbaru" tampil: onDimuatUlang(event) memasang
+ * ulang formulir dengan data terbaru, onKembali(teks) kembali ke daftar tanpa menyimpan.
+ */
+function EventFormPage({ editingEvent, pesanAwal = "", onSaved, onCancel, onDimuatUlang, onKembali }) {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   // Pesan status: { teks, galat } (bukan menebak dari awalan "Gagal").
-  const [pesan, setPesan] = useState({ teks: "", galat: false });
+  const [pesan, setPesan] = useState({ teks: pesanAwal, galat: false });
   const setMessage = (teks, galat = false) => setPesan({ teks, galat });
+  // Sekali event diketahui berubah, formulir ini tetap usang sampai dimuat ulang.
+  const [eventBerubah, setEventBerubah] = useState(false);
+  const [memuatTerbaru, setMemuatTerbaru] = useState(false);
+  // Hasil simpan dan "Muat data terbaru" diabaikan bila formulir sudah ditutup sebelum respons datang.
+  const terpasangRef = useRef(true);
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
+  }, []);
 
   const [eventData, setEventData] = useState({
     judul: editingEvent?.judul || "",
@@ -251,13 +271,51 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
   /**
    * Buat/ubah event. Form event tidak lagi membaca/menulis config global
    * (/api/config); config itu hanya untuk Drawing Tim tanpa event (/drawing).
+   * Saat edit, updatedAtAwal dikirim agar server menolak formulir yang usang (409 EVENT_BERUBAH).
+   * Mengembalikan event dari respons server.
    */
   const saveEvent = async () => {
     const saved = await apiJson(editingEvent ? `/events/${editingEvent.id}` : "/events", {
       method: editingEvent ? "PUT" : "POST",
-      body: buildEventPayload(),
+      body: editingEvent
+        ? { ...buildEventPayload(), updatedAtAwal: editingEvent.updatedAt }
+        : buildEventPayload(),
     });
-    return saved?.data?.id ?? editingEvent?.id;
+    return saved?.data || null;
+  };
+
+  /** Galat simpan: isian tidak disentuh; event yang sudah berubah menampilkan "Muat data terbaru". */
+  const tampilkanGalatSimpan = (err) => {
+    if (galatEventBerubah(err)) {
+      setEventBerubah(true);
+      setMessage(err.message, true);
+    } else {
+      setMessage(`Gagal: ${err.message}`, true);
+    }
+  };
+
+  /** Ganti isian dengan data terbaru dari server, setelah konfirmasi. */
+  const handleMuatTerbaru = async () => {
+    if (!confirm("Isian di formulir akan diganti dengan data terbaru. Lanjutkan?")) return;
+    setLoading(true);
+    setMemuatTerbaru(true);
+    try {
+      const terbaru = eventUntukFormulir(await getEventDetail(editingEvent.id));
+      if (!terpasangRef.current) return;
+      if (!terbaru) throw new Error("Data event kosong.");
+      if (kartuHanyaLihat(terbaru)) onKembali("Event sudah Selesai; perubahan tidak disimpan.");
+      else onDimuatUlang(terbaru);
+      return;
+    } catch (err) {
+      if (!terpasangRef.current) return;
+      if (err.status === 404) {
+        onKembali("Event sudah tidak ada; perubahan tidak disimpan.");
+        return;
+      }
+      setMessage(`Gagal memuat data terbaru: ${err.message}`, true);
+    }
+    setMemuatTerbaru(false);
+    setLoading(false);
   };
 
   /** Konfirmasi admin bila nilai poin berubah setelah kehadiran dikonfirmasi. */
@@ -278,14 +336,17 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     setMessage("");
     try {
       // 1. Simpan event.
-      const savedId = await saveEvent();
+      const tersimpan = await saveEvent();
+      const savedId = tersimpan?.id ?? editingEvent?.id;
       if (!savedId) throw new Error("Event tersimpan, tetapi id event tidak diketahui.");
+
+      if (!terpasangRef.current) return;
 
       // 2. Drawing tim per event (F5a): pengacakan dilakukan admin di halaman tim.
       navigate(`/events/${savedId}/tim`);
       return;
     } catch (err) {
-      setMessage(`Gagal: ${err.message}`, true);
+      tampilkanGalatSimpan(err);
     }
     setLoading(false);
   };
@@ -301,10 +362,11 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
     setLoading(true);
     setMessage("");
     try {
-      await saveEvent();
-      onSaved();
+      const tersimpan = await saveEvent();
+      if (!terpasangRef.current) return;
+      onSaved(tersimpan);
     } catch (err) {
-      setMessage(`Gagal: ${err.message}`, true);
+      tampilkanGalatSimpan(err);
     }
     setLoading(false);
   };
@@ -554,9 +616,17 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
       </fieldset>
 
       {pesan.teks && (
-        <p className={pesan.galat ? "pesan-status pesan-galat" : "pesan-status"}>
+        <p
+          className={pesan.galat ? "pesan-status pesan-galat" : "pesan-status"}
+          role={pesan.galat ? "alert" : "status"}
+        >
           {pesan.teks}
         </p>
+      )}
+      {eventBerubah && (
+        <button type="button" onClick={handleMuatTerbaru} disabled={loading} className="tombol-penuh-hp">
+          {memuatTerbaru ? "Memuat..." : "Muat data terbaru"}
+        </button>
       )}
 
       <div className="actions form-event-aksi">
@@ -566,7 +636,7 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
           disabled={loading}
           className={football ? "tombol-penuh-hp" : "tombol-utama tombol-penuh-hp"}
         >
-          {loading ? "Menyimpan..." : "Simpan"}
+          {loading && !memuatTerbaru ? "Menyimpan..." : "Simpan"}
         </button>
         {football && (
           <button
@@ -575,10 +645,15 @@ function EventFormPage({ editingEvent, onSaved, onCancel }) {
             className="primary-action tombol-penuh-hp"
             disabled={loading}
           >
-            {loading ? "Memproses..." : "Simpan & Drawing tim"}
+            {loading && !memuatTerbaru ? "Memproses..." : "Simpan & Drawing tim"}
           </button>
         )}
-        <button type="button" onClick={onCancel} className="tombol-penuh-hp">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={loading && !memuatTerbaru}
+          className="tombol-penuh-hp"
+        >
           Batal
         </button>
       </div>
@@ -1134,6 +1209,8 @@ function EventManagementPage() {
   // Panel filter di layar sempit: mulai terlipat agar daftar event langsung terlihat.
   const [filterTerbuka, setFilterTerbuka] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
+  // Naik setiap "Muat data terbaru" (key formulir, agar dipasang ulang); 0 lagi saat formulir ditutup.
+  const [versiForm, setVersiForm] = useState(0);
   const [loading, setLoading] = useState(false);
   // Pesan status: { teks, galat } (bukan menebak dari awalan "Gagal").
   const [pesan, setPesan] = useState({ teks: "", galat: false });
@@ -1176,6 +1253,10 @@ function EventManagementPage() {
   const permintaanRef = useRef(0);
   const abortRef = useRef(null);
 
+  /**
+   * Muat daftar. Mengembalikan true bila daftar terbaru sudah terpasang, false bila gagal, dan null bila
+   * digantikan permintaan lain yang masih berjalan (memuatDaftar tetap true sampai permintaan itu selesai).
+   */
   const fetchEvents = useCallback(async () => {
     const id = ++permintaanRef.current;
     abortRef.current?.abort();
@@ -1188,7 +1269,7 @@ function EventManagementPage() {
         { ...filter, limit: PER_HALAMAN, offset: (halaman - 1) * PER_HALAMAN },
         { signal: controller.signal }
       );
-      if (id !== permintaanRef.current) return;
+      if (id !== permintaanRef.current) return null;
       const total = Number(hasil.pagination?.total ?? hasil.events.length) || 0;
       // Halaman kosong di luar jangkauan (mis. setelah hapus event terakhir di halaman itu, atau
       // "hal" di URL lebih besar dari total halaman): ganti URL ke halaman terakhir yang ada;
@@ -1197,16 +1278,18 @@ function EventManagementPage() {
         const halamanTerakhir = Math.max(1, Math.ceil(total / PER_HALAMAN));
         if (halamanTerakhir < halaman) {
           tulisUrl(filter, halamanTerakhir, { replace: true });
-          return;
+          return null;
         }
       }
       setEvents(hasil.events);
       setTotalEvent(total);
+      return true;
     } catch (err) {
-      if (id !== permintaanRef.current || err?.name === "AbortError") return;
+      if (id !== permintaanRef.current || err?.name === "AbortError") return null;
       setEvents([]);
       setTotalEvent(0);
       setErrorDaftar(`Gagal memuat event. ${err.message}`);
+      return false;
     } finally {
       if (id === permintaanRef.current) setMemuatDaftar(false);
     }
@@ -1240,16 +1323,37 @@ function EventManagementPage() {
     fetchEvents();
   }, [fetchEvents]);
 
-  const handleFormSaved = () => {
+  /** Pasang event dari respons PUT ke baris daftar, agar aksi berikutnya memakai updatedAt terbaru. */
+  const pasangKeDaftar = (tersimpan) => {
+    if (!tersimpan) return;
+    setEvents((daftar) => daftar.map((e) => (e.id === tersimpan.id ? gabungEventTersimpan(e, tersimpan) : e)));
+  };
+
+  /** Tutup formulir dan muat ulang daftar, agar Edit berikutnya tidak memakai baris yang usang. */
+  const tutupFormulir = () => {
     setView("list");
     setEditingEvent(null);
-    setMessage(editingEvent ? "Event berhasil diupdate" : "Event berhasil dibuat");
+    setVersiForm(0);
     fetchEvents();
   };
 
-  const handleFormCancel = () => {
-    setView("list");
-    setEditingEvent(null);
+  const handleFormSaved = (tersimpan) => {
+    if (editingEvent) pasangKeDaftar(tersimpan);
+    setMessage(editingEvent ? "Event berhasil diupdate" : "Event berhasil dibuat");
+    tutupFormulir();
+  };
+
+  const handleFormCancel = () => tutupFormulir();
+
+  /** "Muat data terbaru" tidak bisa dilanjutkan (event sudah Selesai atau sudah tidak ada). */
+  const handleFormKembali = (teks) => {
+    setMessage(teks, true);
+    tutupFormulir();
+  };
+
+  const handleFormDimuatUlang = (terbaru) => {
+    setEditingEvent(terbaru);
+    setVersiForm((v) => v + 1);
   };
 
   const handleDeleteEvent = async (id) => {
@@ -1283,12 +1387,29 @@ function EventManagementPage() {
     setMessage("");
     let galat = "";
     try {
-      await apiJson(`/events/${event.id}`, { method: "PUT", body: { status } });
+      const res = await apiJson(`/events/${event.id}`, {
+        method: "PUT",
+        body: { status, updatedAtAwal: event.updatedAt },
+      });
+      pasangKeDaftar(res?.data);
       setMessage(pesanStatusBerhasil(event, status));
       fetchEvents();
     } catch (err) {
-      galat = `Gagal: ${translateError(err.message)}`;
-      setMessage(galat, true);
+      if (galatEventBerubah(err)) {
+        // Kartu ini usang: tunggu daftar terbaru dulu, supaya klik berikutnya memakai data baru.
+        const termuat = await fetchEvents();
+        if (termuat) {
+          galat = "Event sudah diubah sejak halaman dibuka. Daftar sudah dimuat ulang; periksa lalu coba lagi.";
+        } else if (termuat === false) {
+          galat = "Event sudah diubah sejak halaman dibuka, tetapi daftar gagal dimuat ulang. Muat ulang halaman lalu coba lagi.";
+        } else {
+          galat = "Event sudah diubah sejak halaman dibuka. Tunggu daftar selesai dimuat, periksa, lalu coba lagi.";
+        }
+        setMessage(galat, true);
+      } else {
+        galat = `Gagal: ${translateError(err.message)}`;
+        setMessage(galat, true);
+      }
     }
     setLoading(false);
     return galat;
@@ -1339,9 +1460,13 @@ function EventManagementPage() {
   if (view === "form") {
     return (
       <EventFormPage
+        key={`${editingEvent?.id ?? "baru"}-${versiForm}`}
         editingEvent={editingEvent}
+        pesanAwal={versiForm > 0 ? "Data terbaru sudah dimuat. Periksa isian, ubah yang perlu, lalu simpan." : ""}
         onSaved={handleFormSaved}
         onCancel={handleFormCancel}
+        onDimuatUlang={handleFormDimuatUlang}
+        onKembali={handleFormKembali}
       />
     );
   }
@@ -1452,10 +1577,10 @@ function EventManagementPage() {
               type="button"
               className="tombol-ikon ikon-aksi"
               onClick={() => bukaDialogUbahStatus(event)}
-              disabled={loading}
+              disabled={loading || memuatDaftar}
               aria-label={`Ubah status ${event.judul}`}
               aria-expanded={dialogUbahStatusTerbuka}
-              title={loading ? "Sedang memproses..." : `Ubah status ${event.judul}`}
+              title={loading || memuatDaftar ? "Sedang memproses..." : `Ubah status ${event.judul}`}
             >
               <IkonAksi nama="ubahStatus" />
             </button>
@@ -1506,8 +1631,9 @@ function EventManagementPage() {
                       type="button"
                       className="tombol-ikon ikon-aksi"
                       onClick={() => { setEditingEvent(event); setView("form"); }}
+                      disabled={loading || memuatDaftar}
                       aria-label={`Edit ${event.judul}`}
-                      title={`Edit ${event.judul}`}
+                      title={loading || memuatDaftar ? "Sedang memproses..." : `Edit ${event.judul}`}
                     >
                       <IkonAksi nama="pensil" />
                     </button>
@@ -1566,9 +1692,9 @@ function EventManagementPage() {
                         type="button"
                         className="tombol-ikon ikon-aksi"
                         onClick={() => handleSetStatus(event, "open")}
-                        disabled={loading}
+                        disabled={loading || memuatDaftar}
                         aria-label={`Buka pendaftaran ${event.judul}`}
-                        title={loading ? "Sedang memproses..." : `Buka pendaftaran ${event.judul}`}
+                        title={loading || memuatDaftar ? "Sedang memproses..." : `Buka pendaftaran ${event.judul}`}
                       >
                         <IkonAksi nama="gembokBuka" />
                       </button>
@@ -1578,9 +1704,9 @@ function EventManagementPage() {
                         type="button"
                         className="tombol-ikon ikon-aksi"
                         onClick={() => handleSetStatus(event, "closed")}
-                        disabled={loading}
+                        disabled={loading || memuatDaftar}
                         aria-label={`Tutup pendaftaran ${event.judul}`}
-                        title={loading ? "Sedang memproses..." : `Tutup pendaftaran ${event.judul}`}
+                        title={loading || memuatDaftar ? "Sedang memproses..." : `Tutup pendaftaran ${event.judul}`}
                       >
                         <IkonAksi nama="kunci" />
                       </button>
@@ -1602,9 +1728,9 @@ function EventManagementPage() {
                         type="button"
                         className="tombol-ikon ikon-aksi"
                         onClick={() => handleTandaiSelesai(event)}
-                        disabled={loading}
+                        disabled={loading || memuatDaftar}
                         aria-label={`Tandai selesai ${event.judul}`}
-                        title={loading ? "Sedang memproses..." : `Tandai selesai ${event.judul}`}
+                        title={loading || memuatDaftar ? "Sedang memproses..." : `Tandai selesai ${event.judul}`}
                       >
                         <IkonAksi nama="selesai" />
                       </button>
@@ -1671,7 +1797,8 @@ function EventManagementPage() {
                       type="button"
                       className="tombol-utama"
                       onClick={() => simpanUbahStatus(event)}
-                      disabled={loading || !statusTerpilih || statusTerpilih.disabled}
+                      disabled={loading || memuatDaftar || !statusTerpilih || statusTerpilih.disabled}
+                      title={loading || memuatDaftar ? "Sedang memproses..." : undefined}
                     >
                       Simpan
                     </button>

@@ -460,9 +460,10 @@ app.post("/api/events", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   }
 });
 
-// Update event
+// Update event (body must carry updatedAtAwal, see eventService.assertAdaPembanding)
 app.put("/api/events/:id", perlu(KAP.KELOLA_EVENT), async (req, res) => {
   try {
+    eventService.assertAdaPembanding(req.body);
     const event = await eventService.updateEvent(req.params.id, req.body || {}, req.user);
     res.json({ data: event });
   } catch (error) {

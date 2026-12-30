@@ -11,6 +11,7 @@ import {
   ubahJumlahTimEvent,
   useBisa,
 } from "./api";
+import { galatEventBerubah, gabungEventTersimpan } from "./aksiEvent";
 import { KAP } from "./peran";
 import {
   bacaAcakKe,
@@ -530,7 +531,9 @@ function EventTeamsPage() {
     setPertandinganGagal(jumlah === null);
   };
 
+  /** Muat event, tim tersimpan, dan jumlah pertandingan. Mengembalikan event, atau null bila gagal. */
   const load = useCallback(async () => {
+    let termuat = null;
     setLoading(true);
     setLoadError("");
     setNotFound(false);
@@ -541,7 +544,8 @@ function EventTeamsPage() {
         // Gagal memuat pertandingan tidak menggagalkan halaman tim, tetapi kontrol drawing dikunci.
         ambilJumlahPertandingan(),
       ]);
-      setEvent(eventRes?.data || null);
+      termuat = eventRes?.data || null;
+      setEvent(termuat);
       setSaved(teams);
       setJumlahPertandingan(jumlah);
       setPertandinganGagal(jumlah === null);
@@ -550,6 +554,7 @@ function EventTeamsPage() {
       else setLoadError(err.message);
     }
     setLoading(false);
+    return termuat;
   }, [id, ambilJumlahPertandingan]);
 
   const handleMuatUlangPertandingan = async () => {
@@ -750,14 +755,16 @@ function EventTeamsPage() {
       }
       setSavingJumlahTim(true);
       try {
-        await ubahJumlahTimEvent(id, n);
-        // Muat ulang event agar jumlah tim, kuota, dan peserta terbaru tampil.
+        const tersimpan = await ubahJumlahTimEvent(id, n, event?.updatedAt);
+        // Muat ulang event agar jumlah tim, kuota, dan peserta terbaru tampil. Bila gagal, pakai event
+        // dari respons simpan (updatedAt baru) agar simpan berikutnya tidak ditolak sebagai data usang.
+        let terbaru = null;
         try {
-          const eventRes = await apiJson(`/events/${id}`);
-          if (eventRes?.data) setEvent(eventRes.data);
+          terbaru = (await apiJson(`/events/${id}`))?.data || null;
         } catch {
-          setEvent((ev) => (ev ? { ...ev, jumlahTim: n } : ev));
+          terbaru = null;
         }
+        setEvent((ev) => terbaru || gabungEventTersimpan(ev, tersimpan || { jumlahTim: n }));
         setJumlahTimInput(null);
         // Hitungan acak dimulai lagi dari 0 untuk jumlah tim yang baru.
         setAcakKe(resetAcakKe(id));
@@ -769,7 +776,24 @@ function EventTeamsPage() {
         }
         setMessage(info);
       } catch (err) {
-        setError(`Gagal menyimpan jumlah tim: ${err.message}`);
+        if (galatEventBerubah(err)) {
+          // Event sudah berubah di server: muat ulang halaman ini. Angka yang diketik dipertahankan,
+          // kecuali bila jumlah tim tersimpan ternyata sudah sama.
+          const terbaru = await load();
+          if (!terbaru) {
+            setError(`Event sudah diubah sejak halaman dibuka. Isian Anda (${n}) belum disimpan; periksa lalu coba lagi.`);
+          } else if (terbaru.jumlahTim === n) {
+            setJumlahTimInput(null);
+            setMessage(`Event sudah diubah sejak halaman dibuka. Jumlah tim tersimpan sudah ${n}, sesuai isian Anda.`);
+          } else {
+            setError(
+              `Event sudah diubah sejak halaman dibuka. Jumlah tim tersimpan sekarang ${terbaru.jumlahTim}; ` +
+                `isian Anda (${n}) belum disimpan. Tekan Simpan bila tetap ingin menggantinya.`
+            );
+          }
+        } else {
+          setError(`Gagal menyimpan jumlah tim: ${err.message}`);
+        }
       }
       setSavingJumlahTim(false);
     });
@@ -857,9 +881,12 @@ function EventTeamsPage() {
           const eventRes = await apiJson(`/events/${id}`);
           if (eventRes?.data) setEvent(eventRes.data);
         } catch {
+          // updatedAt terbaru tidak diketahui (respons simpan tim tidak membawanya): simpan jumlah tim
+          // berikutnya bisa ditolak sekali, lalu handleSimpanJumlahTim memuat ulang halaman.
           if (STATUS_DITUTUP_SAAT_SIMPAN.includes(statusSebelum)) {
             setEvent((ev) => (ev ? { ...ev, status: "closed" } : ev));
           }
+          setMessage(`${info} Data event gagal dimuat ulang; muat ulang halaman sebelum mengubah jumlah tim.`);
         }
       } catch (err) {
         setError(err.message);

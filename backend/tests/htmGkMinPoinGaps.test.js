@@ -54,7 +54,10 @@ const playerRow = (id) => ({
   isActive: true,
   tglBergabung: "2026-01-01T00:00:00.000Z",
 });
+// The event's updatedAt; PUT /api/events/:id sends it back as updatedAtAwal.
+const EVENT_UPDATED_AT = "2025-12-01T00:00:00.123Z";
 const eventRow = (over = {}) => ({
+  updatedAt: EVENT_UPDATED_AT,
   id: 1,
   judul: "Fun Football Dummy",
   jenis: "football",
@@ -769,13 +772,13 @@ describe("HTTP: poinSaya is always the caller's own", () => {
 
 describe("HTTP: htmGk '' for non_football over the API", () => {
   it("PUT /api/events/2 {htmGk: ''} -> 200, stored null", async () => {
-    const res = await send("put", "/api/events/2", "admin", { htmGk: "" });
+    const res = await send("put", "/api/events/2", "admin", { htmGk: "", updatedAtAwal: EVENT_UPDATED_AT });
     expect(res.status).toBe(200);
     expect(S.events.get(2).htmGk).toBeNull();
   });
 
   it("PUT /api/events/2 {htmGk: 0} -> 400, unchanged", async () => {
-    const res = await send("put", "/api/events/2", "admin", { htmGk: 0 });
+    const res = await send("put", "/api/events/2", "admin", { htmGk: 0, updatedAtAwal: EVENT_UPDATED_AT });
     expect(res.status).toBe(400);
     expect(JSON.stringify(res.body)).toContain("htmGk is only used for football events");
   });

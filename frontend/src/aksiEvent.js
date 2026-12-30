@@ -98,6 +98,39 @@ export function statusUntukDisimpan(eventAwal, statusDipilih) {
   return { status: statusDipilih };
 }
 
+/** Kode galat server bila event sudah berubah sejak layar memuatnya (rencana 2026-12-31-cek-formulir-usang). */
+export const KODE_EVENT_BERUBAH = "EVENT_BERUBAH";
+
+/** true hanya untuk penolakan 409 berkode EVENT_BERUBAH; 409 lain dan galat jaringan -> false. */
+export function galatEventBerubah(err) {
+  return err?.status === 409 && (err.code ?? err.data?.code) === KODE_EVENT_BERUBAH;
+}
+
+/**
+ * Event dari GET /events/:id -> bentuk yang dipakai formulir Edit. Respons detail tidak membawa `_count`
+ * (dipakai untuk mengunci Jenis), jadi dihitung dari `participants` dan `assignments`; daftar yang tidak
+ * ada dihitung 0. Data kosong -> null.
+ */
+export function eventUntukFormulir(data) {
+  if (!data) return null;
+  const jumlah = (daftar) => (Array.isArray(daftar) ? daftar.length : 0);
+  return {
+    ...data,
+    _count: { participants: jumlah(data.participants), assignments: jumlah(data.assignments) },
+  };
+}
+
+/**
+ * Gabungkan event dari respons PUT ke event yang sudah ada di layar, agar `updatedAt` terbaru langsung
+ * dipakai aksi berikutnya. Kolom yang tidak ada di respons (`_count`, `participants`, ...) dipertahankan.
+ */
+export function gabungEventTersimpan(lama, tersimpan) {
+  if (!lama || !tersimpan) return lama;
+  const gabungan = { ...lama, ...tersimpan };
+  if (lama._count) gabungan._count = lama._count;
+  return gabungan;
+}
+
 /**
  * Alasan singkat pendaftaran tutup di kartu event untuk event yang tidak `open`.
  * Event `open` -> "" (kartu memakai status dari /quota).
