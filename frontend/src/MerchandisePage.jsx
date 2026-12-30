@@ -32,6 +32,7 @@ import {
 } from "./merchJersey";
 import { formatRupiah, formatTanggalWaktuWib, inputWibKeIso, isoKeInputWib } from "./format";
 import { ALASAN_BELUM_TERVERIFIKASI, PESAN_BELUM_TERVERIFIKASI, belumTerverifikasi } from "./statusAkun";
+import { propMemuat } from "./sedangMemuat";
 
 // Batas sama dengan server (merchandiseService, pesananMerchandiseService).
 const MAKS_NAMA = 100;
@@ -416,7 +417,7 @@ function PesanModal({ item, onClose, onBerhasil, onPerluMuatUlang }) {
               <button type="button" onClick={() => setLangkah("isi")} disabled={mengirim}>
                 Kembali
               </button>
-              <button type="button" className="primary-action" onClick={kirim} disabled={mengirim}>
+              <button type="button" {...propMemuat(mengirim, "primary-action")} onClick={kirim} disabled={mengirim}>
                 {mengirim ? "Mengirim..." : "Ya, pesan"}
               </button>
             </div>
@@ -623,7 +624,7 @@ function UnggahFotoBarang({ item, fotoBaru, onFotoBaru, hapusLama, onHapusLama, 
           onChange={pilihFile}
           disabled={nonaktif}
         />
-        <button type="button" onClick={() => inputRef.current?.click()} disabled={nonaktif}>
+        <button type="button" onClick={() => inputRef.current?.click()} {...propMemuat(memproses)} disabled={nonaktif}>
           {memproses ? "Memproses foto..." : fotoBaru || (punyaLama && !hapusLama) ? "Ganti foto" : "Pilih foto"}
         </button>
         {fotoBaru && (
@@ -1028,7 +1029,7 @@ function BarangFormModal({ item, onClose, onSelesai }) {
             <button type="button" onClick={tutup} disabled={menyimpan}>
               Batal
             </button>
-            <button type="submit" className="primary-action" disabled={menyimpan}>
+            <button type="submit" {...propMemuat(menyimpan, "primary-action")} disabled={menyimpan}>
               {menyimpan ? "Menyimpan..." : item ? "Simpan" : "Tambah"}
             </button>
           </div>
@@ -1180,7 +1181,7 @@ function MerchandisePage() {
             ))}
           </select>
         </div>
-        <button type="button" onClick={load} disabled={loading || busy}>
+        <button type="button" onClick={load} {...propMemuat(loading)} disabled={loading || busy}>
           {loading ? "Memuat..." : "Muat ulang"}
         </button>
       </div>

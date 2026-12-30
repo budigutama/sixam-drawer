@@ -40,6 +40,7 @@ import {
   opsiPosisiPeserta,
   perubahanHtmGantiPosisi,
 } from "./pesertaEvent";
+import { propMemuat } from "./sedangMemuat";
 
 const MAKS_CATATAN = 200;
 // Sama dengan validasi server (pembayaranService): tanpa karakter kontrol / format arah teks.
@@ -223,7 +224,7 @@ function PembayaranPeserta({ eventId, participant, onUpdated }) {
           disabled={savingCatatan}
         />
         {catatanBerubah && (
-          <button type="button" className="tombol-kecil" onClick={handleSimpanCatatan} disabled={savingCatatan}>
+          <button type="button" {...propMemuat(savingCatatan, "tombol-kecil")} onClick={handleSimpanCatatan} disabled={savingCatatan}>
             {savingCatatan ? "..." : "Simpan"}
           </button>
         )}

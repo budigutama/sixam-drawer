@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { batalkanPesananSaya, getPesananSaya, useCurrentUser } from "./api";
 import { formatRupiah, formatTanggalWaktuWib, labelStatusPesanan } from "./format";
 import { labelJersey } from "./merchJersey";
+import { propMemuat } from "./sedangMemuat";
 
 /** Pesan galat yang ramah dari ApiError / error jaringan. */
 function pesanGalat(err) {
@@ -97,7 +98,7 @@ function PesananSayaPage() {
       <div className="page-header">
         <h2>Pesanan Saya</h2>
         <div className="header-actions">
-          <button type="button" onClick={load} disabled={loading || batalId !== null}>
+          <button type="button" onClick={load} {...propMemuat(loading)} disabled={loading || batalId !== null}>
             {loading ? "Memuat..." : "Muat ulang"}
           </button>
         </div>
@@ -173,7 +174,7 @@ function PesananSayaPage() {
                         {p.bisaDibatalkan ? (
                           <button
                             type="button"
-                            className="merch-hapus"
+                            {...propMemuat(batalId === p.id, "merch-hapus")}
                             onClick={() => handleBatal(p)}
                             disabled={batalId !== null}
                           >

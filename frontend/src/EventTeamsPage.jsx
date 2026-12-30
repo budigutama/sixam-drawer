@@ -31,6 +31,7 @@ import {
   timSebagian,
   urutanPengundian,
 } from "./drawingTimUx";
+import { propMemuat } from "./sedangMemuat";
 
 const POSISI_LIST = ["GK", "DEF", "MID", "FW"];
 const POSISI_LABEL = {
@@ -368,7 +369,7 @@ function OverlayAcak({
               <button
                 ref={simpanRef}
                 type="button"
-                className="primary-action"
+                {...propMemuat(saving && !konfirmasiTerbuka, "primary-action")}
                 onClick={onSimpan}
                 disabled={simpanDisabled || saving}
                 title={simpanTitle}
@@ -430,6 +431,8 @@ function EventTeamsPage() {
   // Pot Pemain: perubahan yang belum disimpan, participantId -> "" | "1".."5".
   const [potEdits, setPotEdits] = useState({});
   const [savingPot, setSavingPot] = useState(false);
+  // Pot disimpan karena klik Acak / Acak ulang (hanya untuk spinner), bukan dari tombol "Simpan pot".
+  const [potDariAcak, setPotDariAcak] = useState(false);
   // Penjaga klik ganda: setState belum tentu sudah dirender saat klik kedua datang.
   const prosesRef = useRef(false);
 
@@ -733,6 +736,7 @@ function EventTeamsPage() {
 
   const handleSimpanPot = () =>
     sekali(async () => {
+      setPotDariAcak(false);
       setError("");
       setMessage("");
       if (await simpanPot()) {
@@ -819,6 +823,7 @@ function EventTeamsPage() {
         }
         warna = warnaTim;
       }
+      setPotDariAcak(true);
       if (potBelumDisimpan && !(await simpanPot())) return;
       // Pengaturan yang dipakai pratinjau ini: keadaan saat klik (pot yang berubah baru saja disimpan).
       const kunci = kunciSekarang;
@@ -1030,7 +1035,7 @@ function EventTeamsPage() {
             type="button"
             onClick={handleMuatUlangPertandingan}
             disabled={memuatPertandingan || loading}
-            className="mt-2"
+            {...propMemuat(memuatPertandingan, "mt-2")}
           >
             {memuatPertandingan ? "Memuat..." : "Coba lagi"}
           </button>
@@ -1065,7 +1070,7 @@ function EventTeamsPage() {
                 />
                 <button
                   type="button"
-                  className="tombol-kecil"
+                  {...propMemuat(savingJumlahTim, "tombol-kecil")}
                   onClick={handleSimpanJumlahTim}
                   disabled={
                     busy ||
@@ -1223,7 +1228,7 @@ function EventTeamsPage() {
           <div className={potBelumDisimpan ? "pot-bar pot-bar-aktif" : "pot-bar"}>
             <button
               type="button"
-              className="pot-bar-simpan"
+              {...propMemuat(savingPot && !randomizing && !potDariAcak, "pot-bar-simpan")}
               onClick={handleSimpanPot}
               disabled={busy || kontrolTerkunci || !potBelumDisimpan}
               title={alasanKunci}
@@ -1253,7 +1258,7 @@ function EventTeamsPage() {
             )}
             <button
               type="button"
-              className={preview ? "pratinjau-acak" : "primary-action pratinjau-acak"}
+              {...propMemuat(randomizing || (savingPot && potDariAcak), preview ? "pratinjau-acak" : "primary-action pratinjau-acak")}
               onClick={handleRandomize}
               disabled={busy || kontrolTerkunci}
               title={
@@ -1275,7 +1280,7 @@ function EventTeamsPage() {
             {preview && (
             <button
               type="button"
-              className="primary-action"
+              {...propMemuat(saving && !showConfirm, "primary-action")}
               onClick={handleSave}
               disabled={busy || previewKosong || kontrolTerkunci || previewKedaluwarsa}
               title={
@@ -1362,6 +1367,7 @@ function EventTeamsPage() {
                 <button
                   type="button"
                   onClick={handleBagikan}
+                  {...propMemuat(membagikan)}
                   disabled={saved.length === 0 || membagikan}
                   aria-describedby={saved.length === 0 ? "bagikan-keterangan" : undefined}
                 >
@@ -1479,7 +1485,7 @@ function EventTeamsPage() {
               </button>
               <button
                 type="button"
-                className="primary-action"
+                {...propMemuat(saving, "primary-action")}
                 onClick={doSave}
                 disabled={saving || previewKedaluwarsa || kontrolTerkunci}
               >

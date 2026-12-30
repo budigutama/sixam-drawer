@@ -30,6 +30,7 @@ import {
   teksDaftarTungguSaya,
   urutkanDaftarTunggu,
 } from "./daftarTunggu";
+import { propMemuat } from "./sedangMemuat";
 
 const STATUS_LABEL = {
   draft: "Draft",
@@ -656,7 +657,7 @@ function PendaftaranDetail({ event, user, onChanged, adaAntreSaya = false }) {
               <BayarBadge sudahBayar={terdaftarSaya.sudahBayar === true} htm={htmSaya} />
             </span>
             {!terdaftarSaya.sudahBayar && (
-              <button type="button" className="tombol-batal" onClick={handleBatal} disabled={mengirim}>
+              <button type="button" {...propMemuat(mengirim, "tombol-batal")} onClick={handleBatal} disabled={mengirim}>
                 {mengirim ? "Membatalkan..." : "Batalkan pendaftaran"}
               </button>
             )}
@@ -666,14 +667,14 @@ function PendaftaranDetail({ event, user, onChanged, adaAntreSaya = false }) {
             <span className="pendaftaran-aksi-status">
               <span className="badge-warning badge-daftar-tunggu">{teksDaftarTungguSaya(daftarTungguSaya)}</span>
             </span>
-            <button type="button" className="tombol-batal" onClick={handleKeluarDaftarTunggu} disabled={mengirim}>
+            <button type="button" {...propMemuat(mengirim, "tombol-batal")} onClick={handleKeluarDaftarTunggu} disabled={mengirim}>
               {mengirim ? "Memproses..." : "Keluar dari daftar tunggu"}
             </button>
           </>
         ) : (
           <button
             type="button"
-            className="primary-action"
+            {...propMemuat(mengirim, "primary-action")}
             onClick={handleDaftar}
             disabled={mengirim || belumVerifikasi || poinKurang || (football && !posisiDipilih)}
           >
@@ -876,7 +877,7 @@ function EventDetailPage() {
       <div className="page-header">
         <h2>{event.judul}</h2>
         <div className="header-actions">
-          <button type="button" onClick={load} disabled={loading}>
+          <button type="button" onClick={load} {...propMemuat(loading)} disabled={loading}>
             {loading ? "Memuat..." : "Muat ulang"}
           </button>
         </div>

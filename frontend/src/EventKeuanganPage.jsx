@@ -30,6 +30,7 @@ import {
   teksKonfirmasiPosting,
   totalJurnal,
 } from "./keuangan";
+import { propMemuat } from "./sedangMemuat";
 
 const STATUS_LABEL = {
   draft: "Draft",
@@ -420,7 +421,7 @@ function EventKeuanganPage() {
       <div className="page-header">
         <h2>Keuangan{event.judul ? ` - ${event.judul}` : ""}</h2>
         <div className="header-actions">
-          <button type="button" onClick={load} disabled={loading || busy}>
+          <button type="button" onClick={load} {...propMemuat(loading)} disabled={loading || busy}>
             {loading ? "Memuat..." : "Muat ulang"}
           </button>
         </div>

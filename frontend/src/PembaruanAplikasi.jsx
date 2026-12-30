@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getPembaruan, subscribePembaruan, terapkanPembaruan } from "./pwa";
+import { propMemuat } from "./sedangMemuat";
 
 // Batas tunggu reload setelah "Muat ulang". Bila lewat, tombol aktif lagi + petunjuk.
 const BATAS_TUNGGU_MS = 5000;
@@ -36,7 +37,7 @@ export default function PembaruanAplikasi() {
       <div className="pembaruan-aplikasi-aksi">
         <button
           type="button"
-          className="primary-action"
+          {...propMemuat(memuat, "primary-action")}
           onClick={muatUlang}
           disabled={memuat}
         >

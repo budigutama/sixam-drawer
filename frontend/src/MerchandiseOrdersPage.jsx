@@ -18,6 +18,7 @@ import {
 } from "./format";
 import { adalahJersey, labelJersey } from "./merchJersey";
 import { MODE_VENDOR, csvRekap, jumlahVendor, labelUkuran, teksVendor, totalHargaVendor } from "./rekapMerch";
+import { propMemuat } from "./sedangMemuat";
 
 // Sama dengan server (pesananMerchandiseService).
 const MAKS_CATATAN_ADMIN = 200;
@@ -150,7 +151,7 @@ function CatatanAdminInput({ pesanan, disabled, onSimpan }) {
           }}
           disabled={disabled || menyimpan}
         />
-        <button type="button" onClick={simpan} disabled={disabled || menyimpan || !berubah}>
+        <button type="button" onClick={simpan} {...propMemuat(menyimpan)} disabled={disabled || menyimpan || !berubah}>
           {menyimpan ? "Menyimpan..." : "Simpan"}
         </button>
       </div>
@@ -181,6 +182,8 @@ function TabPesanan({ merchandiseId, jersey, kelola, lihatNoHp }) {
   const [error, setError] = useState("");
   const [dipilih, setDipilih] = useState(() => new Set());
   const [mengirim, setMengirim] = useState(false);
+  // Aksi yang sedang berjalan (hanya untuk spinner): true = "Terapkan" massal, false = satu baris.
+  const [massal, setMassal] = useState(false);
   const [keMassal, setKeMassal] = useState("");
   const runningRef = useRef(false);
   const requestRef = useRef(0);
@@ -277,6 +280,7 @@ function TabPesanan({ merchandiseId, jersey, kelola, lihatNoHp }) {
           : `Kembalikan status ${ringkas} dari ${labelStatusPesanan(p.status)} ke ${labelStatusPesanan(ke)}?`;
       if (!window.confirm(teks)) return;
     }
+    setMassal(false);
     jalankan(
       () => ubahPesananMerchandise(merchandiseId, p.id, { status: ke, dari: p.status }),
       `Status ${ringkas} diubah ke ${labelStatusPesanan(ke)}.`,
@@ -322,6 +326,7 @@ function TabPesanan({ merchandiseId, jersey, kelola, lihatNoHp }) {
     if (!window.confirm(teks)) return;
     const ids = terpilih.map((p) => p.id);
     const ke = keMassalEfektif;
+    setMassal(true);
     jalankan(
       () => ubahStatusPesananMassal(merchandiseId, { pesananIds: ids, dari: dariMassal, ke }),
       (hasil) => `${hasil?.diubah ?? n} pesanan diubah ke ${labelStatusPesanan(ke)}.`,
@@ -358,7 +363,7 @@ function TabPesanan({ merchandiseId, jersey, kelola, lihatNoHp }) {
             ))}
           </select>
         </div>
-        <button type="button" onClick={load} disabled={loading || mengirim}>
+        <button type="button" onClick={load} {...propMemuat(loading)} disabled={loading || mengirim}>
           {loading ? "Memuat..." : "Muat ulang"}
         </button>
       </div>
@@ -417,7 +422,7 @@ function TabPesanan({ merchandiseId, jersey, kelola, lihatNoHp }) {
                     </option>
                   ))}
                 </select>
-                <button type="button" onClick={terapkanMassal} disabled={!massalAktif}>
+                <button type="button" onClick={terapkanMassal} {...propMemuat(mengirim && massal)} disabled={!massalAktif}>
                   {mengirim ? "Mengirim..." : "Terapkan"}
                 </button>
                 {alasanMassalNonaktif && <span className="form-hint">{alasanMassalNonaktif}</span>}
@@ -643,7 +648,7 @@ function TabRekap({ merchandiseId, namaBarang, lihatNoHp }) {
   return (
     <div className="merch-orders-tab">
       <div className="merch-orders-toolbar">
-        <button type="button" onClick={load} disabled={loading}>
+        <button type="button" onClick={load} {...propMemuat(loading)} disabled={loading}>
           {loading ? "Memuat..." : "Muat ulang"}
         </button>
         <span className="form-hint">Data per {formatTanggalWaktuWib(waktu)}</span>

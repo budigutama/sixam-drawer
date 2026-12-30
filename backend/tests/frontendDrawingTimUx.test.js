@@ -357,9 +357,15 @@ const PAGE = hapusKomentar(baca("EventTeamsPage.jsx"));
 const UX = hapusKomentar(baca("drawingTimUx.js"));
 const CSS = baca("App.css");
 
-/** Potongan JSX dari `<tag ... className="...kelas...` sampai penutup tag dengan nama sama (tingkat dangkal). */
+/**
+ * Potongan JSX dari `<tag ... className=...kelas...` sampai penutup tag dengan nama sama (tingkat dangkal).
+ * className boleh string atau ekspresi (ternary, template). Nama kelas harus utuh: "pot-bar" tidak
+ * cocok dengan "pot-bar-simpan".
+ */
 function blokKelas(src, kelas) {
-  const i = src.search(new RegExp(`className=\\{?[\`"][^\`"]*\\b${kelas}\\b`));
+  const i = src.search(
+    new RegExp(`className=(?:"[^"]*?|\\{(?:[^{}]|\\{[^{}]*\\})*?)(?<![\\w-])${kelas}(?![\\w-])`),
+  );
   if (i < 0) return null;
   const mulai = src.lastIndexOf("<", i);
   const tag = src.slice(mulai + 1).match(/^\w+/)[0];
@@ -385,7 +391,11 @@ describe("EventTeamsPage.jsx: tata letak tombol", () => {
   it("tombol Acak / Acak ulang ada di kepala section Pratinjau (rencana 2026-12-25), bukan di bar Pot", () => {
     const pot = blokKelas(PAGE, "pot-section");
     const bar = blokKelas(pot, "pot-bar");
-    expect(bar).toMatch(/handleSimpanPot/);
+    // Div pembungkusnya (kelas ternary), bukan tombol pot-bar-simpan di dalamnya.
+    expect(bar).toMatch(/^<div className=\{potBelumDisimpan \? "pot-bar pot-bar-aktif" : "pot-bar"\}>/);
+    expect(bar).toMatch(/<\/div>$/);
+    expect(bar.match(/<button\b/g)).toHaveLength(1);
+    expect(bar).toMatch(/onClick=\{handleSimpanPot\}/);
     expect(bar).not.toMatch(/handleRandomize/);
     const pratinjau = blokKelas(PAGE, "pratinjau-section");
     expect(pratinjau).toBeTruthy();

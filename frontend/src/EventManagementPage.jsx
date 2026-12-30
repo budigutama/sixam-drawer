@@ -50,6 +50,7 @@ import {
   slotPenuh,
   teksDaftarTungguSaya,
 } from "./daftarTunggu";
+import { propMemuat } from "./sedangMemuat";
 
 const JENIS_OPTIONS = [
   { value: "football", label: "Fun football" },
@@ -137,6 +138,8 @@ function EventFormPage({ editingEvent, pesanAwal = "", onSaved, onCancel, onDimu
   // Sekali event diketahui berubah, formulir ini tetap usang sampai dimuat ulang.
   const [eventBerubah, setEventBerubah] = useState(false);
   const [memuatTerbaru, setMemuatTerbaru] = useState(false);
+  // Tombol mana yang menyimpan (hanya untuk spinner): true = "Simpan & Drawing tim".
+  const [keDrawing, setKeDrawing] = useState(false);
   // Hasil simpan dan "Muat data terbaru" diabaikan bila formulir sudah ditutup sebelum respons datang.
   const terpasangRef = useRef(true);
   useEffect(() => {
@@ -624,7 +627,7 @@ function EventFormPage({ editingEvent, pesanAwal = "", onSaved, onCancel, onDimu
         </p>
       )}
       {eventBerubah && (
-        <button type="button" onClick={handleMuatTerbaru} disabled={loading} className="tombol-penuh-hp">
+        <button type="button" onClick={handleMuatTerbaru} disabled={loading} {...propMemuat(memuatTerbaru, "tombol-penuh-hp")}>
           {memuatTerbaru ? "Memuat..." : "Muat data terbaru"}
         </button>
       )}
@@ -632,17 +635,23 @@ function EventFormPage({ editingEvent, pesanAwal = "", onSaved, onCancel, onDimu
       <div className="actions form-event-aksi">
         <button
           type="button"
-          onClick={handleSave}
+          onClick={(e) => {
+            setKeDrawing(false);
+            handleSave(e);
+          }}
           disabled={loading}
-          className={football ? "tombol-penuh-hp" : "tombol-utama tombol-penuh-hp"}
+          {...propMemuat(loading && !memuatTerbaru && !keDrawing, football ? "tombol-penuh-hp" : "tombol-utama tombol-penuh-hp")}
         >
           {loading && !memuatTerbaru ? "Menyimpan..." : "Simpan"}
         </button>
         {football && (
           <button
             type="button"
-            onClick={handleSaveAndRandomize}
-            className="primary-action tombol-penuh-hp"
+            onClick={() => {
+              setKeDrawing(true);
+              handleSaveAndRandomize();
+            }}
+            {...propMemuat(loading && !memuatTerbaru && keDrawing, "primary-action tombol-penuh-hp")}
             disabled={loading}
           >
             {loading && !memuatTerbaru ? "Memproses..." : "Simpan & Drawing tim"}

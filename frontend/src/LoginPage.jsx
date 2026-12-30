@@ -10,6 +10,7 @@ import {
 } from "./api";
 import KepalaKomunitas from "./KepalaKomunitas";
 import { KODE_KLAIM_MENUNGGU_PERSETUJUAN, PESAN_KLAIM_MENUNGGU_PERSETUJUAN } from "./statusAkun";
+import { propMemuat } from "./sedangMemuat";
 
 /** Pesan 429: "sekitar N menit" bila detik tunggu diketahui, selain itu pesan umum. */
 function tooManyAttemptsMessage(data, headers) {
@@ -140,7 +141,7 @@ function LoginPage() {
               {error}
             </p>
           )}
-          <button type="submit" className="primary-action" disabled={submitting}>
+          <button type="submit" {...propMemuat(submitting, "primary-action")} disabled={submitting}>
             {submitting ? "Memproses..." : "Masuk"}
           </button>
         </form>

@@ -138,6 +138,46 @@
     }
 }
 
+/* --- Tombol yang sedang memproses (sedangMemuat.js) ---
+   Spinner = ::after di belakang teks; ::before sudah dipakai lapisan area klik di atas.
+   Ia ikut aliran teks (bukan position: absolute), jadi aman saat tombol nonaktif tanpa transform.
+   Satu-satunya animasi tanpa henti di file ini; dengan reduced-motion menjadi cincin diam. */
+/* Spinner tidak jatuh ke baris kedua di tombol sempit. */
+.sedang-memuat {
+    white-space: nowrap;
+}
+
+.sedang-memuat::after {
+    content: "";
+    display: inline-block;
+    flex: none;
+    box-sizing: border-box;
+    width: 0.9em;
+    height: 0.9em;
+    margin-left: 0.45em;
+    vertical-align: -0.1em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: memuat-putar calc(var(--durasi-lambat) * 2.5) linear infinite;
+}
+
+/* Tombol inline-flex sudah punya gap. */
+:is(.tombol-utama, .tombol-sekunder, .tombol-bahaya, .tombol-teks).sedang-memuat::after {
+    margin-left: 0;
+}
+
+/* Bar overlay drawing: tiga tombol berbagi satu baris di HP. Lebar bersih spinner nol (menempati padding
+   kanan tombol), supaya tombol tidak melebar dan bar tidak terlipat menjadi dua baris. */
+.acak-aksi .sedang-memuat::after {
+    margin-left: 0.1em;
+    margin-right: -1em;
+}
+
+@keyframes memuat-putar {
+    to { transform: rotate(360deg); }
+}
+
 /* --- Ikon aksi (ikonAksi.jsx) ---
    Tiap ikon memilih keyframes lewat --gerak; diputar sekali saat hover (mouse) atau saat kelas
    .ikon-berjalan dipasang (sentuh, animasiIkon.js). */

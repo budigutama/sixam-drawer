@@ -4,6 +4,7 @@ import { isNetworkError, ajukanLupaPassword } from "./api";
 import KepalaKomunitas from "./KepalaKomunitas";
 import { MAKS_INPUT_NO_HP, cekNoHp, normalisasiNoHp } from "./daftar";
 import { PESAN_PERMINTAAN_TERKIRIM, PESAN_TERLALU_BANYAK_PERMINTAAN } from "./lupaPassword";
+import { propMemuat } from "./sedangMemuat";
 
 /**
  * Lupa password (/lupa-password, publik; rencana 2026-12-23).
@@ -97,7 +98,7 @@ function LupaPasswordPage() {
                   {error}
                 </p>
               )}
-              <button type="submit" className="primary-action" disabled={mengirim}>
+              <button type="submit" {...propMemuat(mengirim, "primary-action")} disabled={mengirim}>
                 {mengirim ? "Mengirim..." : "Kirim permintaan"}
               </button>
             </form>

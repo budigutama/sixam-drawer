@@ -5,6 +5,7 @@ import { MAKS_EMAIL, cekEmail, normalisasiEmail } from "./email";
 import { hariIniWib, isoKeTanggalWib } from "./format";
 import { IkonAksi } from "./ikonAksi";
 import { saringDanUrutPemain } from "./tabelPemain";
+import { propMemuat } from "./sedangMemuat";
 
 const USERNAME_MIN = 3;
 const USERNAME_MAX = 32;
@@ -442,6 +443,7 @@ function PlayerManagementPage() {
                           <button
                             type="button"
                             onClick={() => openAccountModal(player)}
+                            disabled={accountSaving}
                             aria-label={`Buat akun untuk ${player.nama}`}
                             title={`Buat akun untuk ${player.nama}`}
                             className="tombol-ikon ikon-aksi"
@@ -478,7 +480,13 @@ function PlayerManagementPage() {
 
       {/* Modal buat akun */}
       {bisaKelolaUser && accountTarget && (
-        <div className="modal-overlay" onClick={closeAccountModal}>
+        <div
+          className="modal-overlay"
+          onClick={() => {
+            // Selama menyimpan modal tetap terbuka: respons yang datang menutup modal ini, bukan modal pemain lain.
+            if (!accountSaving) closeAccountModal();
+          }}
+        >
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h3>Buat Akun - {accountTarget.nama}</h3>
             <form onSubmit={handleCreateAccount}>
@@ -521,10 +529,10 @@ function PlayerManagementPage() {
               </p>
               {accountError && <p className="login-error">{accountError}</p>}
               <div className="modal-actions">
-                <button type="button" onClick={closeAccountModal}>
+                <button type="button" onClick={closeAccountModal} disabled={accountSaving}>
                   Batal
                 </button>
-                <button type="submit" className="tombol-utama" disabled={accountSaving}>
+                <button type="submit" {...propMemuat(accountSaving, "tombol-utama")} disabled={accountSaving}>
                   {accountSaving ? "Menyimpan..." : "Buat Akun"}
                 </button>
               </div>
