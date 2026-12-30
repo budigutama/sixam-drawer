@@ -172,6 +172,7 @@ Migrasi database saat deploy:
     | `lihatLaporanPO` | ya | ya | - | ya |
     | `lihatNoHp` | ya | ya | ya | - |
     | `drawingGenerik` | ya | ya | - | - |
+    | `ubahStatusEventTerkunci` | ya | - | - | - |
     | `lihatPemainUnverified`, `kelolaPemain`, `kelolaUser` | ya | - | - | - |
 
     Route `adminOnly` yang tersisa: `POST /api/config`, `POST/PUT/DELETE /api/players`, `POST /api/players/:id/account`,
@@ -193,9 +194,9 @@ Migrasi database saat deploy:
     `GET /api/events/:id/pertandingan`, `GET /api/events/:id/dokumentasi`.
   - Voting MOTM (`services/motmVotingService.js`): member `GET /api/events/:id/motm/voting` dan `POST /api/events/:id/motm/vote`
     (pemilih = pemain akun sendiri, harus masuk tim event, tidak boleh memilih diri sendiri, suara bisa diubah selama dibuka);
-    admin `POST /api/events/:id/motm/voting/tutup` (suara terbanyak jadi `MotmEvent`; seri -> admin memilih di antara yang seri).
+    `kelolaEvent` `POST /api/events/:id/motm/voting/tutup` (suara terbanyak jadi `MotmEvent`; seri -> staf memilih di antara yang seri).
     Voting dibuka bila event `closed`/`completed`, tanggal sudah lewat, tim tersimpan, dan belum ada MOTM. Jumlah suara dan
-    siapa memilih siapa hanya untuk admin. `PUT /api/events/:id/motm` tetap ada sebagai penetapan manual; hapus MOTM membuka voting lagi.
+    siapa memilih siapa hanya untuk `lihatDataPesertaInternal` (admin, EO). `PUT /api/events/:id/motm` tetap ada sebagai penetapan manual; hapus MOTM membuka voting lagi.
   - Admin: `/api/users`, data pemain, `POST /api/config`, `POST /api/players/:id/account`. `kelolaEvent`:
     `GET/PUT /api/events/:id/attendance`, `POST /api/events/:id/attendance/confirm`.
   - `kelolaEvent`, pertandingan (F5b, `services/pertandinganService.js`): `POST /api/events/:id/pertandingan`,
@@ -226,6 +227,11 @@ Migrasi database saat deploy:
 - Pendaftaran event: hanya bila status `open`, sebelum `batasDaftar ?? tglEvent`, dan sebelum tim diacak/disimpan.
   Kuota dicek di dalam transaksi dengan `SELECT ... FOR UPDATE` pada baris event; admin juga tidak boleh melebihi kuota.
   Status event: `draft` -> `open` -> `closed` -> `completed`. Event `non_football` tidak bisa diacak.
+  Kartu event (`/events`, `frontend/src/aksiEvent.js`): event `completed` hanya lihat (`kartuHanyaLihat`): semua role hanya
+  Detail; admin juga Keuangan dan "Ubah status" (dialog, `ubahStatusEventTerkunci`); keuangan juga Keuangan. Tombol Keuangan
+  (`kelolaKeuangan`) muncul di kartu selain `draft` (`bolehAksiKeuangan`). Detail event `completed` hanya menyisakan kelola
+  dokumentasi. Aturan ini hanya di layar; server tetap memakai aturan status yang ada (rencana
+  `docs/rencana/2026-12-29-kartu-event-tutup-keuangan.md`).
 - Drawing tim (F5a, `services/randomizerService.js`): kapasitas dari `formasi` x `jumlahTim` (sumber sama dengan kuota;
   formasi null/rusak -> 400). Peserta yang tidak muat atau tanpa posisi valid menjadi `cadangan` (tidak disimpan).
   `save-teams` divalidasi setelah `lockEvent` (jumlah tim, `teamId`, warna unik, posisi, pemain = peserta, tanpa duplikat);
