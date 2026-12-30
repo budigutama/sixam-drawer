@@ -8,11 +8,14 @@
  * - sel kunci tabel hak admin cocok dengan backend/services/kapabilitas.js;
  * - teks usang tidak muncul lagi;
  * - panduan EO dan Pengurus tidak menyebut aksi di luar perannya kecuali di #tidak-bisa dan array faq,
- *   dan klaim peran dicocokkan dengan bisa()/KAP.
+ *   dan klaim peran dicocokkan dengan bisa()/KAP;
+ * - kartu event (docs/rencana/2026-12-29-kartu-event-tutup-keuangan.md): "Keuangan" dan "Ubah status" di panduan
+ *   admin/EO cocok dengan kapabilitas.js, aksiEvent.js, dan EventManagementPage.jsx.
  * Tidak menyentuh database. Data dummy saja.
  */
 import { describe, it, expect } from "vitest";
 import { createRequire } from "module";
+import { bolehAksiKeuangan, kartuHanyaLihat, pilihanUbahStatus, teksKonfirmasiSelesai } from "../../frontend/src/aksiEvent.js";
 
 const require = createRequire(import.meta.url);
 const fs = require("fs");
@@ -548,5 +551,124 @@ describe("panduan EO dan Pengurus: kontrol negatif pemeriksa label", () => {
     const faqPg = (PENGURUS.match(/const faq = (\[[\s\S]*?\r?\n\]);/) || [])[1];
     expect(faqPg).toBeTruthy();
     expect(labelDiLuarBatas(PENGURUS.replace("</footer>", `</footer><p>${faqPg}</p>`), LABEL_LARANGAN_PENGURUS).length).toBeGreaterThan(0);
+  });
+});
+
+describe("panduan admin dan EO: kartu event Selesai, Keuangan, Ubah status", () => {
+  const KARTU = "EventManagementPage.jsx";
+  const PERAN = { Admin: "admin", EO: "eo", Keuangan: "keuangan", Pengurus: "pengurus", Member: "user" };
+
+  /**
+   * Penyebutan tombol kartu khusus Admin/Keuangan di luar #tidak-bisa dan faq panduan EO.
+   * #merch ikut dibuang untuk "Ubah status": di sana label itu (dan "Ubah status ke") milik pesanan merchandise.
+   */
+  function aksiKartuTerlarangEo(src) {
+    const sisa = tanpaTidakBisaDanFaq(src);
+    const hasil = [];
+    if (sisa.replace(bagian(sisa, "merch"), "").includes("Ubah status")) hasil.push("Ubah status");
+    if (/"Keuangan"/.test(sisa) || /<li><b>Keuangan<\/b>/.test(bagian(sisa, "kartu-event"))) hasil.push("Keuangan");
+    return hasil;
+  }
+
+  it("admin #kartu-event: label tombol dan dialog ada di panduan dan di kartu", () => {
+    cekPasangan(bagian(ADMIN, "kartu-event"), [
+      ["<b>Keuangan</b> (Admin dan Keuangan; EO tidak punya)", KARTU, "`Keuangan ${event.judul}`"],
+      ["<b>Ubah status</b> (hanya Admin)", KARTU, "`Ubah status ${event.judul}`"],
+      ['"Status baru"', KARTU, ">Status baru</label>"],
+    ]);
+    const kartu = bacaFe(KARTU);
+    expect(kartu).toContain("useBisa(KAP.KELOLA_KEUANGAN)");
+    expect(kartu).toContain("useBisa(KAP.UBAH_STATUS_EVENT_TERKUNCI)");
+  });
+
+  for (const [baris, kap] of [
+    ['Tombol "Ubah status" di kartu event (termasuk membuka lagi event Selesai)', KAP.UBAH_STATUS_EVENT_TERKUNCI],
+    ['Tombol "Keuangan" di kartu event (kecuali Draft)', KAP.KELOLA_KEUANGAN],
+  ]) {
+    it(`tabel hak admin, semua peran = ${kap}: ${baris}`, () => {
+      expect(kap, "konstanta KAP ada").toBeTruthy();
+      const r = (arrayJs(ADMIN, "hak") || []).find((x) => x[0] === baris);
+      expect(r, `baris "${baris}"`).toBeTruthy();
+      ["Member", "Admin", "EO", "Keuangan", "Pengurus"].forEach((peran, i) => {
+        // Sel "tidak" boleh diberi keterangan, mis. Pengurus: "\u2014 (lewat Detail event)".
+        expect(r[i + 1], peran).toMatch(bisa({ role: PERAN[peran] }, kap) ? /^Ya$/ : /^\u2014( \(.+\))?$/);
+      });
+    });
+  }
+
+  it("admin: tombol tersisa di kartu Selesai per peran cocok dengan kapabilitas", () => {
+    const s = bagian(ADMIN, "kartu-event");
+    expect(kartuHanyaLihat({ status: "completed" })).toBe(true);
+    expect(kartuHanyaLihat({ status: "closed" })).toBe(false);
+    for (const [peran, teks] of [
+      ["Admin", '<b>Admin</b>: "Detail", "Keuangan", dan "Ubah status".'],
+      ["Keuangan", '<b>Keuangan</b>: "Detail" dan "Keuangan".'],
+      ["EO", '<b>EO, Pengurus, dan member</b>: "Detail" saja.'],
+    ]) {
+      expect(s).toContain(teks);
+      const user = { role: PERAN[peran] };
+      expect(teks.includes('"Keuangan"'), peran).toBe(bisa(user, KAP.KELOLA_KEUANGAN));
+      expect(teks.includes('"Ubah status"'), peran).toBe(bisa(user, KAP.UBAH_STATUS_EVENT_TERKUNCI));
+    }
+  });
+
+  it('admin: Keuangan "semua status kecuali Draft" cocok dengan bolehAksiKeuangan', () => {
+    expect(bagian(ADMIN, "kartu-event")).toMatch(/<b>Keuangan<\/b>[^<]*semua status kecuali Draft/);
+    const tampil = ["draft", "open", "closed", "completed"].filter((status) => bolehAksiKeuangan({ status }));
+    expect(tampil).toEqual(["open", "closed", "completed"]);
+  });
+
+  // Panduan meringkas alasan nonaktif (bukan kutipan persis), jadi yang dikunci adalah faktanya.
+  it("admin: alasan pilihan status nonaktif cocok dengan pilihanUbahStatus", () => {
+    expect(bagian(ADMIN, "kartu-event")).toContain(
+      "Draft dan Dibuka tidak bisa dipilih bila tim sudah disimpan atau kehadiran sudah dikonfirmasi",
+    );
+    for (const [syarat, awalan] of [
+      [{ _count: { assignments: 1 } }, "Tim sudah disimpan"],
+      [{ kehadiranDikonfirmasiPada: "2026-01-02T00:00:00.000Z" }, "Kehadiran sudah dikonfirmasi"],
+    ]) {
+      const pilihan = pilihanUbahStatus({ status: "completed", ...syarat });
+      const mati = pilihan.filter((p) => p.disabled && p.value !== "completed");
+      expect(mati.map((p) => p.label)).toEqual(["Draft", "Dibuka"]);
+      for (const p of mati) expect(p.alasan.startsWith(awalan), p.alasan).toBe(true);
+      expect(pilihan.find((p) => p.label === "Ditutup").disabled).toBe(false);
+    }
+    const bebas = pilihanUbahStatus({ status: "completed" });
+    expect(bebas.filter((p) => p.disabled).map((p) => p.label)).toEqual(["Selesai"]);
+  });
+
+  it("admin dan EO: kutipan konfirmasi Tandai selesai sama dengan teksKonfirmasiSelesai", () => {
+    const teks = teksKonfirmasiSelesai({ judul: "\u2026", kehadiranDikonfirmasiPada: "2026-01-02T00:00:00.000Z" });
+    for (const src of [ADMIN, EO]) expect(bagian(src, "kartu-event")).toContain(teks);
+  });
+
+  it("EO: Ubah status dan Keuangan kartu bukan aksi EO, sesuai kapabilitas", () => {
+    expect(bisa({ role: "eo" }, KAP.UBAH_STATUS_EVENT_TERKUNCI)).toBe(false);
+    expect(bisa({ role: "eo" }, KAP.KELOLA_KEUANGAN)).toBe(false);
+    expect(aksiKartuTerlarangEo(EO)).toEqual([]);
+    expect(bagian(EO, "tidak-bisa")).toContain('Tombol "Ubah status" di kartu event hanya tampil untuk Admin.');
+  });
+
+  it("EO: koreksi setelah Selesai lewat Admin (kartu event, tidak bisa, faq)", () => {
+    const s = bagian(EO, "kartu-event");
+    expect(s).toContain('Tombol yang tersisa untuk EO hanya "Detail".');
+    expect(s).toContain("minta Admin mengembalikan status ke Ditutup");
+    expect(bagian(EO, "tidak-bisa")).toContain("minta Admin mengembalikan statusnya ke Ditutup");
+    const faq = arrayJs(EO, "faq") || [];
+    expect(faq.some(([, jawab]) => jawab.includes("minta Admin mengembalikan status ke Ditutup"))).toBe(true);
+  });
+
+  it("kontrol negatif: aksi terlarang di kartu EO terdeteksi, label pesanan merchandise tidak", () => {
+    const tambah = (id, teks) => {
+      const s = bagian(EO, id);
+      expect(s, `#${id}`).not.toBe("");
+      return EO.replace(s, () => `${s}${teks}`);
+    };
+    expect(bagian(EO, "merch")).toContain("Ubah status ke");
+    expect(aksiKartuTerlarangEo(tambah("kartu-event", "<li><b>Ubah status</b>: semua status.</li>"))).toEqual(["Ubah status"]);
+    expect(aksiKartuTerlarangEo(tambah("kartu-event", "<li><b>Keuangan</b>: rekap.</li>"))).toEqual(["Keuangan"]);
+    expect(aksiKartuTerlarangEo(tambah("peserta", '<p>Tekan "Keuangan".</p>'))).toEqual(["Keuangan"]);
+    expect(aksiKartuTerlarangEo(tambah("merch", '<p>Pilih "Ubah status ke".</p>'))).toEqual([]);
+    expect(aksiKartuTerlarangEo(tambah("tidak-bisa", '<p>"Ubah status" dan "Keuangan".</p>'))).toEqual([]);
   });
 });
