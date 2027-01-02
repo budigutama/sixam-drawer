@@ -1238,6 +1238,11 @@ function EventManagementPage() {
     attendanceEventId == null ? null : events.find((e) => e.id === attendanceEventId) || null;
   // Panel "Lainnya" di kartu: satu kartu terbuka sekaligus; tetap terbuka setelah aksi ditekan.
   const [menuEventId, setMenuEventId] = useState(null);
+  // Lupakan panel bila kartunya hilang dari daftar atau Selesai, agar tidak terbuka sendiri saat kartu kembali.
+  const menuMasihAda = events.some((e) => e.id === menuEventId && !kartuHanyaLihat(e));
+  useEffect(() => {
+    if (!menuMasihAda) setMenuEventId(null);
+  }, [menuMasihAda]);
   // Dialog "Ubah status" (admin): satu kartu terbuka sekaligus.
   const [ubahStatusEventId, setUbahStatusEventId] = useState(null);
   const [statusPilihan, setStatusPilihan] = useState("");

@@ -491,8 +491,19 @@ describe("EventManagementPage: cabang aksi kartu", () => {
     jalankan("onToggleMenu", { id: 3 })();
     jalankan("onTutupMenu", { id: 3 })();
     expect(terbuka()).toEqual([]);
-    // Panel tetap terbuka setelah aksi ditekan: setter hanya di dua prop itu.
-    expect((PAGE.match(/setMenuEventId\(/g) || []).length).toBe(2);
+    // Panel tetap terbuka setelah aksi ditekan: setter hanya di dua prop itu dan di efek pembersih.
+    expect((PAGE.match(/setMenuEventId\(/g) || []).length).toBe(3);
+  });
+
+  it("panel Lainnya dilupakan bila kartunya hilang dari daftar atau menjadi Selesai", () => {
+    expect(PAGE).toMatch(/useEffect\(\(\) => \{\s*if \(!menuMasihAda\) setMenuEventId\(null\);\s*\}, \[menuMasihAda\]\);/);
+    const ekspresi = PAGE.match(/const menuMasihAda = (.+);/)[1];
+    const masihAda = (events, menuEventId) =>
+      new Function("events", "menuEventId", "kartuHanyaLihat", `return ${ekspresi};`)(events, menuEventId, (e) => e.status === "completed");
+    expect(masihAda([{ id: 1, status: "closed" }], 1)).toBe(true);
+    expect(masihAda([{ id: 1, status: "completed" }], 1)).toBe(false);
+    expect(masihAda([{ id: 2, status: "closed" }], 1)).toBe(false);
+    expect(masihAda([], null)).toBe(false);
   });
 });
 

@@ -15,7 +15,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { createRequire } from "module";
-import { bolehAksiKeuangan, kartuHanyaLihat, pilihanUbahStatus, statusAwalUbahStatus, teksKonfirmasiSelesai } from "../../frontend/src/aksiEvent.js";
+import { aksiKartuEvent, bolehAksiKeuangan, kartuHanyaLihat, pilihanUbahStatus, statusAwalUbahStatus, teksKonfirmasiSelesai } from "../../frontend/src/aksiEvent.js";
 
 const require = createRequire(import.meta.url);
 const fs = require("fs");
@@ -692,6 +692,37 @@ describe("panduan admin dan EO: kartu event Selesai, Keuangan, Ubah status", () 
       expect(src).not.toContain("baris tombol ikon");
     }
     expect(bacaFe("AksiKartuEvent.jsx")).toContain("Lainnya");
+  });
+
+  it("admin dan EO: tombol utama per tahap di panduan = aksiKartuEvent", () => {
+    const now = new Date("2027-01-02T00:00:00Z");
+    const utama = (status, lewat, extra = {}, tim = 0, peserta = 5) =>
+      aksiKartuEvent(
+        { id: 1, jenis: "football", status, tglEvent: lewat ? "2027-01-01T00:00:00Z" : "2027-01-03T00:00:00Z", _count: { participants: peserta, assignments: tim }, ...extra },
+        { kelolaKeuangan: true, ubahStatusTerkunci: true },
+        { loading: false, memuatDaftar: false, now },
+      ).utama.label;
+    const tahap = {
+      Draft: [utama("draft", false)],
+      Dibuka: [utama("open", false), utama("open", true)],
+      "Ditutup, tanggal event belum lewat": [
+        utama("closed", false),
+        utama("closed", false, {}, 5),
+        utama("closed", false, { jenis: "non_football" }),
+      ],
+      "Ditutup, tanggal event sudah lewat": [
+        utama("closed", true, {}, 5),
+        utama("closed", true, { kehadiranDikonfirmasiPada: "2027-01-01T12:00:00Z" }, 5),
+      ],
+    };
+    expect(utama("closed", false, {}, 0, 0)).toBe(utama("closed", false, { jenis: "non_football" }));
+    for (const src of [ADMIN, EO]) {
+      for (const [nama, label] of Object.entries(tahap)) {
+        const baris = bagian(src, "kartu-event").split("<li>").find((b) => b.startsWith(`<b>${nama}</b>:`));
+        expect(baris, nama).toBeTruthy();
+        expect([...baris.matchAll(/"([^"]+)"/g)].map((m) => m[1]), nama).toEqual(label);
+      }
+    }
   });
 
   it("admin dan EO: Perlu tindakan hanya event Ditutup (M1)", () => {

@@ -560,6 +560,11 @@
     outline-color: #000000;
 }
 
+/* Saat hover latar tombol hitam, jadi cincin fokus putih. */
+.beranda-sorotan .beranda-aksi a:hover:focus-visible {
+    outline-color: #ffffff;
+}
+
 @media (max-width: 768px) {
     .beranda-sorotan::before {
         width: 250px;
