@@ -82,6 +82,11 @@ produksi. Perubahan masuk lewat branch dan pull request ke `main`.
 - [docs/panduan/](docs/panduan/): panduan bergambar untuk member, admin, EO, dan pengurus
 - [CLAUDE.md](CLAUDE.md): aturan kerja, hak akses per endpoint, dan catatan teknis
 
+## Lisensi font
+
+Font Saira (hak cipta The Saira Project Authors) dipakai dengan SIL Open Font License 1.1. Teks lisensinya ada di
+[frontend/public/fonts/OFL.txt](frontend/public/fonts/OFL.txt) dan harus tetap disertakan bersama berkas font.
+
 ## Versi lama
 
 `main.go`, `go.mod`, dan `config.json` di folder utama adalah aplikasi baris perintah (Go) sebelum versi web. Berkas itu

@@ -21,6 +21,9 @@ Thumbs.db
 
 # Temp files
 *.txt
+# Lisensi font wajib ikut bersama berkas font
+!frontend/public/fonts/OFL.txt
+!backend/public/fonts/OFL.txt
 nul
 
 # Claude
