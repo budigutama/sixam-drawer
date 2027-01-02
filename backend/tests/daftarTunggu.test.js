@@ -1020,9 +1020,14 @@ describe("migration 20261227090000_daftar_tunggu_event", () => {
     expect(all.indexOf(name)).toBe(all.indexOf("20261226090000_keuangan_jurnal") + 1);
   });
 
-  it("uses CRLF line endings like the other files", () => {
-    expect(sql).toContain("\r\n");
-    expect(sql.replace(/\r\n/g, "")).not.toContain("\n");
+  // Git menyimpan migrasi sebagai LF; checkout Windows (core.autocrlf=true) memberi CRLF, CI Linux LF.
+  it("akhir baris konsisten (semua CRLF atau semua LF, tidak campur)", () => {
+    const crlf = sql.split("\r\n").length - 1;
+    const lf = sql.split("\n").length - 1;
+    const crTunggal = sql.split("\r").length - 1 - crlf;
+    expect(lf).toBeGreaterThan(0);
+    expect(crTunggal).toBe(0);
+    expect([0, lf]).toContain(crlf);
   });
 
   it("only adds: one new column with a default, one new table; nothing dropped or deleted", () => {

@@ -20,13 +20,19 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
       # --ignore-scripts: keeps install free of lifecycle scripts; `prisma generate`
       # runs explicitly below. CI must never run `prisma migrate deploy` against
       # a real database (migrations run only in the Vercel production build).
       - run: npm ci --ignore-scripts
       - run: npx prisma generate
       - run: node --check server.js
+      # backend/tests/frontend*.test.js import modules from frontend/src, which need
+      # frontend/node_modules (e.g. react).
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
       - run: npm test
 
   frontend:

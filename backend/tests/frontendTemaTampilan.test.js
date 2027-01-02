@@ -434,7 +434,11 @@ describe.each(Object.keys(HTML))("%s: skrip awal tema", (nama) => {
 
 describe("Konsistensi tema antar-file", () => {
   it("skrip awal sama persis di frontend/index.html dan backend/public/index.html", () => {
-    expect(skripTema(HTML["backend/public/index.html"])).toBe(skripTema(HTML["frontend/index.html"]));
+    // Akhir baris tergantung checkout (Windows CRLF, CI Linux LF) dan hasil build; hanya itu yang disamakan.
+    const samakanBaris = (s) => s.replace(/\r\n/g, "\n");
+    expect(samakanBaris(skripTema(HTML["backend/public/index.html"]))).toBe(
+      samakanBaris(skripTema(HTML["frontend/index.html"]))
+    );
   });
 
   it("warna di skrip awal = WARNA_THEME_COLOR di tema.js", async () => {
