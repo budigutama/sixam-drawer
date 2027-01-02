@@ -343,13 +343,16 @@ describe("Login dan Daftar: judul, logo, tautan", () => {
     expect(LOGIN).toContain("status === 429");
   });
 
-  it("judul tab dan nama PWA tetap Six A.M. Fun Football", () => {
+  it("judul tab, nama PWA, dan judul aplikasi memakai 6AM Football Community", () => {
     const html = fs.readFileSync(path.join(ROOT, "frontend", "index.html"), "utf8");
-    expect(html).toMatch(/<title>Six A\.M\. Fun Football<\/title>/);
+    expect(html).toMatch(/<title>6AM Football Community<\/title>/);
     const manifest = JSON.parse(
       fs.readFileSync(path.join(ROOT, "frontend", "public", "manifest.webmanifest"), "utf8"),
     );
-    expect(manifest.name).toBe("Six A.M. Fun Football");
+    expect(manifest.name).toBe("6AM Football Community");
+    expect(APP).toContain('<span className="topbar-title">6AM Football Community</span>');
+    expect(APP).toContain('<span className="sidebar-title">6AM Football Community</span>');
+    expect(APP).toContain('alt="6AM Football Community"');
   });
 
   it("isian nomor HP memakai inputMode tel dan autocomplete tel", () => {

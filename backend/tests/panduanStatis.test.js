@@ -306,8 +306,8 @@ describe("panduan admin dan staf", () => {
     ]);
   });
 
-  it("\"Tandai selesai\" di #kartu-event (ikon kartu event) dan di #pertandingan (tombol pertandingan)", () => {
-    cekPasangan(bagian(ADMIN, "kartu-event"), [["Tandai selesai", "EventManagementPage.jsx"]]);
+  it("\"Tandai selesai\" di #kartu-event (tombol kartu event) dan di #pertandingan (tombol pertandingan)", () => {
+    cekPasangan(bagian(ADMIN, "kartu-event"), [["Tandai selesai", "aksiEvent.js", 'label: "Tandai selesai"']]);
     cekPasangan(bagian(ADMIN, "pertandingan"), [
       ["Tandai selesai", "EventMatchesPage.jsx"],
       ["Tandai terjadwal", "EventMatchesPage.jsx"],
@@ -388,7 +388,7 @@ describe("panduan EO", () => {
 
   it("label per bagian ada di panduan dan di frontend/src", () => {
     cekPasangan(bagian(EO, "buat-event"), [["+ Buat Event Baru", "EventManagementPage.jsx"]]);
-    cekPasangan(bagian(EO, "kartu-event"), [["Tandai selesai", "EventManagementPage.jsx"]]);
+    cekPasangan(bagian(EO, "kartu-event"), [["Tandai selesai", "aksiEvent.js", 'label: "Tandai selesai"']]);
     cekPasangan(bagian(EO, "peserta"), [["Kelola Peserta", "KelolaPesertaPage.jsx"]]);
     cekPasangan(bagian(EO, "tunggu"), [
       ["Masukkan ke daftar tunggu", "daftarTunggu.js"],
@@ -572,11 +572,12 @@ describe("panduan admin dan EO: kartu event Selesai, Keuangan, Ubah status", () 
 
   it("admin #kartu-event: label tombol dan dialog ada di panduan dan di kartu", () => {
     cekPasangan(bagian(ADMIN, "kartu-event"), [
-      ["<b>Keuangan</b> (Admin dan Keuangan; EO tidak punya)", KARTU, "`Keuangan ${event.judul}`"],
-      ["<b>Ubah status</b> (hanya Admin)", KARTU, "`Ubah status ${event.judul}`"],
+      ["<b>Keuangan</b> (Admin dan Keuangan; EO tidak punya)", "aksiEvent.js", 'keuangan: { label: "Keuangan"'],
+      ["<b>Ubah status</b> (hanya Admin)", "aksiEvent.js", 'ubahStatus: { label: "Ubah status"'],
       ['"Status baru"', KARTU, ">Status baru</label>"],
     ]);
     const kartu = bacaFe(KARTU);
+    expect(kartu).toContain("aksiKartuEvent(");
     expect(kartu).toContain("useBisa(KAP.KELOLA_KEUANGAN)");
     expect(kartu).toContain("useBisa(KAP.UBAH_STATUS_EVENT_TERKUNCI)");
   });
@@ -682,7 +683,15 @@ describe("panduan admin dan EO: kartu event Selesai, Keuangan, Ubah status", () 
     for (const src of [ADMIN, EO]) {
       expect(bagian(src, "kartu-event")).toMatch(/<b>Tandai selesai<\/b>[^<]*Status Selesai tidak ada di formulir Edit\./);
     }
-    expect(bacaFe(KARTU)).toContain("Untuk menyelesaikan event, pakai ikon Tandai selesai di kartu event; ikon tampil setelah status Ditutup dan tanggal event lewat.");
+    expect(bacaFe(KARTU)).toContain("Untuk menyelesaikan event, pakai tombol Tandai selesai di kartu event; tombol tampil setelah status Ditutup dan tanggal event lewat.");
+  });
+
+  it("admin dan EO: #kartu-event menjelaskan tombol berlabel dan \"Lainnya\", bukan baris ikon", () => {
+    for (const src of [ADMIN, EO]) {
+      expect(bagian(src, "kartu-event")).toContain('"Lainnya"');
+      expect(src).not.toContain("baris tombol ikon");
+    }
+    expect(bacaFe("AksiKartuEvent.jsx")).toContain("Lainnya");
   });
 
   it("admin dan EO: Perlu tindakan hanya event Ditutup (M1)", () => {

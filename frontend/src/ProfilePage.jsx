@@ -16,7 +16,7 @@ import BannerBelumTerverifikasi from "./BannerBelumTerverifikasi";
 import BayarBadge from "./BayarBadge";
 import { PilihTema } from "./PilihTema";
 import { MAKS_EMAIL, cekEmail, normalisasiEmail } from "./email";
-import { formatRupiah, htmBerlaku } from "./format";
+import { formatRupiah, htmBerlaku, labelWarna } from "./format";
 import { belumTerverifikasi } from "./statusAkun";
 import { STATISTIK_FIELDS, STATISTIK_TOTAL_FIELDS, nilaiStatistik } from "./statistikPemain";
 import { propMemuat } from "./sedangMemuat";
@@ -281,11 +281,11 @@ function TeamCell({ tim }) {
         <span
           className="profile-color-dot"
           style={{ backgroundColor: tim.teamColor }}
-          title={tim.teamColor}
+          title={labelWarna(tim.teamColor)}
         />
       )}
       Tim {tim.teamNumber}
-      {tim.teamColor ? ` (${tim.teamColor})` : ""}
+      {tim.teamColor ? ` (${labelWarna(tim.teamColor)})` : ""}
       {tim.posisi ? ` - ${tim.posisi}` : ""}
     </span>
   );

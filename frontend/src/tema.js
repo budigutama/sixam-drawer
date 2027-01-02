@@ -18,7 +18,7 @@ export const PILIHAN_TEMA = ["otomatis", "terang", "gelap"];
 export const LABEL_TEMA = { otomatis: "Otomatis", terang: "Terang", gelap: "Gelap" };
 
 /** Warna bilah status/browser per tema (= --warna-latar). */
-export const WARNA_THEME_COLOR = { terang: "#f6f8fb", gelap: "#0f1623" };
+export const WARNA_THEME_COLOR = { terang: "#e9ebee", gelap: "#0d0e10" };
 
 const pendengar = new Set();
 // Cadangan bila localStorage tidak bisa dipakai.

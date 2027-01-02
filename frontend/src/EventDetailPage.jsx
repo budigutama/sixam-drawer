@@ -20,7 +20,7 @@ import { KAP } from "./peran";
 import { DokumentasiList } from "./EventDocsPage";
 import RingkasanPertandingan from "./RingkasanPertandingan";
 import SectionLipat from "./SectionLipat";
-import { formatRupiah, htmBerlaku, htmGkBerbeda, minPoinEvent, teksHtmEvent } from "./format";
+import { formatRupiah, htmBerlaku, htmGkBerbeda, minPoinEvent, teksHtmEvent, labelWarna } from "./format";
 import { ALASAN_BELUM_TERVERIFIKASI, PESAN_BELUM_TERVERIFIKASI, belumTerverifikasi } from "./statusAkun";
 import {
   entriPemain,
@@ -329,7 +329,7 @@ function TimCard({ team, colorMap }) {
         Tim {team.teamNumber}
         <span className="badge">
           <span className="profile-color-dot" style={{ backgroundColor: warna }} />
-          {team.teamColor || "-"}
+          {labelWarna(team.teamColor) || "-"}
         </span>
       </h3>
       <div className="player-list">
@@ -364,7 +364,7 @@ function TimEvent({ teams, colorMap, kelolaEvent, eventId }) {
           <span key={team.teamNumber} className="badge">
             <span className="profile-color-dot" style={{ backgroundColor: resolveColor(team.teamColor, colorMap) }} />
             Tim {team.teamNumber}
-            {team.teamColor ? ` (${team.teamColor})` : ""}
+            {team.teamColor ? ` (${labelWarna(team.teamColor)})` : ""}
           </span>
         ))}
       </div>

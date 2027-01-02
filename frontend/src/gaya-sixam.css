@@ -1,0 +1,773 @@
+/* ============================================================
+   Gaya 6AM Football Community: merah, hitam, perak, dan potongan miring dari badge komunitas.
+
+   - Diimpor setelah App.css dan animasi.css, jadi berkas ini hanya menimpa tampilan.
+   - Warna tetap lewat token di index.css. Pengecualian: navigasi selalu hitam di kedua tema,
+     jadi warnanya ditulis sebagai token lokal --nav-* di bawah.
+   - Huruf judul "Saira Judul" (miring, tebal) hanya untuk judul, angka besar, dan tombol utama.
+   ============================================================ */
+:root {
+    --huruf-judul: "Saira Judul", "Arial Narrow", Impact, sans-serif;
+    --nav-latar: #000000;
+    --nav-teks: #c9ccd1;
+    --nav-teks-kuat: #ffffff;
+    --nav-garis: #2e3136;
+    --nav-hover: #212327;
+    --nav-merah: #e3131f;
+    --miring: -14deg;
+    --potong: 12px;
+    --garis-kartu: transparent;
+    --sapuan: #000000;
+}
+
+[data-tema="gelap"] {
+    --garis-kartu: var(--warna-garis);
+    --sapuan: #5a0a10;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-tema="terang"]) {
+        --garis-kartu: var(--warna-garis);
+        --sapuan: #5a0a10;
+    }
+}
+
+/* --- Judul --- */
+:is(h2, h3, h4),
+.sidebar-title,
+.topbar-title,
+.stat-item-value,
+.merch-harga,
+.match-score-value {
+    font-family: var(--huruf-judul);
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 0;
+    line-height: 1.05;
+}
+
+.app-main {
+    text-align: left;
+}
+
+.app-main h2 {
+    margin: 0.5rem 0 1rem;
+    font-size: clamp(2.5rem, 1.9rem + 2.4vw, 3.75rem);
+    line-height: 0.95;
+    overflow-wrap: anywhere;
+}
+
+.app-main h3 {
+    font-size: 1.55rem;
+}
+
+.app-main h4 {
+    font-size: 1.2rem;
+    text-transform: none;
+    color: var(--warna-teks-kuat);
+}
+
+.page-header {
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+}
+
+.app-main .page-header h2 {
+    margin: 0.25rem 0;
+}
+
+/* --- Kartu: datar, tanpa bayangan dan tanpa gerak saat hover bila bukan tombol --- */
+.config-section,
+.beranda-kartu,
+.event-card,
+.merch-card,
+.player-card,
+.team-card,
+.pot-card {
+    border-color: var(--garis-kartu);
+    box-shadow: none;
+}
+
+.event-card:hover,
+.player-card:hover,
+.team-card:hover,
+.pot-card:hover {
+    transform: none;
+    box-shadow: none;
+}
+
+/* Judul bagian ada di dalam kartu, tidak lagi memotong garis tepi.
+   min-width: 0 mencegah tabel lebar mendorong halaman keluar layar HP. */
+.config-section {
+    min-width: 0;
+    margin-inline: 0;
+    padding: 1.25rem;
+}
+
+.config-section > legend {
+    float: left;
+    width: 100%;
+    padding: 0;
+    margin: 0 0 0.9rem;
+}
+
+/* Semua saudara, bukan hanya yang pertama: di sebagian halaman elemen pertama disembunyikan. */
+.config-section > legend ~ * {
+    clear: both;
+}
+
+.config-section > legend :is(h3, h4) {
+    margin: 0;
+}
+
+.detail-info-row {
+    grid-template-columns: minmax(110px, 36%) minmax(0, 1fr);
+    padding: 0.55rem 0;
+}
+
+.detail-info dd {
+    font-weight: 600;
+}
+
+@media (max-width: 480px) {
+    .detail-info-row {
+        text-align: left;
+    }
+
+    .config-section,
+    .beranda-kartu {
+        padding: 1.1rem 1rem;
+    }
+}
+
+/* --- Tombol utama: potongan miring, latar menjadi --sapuan saat hover ---
+   Transisi warnanya dari animasi.css. */
+.primary-action,
+.tombol-utama,
+.merch-actions button.merch-pesan,
+.beranda-sorotan .beranda-aksi a {
+    position: relative;
+    isolation: isolate;
+    min-height: 48px;
+    padding-inline: 1.6rem;
+    border: 0;
+    border-radius: 0;
+    background-color: var(--warna-aksen);
+    color: var(--warna-aksen-teks);
+    font-family: var(--huruf-judul);
+    font-size: 1.25rem;
+    font-weight: 800;
+    font-style: italic;
+    clip-path: polygon(var(--potong) 0, 100% 0, calc(100% - var(--potong)) 100%, 0 100%);
+}
+
+/* clip-path ikut memotong area klik, jadi lapisan ::before penjaga klik di animasi.css tidak berfungsi di sini.
+   Karena itu tombol miring tidak naik saat hover dan tidak mengecil saat ditekan. ::before WAJIB ikut dimatikan
+   (lihat animasi.css). Spesifisitas :is() mengikuti selektor terberatnya, jadi selalu menang atas :where() di sana. */
+:is(
+        .primary-action,
+        .tombol-utama,
+        .merch-actions button.merch-pesan,
+        .beranda-sorotan .beranda-aksi a
+    ):is(:hover, :active):not(:disabled) {
+    transform: none;
+}
+
+:is(
+        .primary-action,
+        .tombol-utama,
+        .merch-actions button.merch-pesan,
+        .beranda-sorotan .beranda-aksi a
+    ):is(:hover, :active):not(:disabled)::before {
+    content: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    :is(
+            .primary-action,
+            .tombol-utama,
+            .merch-actions button.merch-pesan,
+            .beranda-sorotan .beranda-aksi a
+        ):hover:not(:disabled) {
+        background-color: var(--sapuan);
+        color: #ffffff;
+    }
+}
+
+/* clip-path memotong outline luar, jadi cincin fokus digambar di dalam tombol. */
+:is(
+        .primary-action,
+        .tombol-utama,
+        .merch-actions button.merch-pesan,
+        .beranda-sorotan .beranda-aksi a
+    ):focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: -6px;
+}
+
+.app-main :is(.primary-action, .tombol-utama) {
+    font-size: 1.25rem;
+}
+
+/* Overlay acak di HP: tiga tombol dalam satu baris. */
+.app-main .acak-aksi :is(.primary-action, .tombol-utama) {
+    padding-inline: 1rem;
+    font-size: 1.05rem;
+}
+
+/* Spinner di bar itu menempati padding kanan (animasi.css), tepat di sisi miring. Selama memproses sisi kanan
+   dibuat tegak dan padding digeser; jumlah padding tetap, jadi lebar tombol tidak berubah. */
+.app-main .acak-aksi :is(.primary-action, .tombol-utama).sedang-memuat {
+    padding-inline: 0.75rem 1.25rem;
+    clip-path: polygon(var(--potong) 0, 100% 0, 100% 100%, 0 100%);
+}
+
+/* Hapus/batal: garis merah, bukan blok merah, agar tidak tertukar dengan aksi utama. */
+.tombol-bahaya {
+    border: 2px solid var(--warna-bahaya);
+    background-color: var(--warna-permukaan);
+    color: var(--warna-bahaya);
+}
+
+.tombol-bahaya:hover:not(:disabled) {
+    background-color: var(--badge-bahaya-latar);
+    color: var(--warna-bahaya);
+}
+
+/* --- Sidebar dan bar atas: selalu hitam --- */
+.sidebar {
+    background: var(--nav-latar);
+    border-right: 0;
+    color: var(--nav-teks);
+}
+
+.sidebar-brand,
+.sidebar-footer {
+    border-color: var(--nav-garis);
+}
+
+.sidebar-brand {
+    padding-block: 1.1rem;
+}
+
+.sidebar-logo {
+    width: 56px;
+    height: 56px;
+}
+
+.sidebar-title {
+    font-size: 1.5rem;
+    color: var(--nav-teks-kuat);
+}
+
+.sidebar-link {
+    position: relative;
+    isolation: isolate;
+    gap: 0.75rem;
+    padding-inline: 1rem;
+    border-left: 0;
+    color: var(--nav-teks);
+    font-weight: 600;
+    font-size: 1rem;
+}
+
+.sidebar-link::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 2px 4px;
+    background: var(--nav-merah);
+    transform: skewX(var(--miring)) scaleX(0);
+    transform-origin: left;
+    transition: transform var(--durasi-sedang) var(--easing-standar);
+}
+
+.sidebar-link:hover {
+    background-color: transparent;
+    color: var(--nav-teks-kuat);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .sidebar-link:hover:not(.active)::before {
+        background: var(--nav-hover);
+        transform: skewX(var(--miring));
+    }
+}
+
+.sidebar-link.active {
+    background-color: transparent;
+    color: var(--nav-teks-kuat);
+}
+
+.sidebar-link.active::before {
+    background: #cf0d1b;
+    transform: skewX(var(--miring));
+}
+
+.sidebar-username {
+    color: var(--nav-teks-kuat);
+}
+
+.sidebar-role {
+    color: var(--nav-teks);
+}
+
+.sidebar-footer button,
+.sidebar-footer .logout-button {
+    border-color: #5a5f68;
+    background-color: transparent;
+    color: var(--nav-teks-kuat);
+}
+
+.sidebar-footer button:hover:not(:disabled),
+.sidebar-footer .logout-button:hover:not(:disabled) {
+    border-color: var(--nav-teks-kuat);
+    background-color: var(--nav-hover);
+    color: var(--nav-teks-kuat);
+}
+
+.sidebar :is(a, button):focus-visible {
+    outline-color: #ffffff;
+    outline-offset: -2px;
+}
+
+.topbar {
+    border-bottom: 0;
+}
+
+.is-mobile .topbar,
+.topbar-member {
+    height: 60px;
+    background: var(--nav-latar);
+    backdrop-filter: none;
+}
+
+.topbar-title {
+    font-size: 1.5rem;
+    color: var(--nav-teks-kuat);
+}
+
+.is-mobile .sidebar-toggle {
+    border-color: #5a5f68;
+    color: var(--nav-teks-kuat);
+}
+
+/* --- Navigasi bawah (member) --- */
+.nav-bawah {
+    background: var(--nav-latar);
+    border-top: 0;
+    box-shadow: none;
+}
+
+.nav-bawah-tab,
+.nav-bawah-tab:hover {
+    color: var(--nav-teks);
+}
+
+.nav-bawah-tab.aktif {
+    color: var(--nav-teks-kuat);
+}
+
+.nav-bawah-tab.aktif .nav-bawah-ikon {
+    background: none;
+    box-shadow: none;
+    color: #ffffff;
+    position: relative;
+    isolation: isolate;
+}
+
+.nav-bawah-tab.aktif .nav-bawah-ikon::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 4px;
+    background: #cf0d1b;
+    transform: skewX(var(--miring));
+}
+
+.nav-bawah-tab:focus-visible {
+    outline-color: #ffffff;
+}
+
+/* --- Angka besar --- */
+.stat-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.6rem 0.75rem 0.7rem;
+    border: 0;
+    border-top: 3px solid var(--warna-teks-kuat);
+    border-radius: 0;
+    background: none;
+    text-align: left;
+}
+
+.stat-item-value {
+    font-size: 2.5rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-item-label {
+    line-height: 1.25;
+}
+
+/* --- Bar kuota: garis-garis miring seperti sisi badge --- */
+.bar-kuota {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 14px;
+    margin: 0.5rem 0 0.15rem;
+    border: 0;
+    background: var(--warna-garis);
+    -webkit-mask: repeating-linear-gradient(104deg, #000 0 11px, transparent 11px 14px);
+    mask: repeating-linear-gradient(104deg, #000 0 11px, transparent 11px 14px);
+}
+
+.bar-kuota::-webkit-progress-bar {
+    background: var(--warna-garis);
+}
+
+.bar-kuota::-webkit-progress-value {
+    background: var(--warna-aksen);
+}
+
+.bar-kuota::-moz-progress-bar {
+    background: var(--warna-aksen);
+}
+
+/* --- Beranda --- */
+.beranda-sapaan,
+.beranda-item-info {
+    text-align: left;
+}
+
+.beranda-item-judul .badge-warning {
+    margin-left: 0;
+}
+
+/* Desktop: kartu utama dua kolom, agar tidak ada ruang kosong di sebelahnya. */
+@media (min-width: 1024px) {
+    .beranda-kartu-dua {
+        grid-column: span 2;
+    }
+}
+
+.beranda-kartu-header {
+    align-items: baseline;
+}
+
+.beranda-daftar > li {
+    padding-block: 0.9rem;
+}
+
+.beranda-item-judul strong {
+    font-size: 1.05rem;
+}
+
+/* Sorotan: event saya berikutnya, blok merah dengan badge komunitas. */
+.beranda-kartu.beranda-sorotan {
+    position: relative;
+    overflow: hidden;
+    padding: clamp(1.25rem, 3vw, 2.25rem);
+    border: 0;
+    border-radius: 0;
+    background: #cf0d1b;
+    color: #ffffff;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 32px), calc(100% - 32px) 100%, 0 100%);
+}
+
+.beranda-sorotan::before,
+.beranda-sorotan::after {
+    content: "";
+    position: absolute;
+    right: 24px;
+    top: 50%;
+    aspect-ratio: 1;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.beranda-sorotan::before {
+    width: 400px;
+    right: -16px;
+    border-radius: 50%;
+    background: repeating-radial-gradient(circle, transparent 0 11px, #a30a16 11px 18px);
+}
+
+.beranda-sorotan::after {
+    width: 320px;
+    background: url("/icons/icon-512.png") center / contain no-repeat;
+    animation: badge-masuk var(--durasi-lambat) var(--easing-pantul);
+}
+
+@keyframes badge-masuk {
+    from {
+        opacity: 0;
+        transform: translateY(-50%) scale(1.3) rotate(-8deg);
+    }
+}
+
+.beranda-sorotan > * {
+    position: relative;
+    z-index: 1;
+    max-width: min(620px, calc(100% - 350px));
+}
+
+.beranda-sorotan :is(h3, p, strong, .text-open, .text-closed, .registration-muted, .beranda-item-info, .form-hint) {
+    color: #ffffff;
+}
+
+.beranda-sorotan a:not(.beranda-aksi a) {
+    color: #ffffff;
+}
+
+.beranda-sorotan .beranda-kartu-header h3 {
+    font-size: 1.3rem;
+}
+
+.beranda-sorotan .beranda-item-judul strong {
+    font-family: var(--huruf-judul);
+    font-style: italic;
+    font-size: clamp(2.4rem, 1.8rem + 2.8vw, 4.25rem);
+    line-height: 0.92;
+}
+
+.beranda-sorotan :is(.badge, .badge-warning) {
+    border-color: #000000;
+    background-color: #000000;
+    color: #ffffff;
+}
+
+.beranda-sorotan-waktu {
+    margin: 0.75rem 0 0.35rem;
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+
+.beranda-sorotan .beranda-aksi a {
+    --warna-aksen: #ffffff;
+    --warna-aksen-teks: #000000;
+    --sapuan: #000000;
+}
+
+.beranda-sorotan .beranda-aksi {
+    margin-top: 1.1rem;
+}
+
+.beranda-sorotan .beranda-aksi a:focus-visible {
+    outline-color: #000000;
+}
+
+@media (max-width: 768px) {
+    .beranda-sorotan::before {
+        width: 250px;
+        right: -95px;
+        top: 105px;
+    }
+
+    .beranda-sorotan::after {
+        width: 170px;
+        right: -45px;
+        top: 105px;
+    }
+
+    /* Semua isi, bukan hanya judul: tinggi judul berubah-ubah, jadi baris mana pun bisa sejajar badge. */
+    .beranda-kartu.beranda-sorotan > * {
+        max-width: calc(100% - 125px);
+    }
+
+    .beranda-kartu.beranda-sorotan {
+        margin-inline: -1rem;
+    }
+}
+
+/* Papan skor. */
+.beranda-skor {
+    background: #000000;
+    padding: 0.25rem 1rem;
+}
+
+.beranda-skor > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: center;
+    border-color: #34373d;
+    color: #ffffff;
+}
+
+.beranda-skor > li:first-child {
+    padding-top: 0.9rem;
+}
+
+.beranda-skor > li:last-child {
+    padding-bottom: 0.9rem;
+}
+
+.beranda-skor .tim-kanan {
+    text-align: right;
+}
+
+.beranda-skor strong {
+    font-family: var(--huruf-judul);
+    font-style: italic;
+    font-size: 1.9rem;
+    line-height: 1;
+    color: #ffffff;
+}
+
+.beranda-rank {
+    font-family: var(--huruf-judul);
+    font-style: italic;
+    font-size: 1.5rem;
+    line-height: 1;
+    color: var(--warna-teks-kuat);
+}
+
+.beranda-nama {
+    text-align: left;
+}
+
+/* --- Kartu event: blok tanggal di kiri judul --- */
+.event-card {
+    position: relative;
+    padding: 1.1rem;
+}
+
+.event-kepala {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 0.9rem;
+}
+
+.event-card .event-kepala h3 {
+    margin: 0;
+    font-size: 1.7rem;
+    overflow-wrap: anywhere;
+}
+
+.event-tanggal {
+    flex: none;
+    display: grid;
+    align-content: center;
+    min-width: 84px;
+    height: 84px;
+    margin: -1.1rem 0 0 -1.1rem;
+    padding: 0 1.6rem 0 1.1rem;
+    background: #cf0d1b;
+    color: #ffffff;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
+    line-height: 1.1;
+}
+
+.event-tanggal strong {
+    font-family: var(--huruf-judul);
+    font-style: italic;
+    font-size: 2.75rem;
+    line-height: 0.9;
+}
+
+.event-card > p {
+    text-align: left;
+}
+
+.registration-panel {
+    border-color: transparent;
+    text-align: left;
+}
+
+/* --- Login, daftar, lupa password --- */
+.app-main-login {
+    max-width: none;
+    min-height: 100vh;
+    background: #cf0d1b;
+}
+
+.app-main-login .login-container {
+    min-height: calc(100vh - 2rem);
+}
+
+.login-card {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    clip-path: polygon(0 0, calc(100% - 32px) 0, 100% 32px, 100% 100%, 32px 100%, 0 calc(100% - 32px));
+    padding-block: 2.25rem 2.75rem;
+}
+
+.login-card::before {
+    display: none;
+}
+
+.app-main .login-card h2 {
+    margin: 0.75rem 0 0.4rem;
+    font-size: 2.5rem;
+}
+
+.login-logo {
+    width: 132px;
+    height: 132px;
+}
+
+.login-card form input:not([type="checkbox"], [type="radio"]) {
+    text-align: left;
+}
+
+/* --- Tabel --- */
+.data-table th {
+    color: var(--warna-teks);
+    font-size: 0.9em;
+    text-transform: none;
+    letter-spacing: 0;
+    box-shadow: inset 0 -2px 0 var(--warna-teks-kuat);
+}
+
+/* Banyak tabel berdiri langsung di latar halaman: beri permukaan supaya terbaca. */
+.table-wrapper {
+    background: var(--warna-permukaan);
+}
+
+/* --- Merchandise --- */
+.merch-foto-kosong {
+    aspect-ratio: 16 / 9;
+    border-bottom: 0;
+    background: var(--warna-garis) url("/icons/icon-192.png") center 42% / 92px no-repeat;
+    align-items: flex-end;
+    padding-bottom: 0.75rem;
+    box-sizing: border-box;
+}
+
+.merch-nama {
+    font-size: 1.7rem;
+}
+
+.merch-harga {
+    font-size: 1.5rem;
+    color: var(--warna-tautan);
+}
+
+.merch-card-body > * {
+    text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .beranda-sorotan::after {
+        animation: none;
+    }
+}
+
+/* --- Keuangan: nominal panjang butuh kolom lebih lebar --- */
+.stat-grid.keuangan-stat {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+}
+
+.keuangan-stat .stat-item-value {
+    font-size: 1.9rem;
+}
+
+.app-main .form-event h2 {
+    text-align: left;
+}

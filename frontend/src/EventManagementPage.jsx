@@ -1,17 +1,21 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import AksiKartuEvent from "./AksiKartuEvent";
 import AttendancePanel from "./AttendancePanel";
 import BayarBadge from "./BayarBadge";
 import { IkonAksi } from "./ikonAksi";
 import {
   LABEL_STATUS_EVENT,
+  STATUS_KEHADIRAN,
+  aksiKartuEvent,
   alasanTutupKartu,
   bolehAksiKeuangan,
-  bolehTandaiSelesai,
   eventUntukFormulir,
   gabungEventTersimpan,
   galatEventBerubah,
+  isFootball,
   kartuHanyaLihat,
+  kehadiranDikonfirmasi,
   pilihanUbahStatus,
   statusAwalUbahStatus,
   statusUntukDisimpan,
@@ -75,17 +79,6 @@ const DEFAULT_JUMLAH_TIM = 2;
 const jenisLabel = (jenis) =>
   JENIS_OPTIONS.find((o) => o.value === (jenis || "football"))?.label || jenis;
 const statusLabel = (status) => STATUS_OPTIONS.find((o) => o.value === status)?.label || status || "-";
-const isFootball = (event) => (event?.jenis || "football") === "football";
-// Kehadiran (F4) hanya bisa dicatat untuk event berstatus closed/completed.
-const STATUS_KEHADIRAN = ["closed", "completed"];
-// Jadwal pertandingan (F5b) hanya untuk event berstatus closed/completed yang timnya sudah disimpan.
-const STATUS_JADWAL = ["closed", "completed"];
-const kehadiranDikonfirmasi = (event) => Boolean(event?.kehadiranDikonfirmasiPada);
-// Hasil tim tersimpan (F5a). Bila _count.assignments tidak ada, anggap ada untuk event non-draft.
-const punyaTim = (event) => {
-  const n = event?._count?.assignments;
-  return typeof n === "number" ? n > 0 : event?.status !== "draft";
-};
 
 /** Date/ISO -> nilai input datetime-local (waktu lokal browser). */
 const toLocalInput = (value) => {
@@ -174,7 +167,7 @@ function EventFormPage({ editingEvent, pesanAwal = "", onSaved, onCancel, onDimu
   const jenisLocked = Boolean(editingEvent && (editingEvent._count?.participants || 0) > 0);
   // Setelah kehadiran dikonfirmasi, status tidak bisa kembali ke draft/open (server 409).
   const statusLocked = kehadiranDikonfirmasi(editingEvent);
-  // Selesai tidak bisa dipilih di formulir; jalannya ikon "Tandai selesai" di kartu, yang memberi peringatan
+  // Selesai tidak bisa dipilih di formulir; jalannya tombol "Tandai selesai" di kartu, yang memberi peringatan
   // (rencana 2026-12-30-perbaikan-event-selesai, M5). Bila formulir tetap terbuka untuk event Selesai, status
   // dikunci di Selesai dan tidak dikirim (statusUntukDisimpan).
   const statusSelesai = kartuHanyaLihat(editingEvent);
@@ -403,7 +396,7 @@ function EventFormPage({ editingEvent, pesanAwal = "", onSaved, onCancel, onDimu
       "Kuota = formasi x jumlah tim; tidak boleh turun di bawah jumlah peserta. Formasi dan jumlah tim terkunci setelah ada pertandingan.",
     tglLocked && "Kehadiran sudah dikonfirmasi: tanggal terkunci.",
     statusLocked && !statusSelesai && "Status tetap Ditutup.",
-    !statusSelesai && "Untuk menyelesaikan event, pakai ikon Tandai selesai di kartu event; ikon tampil setelah status Ditutup dan tanggal event lewat.",
+    !statusSelesai && "Untuk menyelesaikan event, pakai tombol Tandai selesai di kartu event; tombol tampil setelah status Ditutup dan tanggal event lewat.",
   ].filter(Boolean);
 
   return (
@@ -696,6 +689,19 @@ function QuotaSummary({ quota }) {
       {kuota.total === null
         ? `${kuota.terisi} peserta (tanpa batas)`
         : `${kuota.terisi}/${kuota.total} (sisa ${kuota.sisa})`}
+    </span>
+  );
+}
+
+/** Blok tanggal di kartu event (WIB). Dekoratif: tanggal lengkap tetap tertulis di kartu. */
+function TanggalBlok({ value }) {
+  const d = new Date(value);
+  if (!value || Number.isNaN(d.getTime())) return null;
+  const bagian = (opsi) => d.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", ...opsi });
+  return (
+    <span className="event-tanggal" aria-hidden="true">
+      <strong>{bagian({ day: "numeric" })}</strong>
+      <span>{bagian({ month: "short" })}</span>
     </span>
   );
 }
@@ -1201,12 +1207,13 @@ function EventManagementPage() {
   // kelolaEvent (admin, EO): buat/ubah/hapus event, status, kehadiran, drawing.
   // Peran lain (keuangan, pengurus, member) di kartu hanya mendaftar dan membuka Detail
   // (keuangan juga tombol Keuangan); status bayar peserta untuk keuangan dibuka dari halaman Detail.
-  // Event Selesai (kartuHanyaLihat): aksi kelola tidak dirender untuk siapa pun (rencana 2026-12-29).
+  // Susunan tombol kelola per status (Selesai = hanya melihat) dihitung aksiKartuEvent.
   const bisaKelolaEvent = useBisa(KAP.KELOLA_EVENT);
   // kelolaKeuangan (admin, keuangan): pintasan Keuangan event di kartu (bukan event Draft).
   const bisaKelolaKeuangan = useBisa(KAP.KELOLA_KEUANGAN);
   // Hanya admin: ubah status event bebas (termasuk event Selesai yang kartunya hanya-lihat).
   const bisaUbahStatusTerkunci = useBisa(KAP.UBAH_STATUS_EVENT_TERKUNCI);
+  const izinKartu = { kelolaKeuangan: bisaKelolaKeuangan, ubahStatusTerkunci: bisaUbahStatusTerkunci };
   const user = useCurrentUser();
   const [view, setView] = useState("list");
   const [events, setEvents] = useState([]);
@@ -1229,6 +1236,8 @@ function EventManagementPage() {
   const [attendanceEventId, setAttendanceEventId] = useState(null);
   const eventKehadiran =
     attendanceEventId == null ? null : events.find((e) => e.id === attendanceEventId) || null;
+  // Panel "Lainnya" di kartu: satu kartu terbuka sekaligus; tetap terbuka setelah aksi ditekan.
+  const [menuEventId, setMenuEventId] = useState(null);
   // Dialog "Ubah status" (admin): satu kartu terbuka sekaligus.
   const [ubahStatusEventId, setUbahStatusEventId] = useState(null);
   const [statusPilihan, setStatusPilihan] = useState("");
@@ -1526,14 +1535,10 @@ function EventManagementPage() {
       <div className="events-grid">
         {events.map((event) => {
           const football = isFootball(event);
-          // Ikon Tim (lihat tim + drawing tim digabung) aktif bila ada peserta atau tim tersimpan.
-          const timAktif = (event._count?.participants || 0) > 0 || punyaTim(event);
           const bukaDetail = () =>
             navigate(`/events/${event.id}`, {
               state: { kembaliKe: `/events${location.search}` },
             });
-          // Event Selesai: kartu hanya untuk melihat (semua role, termasuk admin); admin tetap bisa ubah status.
-          const hanyaLihat = kartuHanyaLihat(event);
           const tampilKeuangan = bisaKelolaKeuangan && bolehAksiKeuangan(event);
           const bukaKeuangan = () =>
             navigate(`/events/${event.id}/keuangan`, {
@@ -1559,44 +1564,30 @@ function EventManagementPage() {
             .join(" ");
           const idSelectStatus = `ubah-status-${event.id}`;
           const idAlasanStatus = `ubah-status-alasan-${event.id}`;
-          const tombolDetailIkon = (
-            <button
-              type="button"
-              className="tombol-ikon ikon-aksi"
-              onClick={bukaDetail}
-              aria-label={`Detail ${event.judul}`}
-              title={`Detail ${event.judul}`}
-            >
-              <IkonAksi nama="detail" />
-            </button>
-          );
-          const tombolKeuanganIkon = tampilKeuangan && (
-            <button
-              type="button"
-              className="tombol-ikon ikon-aksi"
-              onClick={bukaKeuangan}
-              aria-label={`Keuangan ${event.judul}`}
-              title={`Keuangan ${event.judul}`}
-            >
-              <IkonAksi nama="keuangan" />
-            </button>
-          );
-          const tombolUbahStatus = bisaUbahStatusTerkunci && (
-            <button
-              type="button"
-              className="tombol-ikon ikon-aksi"
-              onClick={() => bukaDialogUbahStatus(event)}
-              disabled={loading || memuatDaftar}
-              aria-label={`Ubah status ${event.judul}`}
-              aria-expanded={dialogUbahStatusTerbuka}
-              title={loading || memuatDaftar ? "Sedang memproses..." : `Ubah status ${event.judul}`}
-            >
-              <IkonAksi nama="ubahStatus" />
-            </button>
-          );
+          const handlerKartu = {
+            detail: bukaDetail,
+            edit: () => { setEditingEvent(event); setView("form"); },
+            peserta: () =>
+              navigate(`/events/${event.id}/peserta`, {
+                state: { kembaliKe: `/events${location.search}` },
+              }),
+            tim: () => openTeamsPage(event.id),
+            pertandingan: () => openMatchesPage(event.id),
+            kehadiran: () => setAttendanceEventId(event.id),
+            dokumentasi: () => openDocsPage(event.id),
+            keuangan: bukaKeuangan,
+            buka: () => handleSetStatus(event, "open"),
+            tutup: () => handleSetStatus(event, "closed"),
+            selesai: () => handleTandaiSelesai(event),
+            ubahStatus: () => bukaDialogUbahStatus(event),
+            hapus: () => handleDeleteEvent(event.id),
+          };
           return (
             <div key={event.id} className="event-card">
-              <h3>{event.judul}</h3>
+              <div className="event-kepala">
+                <TanggalBlok value={event.tglEvent} />
+                <h3>{event.judul}</h3>
+              </div>
               <div className="badge-row">
                 <span className={`badge badge-jenis-${football ? "football" : "non-football"}`}>
                   {jenisLabel(event.jenis)}
@@ -1625,163 +1616,42 @@ function EventManagementPage() {
               {!bisaKelolaEvent && (
                 <MemberRegistration event={event} user={user} onChanged={fetchEvents} />
               )}
-              <div className="event-actions aksi-kartu-event">
-                {bisaKelolaEvent && hanyaLihat ? (
-                  <>
-                    {tombolDetailIkon}
-                    {tombolKeuanganIkon}
-                    {tombolUbahStatus}
-                  </>
-                ) : bisaKelolaEvent ? (
-                  <>
-                    {tombolDetailIkon}
-                    {tombolKeuanganIkon}
-                    <button
-                      type="button"
-                      className="tombol-ikon ikon-aksi"
-                      onClick={() => { setEditingEvent(event); setView("form"); }}
-                      disabled={loading || memuatDaftar}
-                      aria-label={`Edit ${event.judul}`}
-                      title={loading || memuatDaftar ? "Sedang memproses..." : `Edit ${event.judul}`}
-                    >
-                      <IkonAksi nama="pensil" />
-                    </button>
-                    <button
-                      type="button"
-                      className="tombol-ikon ikon-aksi"
-                      onClick={() =>
-                        navigate(`/events/${event.id}/peserta`, {
-                          state: { kembaliKe: `/events${location.search}` },
-                        })
-                      }
-                      aria-label={`Kelola peserta ${event.judul}`}
-                      title={`Kelola peserta ${event.judul}`}
-                    >
-                      <IkonAksi nama="peserta" />
-                    </button>
-                    {football && (
-                      <button
-                        type="button"
-                        className="tombol-ikon ikon-aksi"
-                        onClick={() => openTeamsPage(event.id)}
-                        disabled={!timAktif}
-                        aria-label={`Tim dan drawing ${event.judul}`}
-                        title={
-                          timAktif
-                            ? `Tim dan drawing ${event.judul}`
-                            : `Tim dan drawing ${event.judul}: belum ada peserta`
-                        }
-                      >
-                        <IkonAksi nama="tim" />
-                      </button>
-                    )}
-                    {football && punyaTim(event) && STATUS_JADWAL.includes(event.status) && (
-                      <button
-                        type="button"
-                        className="tombol-ikon ikon-aksi"
-                        onClick={() => openMatchesPage(event.id)}
-                        aria-label={`Pertandingan ${event.judul}`}
-                        title={`Pertandingan ${event.judul}`}
-                      >
-                        <IkonAksi nama="pertandingan" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="tombol-ikon ikon-aksi"
-                      onClick={() => openDocsPage(event.id)}
-                      aria-label={`Dokumentasi ${event.judul}`}
-                      title={`Dokumentasi ${event.judul}`}
-                    >
-                      <IkonAksi nama="dokumentasi" />
-                    </button>
-                    {(event.status === "draft" || event.status === "closed") && !kehadiranDikonfirmasi(event) &&
-                      !((event._count?.assignments || 0) > 0) && (
-                      <button
-                        type="button"
-                        className="tombol-ikon ikon-aksi"
-                        onClick={() => handleSetStatus(event, "open")}
-                        disabled={loading || memuatDaftar}
-                        aria-label={`Buka pendaftaran ${event.judul}`}
-                        title={loading || memuatDaftar ? "Sedang memproses..." : `Buka pendaftaran ${event.judul}`}
-                      >
-                        <IkonAksi nama="gembokBuka" />
-                      </button>
-                    )}
-                    {event.status === "open" && (
-                      <button
-                        type="button"
-                        className="tombol-ikon ikon-aksi"
-                        onClick={() => handleSetStatus(event, "closed")}
-                        disabled={loading || memuatDaftar}
-                        aria-label={`Tutup pendaftaran ${event.judul}`}
-                        title={loading || memuatDaftar ? "Sedang memproses..." : `Tutup pendaftaran ${event.judul}`}
-                      >
-                        <IkonAksi nama="kunci" />
-                      </button>
-                    )}
-                    {STATUS_KEHADIRAN.includes(event.status) && (
-                      <button
-                        type="button"
-                        className="tombol-ikon ikon-aksi"
-                        onClick={() => setAttendanceEventId(event.id)}
-                        disabled={loading}
-                        aria-label={`Kehadiran ${event.judul}`}
-                        title={loading ? "Sedang memproses..." : `Kehadiran ${event.judul}`}
-                      >
-                        <IkonAksi nama="kehadiran" />
-                      </button>
-                    )}
-                    {bolehTandaiSelesai(event) && (
-                      <button
-                        type="button"
-                        className="tombol-ikon ikon-aksi"
-                        onClick={() => handleTandaiSelesai(event)}
-                        disabled={loading || memuatDaftar}
-                        aria-label={`Tandai selesai ${event.judul}`}
-                        title={loading || memuatDaftar ? "Sedang memproses..." : `Tandai selesai ${event.judul}`}
-                      >
-                        <IkonAksi nama="selesai" />
-                      </button>
-                    )}
-                    {tombolUbahStatus}
-                    <button
-                      type="button"
-                      className="tombol-ikon ikon-aksi ikon-bahaya"
-                      onClick={() => handleDeleteEvent(event.id)}
-                      aria-label={`Hapus ${event.judul}`}
-                      title={`Hapus ${event.judul}`}
-                    >
-                      <IkonAksi nama="sampah" />
-                    </button>
-                  </>
-                ) : (
-                  <>
+              {bisaKelolaEvent ? (
+                <AksiKartuEvent
+                  event={event}
+                  susunan={aksiKartuEvent(event, izinKartu, { loading, memuatDaftar })}
+                  handler={handlerKartu}
+                  menuTerbuka={menuEventId === event.id}
+                  onToggleMenu={() => setMenuEventId(menuEventId === event.id ? null : event.id)}
+                  onTutupMenu={() => setMenuEventId(null)}
+                  dialogStatusTerbuka={dialogUbahStatusTerbuka}
+                />
+              ) : (
+                <div className="event-actions aksi-kartu-event">
+                  <button
+                    type="button"
+                    className="tombol-ikon-teks"
+                    onClick={bukaDetail}
+                    aria-label={`Detail ${event.judul}`}
+                    title={`Detail ${event.judul}`}
+                  >
+                    <IkonAksi nama="detail" />
+                    <span>Detail</span>
+                  </button>
+                  {tampilKeuangan && (
                     <button
                       type="button"
                       className="tombol-ikon-teks"
-                      onClick={bukaDetail}
-                      aria-label={`Detail ${event.judul}`}
-                      title={`Detail ${event.judul}`}
+                      onClick={bukaKeuangan}
+                      aria-label={`Keuangan ${event.judul}`}
+                      title={`Keuangan ${event.judul}`}
                     >
-                      <IkonAksi nama="detail" />
-                      <span>Detail</span>
+                      <IkonAksi nama="keuangan" />
+                      <span>Keuangan</span>
                     </button>
-                    {tampilKeuangan && (
-                      <button
-                        type="button"
-                        className="tombol-ikon-teks"
-                        onClick={bukaKeuangan}
-                        aria-label={`Keuangan ${event.judul}`}
-                        title={`Keuangan ${event.judul}`}
-                      >
-                        <IkonAksi nama="keuangan" />
-                        <span>Keuangan</span>
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
               {dialogUbahStatusTerbuka && (
                 <div className="dialog-ubah-status">
                   <div className="bidang-status">

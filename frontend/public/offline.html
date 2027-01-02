@@ -6,10 +6,10 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0f1623" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#e9ebee" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
-    <title>Tidak ada koneksi - Six A.M. Fun Football</title>
+    <title>Tidak ada koneksi - 6AM Football Community</title>
     <!-- Pilihan tema manual (sama logikanya dengan skrip awal di index.html). Statis. -->
     <script>
       (function () {
@@ -17,7 +17,7 @@
           var t = window.localStorage.getItem("temaTampilan");
           if (t !== "terang" && t !== "gelap") return;
           document.documentElement.setAttribute("data-tema", t);
-          var warna = t === "gelap" ? "#0f1623" : "#f6f8fb";
+          var warna = t === "gelap" ? "#0d0e10" : "#e9ebee";
           var meta = document.querySelectorAll('meta[name="theme-color"]');
           for (var i = 0; i < meta.length; i++) meta[i].setAttribute("content", warna);
         } catch (e) {
@@ -34,42 +34,42 @@
       :root,
       [data-tema="terang"] {
         color-scheme: light;
-        --latar: #f6f8fb;
+        --latar: #e9ebee;
         --permukaan: #ffffff;
-        --garis: #dde3ec;
-        --teks: #0f1e3d;
-        --teks-lemah: #4a5872;
-        --aksen: #ffc400;
-        --aksen-hover: #ffb300;
-        --aksen-teks: #0f1e3d;
-        --fokus: #1d4ed8;
-        --bayangan: 0 4px 12px rgba(15, 30, 61, 0.08), 0 12px 28px rgba(15, 30, 61, 0.1);
+        --garis: #d3d6db;
+        --teks: #1b1d21;
+        --teks-lemah: #50555d;
+        --aksen: #cf0d1b;
+        --aksen-hover: #a80a15;
+        --aksen-teks: #ffffff;
+        --fokus: #000000;
+        --bayangan: 0 4px 12px rgba(0, 0, 0, 0.08), 0 12px 28px rgba(0, 0, 0, 0.1);
       }
       [data-tema="gelap"] {
         color-scheme: dark;
-        --latar: #0f1623;
-        --permukaan: #151d2b;
-        --garis: #243044;
-        --teks: #e6ebf2;
-        --teks-lemah: #94a3bb;
-        --aksen: #ffca00;
-        --aksen-hover: #ffd633;
-        --aksen-teks: #0f1623;
-        --fokus: #ffca00;
+        --latar: #0d0e10;
+        --permukaan: #191b1e;
+        --garis: #34373d;
+        --teks: #e8eaed;
+        --teks-lemah: #adb1b9;
+        --aksen: #d8101e;
+        --aksen-hover: #b80c19;
+        --aksen-teks: #ffffff;
+        --fokus: #ffffff;
         --bayangan: 0 4px 12px rgba(0, 0, 0, 0.3), 0 12px 28px rgba(0, 0, 0, 0.3);
       }
       @media (prefers-color-scheme: dark) {
         :root:not([data-tema="terang"]) {
           color-scheme: dark;
-          --latar: #0f1623;
-          --permukaan: #151d2b;
-          --garis: #243044;
-          --teks: #e6ebf2;
-          --teks-lemah: #94a3bb;
-          --aksen: #ffca00;
-          --aksen-hover: #ffd633;
-          --aksen-teks: #0f1623;
-          --fokus: #ffca00;
+          --latar: #0d0e10;
+          --permukaan: #191b1e;
+          --garis: #34373d;
+          --teks: #e8eaed;
+          --teks-lemah: #adb1b9;
+          --aksen: #d8101e;
+          --aksen-hover: #b80c19;
+          --aksen-teks: #ffffff;
+          --fokus: #ffffff;
           --bayangan: 0 4px 12px rgba(0, 0, 0, 0.3), 0 12px 28px rgba(0, 0, 0, 0.3);
         }
       }

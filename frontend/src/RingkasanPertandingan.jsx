@@ -4,6 +4,7 @@
  * Ubah data tetap di halaman /events/:id/pertandingan (EventMatchesPage).
  */
 import KlasemenPanel from "./KlasemenPanel";
+import { labelWarna } from "./format";
 import MotmVoting from "./MotmVoting";
 
 const STATUS_PERTANDINGAN_LABEL = {
@@ -21,7 +22,7 @@ function resolveColor(name, colorMap) {
   return WARNA_NETRAL;
 }
 
-const namaTim = (nomor, warna) => `Tim ${nomor}${warna ? ` (${warna})` : ""}`;
+const namaTim = (nomor, warna) => `Tim ${nomor}${warna ? ` (${labelWarna(warna)})` : ""}`;
 const namaPemain = (p) => p?.nama || (p ? `Pemain #${p.id}` : null);
 
 /** Waktu mulai pertandingan dalam WIB (sama dengan halaman Pertandingan). */
