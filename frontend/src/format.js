@@ -236,3 +236,23 @@ export function barisCsv(cells) {
 export function buatCsv(rows) {
   return (rows || []).map(barisCsv).join("\r\n");
 }
+
+// Nama warna jersey di database berbahasa Inggris (tabel team_colors); di layar memakai Bahasa Indonesia.
+const LABEL_WARNA = Object.freeze({
+  red: "Merah",
+  blue: "Biru",
+  green: "Hijau",
+  yellow: "Kuning",
+  orange: "Oranye",
+  purple: "Ungu",
+  pink: "Merah muda",
+  white: "Putih",
+  black: "Hitam",
+  grey: "Abu-abu",
+  gray: "Abu-abu",
+});
+
+/** Label warna tim untuk tampilan: "red" -> "Merah"; warna lain dikembalikan apa adanya. */
+export function labelWarna(nama) {
+  return LABEL_WARNA[String(nama ?? "").trim().toLowerCase()] || nama || "";
+}

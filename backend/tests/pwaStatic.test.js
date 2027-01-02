@@ -120,8 +120,8 @@ describe("PWA: penyajian file statis", () => {
     });
 
     it("isi wajib sesuai rencana", () => {
-      expect(manifest.name).toBe("Six A.M. Fun Football");
-      expect(manifest.short_name).toBe("6AM FF");
+      expect(manifest.name).toBe("6AM Football Community");
+      expect(manifest.short_name).toBe("6AM Football");
       // Rencana 2026-12-18 (drawing tim + dashboard): aplikasi dibuka di Beranda (/).
       expect(manifest.start_url).toBe("/");
       expect(manifest.scope).toBe("/");

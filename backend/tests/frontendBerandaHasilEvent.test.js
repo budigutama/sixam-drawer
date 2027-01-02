@@ -555,6 +555,7 @@ function buatKomponen(srcBeranda = BERANDA, srcDocs = DOCS) {
     "Link",
     "BadgeJenisDokumentasi",
     "formatTanggal",
+    "labelWarna",
     `${kode}\nreturn { Kartu, KlasemenRingkas, GalatSebagian, DokumentasiRingkas, KartuHasilTerakhir, DokumentasiLink };`,
   )(
     h,
@@ -562,6 +563,7 @@ function buatKomponen(srcBeranda = BERANDA, srcDocs = DOCS) {
     ({ to, children }) => h("Link", { to }, children),
     ({ jenis }) => h("badge", { jenis }),
     (v) => String(v),
+    (v) => v,
   );
 }
 

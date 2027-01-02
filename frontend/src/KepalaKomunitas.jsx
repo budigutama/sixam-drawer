@@ -1,5 +1,5 @@
-// Logo + judul komunitas di kartu Login dan Daftar. Judul tab dan nama PWA tetap
-// "Six A.M. Fun Football" (rencana 2026-12-19, Q5).
+// Logo + judul komunitas di kartu Login dan Daftar; sama dengan judul tab
+// dan nama PWA (manifest.webmanifest).
 function KepalaKomunitas() {
   return (
     <>

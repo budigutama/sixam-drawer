@@ -5,9 +5,10 @@
  *
  * - Bagian 1: modul murni frontend/src/aksiEvent.js (bolehTandaiSelesai, teksKonfirmasiSelesai, alasanTutupKartu,
  *   kartuHanyaLihat, bolehAksiKeuangan, pilihanUbahStatus, LABEL_STATUS_EVENT).
- * - Bagian 2: pemeriksaan statis EventManagementPage.jsx: tiga cabang aksi kartu (kelola + Selesai, kelola, peran
- *   lain), Keuangan (kelolaKeuangan, bukan Draft), Ubah status (ubahStatusEventTerkunci), tombol ikon aksesibel,
- *   Tandai selesai dengan confirm(), pesan status, panel pendaftaran tutup tanpa /quota, AttendancePanel.
+ * - Bagian 2: pemeriksaan statis EventManagementPage.jsx: dua cabang aksi kartu (kelola = <AksiKartuEvent>, peran
+ *   lain), peta handler, Keuangan (kelolaKeuangan, bukan Draft), Ubah status (ubahStatusEventTerkunci), Tandai
+ *   selesai dengan confirm(), pesan status, panel pendaftaran tutup tanpa /quota, AttendancePanel. Susunan tombol per
+ *   status: frontendAksiKartuEvent.test.js; komponennya: frontendAksiKartuEventKomponen.test.js.
  * - Bagian 2b: EventDetailPage.jsx untuk event Selesai.
  * - Bagian 2c: EventKeuanganPage.jsx, tujuanKembali (dijalankan) dan tautan kembali.
  * - Bagian 3: ikon di ikonAksi.jsx dan CSS kartu/dialog tanpa warna hex.
@@ -18,6 +19,8 @@ import { describe, it, expect, vi } from "vitest";
 import { createRequire } from "module";
 import {
   LABEL_STATUS_EVENT,
+  STATUS_KEHADIRAN,
+  aksiKartuEvent,
   alasanTutupKartu,
   bolehAksiKeuangan,
   bolehTandaiSelesai,
@@ -347,102 +350,109 @@ describe("aksiEvent: statusAwalUbahStatus (rencana 2026-12-30, M3)", () => {
 // ===========================================================================
 const PAGE = hapusKomentar(baca("EventManagementPage.jsx"));
 
-/**
- * Wadah aksi kartu dan tiga cabangnya (rencana 2026-12-29-kartu-event-tutup-keuangan, K4):
- *   {bisaKelolaEvent && hanyaLihat ? ( A ) : bisaKelolaEvent ? ( B ) : ( C )}
- * A = kelola + event Selesai, B = kelola + event belum Selesai, C = peran lain.
- */
-function potongTigaCabang(src, iAwal) {
-  const kosong = { blok: "", hanyaLihat: "", kelola: "", lain: "" };
+/** Dua cabang aksi kartu: {bisaKelolaEvent ? ( <AksiKartuEvent .../> ) : ( peran lain )}. */
+function potongDuaCabang(src, iAwal) {
+  const kosong = { blok: "", kelola: "", lain: "" };
   if (iAwal < 0) return kosong;
   const blok = ambilBlok(src, iAwal);
   const iA = blok.indexOf("(");
-  const hanyaLihat = ambilBlok(blok, iA, "(", ")");
-  const sisa1 = blok.slice(iA + hanyaLihat.length);
-  const m1 = sisa1.match(/^\s*:\s*bisaKelolaEvent\s*\?\s*\(/);
-  if (!m1) return kosong;
-  const iB = m1[0].length - 1;
-  const kelola = ambilBlok(sisa1, iB, "(", ")");
-  const sisa2 = sisa1.slice(iB + kelola.length);
-  const m2 = sisa2.match(/^\s*:\s*\(/);
-  if (!m2) return kosong;
-  const iC = m2[0].length - 1;
-  const lain = ambilBlok(sisa2, iC, "(", ")");
-  // Setelah cabang C hanya penutup kurung kurawal ternary.
-  if (!/^\s*\}$/.test(sisa2.slice(iC + lain.length))) return kosong;
-  return { blok, hanyaLihat, kelola, lain };
+  const kelola = ambilBlok(blok, iA, "(", ")");
+  const sisa = blok.slice(iA + kelola.length);
+  const m = sisa.match(/^\s*:\s*\(/);
+  if (!m) return kosong;
+  const iB = m[0].length - 1;
+  const lain = ambilBlok(sisa, iB, "(", ")");
+  // Setelah cabang kedua hanya penutup kurung kurawal ternary.
+  if (!/^\s*\}$/.test(sisa.slice(iB + lain.length))) return kosong;
+  return { blok, kelola, lain };
 }
 
-const iWadah = PAGE.indexOf('<div className="event-actions aksi-kartu-event">');
-const iTernary = PAGE.indexOf("{bisaKelolaEvent && hanyaLihat ? (", iWadah);
-const { blok: BLOK_TERNARY, hanyaLihat: CABANG_SELESAI, kelola: CABANG_KELOLA, lain: CABANG_LAIN } =
-  potongTigaCabang(PAGE, iTernary);
+const iTernary = PAGE.search(/\{bisaKelolaEvent \? \(\s*<AksiKartuEvent\b/);
+const { blok: BLOK_TERNARY, kelola: CABANG_KELOLA, lain: CABANG_LAIN } = potongDuaCabang(PAGE, iTernary);
 
-// Tombol yang didefinisikan sebagai variabel di dalam events.map lalu dipakai di cabang.
-function ambilVariabel(nama) {
-  const re = new RegExp(`const ${nama} = ([^(\\n]*?)\\(`);
-  const m = PAGE.match(re);
-  if (!m) return { guard: null, jsx: "" };
-  const iBuka = m.index + m[0].length - 1;
-  return { guard: m[1].trim(), jsx: ambilBlok(PAGE, iBuka, "(", ")") };
-}
-const VAR_DETAIL = ambilVariabel("tombolDetailIkon");
-const VAR_KEUANGAN = ambilVariabel("tombolKeuanganIkon");
-const VAR_UBAH_STATUS = ambilVariabel("tombolUbahStatus");
-const VAR_KE_IKON = { tombolDetailIkon: "detail", tombolKeuanganIkon: "keuangan", tombolUbahStatus: "ubahStatus" };
-
-/** Urutan ikon di satu cabang; variabel tombol diterjemahkan ke nama ikonnya. */
-const urutanIkon = (cabang) =>
-  [...cabang.matchAll(/\{(tombolDetailIkon|tombolKeuanganIkon|tombolUbahStatus)\}|<IkonAksi nama="(\w+)" \/>/g)].map(
-    (m) => (m[1] ? VAR_KE_IKON[m[1]] : m[2])
-  );
+// Peta handler yang diberikan ke AksiKartuEvent: teks sumber tiap kunci.
+const iHandler = PAGE.indexOf("const handlerKartu = {");
+const HANDLER = iHandler >= 0 ? ambilBlok(PAGE, PAGE.indexOf("{", iHandler)) : "";
+const PETA_HANDLER = Object.fromEntries(
+  HANDLER.slice(1, -1)
+    .split(/^ {12}(?=\w+: )/m)
+    .map((b) => b.trim().replace(/,$/, ""))
+    .filter(Boolean)
+    .map((b) => [b.slice(0, b.indexOf(":")), b.slice(b.indexOf(":") + 1).trim()])
+);
 
 // Komponen MemberRegistration.
 const iMR = PAGE.indexOf("function MemberRegistration(");
 const MR = iMR >= 0 ? PAGE.slice(iMR, PAGE.indexOf("\nfunction ", iMR + 1)) : "";
 
-// Aksi kelola yang tidak boleh ada di cabang Selesai maupun cabang peran lain.
-const AKSI_KELOLA = /setEditingEvent|\/peserta|openTeamsPage|openMatchesPage|openDocsPage|setAttendanceEventId|handleTandaiSelesai|handleDeleteEvent|handleSetStatus|IkonAksi nama="(pensil|peserta|tim|pertandingan|dokumentasi|gembokBuka|kunci|kehadiran|selesai|sampah)"/;
+// Aksi kelola yang tidak boleh ada di cabang peran lain.
+const AKSI_KELOLA = /AksiKartuEvent|handlerKartu|setEditingEvent|\/peserta|openTeamsPage|openMatchesPage|openDocsPage|setAttendanceEventId|handleTandaiSelesai|handleDeleteEvent|handleSetStatus|bukaDialogUbahStatus|IkonAksi nama="(pensil|peserta|tim|pertandingan|dokumentasi|gembokBuka|kunci|kehadiran|selesai|ubahStatus|lainnya|sampah)"/;
 
-describe("EventManagementPage: tiga cabang aksi kartu (K4)", () => {
-  it("wadah aksi kartu dan ternary tiga cabang ada, cabang tidak kosong", () => {
-    expect(iWadah).toBeGreaterThan(0);
-    expect(iTernary).toBeGreaterThan(iWadah);
-    expect(CABANG_SELESAI.length).toBeGreaterThan(0);
-    expect(CABANG_KELOLA.length).toBeGreaterThan(0);
+describe("EventManagementPage: cabang aksi kartu", () => {
+  it("dua cabang ada; cabang kelola hanya berisi satu <AksiKartuEvent>", () => {
+    expect(iTernary).toBeGreaterThan(0);
+    expect(CABANG_KELOLA).toMatch(/^\(\s*<AksiKartuEvent\b[^<]*\/>\s*\)$/);
     expect(CABANG_LAIN.length).toBeGreaterThan(0);
+    expect((PAGE.match(/<AksiKartuEvent\b/g) || []).length).toBe(1);
   });
 
-  it("hanyaLihat dihitung dari kartuHanyaLihat(event) di dalam events.map", () => {
-    expect(PAGE).toMatch(/const hanyaLihat = kartuHanyaLihat\(event\);/);
-    expect(PAGE.indexOf("const hanyaLihat = kartuHanyaLihat(event);")).toBeLessThan(iTernary);
+  it("susunan dari aksiKartuEvent dengan izin kapabilitas dan loading/memuatDaftar", () => {
+    expect(CABANG_KELOLA).toMatch(/susunan=\{aksiKartuEvent\(event, izinKartu, \{ loading, memuatDaftar \}\)\}/);
+    expect(CABANG_KELOLA).toMatch(/\bevent=\{event\}/);
+    expect(CABANG_KELOLA).toMatch(/handler=\{handlerKartu\}/);
+    expect(CABANG_KELOLA).toMatch(/dialogStatusTerbuka=\{dialogUbahStatusTerbuka\}/);
+    expect(PAGE).toMatch(
+      /const izinKartu = \{ kelolaKeuangan: bisaKelolaKeuangan, ubahStatusTerkunci: bisaUbahStatusTerkunci \};/
+    );
   });
 
-  it("variabel tombol Detail/Keuangan/Ubah status terdefinisi dengan ikonnya", () => {
-    expect(VAR_DETAIL.guard).toBe("");
-    expect(VAR_DETAIL.jsx).toMatch(/onClick=\{bukaDetail\}[\s\S]*<IkonAksi nama="detail" \/>/);
-    expect(VAR_KEUANGAN.guard).toBe("tampilKeuangan &&");
-    expect(VAR_KEUANGAN.jsx).toMatch(/onClick=\{bukaKeuangan\}[\s\S]*<IkonAksi nama="keuangan" \/>/);
-    expect(VAR_UBAH_STATUS.guard).toBe("bisaUbahStatusTerkunci &&");
-    expect(VAR_UBAH_STATUS.jsx).toMatch(/onClick=\{\(\) => bukaDialogUbahStatus\(event\)\}[\s\S]*<IkonAksi nama="ubahStatus" \/>/);
+  it("halaman tidak menghitung sendiri syarat tampil aksi kelola", () => {
+    expect(PAGE).not.toMatch(/\bpunyaTim\b|\bSTATUS_JADWAL\b|\btimAktif\b|\bbolehTandaiSelesai\b|\bbolehBukaPendaftaran\b/);
+    expect(PAGE).not.toMatch(/const (isFootball|kehadiranDikonfirmasi|STATUS_KEHADIRAN)\b/);
+    expect(STATUS_KEHADIRAN).toEqual(["closed", "completed"]);
   });
 
-  it("cabang kelola + Selesai: hanya Detail, Keuangan, Ubah status (urutan itu)", () => {
-    expect(urutanIkon(CABANG_SELESAI)).toEqual(["detail", "keuangan", "ubahStatus"]);
-    expect(tagTombol(CABANG_SELESAI)).toHaveLength(0);
-    expect(CABANG_SELESAI.replace(/\s+/g, "")).toBe("(<>{tombolDetailIkon}{tombolKeuanganIkon}{tombolUbahStatus}</>)");
-    expect(CABANG_SELESAI).not.toMatch(AKSI_KELOLA);
+  it("peta handler: tepat kunci yang dikenal aksiKartuEvent, masing-masing ke aksinya", () => {
+    expect(PETA_HANDLER).toEqual({
+      detail: "bukaDetail",
+      edit: '() => { setEditingEvent(event); setView("form"); }',
+      peserta: expect.stringMatching(
+        /^\(\) =>\s*navigate\(`\/events\/\$\{event\.id\}\/peserta`, \{\s*state: \{ kembaliKe: `\/events\$\{location\.search\}` \},\s*\}\)$/
+      ),
+      tim: "() => openTeamsPage(event.id)",
+      pertandingan: "() => openMatchesPage(event.id)",
+      kehadiran: "() => setAttendanceEventId(event.id)",
+      dokumentasi: "() => openDocsPage(event.id)",
+      keuangan: "bukaKeuangan",
+      buka: '() => handleSetStatus(event, "open")',
+      tutup: '() => handleSetStatus(event, "closed")',
+      selesai: "() => handleTandaiSelesai(event)",
+      ubahStatus: "() => bukaDialogUbahStatus(event)",
+      hapus: "() => handleDeleteEvent(event.id)",
+    });
+    const izin = { kelolaKeuangan: true, ubahStatusTerkunci: true };
+    const kunci = new Set();
+    for (const status of ["draft", "open", "closed", "completed"]) {
+      for (const assignments of [0, 4]) {
+        const h = aksiKartuEvent(ev({ status, _count: { participants: 5, assignments } }), izin, { now: NOW });
+        for (const a of [h.utama, ...h.terlihat, ...h.menu]) if (a) kunci.add(a.kunci);
+      }
+    }
+    expect(Object.keys(PETA_HANDLER).sort()).toEqual([...kunci].sort());
   });
 
-  it("cabang kelola belum Selesai: urutan Detail, Keuangan, Edit, Peserta, Tim, Pertandingan, Dokumentasi, Buka, Tutup, Kehadiran, Selesai, Ubah status, Hapus", () => {
-    expect(urutanIkon(CABANG_KELOLA)).toEqual([
-      "detail", "keuangan", "pensil", "peserta", "tim", "pertandingan", "dokumentasi",
-      "gembokBuka", "kunci", "kehadiran", "selesai", "ubahStatus", "sampah",
-    ]);
+  it("handlerKartu hanya dipakai cabang kelola; aksi kelola tidak dipanggil di tempat lain di kartu", () => {
+    expect((PAGE.match(/\bhandlerKartu\b/g) || []).length).toBe(2);
+    const diLuar = PAGE.replace(HANDLER, "");
+    expect(diLuar).not.toMatch(/\/events\/\$\{event\.id\}\/peserta/);
+    expect(diLuar).not.toMatch(
+      /openTeamsPage\(event\.id\)|openMatchesPage\(event\.id\)|openDocsPage\(event\.id\)|setAttendanceEventId\(event\.id\)|handleDeleteEvent\(event\.id\)|setEditingEvent\(event\)|=> handleTandaiSelesai\(|=> handleSetStatus\(|bukaDialogUbahStatus\(event\)/
+    );
   });
 
   it("cabang peran lain: Detail ikon + teks, lalu Keuangan ikon + teks bersyarat tampilKeuangan; tanpa aksi kelola", () => {
-    expect(urutanIkon(CABANG_LAIN)).toEqual(["detail", "keuangan"]);
+    expect(CABANG_LAIN).toMatch(/^\(\s*<div className="event-actions aksi-kartu-event">/);
+    expect([...CABANG_LAIN.matchAll(/<IkonAksi nama="(\w+)" \/>/g)].map((m) => m[1])).toEqual(["detail", "keuangan"]);
     const tombol = tagTombol(CABANG_LAIN);
     expect(tombol).toHaveLength(2);
     for (const { tag } of tombol) expect(tag).toMatch(/className="tombol-ikon-teks"/);
@@ -451,7 +461,6 @@ describe("EventManagementPage: tiga cabang aksi kartu (K4)", () => {
     expect(CABANG_LAIN).toMatch(/<IkonAksi nama="detail" \/>\s*<span>Detail<\/span>/);
     expect(CABANG_LAIN).toMatch(/\{tampilKeuangan && \(\s*<button[\s\S]*?<IkonAksi nama="keuangan" \/>\s*<span>Keuangan<\/span>\s*<\/button>\s*\)\}/);
     expect(CABANG_LAIN).not.toMatch(AKSI_KELOLA);
-    expect(CABANG_LAIN).not.toMatch(/tombolUbahStatus|bukaDialogUbahStatus/);
   });
 
   it("tidak ada lagi bisaUbahPembayaran / UBAH_PEMBAYARAN maupun 'Lihat status & kuota'", () => {
@@ -465,95 +474,36 @@ describe("EventManagementPage: tiga cabang aksi kartu (K4)", () => {
     expect(PAGE).toMatch(/const bukaKeuangan = \(\) =>\s*navigate\(`\/events\/\$\{event\.id\}\/keuangan`, \{\s*state: \{ kembaliKe: `\/events\$\{location\.search\}` \},/);
   });
 
-  it.each([
-    ["Kelola peserta", /navigate\(`\/events\/\$\{event\.id\}\/peserta`, \{\s*state: \{ kembaliKe: `\/events\$\{location\.search\}` \}/],
-    ["Tim", /onClick=\{\(\) => openTeamsPage\(event\.id\)\}/],
-    ["Pertandingan", /onClick=\{\(\) => openMatchesPage\(event\.id\)\}/],
-    ["Dokumentasi", /onClick=\{\(\) => openDocsPage\(event\.id\)\}/],
-    ["Tandai selesai", /onClick=\{\(\) => handleTandaiSelesai\(event\)\}/],
-    ["Edit", /setEditingEvent\(event\); setView\("form"\)/],
-    ["Kehadiran", /onClick=\{\(\) => setAttendanceEventId\(event\.id\)\}/],
-    ["Hapus", /onClick=\{\(\) => handleDeleteEvent\(event\.id\)\}/],
-    ["Buka pendaftaran", /onClick=\{\(\) => handleSetStatus\(event, "open"\)\}/],
-    ["Tutup pendaftaran", /onClick=\{\(\) => handleSetStatus\(event, "closed"\)\}/],
-  ])("aksi %s hanya di cabang kelola belum Selesai", (_n, re) => {
-    expect(CABANG_KELOLA).toMatch(re);
-    expect(CABANG_SELESAI).not.toMatch(re);
-    expect(CABANG_LAIN).not.toMatch(re);
+  it("panel Lainnya: satu state id di halaman, jadi hanya satu kartu terbuka; hanya tombol Lainnya dan Escape yang mengubahnya", () => {
+    expect(PAGE).toMatch(/const \[menuEventId, setMenuEventId\] = useState\(null\);/);
+    const prop = (nama) => ambilBlok(CABANG_KELOLA, CABANG_KELOLA.indexOf(`${nama}={`) + nama.length + 1).slice(1, -1);
+    let id = null;
+    const jalankan = (nama, event) =>
+      new Function("menuEventId", "setMenuEventId", "event", `return ${prop(nama)};`)(id, (v) => { id = v; }, event);
+    const terbuka = () => [1, 2, 3].filter((n) => jalankan("menuTerbuka", { id: n }));
+    expect(terbuka()).toEqual([]);
+    jalankan("onToggleMenu", { id: 1 })();
+    expect(terbuka()).toEqual([1]);
+    jalankan("onToggleMenu", { id: 2 })();
+    expect(terbuka()).toEqual([2]);
+    jalankan("onToggleMenu", { id: 2 })();
+    expect(terbuka()).toEqual([]);
+    jalankan("onToggleMenu", { id: 3 })();
+    jalankan("onTutupMenu", { id: 3 })();
+    expect(terbuka()).toEqual([]);
+    // Panel tetap terbuka setelah aksi ditekan: setter hanya di dua prop itu dan di efek pembersih.
+    expect((PAGE.match(/setMenuEventId\(/g) || []).length).toBe(3);
   });
 
-  it("navigasi kelola dan Tandai selesai tidak dipanggil di luar cabang kelola", () => {
-    const diLuar = PAGE.slice(0, iTernary) + PAGE.slice(iTernary + BLOK_TERNARY.length);
-    expect(diLuar).not.toMatch(/\/events\/\$\{event\.id\}\/peserta/);
-    expect(diLuar).not.toMatch(/openTeamsPage\(event\.id\)|openMatchesPage\(event\.id\)|openDocsPage\(event\.id\)/);
-    expect(diLuar).not.toMatch(/handleTandaiSelesai\(event\)\}/);
-    expect(diLuar).not.toMatch(/setAttendanceEventId\(event\.id\)/);
-    expect(diLuar).not.toMatch(/handleDeleteEvent\(event\.id\)/);
-  });
-
-  it("Lihat tim dan Drawing tim digabung: satu tombol Tim, nonaktif bila belum ada peserta dan tim", () => {
-    expect(PAGE).not.toMatch(/>\s*Drawing tim\s*</);
-    expect(PAGE).not.toMatch(/>\s*Lihat tim\s*</);
-    expect(PAGE).toMatch(/const timAktif = \(event\._count\?\.participants \|\| 0\) > 0 \|\| punyaTim\(event\);/);
-    expect(CABANG_KELOLA).toMatch(/\{football && \(\s*<button[\s\S]*?disabled=\{!timAktif\}/);
-  });
-
-  it("Tandai selesai hanya tampil bila bolehTandaiSelesai(event)", () => {
-    expect(CABANG_KELOLA).toMatch(/\{bolehTandaiSelesai\(event\) && \(\s*<button[\s\S]*?handleTandaiSelesai\(event\)[\s\S]*?<IkonAksi nama="selesai" \/>/);
-  });
-
-  it("Buka pendaftaran: hanya draft/closed, kehadiran belum dikonfirmasi, dan belum ada tim tersimpan", () => {
-    expect(CABANG_KELOLA).toMatch(
-      /\{\(event\.status === "draft" \|\| event\.status === "closed"\) && !kehadiranDikonfirmasi\(event\) &&\s*!\(\(event\._count\?\.assignments \|\| 0\) > 0\) && \(\s*<button[^]*?handleSetStatus\(event, "open"\)[^]*?<IkonAksi nama="gembokBuka" \/>/
-    );
-  });
-
-  it("Tutup pendaftaran: hanya status open", () => {
-    expect(CABANG_KELOLA).toMatch(
-      /\{event\.status === "open" && \(\s*<button[^]*?handleSetStatus\(event, "closed"\)[^]*?<IkonAksi nama="kunci" \/>/
-    );
-  });
-
-  it("Pertandingan: football, punya tim tersimpan, dan status di STATUS_JADWAL (closed/completed)", () => {
-    expect(CABANG_KELOLA).toMatch(
-      /\{football && punyaTim\(event\) && STATUS_JADWAL\.includes\(event\.status\) && \(\s*<button[^]*?openMatchesPage\(event\.id\)[^]*?<IkonAksi nama="pertandingan" \/>/
-    );
-    expect(PAGE).toMatch(/const STATUS_JADWAL = \["closed", "completed"\];/);
-  });
-
-  it("Kehadiran: hanya status di STATUS_KEHADIRAN (closed/completed)", () => {
-    expect(CABANG_KELOLA).toMatch(
-      /\{STATUS_KEHADIRAN\.includes\(event\.status\) && \(\s*<button[^]*?setAttendanceEventId\(event\.id\)[^]*?<IkonAksi nama="kehadiran" \/>/
-    );
-    expect(PAGE).toMatch(/const STATUS_KEHADIRAN = \["closed", "completed"\];/);
-  });
-
-  it("syarat tampil terikat ke tombolnya sendiri (setiap guard diikuti tepat satu tombol sebelum penutup)", () => {
-    const guard = [
-      [CABANG_KELOLA, '{event.status === "open" && (', 'handleSetStatus(event, "closed")'],
-      [CABANG_KELOLA, "{STATUS_KEHADIRAN.includes(event.status) && (", "setAttendanceEventId(event.id)"],
-      [CABANG_KELOLA, "{football && punyaTim(event) && STATUS_JADWAL.includes(event.status) && (", "openMatchesPage(event.id)"],
-      [CABANG_KELOLA, "{bolehTandaiSelesai(event) && (", "handleTandaiSelesai(event)"],
-      [CABANG_LAIN, "{tampilKeuangan && (", "bukaKeuangan"],
-    ];
-    for (const [cabang, awal, aksi] of guard) {
-      const i = cabang.indexOf(awal);
-      expect(i, awal).toBeGreaterThan(0);
-      const blok = ambilBlok(cabang, i);
-      expect(tagTombol(blok), awal).toHaveLength(1);
-      expect(blok, awal).toContain(aksi);
-    }
-  });
-
-  it("Hapus memakai ikon-bahaya dan Ubah status tepat sebelum Hapus", () => {
-    const hapus = tagTombol(CABANG_KELOLA).find((t) => /handleDeleteEvent/.test(t.tag));
-    expect(hapus.tag).toMatch(/className="tombol-ikon ikon-aksi ikon-bahaya"/);
-    expect(CABANG_KELOLA).toMatch(/\{tombolUbahStatus\}\s*<button[^>]*?className="tombol-ikon ikon-aksi ikon-bahaya"\s*onClick=\{\(\) => handleDeleteEvent\(event\.id\)\}/);
-  });
-
-  it("Keuangan tepat setelah Detail di kedua cabang kelola", () => {
-    expect(CABANG_SELESAI).toMatch(/\{tombolDetailIkon\}\s*\{tombolKeuanganIkon\}/);
-    expect(CABANG_KELOLA).toMatch(/\{tombolDetailIkon\}\s*\{tombolKeuanganIkon\}/);
+  it("panel Lainnya dilupakan bila kartunya hilang dari daftar atau menjadi Selesai", () => {
+    expect(PAGE).toMatch(/useEffect\(\(\) => \{\s*if \(!menuMasihAda\) setMenuEventId\(null\);\s*\}, \[menuMasihAda\]\);/);
+    const ekspresi = PAGE.match(/const menuMasihAda = (.+);/)[1];
+    const masihAda = (events, menuEventId) =>
+      new Function("events", "menuEventId", "kartuHanyaLihat", `return ${ekspresi};`)(events, menuEventId, (e) => e.status === "completed");
+    expect(masihAda([{ id: 1, status: "closed" }], 1)).toBe(true);
+    expect(masihAda([{ id: 1, status: "completed" }], 1)).toBe(false);
+    expect(masihAda([{ id: 2, status: "closed" }], 1)).toBe(false);
+    expect(masihAda([], null)).toBe(false);
   });
 });
 
@@ -564,16 +514,15 @@ describe("EventManagementPage: kapabilitas Keuangan dan Ubah status", () => {
     expect((PAGE.match(/KAP\.KELOLA_KEUANGAN/g) || []).length).toBe(1);
   });
 
-  it("bukaKeuangan dan rute /keuangan hanya dipakai di tombol yang dijaga tampilKeuangan", () => {
+  it("bukaKeuangan dan rute /keuangan hanya dipakai di handler kelola dan tombol yang dijaga tampilKeuangan", () => {
     expect((PAGE.match(/\/keuangan`/g) || []).length).toBe(1);
-    const pemakaian = [...PAGE.matchAll(/onClick=\{bukaKeuangan\}/g)].map((m) => m.index);
-    expect(pemakaian).toHaveLength(2);
-    // Satu di variabel tombolKeuanganIkon (dijaga tampilKeuangan), satu di cabang peran lain ({tampilKeuangan && (...)}).
-    expect(VAR_KEUANGAN.jsx).toContain("onClick={bukaKeuangan}");
+    // Definisi, peta handler (aksi keuangan hanya ada bila izin.kelolaKeuangan), dan cabang peran lain.
+    expect((PAGE.match(/\bbukaKeuangan\b/g) || []).length).toBe(3);
+    expect(PETA_HANDLER.keuangan).toBe("bukaKeuangan");
     const iLain = CABANG_LAIN.indexOf("{tampilKeuangan && (");
-    expect(ambilBlok(CABANG_LAIN, iLain)).toContain("onClick={bukaKeuangan}");
-    // Variabel Keuangan dipakai hanya di dua cabang kelola.
-    expect((PAGE.match(/\{tombolKeuanganIkon\}/g) || []).length).toBe(2);
+    const blok = ambilBlok(CABANG_LAIN, iLain);
+    expect(tagTombol(blok)).toHaveLength(1);
+    expect(blok).toContain("onClick={bukaKeuangan}");
   });
 
   it("bisaUbahStatusTerkunci = useBisa(KAP.UBAH_STATUS_EVENT_TERKUNCI), satu-satunya pemakaian kapabilitas itu", () => {
@@ -582,10 +531,8 @@ describe("EventManagementPage: kapabilitas Keuangan dan Ubah status", () => {
   });
 
   it("tombol dan dialog Ubah status hanya di bawah bisaUbahStatusTerkunci", () => {
-    expect(VAR_UBAH_STATUS.guard).toBe("bisaUbahStatusTerkunci &&");
     expect((PAGE.match(/bukaDialogUbahStatus\(event\)/g) || []).length).toBe(1);
-    expect(VAR_UBAH_STATUS.jsx).toContain("bukaDialogUbahStatus(event)");
-    expect((PAGE.match(/\{tombolUbahStatus\}/g) || []).length).toBe(2);
+    expect(PETA_HANDLER.ubahStatus).toContain("bukaDialogUbahStatus(event)");
     expect(PAGE).toMatch(/const dialogUbahStatusTerbuka = bisaUbahStatusTerkunci && ubahStatusEventId === event\.id;/);
     // Dialog hanya dirender lewat dialogUbahStatusTerbuka; simpanUbahStatus hanya dipanggil dari dialog.
     const iDialog = PAGE.indexOf("{dialogUbahStatusTerbuka && (");
@@ -681,87 +628,59 @@ describe("EventManagementPage: kapabilitas Keuangan dan Ubah status", () => {
 });
 
 describe("EventManagementPage: tombol ikon aksesibel", () => {
-  const SEMUA = tagTombol(PAGE).filter((t) => /className="[^"]*\btombol-ikon(-teks)?\b/.test(t.tag));
-
-  it("ada tombol ikon di kartu (minimal 15: 3 variabel + 10 kelola + Detail dan Keuangan peran lain)", () => {
-    expect(SEMUA.length).toBeGreaterThanOrEqual(15);
+  it("halaman tidak lagi punya tombol ikon tanpa teks", () => {
+    expect(PAGE).not.toMatch(/\bikon-aksi\b|className="tombol-ikon[ "]/);
   });
 
-  it("setiap tombol tombol-ikon / tombol-ikon-teks punya type=button, aria-label, title", () => {
-    for (const { tag } of SEMUA) {
-      expect(tag, tag).toMatch(/\btype="button"/);
-      expect(tag, tag).toMatch(/\baria-label=(\{`[^`]*\$\{event\.judul\}[^`]*`\}|"[^"]+")/);
-      expect(tag, tag).toMatch(/\btitle=/);
-    }
-  });
-
-  it("aria-label setiap tombol kartu (cabang dan variabel) memuat judul event", () => {
-    const tombol = [BLOK_TERNARY, VAR_DETAIL.jsx, VAR_KEUANGAN.jsx, VAR_UBAH_STATUS.jsx].flatMap((b) => tagTombol(b));
-    expect(tombol.length).toBeGreaterThanOrEqual(15);
+  it("tombol ikon + teks peran lain punya type=button, aria-label dan title berisi judul event", () => {
+    const tombol = tagTombol(PAGE).filter((t) => /className="tombol-ikon-teks"/.test(t.tag));
+    expect(tombol).toHaveLength(2);
     for (const { tag } of tombol) {
+      expect(tag, tag).toMatch(/\btype="button"/);
       expect(tag, tag).toMatch(/aria-label=\{`[^`]+\$\{event\.judul\}`\}/);
+      expect(tag, tag).toMatch(/title=\{`[^`]+\$\{event\.judul\}`\}/);
     }
-  });
-
-  it("Keuangan dan Ubah status: aria-label dan title eksplisit", () => {
-    expect(VAR_KEUANGAN.jsx).toMatch(/aria-label=\{`Keuangan \$\{event\.judul\}`\}/);
-    expect(VAR_KEUANGAN.jsx).toMatch(/title=\{`Keuangan \$\{event\.judul\}`\}/);
-    expect(VAR_KEUANGAN.jsx).toMatch(/className="tombol-ikon ikon-aksi"/);
-    const keuLain = tagTombol(CABANG_LAIN).find((t) => /bukaKeuangan/.test(t.tag));
-    expect(keuLain.tag).toMatch(/aria-label=\{`Keuangan \$\{event\.judul\}`\}/);
-    expect(keuLain.tag).toMatch(/title=\{`Keuangan \$\{event\.judul\}`\}/);
-    expect(VAR_UBAH_STATUS.jsx).toMatch(/aria-label=\{`Ubah status \$\{event\.judul\}`\}/);
-    expect(VAR_UBAH_STATUS.jsx).toMatch(/title=\{loading \|\| memuatDaftar \? "Sedang memproses\.\.\." : `Ubah status \$\{event\.judul\}`\}/);
-    expect(VAR_UBAH_STATUS.jsx).toMatch(/aria-expanded=\{dialogUbahStatusTerbuka\}/);
-    expect(VAR_UBAH_STATUS.jsx).toMatch(/className="tombol-ikon ikon-aksi"/);
-  });
-
-  it("tombol yang bisa nonaktif punya title alasan", () => {
-    const tim = tagTombol(CABANG_KELOLA).find((t) => /disabled=\{!timAktif\}/.test(t.tag));
-    expect(tim.tag).toMatch(/belum ada peserta/);
   });
 
   // Tombol yang mengirim (atau membuka dialog yang mengirim) PUT status wajib menunggu daftar selesai dimuat, agar
   // updatedAtAwal tidak diambil dari baris usang (rencana 2026-12-31).
-  const KIRIM_STATUS = /onClick=\{[^}]*\b(?:handleSetStatus|handleTandaiSelesai|bukaDialogUbahStatus|simpanUbahStatus)\(/;
-  const DIALOG = ambilBlok(PAGE, PAGE.indexOf("{dialogUbahStatusTerbuka && ("));
-  const TOMBOL_KARTU = [CABANG_KELOLA, VAR_UBAH_STATUS.jsx, DIALOG].flatMap((b) => tagTombol(b)).map((t) => t.tag);
+  const KIRIM_STATUS = /\b(?:handleSetStatus|handleTandaiSelesai|bukaDialogUbahStatus|simpanUbahStatus)\(/;
+  const IZIN = { kelolaKeuangan: true, ubahStatusTerkunci: true };
+  const semuaAksi = (opsi) =>
+    ["draft", "open", "closed", "completed"].flatMap((status) => {
+      const h = aksiKartuEvent(ev({ status, _count: { participants: 5, assignments: 0 } }), IZIN, { now: NOW, ...opsi });
+      return [h.utama, ...h.terlihat, ...h.menu].filter(Boolean);
+    });
 
-  it("tombol yang mengirim PUT status: disabled dan title memakai loading || memuatDaftar", () => {
-    const kirim = TOMBOL_KARTU.filter((t) => KIRIM_STATUS.test(t));
-    const aksi = kirim.map((t) => t.match(/onClick=\{(?:\(\) => )?([^}]*)\}/)[1]);
-    expect(aksi.sort()).toEqual([
-      "bukaDialogUbahStatus(event)",
-      'handleSetStatus(event, "closed")',
-      'handleSetStatus(event, "open")',
-      "handleTandaiSelesai(event)",
-      "simpanUbahStatus(event)",
-    ]);
-    for (const tag of kirim) {
-      const simpan = /simpanUbahStatus/.test(tag);
-      expect(tag, tag).toMatch(
-        simpan
-          ? /disabled=\{loading \|\| memuatDaftar \|\| !statusTerpilih \|\| statusTerpilih\.disabled\}/
-          : /disabled=\{loading \|\| memuatDaftar\}/
-      );
-      expect(tag, tag).toMatch(
-        simpan
-          ? /title=\{loading \|\| memuatDaftar \? "Sedang memproses\.\.\." : undefined\}/
-          : /title=\{loading \|\| memuatDaftar \? "Sedang memproses\.\.\." : `/
-      );
+  it("aksi yang mengirim PUT status nonaktif saat loading maupun memuatDaftar; Edit ikut", () => {
+    const kirim = Object.keys(PETA_HANDLER).filter((k) => KIRIM_STATUS.test(PETA_HANDLER[k]));
+    expect(kirim.sort()).toEqual(["buka", "selesai", "tutup", "ubahStatus"]);
+    for (const opsi of [{ loading: true }, { memuatDaftar: true }]) {
+      const aksi = semuaAksi(opsi);
+      for (const k of [...kirim, "edit"]) {
+        const a = aksi.filter((x) => x.kunci === k);
+        expect(a.length, k).toBeGreaterThan(0);
+        for (const x of a) expect([x.nonaktif, x.alasan], k).toEqual([true, "Sedang memproses..."]);
+      }
     }
-    // Tidak ada tombol pengirim status di luar kartu dan dialog.
-    expect(tagTombol(PAGE).filter((t) => KIRIM_STATUS.test(t.tag))).toHaveLength(kirim.length);
   });
 
-  it("hanya Kehadiran dan Batal dialog yang boleh disabled={loading} saja", () => {
-    const hanyaLoading = TOMBOL_KARTU.filter((t) => /disabled=\{loading\}/.test(t));
-    expect(hanyaLoading.map((t) => t.match(/onClick=\{(?:\(\) => )?(\w+)/)[1]).sort()).toEqual([
-      "setAttendanceEventId",
-      "tutupDialogUbahStatus",
-    ]);
-    const kehadiran = hanyaLoading.find((t) => /setAttendanceEventId/.test(t));
-    expect(kehadiran).toMatch(/title=\{loading \? "Sedang memproses\.\.\." : `Kehadiran/);
+  it("Simpan di dialog menunggu loading || memuatDaftar; tidak ada tombol pengirim status lain di halaman", () => {
+    const kirim = tagTombol(PAGE).map((t) => t.tag).filter((t) => KIRIM_STATUS.test(t));
+    expect(kirim).toHaveLength(1);
+    expect(kirim[0]).toMatch(/simpanUbahStatus\(event\)/);
+    expect(kirim[0]).toMatch(/disabled=\{loading \|\| memuatDaftar \|\| !statusTerpilih \|\| statusTerpilih\.disabled\}/);
+    expect(kirim[0]).toMatch(/title=\{loading \|\| memuatDaftar \? "Sedang memproses\.\.\." : undefined\}/);
+  });
+
+  it("hanya Kehadiran dan Batal dialog yang nonaktif karena loading saja", () => {
+    const nonaktif = (opsi) => new Set(semuaAksi(opsi).filter((a) => a.nonaktif).map((a) => a.kunci));
+    const memuat = nonaktif({ memuatDaftar: true });
+    expect([...nonaktif({ loading: true })].filter((k) => !memuat.has(k))).toEqual(["kehadiran"]);
+    const DIALOG = ambilBlok(PAGE, PAGE.indexOf("{dialogUbahStatusTerbuka && ("));
+    const hanyaLoading = tagTombol(DIALOG).filter((t) => /disabled=\{loading\}/.test(t.tag));
+    expect(hanyaLoading).toHaveLength(1);
+    expect(hanyaLoading[0].tag).toMatch(/onClick=\{tutupDialogUbahStatus\}/);
   });
 });
 
@@ -770,7 +689,7 @@ describe("EventManagementPage: Tandai selesai dan pesan status", () => {
     const mImpor = PAGE.match(/import \{([^}]*)\} from "\.\/aksiEvent";/);
     expect(mImpor).not.toBeNull();
     const impor = `${mImpor[1].trim()},`;
-    for (const nama of ["LABEL_STATUS_EVENT", "alasanTutupKartu", "bolehAksiKeuangan", "bolehTandaiSelesai", "kartuHanyaLihat", "pilihanUbahStatus", "teksKonfirmasiSelesai"]) {
+    for (const nama of ["LABEL_STATUS_EVENT", "alasanTutupKartu", "STATUS_KEHADIRAN", "aksiKartuEvent", "bolehAksiKeuangan", "isFootball", "kartuHanyaLihat", "kehadiranDikonfirmasi", "pilihanUbahStatus", "teksKonfirmasiSelesai"]) {
       expect(impor, nama).toMatch(new RegExp(`\\b${nama},`));
     }
     const i = PAGE.indexOf("const handleTandaiSelesai = (event) =>");
@@ -896,7 +815,7 @@ describe("EventManagementPage: Selesai tidak bisa dipilih di formulir (rencana 2
   });
 
   it("catatan formulir mengarahkan ke Tandai selesai; catatan lama hilang", () => {
-    expect(FORM).toContain('!statusSelesai && "Untuk menyelesaikan event, pakai ikon Tandai selesai di kartu event; ikon tampil setelah status Ditutup dan tanggal event lewat."');
+    expect(FORM).toContain('!statusSelesai && "Untuk menyelesaikan event, pakai tombol Tandai selesai di kartu event; tombol tampil setelah status Ditutup dan tanggal event lewat."');
     expect(FORM).toContain('statusLocked && !statusSelesai && "Status tetap Ditutup."');
     expect(PAGE).not.toContain("Status hanya Ditutup atau Selesai.");
   });
@@ -1289,7 +1208,7 @@ describe("ikonAksi.jsx dan App.css", () => {
   const iMap = IKON.indexOf("const IKON = {");
   const PETA = ambilBlok(IKON, IKON.indexOf("{", iMap));
 
-  it.each(["detail", "peserta", "tim", "pertandingan", "dokumentasi", "gembokBuka", "kehadiran", "selesai", "pensil", "kunci", "sampah", "keuangan", "ubahStatus"])(
+  it.each(["detail", "peserta", "tim", "pertandingan", "dokumentasi", "gembokBuka", "kehadiran", "selesai", "pensil", "kunci", "sampah", "keuangan", "ubahStatus", "lainnya"])(
     "ikon %s terdaftar di peta IKON dengan isi SVG",
     (nama) => {
       const re = new RegExp(`\\n\\s*${nama}: \\(([\\s\\S]*?)\\n\\s*\\),`);
@@ -1320,10 +1239,37 @@ describe("ikonAksi.jsx dan App.css", () => {
     expect(a).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 
-  it(".tombol-ikon-teks: inline-flex, tanpa hex", () => {
-    const a = aturan(".tombol-ikon-teks");
+  it(".tombol-ikon-teks: inline-flex, tinggi sentuh di semua lebar, tanpa hex", () => {
+    const i = CSS.indexOf("\n.tombol-ikon-teks {");
+    expect(i).toBeGreaterThan(0);
+    // Di luar @media: kurung kurawal sebelum aturan ini seimbang.
+    const sebelum = CSS.slice(0, i).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(sebelum.split("{").length).toBe(sebelum.split("}").length);
+    const a = ambilBlok(CSS, CSS.indexOf("{", i));
     expect(a).toMatch(/display:\s*inline-flex/);
+    expect(a).toMatch(/min-height:\s*var\(--tinggi-sentuh\)/);
     expect(a).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+
+  it("aksi kelola dan panel Lainnya: utama selebar kartu, warna dari token, Hapus dipisah garis dan merah", () => {
+    const blok = [...CSS.matchAll(/^\.(?:aksi-kartu-kelola|menu-kartu-)[^{]*\{[^}]*\}/gm)].map((m) => m[0]);
+    expect(blok.length).toBeGreaterThanOrEqual(8);
+    const semua = blok.join("\n");
+    expect(semua).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
+    // Tidak ada yang mengecilkan target sentuh, dan tidak ada `transform: none` yang butuh pasangan ::before.
+    expect(semua).not.toMatch(/(?:min-|max-)?height:|transform|overflow/);
+    expect(aturan(".aksi-kartu-kelola .tombol-utama")).toMatch(/flex:\s*1 0 100%/);
+    expect(aturan(".menu-kartu-bahaya")).toMatch(/border-top:[^;]*var\(--warna-garis\)/);
+    expect(aturan(".menu-kartu-bahaya .tombol-ikon-teks")).toMatch(/color:\s*var\(--warna-bahaya\)/);
+    // display hanya saat terbuka, agar atribut hidden tetap menyembunyikan panel.
+    expect(semua.match(/display:/g)).toHaveLength(1);
+    expect(aturan(".menu-kartu-event:not([hidden])")).toMatch(/display:\s*grid/);
+  });
+
+  it("panel Lainnya memakai animasi masuk-turun yang sudah ada", () => {
+    expect(baca("animasi.css")).toMatch(
+      /\.menu-kartu-event:not\(\[hidden\]\),\s*\.dialog-ubah-status \{\s*animation: masuk-turun var\(--durasi-sedang\) var\(--easing-standar\);/
+    );
   });
 
   it(".dialog-ubah-status: flex + wrap, warna/jarak/radius dari token, tanpa hex; target sentuh select dan tombol", () => {
@@ -1387,7 +1333,7 @@ describe("build frontend tersalin ke backend/public", () => {
 
   it("bundle JS memuat teks rencana 2026-12-30 (formulir, petunjuk voting, Perlu tindakan)", () => {
     const js = fs.readFileSync(path.join(PUBLIC, "assets", mJs[1]), "utf8");
-    expect(js).toContain("Untuk menyelesaikan event, pakai ikon Tandai selesai di kartu event; ikon tampil setelah status Ditutup dan tanggal event lewat.");
+    expect(js).toContain("Untuk menyelesaikan event, pakai tombol Tandai selesai di kartu event; tombol tampil setelah status Ditutup dan tanggal event lewat.");
     expect(js).toContain("Voting MOTM yang masih terbuka bisa ditutup di bagian MOTM di bawah");
     expect(js).toContain("Tidak ada event Ditutup yang sudah lewat dan kehadirannya belum dikonfirmasi.");
     expect(js).not.toContain("Status hanya Ditutup atau Selesai.");

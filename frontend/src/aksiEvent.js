@@ -7,6 +7,14 @@ const waktu = (nilai) => {
   return Number.isNaN(t) ? NaN : t;
 };
 
+/** true bila tanggal event sudah lewat (tglEvent <= now). Tanggal atau `now` tidak valid -> false. */
+export function tanggalEventLewat(event, now = Date.now()) {
+  const tgl = waktu(event?.tglEvent);
+  const sekarang = waktu(now);
+  if (Number.isNaN(tgl) || Number.isNaN(sekarang)) return false;
+  return tgl <= sekarang;
+}
+
 /**
  * true bila tombol "Tandai selesai" boleh tampil: status `closed` dan tanggal event sudah lewat
  * (tglEvent <= now). Tanggal tidak valid atau event kosong -> false. `now` boleh Date/angka/ISO;
@@ -14,10 +22,7 @@ const waktu = (nilai) => {
  */
 export function bolehTandaiSelesai(event, now = Date.now()) {
   if (!event || event.status !== "closed") return false;
-  const tgl = waktu(event.tglEvent);
-  const sekarang = waktu(now);
-  if (Number.isNaN(tgl) || Number.isNaN(sekarang)) return false;
-  return tgl <= sekarang;
+  return tanggalEventLewat(event, now);
 }
 
 /**
@@ -139,4 +144,130 @@ export function alasanTutupKartu(event) {
   if (!event || event.status === "open") return "";
   if (event.status === "completed") return "Event selesai";
   return "Pendaftaran event ini tidak dibuka.";
+}
+
+/** Kehadiran (F4) hanya bisa dicatat untuk event berstatus closed/completed. */
+export const STATUS_KEHADIRAN = Object.freeze(["closed", "completed"]);
+/** Jadwal pertandingan (F5b) hanya untuk event berstatus closed/completed yang timnya sudah disimpan. */
+export const STATUS_JADWAL = Object.freeze(["closed", "completed"]);
+
+/** Event tanpa `jenis` dianggap football. */
+export const isFootball = (event) => (event?.jenis || "football") === "football";
+
+export const kehadiranDikonfirmasi = (event) => Boolean(event?.kehadiranDikonfirmasiPada);
+
+/** Hasil tim tersimpan (F5a). Bila _count.assignments tidak ada, anggap ada untuk event non-draft. */
+export const punyaTim = (event) => {
+  const n = event?._count?.assignments;
+  return typeof n === "number" ? n > 0 : event?.status !== "draft";
+};
+
+const punyaPeserta = (event) => (event?._count?.participants || 0) > 0;
+
+/** Halaman Tim (lihat tim + drawing) bisa dibuka bila ada peserta atau tim tersimpan. */
+export const timAktif = (event) => punyaPeserta(event) || punyaTim(event);
+
+/** true bila "Buka pendaftaran" boleh tampil: draft/closed, kehadiran belum dikonfirmasi, tim belum disimpan. */
+export function bolehBukaPendaftaran(event) {
+  return (
+    (event?.status === "draft" || event?.status === "closed") &&
+    !kehadiranDikonfirmasi(event) &&
+    !((event._count?.assignments || 0) > 0)
+  );
+}
+
+/** Alasan nonaktif sesaat selama permintaan berjalan. */
+export const ALASAN_MEMPROSES = "Sedang memproses...";
+
+// Urutan kunci = urutan tampil di menu "Lainnya"; Hapus selalu terakhir.
+const AKSI_KARTU = {
+  detail: { label: "Detail", ikon: "detail" },
+  edit: { label: "Edit", ikon: "pensil" },
+  peserta: { label: "Kelola peserta", ikon: "peserta" },
+  tim: { label: "Tim dan drawing", ikon: "tim" },
+  pertandingan: { label: "Pertandingan", ikon: "pertandingan" },
+  kehadiran: { label: "Kehadiran", ikon: "kehadiran" },
+  dokumentasi: { label: "Dokumentasi", ikon: "dokumentasi" },
+  keuangan: { label: "Keuangan", ikon: "keuangan" },
+  buka: { label: "Buka pendaftaran", ikon: "gembokBuka" },
+  tutup: { label: "Tutup pendaftaran", ikon: "kunci" },
+  selesai: { label: "Tandai selesai", ikon: "selesai" },
+  ubahStatus: { label: "Ubah status", ikon: "ubahStatus" },
+  hapus: { label: "Hapus", ikon: "sampah" },
+};
+
+/** Kunci aksi yang tersedia untuk pengelola event (tanpa memperhatikan nonaktif). */
+function aksiTersedia(event, izin, now) {
+  const keuangan = Boolean(izin?.kelolaKeuangan) && bolehAksiKeuangan(event);
+  const ubahStatus = Boolean(izin?.ubahStatusTerkunci);
+  if (kartuHanyaLihat(event)) return { detail: true, keuangan, ubahStatus };
+  const football = isFootball(event);
+  return {
+    detail: true,
+    edit: true,
+    peserta: true,
+    tim: football,
+    pertandingan: football && punyaTim(event) && STATUS_JADWAL.includes(event.status),
+    kehadiran: STATUS_KEHADIRAN.includes(event.status),
+    dokumentasi: true,
+    keuangan,
+    buka: bolehBukaPendaftaran(event),
+    tutup: event.status === "open",
+    selesai: bolehTandaiSelesai(event, now),
+    ubahStatus,
+    hapus: true,
+  };
+}
+
+/** Pilihan `[utama, ...terlihat]` menurut tahap event; aksi lain yang tersedia masuk menu. */
+function aksiMenonjol(event, ada, now) {
+  if (kartuHanyaLihat(event)) return [null, "detail", "keuangan", "ubahStatus"];
+  const lewat = tanggalEventLewat(event, now);
+  if (event.status === "draft" && ada.buka) return ["buka", "detail", "edit"];
+  if (event.status === "open") {
+    return lewat ? ["tutup", "detail", "peserta"] : ["peserta", "detail", "tutup"];
+  }
+  if (event.status === "closed") {
+    if (lewat) {
+      const utama = kehadiranDikonfirmasi(event) ? "selesai" : "kehadiran";
+      return [utama, "detail", ada.pertandingan ? "pertandingan" : "peserta"];
+    }
+    if (ada.pertandingan) return ["pertandingan", "detail", "peserta"];
+    if (ada.tim && punyaPeserta(event)) return ["tim", "detail", "peserta"];
+  }
+  return ["peserta", "detail", "edit"];
+}
+
+/**
+ * Susunan aksi kartu event untuk pengelola event (kelolaEvent): `{ utama, terlihat, menu }`. `utama` satu
+ * aksi atau null; `terlihat` dan `menu` array. Setiap aksi yang tersedia muncul tepat satu kali.
+ * Aksi: `{ kunci, label, ikon, nonaktif, alasan, bahaya }` (`ikon` = nama di ikonAksi.jsx; `alasan` "" bila aktif).
+ * izin: `{ kelolaKeuangan, ubahStatusTerkunci }`. Event kosong -> tanpa aksi.
+ */
+export function aksiKartuEvent(event, izin, { loading = false, memuatDaftar = false, now = Date.now() } = {}) {
+  if (!event) return { utama: null, terlihat: [], menu: [] };
+  const sibuk = Boolean(loading || memuatDaftar);
+  const memproses = {
+    edit: sibuk,
+    buka: sibuk,
+    tutup: sibuk,
+    selesai: sibuk,
+    ubahStatus: sibuk,
+    kehadiran: Boolean(loading),
+  };
+  const buat = (kunci) => {
+    let alasan = "";
+    if (memproses[kunci]) alasan = ALASAN_MEMPROSES;
+    else if (kunci === "tim" && !timAktif(event)) alasan = "belum ada peserta";
+    return { kunci, ...AKSI_KARTU[kunci], nonaktif: alasan !== "", alasan, bahaya: kunci === "hapus" };
+  };
+
+  const ada = aksiTersedia(event, izin, now);
+  const [utama, ...terlihat] = aksiMenonjol(event, ada, now);
+  const menu = Object.keys(AKSI_KARTU).filter((k) => ada[k] && k !== utama && !terlihat.includes(k));
+  return {
+    utama: utama ? buat(utama) : null,
+    terlihat: terlihat.filter((k) => ada[k]).map(buat),
+    menu: menu.map(buat),
+  };
 }

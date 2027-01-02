@@ -13,6 +13,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createRequire } from "module";
 import {
   KODE_EVENT_BERUBAH,
+  aksiKartuEvent,
   eventUntukFormulir,
   gabungEventTersimpan,
   galatEventBerubah,
@@ -445,7 +446,14 @@ describe("Daftar: menutup dan memasang ulang formulir", () => {
   });
 
   it("Edit menunggu daftar selesai dimuat ulang", () => {
-    expect(DAFTAR).toMatch(/setEditingEvent\(event\); setView\("form"\); \}\}\s*disabled=\{loading \|\| memuatDaftar\}/);
+    expect(DAFTAR).toMatch(/\bedit: \(\) => \{ setEditingEvent\(event\); setView\("form"\); \}/);
+    expect(DAFTAR.match(/setEditingEvent\(event\)/g)).toHaveLength(1);
+    expect(DAFTAR).toMatch(/susunan=\{aksiKartuEvent\(event, izinKartu, \{ loading, memuatDaftar \}\)\}/);
+    const edit = (opsi) => {
+      const h = aksiKartuEvent(ev(), {}, opsi);
+      return [h.utama, ...h.terlihat, ...h.menu].find((a) => a.kunci === "edit").nonaktif;
+    };
+    expect([edit({}), edit({ loading: true }), edit({ memuatDaftar: true })]).toEqual([false, true, true]);
   });
 
   it("kembali karena Selesai/404: pesan galat dan daftar dimuat ulang", () => {
@@ -711,9 +719,13 @@ describe.each(["panduan-admin.html", "panduan-eo.html"])("%s cocok dengan kode",
   });
 
   it("tombol kartu dan jumlah tim yang dikutip ada di kode; Ubah status hanya untuk admin", () => {
+    const labelKartu = ["open", "closed"].flatMap((status) => {
+      const h = aksiKartuEvent(ev({ status, tglEvent: LAMA, _count: { participants: 1, assignments: 0 } }), {});
+      return [h.utama, ...h.terlihat, ...h.menu].map((a) => a.label);
+    });
     for (const label of ["Buka pendaftaran", "Tutup pendaftaran", "Tandai selesai"]) {
       expect(tip2[1]).toContain(`"${label}"`);
-      expect(DAFTAR).toContain(`aria-label={\`${label} \${event.judul}\`}`);
+      expect(labelKartu).toContain(label);
     }
     expect(tip2[1].includes('"Ubah status"')).toBe(nama === "panduan-admin.html");
     expect(TIM).toContain('<label htmlFor="jumlah-tim-drawing">Jumlah tim</label>');

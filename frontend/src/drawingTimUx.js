@@ -4,7 +4,7 @@
 // Rencana: docs/rencana/2026-12-21-drawing-tim-ux.md. Tidak memakai React/DOM secara langsung;
 // storage, navigator, dan document bisa disuntikkan agar bisa diuji di Node.
 
-import { formatTanggalWaktuWib } from "./format.js";
+import { formatTanggalWaktuWib, labelWarna } from "./format.js";
 
 export const URUTAN_POSISI_BAGIKAN = ["GK", "DEF", "MID", "FW"];
 
@@ -144,7 +144,7 @@ export function teksBagikanTim({ event, tim, acakKe } = {}) {
 
   for (const { t, nomor } of daftarTim) {
     baris.push("");
-    const warna = String(t?.teamColor || "").trim().toUpperCase();
+    const warna = labelWarna(String(t?.teamColor || "").trim()).toUpperCase();
     baris.push(warna ? `TIM ${nomor} - ${warna}` : `TIM ${nomor}`);
     const players = t?.players && typeof t.players === "object" ? t.players : {};
     const lain = Object.keys(players)

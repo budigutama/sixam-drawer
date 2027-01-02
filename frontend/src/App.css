@@ -1,11 +1,11 @@
 /* ============================================================
-   Six A.M. Fun Football - gaya aplikasi
+   6AM Football Community - gaya aplikasi
    Semua warna memakai token dari src/index.css (tema terang default, tema gelap,
    Otomatis = ikut perangkat). Jangan menulis warna hex langsung di sini, kecuali
    warna data (mis. warna jersey) yang memang sama di kedua tema.
 
    Tombol (bagian "Dasar"): <button> polos = sekunder. Kelas jenis:
-     .tombol-utama / .primary-action  kuning, teks navy (aksi utama)
+     .tombol-utama / .primary-action  merah badge, teks putih (aksi utama)
      .tombol-sekunder                  garis, latar permukaan
      .tombol-bahaya                    merah (hapus/batal)
      .tombol-teks                      seperti tautan, tetap 44 px
@@ -89,7 +89,7 @@
     text-decoration: none;
 }
 
-/* Utama: kuning dengan teks navy. .primary-action = nama lama, tetap didukung. */
+/* Utama: merah badge dengan teks putih. .primary-action = nama lama, tetap didukung. */
 .primary-action,
 .tombol-utama,
 .merch-actions button.merch-pesan {
@@ -319,7 +319,7 @@
 .pilih-tema-input:checked + span {
     background-color: var(--warna-aksen);
     color: var(--warna-aksen-teks);
-    /* Garis kuning tua: penanda terpilih >= 3:1 di tema terang (kuning saja 1,42:1). */
+    /* Garis aksen: penanda terpilih >= 3:1 terhadap latar sekitarnya di kedua tema. */
     box-shadow:
         inset 0 0 0 2px var(--warna-aksen-garis),
         var(--bayangan-1);
@@ -2177,7 +2177,7 @@ a.doc-link-title:focus-visible {
     font-weight: 700;
 }
 
-/* Tab aktif: ikon di dalam pil kuning (teks/ikon navy di atas kuning). */
+/* Tab aktif: ikon putih di dalam pil merah (bentuk miringnya di gaya-sixam.css). */
 .nav-bawah-ikon {
     display: flex;
     align-items: center;
@@ -2192,7 +2192,7 @@ a.doc-link-title:focus-visible {
 .nav-bawah-tab.aktif .nav-bawah-ikon {
     background-color: var(--warna-aksen);
     color: var(--warna-aksen-teks);
-    /* Tepi pil kuning tua: >= 3:1 thd latar nav terang (pil kuning saja 1,6:1). */
+    /* Tepi pil: >= 3:1 terhadap latar navigasi. */
     box-shadow: inset 0 0 0 2px var(--warna-aksen-garis);
 }
 
@@ -3787,7 +3787,7 @@ a.doc-link-title:focus-visible {
     color: var(--badge-bahaya-teks);
 }
 
-/* Kartu daftar event (/events): aksi berupa ikon 44x44 yang boleh terlipat ke baris berikutnya. */
+/* Kartu daftar event (/events): tombol aksi boleh terlipat ke baris berikutnya. */
 .aksi-kartu-event {
     display: flex;
     flex-wrap: wrap;
@@ -3795,12 +3795,74 @@ a.doc-link-title:focus-visible {
     gap: var(--ruang-2);
 }
 
-/* Tombol ikon + teks (Detail untuk peran tanpa kelolaEvent). */
+/* Tombol ikon + teks. */
 .tombol-ikon-teks {
+    min-height: var(--tinggi-sentuh);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: var(--ruang-2);
+}
+
+/* Aksi kelola (AksiKartuEvent.jsx): aksi utama selebar kartu, lalu aksi lain berdampingan, lalu panel "Lainnya". */
+.aksi-kartu-kelola .tombol-utama {
+    flex: 1 0 100%;
+}
+
+.aksi-kartu-kelola .tombol-ikon-teks {
+    flex: 1 1 auto;
+    padding: var(--ruang-1) var(--ruang-2);
+}
+
+.menu-kartu-event:not([hidden]) {
+    display: grid;
+    flex: 1 0 100%;
+    gap: var(--ruang-1);
+    box-sizing: border-box;
+    min-width: 0;
+    margin: 0;
+    padding: var(--ruang-2);
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-kecil);
+    background-color: var(--warna-cekung);
+    list-style: none;
+}
+
+.menu-kartu-event .tombol-ikon-teks {
+    width: 100%;
+    justify-content: flex-start;
+    border-color: transparent;
+    background-color: transparent;
+    text-align: left;
+}
+
+.menu-kartu-event .tombol-ikon-teks:hover:not(:disabled) {
+    background-color: var(--warna-hover);
+}
+
+/* Alasan nonaktif ikut tertulis di tombol, jadi teksnya tidak dipudarkan. */
+.menu-kartu-event .tombol-ikon-teks:disabled {
+    opacity: 1;
+    color: var(--warna-teks-lemah);
+}
+
+.menu-kartu-event svg {
+    flex: none;
+}
+
+.menu-kartu-bahaya {
+    margin-top: var(--ruang-1);
+    padding-top: var(--ruang-2);
+    border-top: 1px solid var(--warna-garis);
+}
+
+.menu-kartu-bahaya .tombol-ikon-teks {
+    color: var(--warna-bahaya);
+}
+
+.menu-kartu-bahaya .tombol-ikon-teks:hover:not(:disabled) {
+    background-color: var(--badge-bahaya-latar);
+    color: var(--badge-bahaya-teks);
 }
 
 /* Dialog kecil "Ubah status" di dalam kartu event (admin, rencana 2026-12-29-kartu-event-tutup-keuangan). */

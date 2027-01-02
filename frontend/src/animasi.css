@@ -314,6 +314,7 @@
 }
 
 .section-lipat-isi:not([hidden]),
+.menu-kartu-event:not([hidden]),
 .dialog-ubah-status {
     animation: masuk-turun var(--durasi-sedang) var(--easing-standar);
 }

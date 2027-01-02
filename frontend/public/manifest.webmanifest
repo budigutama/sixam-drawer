@@ -1,7 +1,7 @@
 {
-  "name": "Six A.M. Fun Football",
-  "short_name": "6AM FF",
-  "description": "Aplikasi member komunitas Six A.M. Fun Football: event, leaderboard, dan profil.",
+  "name": "6AM Football Community",
+  "short_name": "6AM Football",
+  "description": "Aplikasi member komunitas 6AM Football Community: event, leaderboard, dan profil.",
   "lang": "id",
   "dir": "ltr",
   "id": "/",
@@ -9,8 +9,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#f6f8fb",
-  "background_color": "#f6f8fb",
+  "theme_color": "#e9ebee",
+  "background_color": "#e9ebee",
   "icons": [
     {
       "src": "/icons/icon-192.png",

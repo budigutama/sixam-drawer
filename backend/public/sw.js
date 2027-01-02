@@ -1,6 +1,6 @@
 /* eslint-env serviceworker */
 /*
- * Service worker Six A.M. Fun Football (PWA member).
+ * Service worker 6AM Football Community (PWA member).
  *
  * File ini adalah TEMPLATE. Plugin `sixamServiceWorker` di `frontend/vite.config.js`
  * membacanya saat `npm run build`, mengganti dua penanda di bawah, lalu menulis
@@ -22,7 +22,7 @@
  */
 
 // Diganti plugin build: string hash isi bundle (berubah bila kode berubah).
-const BUILD_ID = "b9e58b4af4b96235";
+const BUILD_ID = "3419c5369f1d4ea9";
 // Diganti plugin build: array URL publik untuk precache.
 const PRECACHE_URLS = ["/offline.html","/manifest.webmanifest","/icons/icon-192.png","/icons/icon-512.png","/icons/icon-maskable-512.png","/icons/apple-touch-icon-180.png"];
 

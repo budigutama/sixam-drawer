@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { labelWarna } from "./format";
 import { Link, useParams } from "react-router-dom";
 import {
   addKejadian,
@@ -94,7 +95,7 @@ function resolveColor(name, colorMap) {
   return WARNA_NETRAL;
 }
 
-const namaTim = (nomor, warna) => `Tim ${nomor}${warna ? ` (${warna})` : ""}`;
+const namaTim = (nomor, warna) => `Tim ${nomor}${warna ? ` (${labelWarna(warna)})` : ""}`;
 
 function TeamLabel({ nomor, warna, colorMap }) {
   return (

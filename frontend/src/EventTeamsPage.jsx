@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { labelWarna } from "./format";
 import { Link, useParams } from "react-router-dom";
 import {
   apiJson,
@@ -136,7 +137,7 @@ function TeamCard({ team, colorMap, baruId, kosongTeks = "Belum ada pemain." }) 
         Tim {nomor}
         <span className="badge">
           <span className="profile-color-dot" style={{ backgroundColor: warna }} />
-          {team.teamColor || "-"}
+          {labelWarna(team.teamColor) || "-"}
         </span>
       </h3>
       <div className="player-list">
@@ -1103,7 +1104,7 @@ function EventTeamsPage() {
                     {!w && <option value="">- pilih warna -</option>}
                     {daftarWarna.map((c) => (
                       <option key={c.nama} value={c.nama}>
-                        {c.nama}
+                        {labelWarna(c.nama)}
                       </option>
                     ))}
                   </select>

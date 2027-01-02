@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { acakTimDrawing, isNetworkError, NETWORK_ERROR_MESSAGE } from "./api";
+import { labelWarna } from "./format";
 import { propMemuat } from "./sedangMemuat";
 
 const positionDisplayNames = {
@@ -118,7 +119,7 @@ function HasilDrawing({ teams, onTeamsChange, sibuk, onSibukChange, adaPerubahan
               <h3>
                 Tim {team.teamId ?? idx + 1}
                 <span className="team-color-badge" style={{ backgroundColor: teamColor }}>
-                  {teamColor}
+                  {labelWarna(teamColor)}
                 </span>
               </h3>
 

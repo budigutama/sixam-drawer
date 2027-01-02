@@ -1,72 +1,88 @@
-# Team Drawing Application - Go Version
+# 6AM Football Community
 
-This is a Go conversion of the Python team drawing application for Six A.M. Fun Football.
+Aplikasi web untuk komunitas sepak bola: member, event, drawing tim, poin keaktifan, keuangan event, dan
+pre-order merchandise. Di Android bisa dipasang ke layar utama sebagai PWA.
 
-## Features
+## Yang bisa dilakukan
 
-- Randomizes players into teams based on their positions
-- Supports multiple player pools (pots)
-- Generates individual team files and a summary log
-- Interactive command-line interface
-- Proper error handling and file management
+- **Member**: daftar akun dengan nomor HP, ikut atau batal event, masuk daftar tunggu, memilih MOTM, melihat poin,
+  leaderboard, dan hasil event, serta memesan merchandise.
+- **Event**: fun football (kuota per posisi, drawing tim, pertandingan, klasemen, statistik) dan non-football
+  (misalnya touring atau jalan-jalan). Poin diberikan setelah kehadiran dikonfirmasi.
+- **Pengurus komunitas**: kelola event, pemain, dan akun; status bayar; rekap dan jurnal keuangan; pesanan merchandise.
 
-## Project Structure
+Hak akses dibagi ke lima peran (Admin, EO, Keuangan, Pengurus, Member) dan selalu diperiksa di server.
 
-- `main.go` - Main application logic and user interface
-- `player_list.go` - Player data constants
-- `go.mod` - Go module definition
+## Teknologi
 
-## How to Run
+| Bagian | Isi |
+| --- | --- |
+| `backend/` | API Express 5 dan Prisma (PostgreSQL). Juga melayani hasil build frontend dari `backend/public/` |
+| `frontend/` | React 18, Vite, react-router |
+| `docs/` | Kebutuhan bisnis, spesifikasi, rencana fitur, keputusan, dan panduan pengguna |
+| `design/` | Logo dan ikon komunitas |
 
-### Option 1: Using the Executable (Recommended)
-1. Simply double-click `team-drawer.exe` or run it from command line:
+## Menjalankan di komputer sendiri
+
+Perlu Node.js 20 atau lebih baru dan database PostgreSQL khusus pengembangan. Jangan memakai database produksi.
+
+1. Siapkan backend:
+
    ```bash
-   .\team-drawer.exe
+   cd backend
+   npm install
+   cp .env.example .env
    ```
 
-### Option 2: Using Go (if you have Go installed)
-1. Make sure you have Go installed (version 1.21 or later)
-2. Navigate to the project directory
-3. Run the application:
+   Isi `DATABASE_URL`, `JWT_SECRET`, `SEED_ADMIN_PASSWORD`, dan `SEED_USER_PASSWORD` di `backend/.env`. Kedua password
+   itu hanya dipakai untuk membuat akun awal saat tabel user masih kosong.
+
+2. Buat tabel di database pengembangan, lalu jalankan server di port 3001:
+
    ```bash
-   go run .
+   npx prisma migrate dev
+   npm run dev
    ```
 
-### Building the Executable
-If you want to rebuild the executable:
-```bash
-go build -o team-drawer.exe .
-```
+   Buka <http://localhost:3001>. Halaman yang tampil adalah hasil build terakhir di `backend/public/`.
 
-## How it Works
+3. Untuk mengubah tampilan, jalankan juga server Vite. Buat `frontend/.env.local` berisi
+   `VITE_API_URL=http://localhost:3001/api`, lalu di terminal lain:
 
-1. The application reads player data from constants defined in `player_list.go`
-2. Players are organized by position (CLR, GK, DEF, MID, FW)
-3. Each position's players are shuffled randomly
-4. Players are distributed evenly across teams (default: 3 teams)
-5. Results are saved to:
-   - `hasil_random.txt` - Summary of all teams
-   - `team1.txt`, `team2.txt`, `team3.txt` - Individual team files
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
 
-## Key Differences from Python Version
+   Buka <http://localhost:5173>.
 
-- Uses Go's type system for better type safety
-- Implements proper error handling
-- Uses Go's standard library for file operations
-- More structured approach with custom types
-- Better memory management with explicit cleanup
+Jangan menjalankan `npm run build` di `backend/` pada komputer sendiri: perintah itu menjalankan migrasi ke database.
 
-## Configuration
+## Tes dan build
 
-You can modify the number of teams by changing the `JmlTim` constant in `player_list.go`.
+| Tujuan | Perintah |
+| --- | --- |
+| Tes (backend dan pemeriksaan frontend) | `cd backend && npm test` |
+| Lint frontend | `cd frontend && npm run lint` |
+| Build frontend | `cd frontend && npm run build` |
 
-## Player Data
+Hasil build ikut disimpan di git. Setelah build, kosongkan `backend/public/assets/`, salin isi `frontend/dist/` ke
+`backend/public/`, lalu jalankan tes. Tes gagal bila berkas build lama masih tersisa. Hapus atau ganti nama
+`frontend/.env.local` sebelum build, karena `VITE_API_URL` di dalamnya ikut masuk ke hasil build.
 
-Player data is organized in pots (Players1, Players2, etc.) with positions marked by `#` symbols:
-- `#CLR` - Colors
-- `#GK` - Goalkeepers  
-- `#DEF` - Defenders
-- `#MID` - Midfielders
-- `#FW` - Forwards
+## Deploy
 
-To add or modify players, edit the constants in `player_list.go`.
+Vercel memakai `vercel.json`, Render memakai `render.yaml`. Di Vercel, migrasi database hanya berjalan pada deploy
+produksi. Perubahan masuk lewat branch dan pull request ke `main`.
+
+## Dokumentasi lain
+
+- [docs/README.md](docs/README.md): indeks dokumentasi
+- [docs/panduan/](docs/panduan/): panduan bergambar untuk member, admin, EO, dan pengurus
+- [CLAUDE.md](CLAUDE.md): aturan kerja, hak akses per endpoint, dan catatan teknis
+
+## Versi lama
+
+`main.go`, `go.mod`, dan `config.json` di folder utama adalah aplikasi baris perintah (Go) sebelum versi web. Berkas itu
+disimpan sebagai arsip dan tidak dipakai aplikasi web. Cara pakainya ada di [README_CONFIG.md](README_CONFIG.md).

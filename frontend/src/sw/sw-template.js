@@ -1,6 +1,6 @@
 /* eslint-env serviceworker */
 /*
- * Service worker Six A.M. Fun Football (PWA member).
+ * Service worker 6AM Football Community (PWA member).
  *
  * File ini adalah TEMPLATE. Plugin `sixamServiceWorker` di `frontend/vite.config.js`
  * membacanya saat `npm run build`, mengganti dua penanda di bawah, lalu menulis

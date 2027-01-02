@@ -478,7 +478,7 @@ describe("Statis: rute dan menu khusus admin", () => {
   });
 
   it("NavLink Keuangan di dalam cabang kapabilitas lihatLaporanKeuangan, setelah Merchandise", () => {
-    expect(APP).toMatch(/\{bisaLaporanKeuangan && \(\s*<NavLink to="\/keuangan"[^>]*>\s*Keuangan\s*<\/NavLink>\s*\)\}/);
+    expect(APP).toMatch(/\{bisaLaporanKeuangan && \(\s*<NavLink to="\/keuangan"[^>]*>\s*<IkonNav nama="keuangan" \/>\s*Keuangan\s*<\/NavLink>\s*\)\}/);
     expect(APP).toMatch(/const bisaLaporanKeuangan = bisa\(user, KAP\.LIHAT_LAPORAN_KEUANGAN\);/);
     const iMerch = APP.indexOf('<NavLink to="/merchandise"');
     const iKeu = APP.indexOf('<NavLink to="/keuangan"');

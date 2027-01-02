@@ -6,7 +6,8 @@
  *   tanpa hex, reduced-motion, keyframes) dan urutan impornya.
  * - Bagian 3: ikonAksi.jsx dan hasil build di backend/public.
  * - Bagian 4: perilaku animasiIkon.js dengan dokumen tiruan.
- * Bagian 1-3 cek teks, bukan render: tampilan sebenarnya tetap perlu dicek manual.
+ * - Bagian 5: aturan gerak yang sama untuk gaya-sixam.css, plus tombol miring (clip-path) tanpa transform.
+ * Bagian 1-3 dan 5 cek teks, bukan render: tampilan sebenarnya tetap perlu dicek manual.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createRequire } from "module";
@@ -318,6 +319,77 @@ describe("animasi.css: keyframes", () => {
       Object.fromEntries(k.anak.find((l) => kepala.includes(l.kepala))?.deklarasi ?? []).transform;
     expect(transform("from", "0%")).toMatch(/translate(X\(-50%\)|\(-50%)/);
     expect(transform("to", "100%")).toMatch(/translate(X\(-50%\)|\(-50%)/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("gaya-sixam.css: aturan gerak", () => {
+  const TOMBOL_MIRING = [
+    ".primary-action",
+    ".tombol-utama",
+    ".merch-actions button.merch-pesan",
+    ".beranda-sorotan .beranda-aksi a",
+  ];
+  const akar = uraiCss(bacaSrc("gaya-sixam.css"));
+  const semua = ratakan(akar);
+  const keyframes = semua.filter((b) => b.kepala.startsWith("@keyframes "));
+  const biasa = ratakan(akar.filter((b) => !b.kepala.startsWith("@keyframes ")));
+  const deklarasi = biasa.flatMap((b) => b.deklarasi.map(([p, v]) => [b.kepala, p, v]));
+
+  it("transition/animation memakai token durasi, tanpa waktu literal dan tanpa infinite", () => {
+    const gerak = deklarasi.filter(
+      ([, p, v]) => /^(transition|animation)(-duration|-delay)?$/.test(p) && v !== "none",
+    );
+    expect(gerak.length).toBeGreaterThan(0);
+    const salah = gerak.filter(
+      ([, , v]) =>
+        /(^|[\s,(])[\d.]+m?s\b|\binfinite\b/.test(v) || pisahKoma(v).some((x) => !x.includes("var(--durasi-")),
+    );
+    expect(salah).toEqual([]);
+  });
+
+  it("transisi hanya transform/opacity/warna; keyframes hanya transform/opacity", () => {
+    const BOLEH = ["transform", "opacity", "background-color", "border-color", "color", "box-shadow"];
+    const properti = deklarasi
+      .filter(([, p, v]) => /^transition(-property)?$/.test(p) && v !== "none")
+      .flatMap(([, , v]) => pisahKoma(v).map((x) => x.split(/\s+/)[0]));
+    expect(properti.filter((p) => !BOLEH.includes(p))).toEqual([]);
+    expect(keyframes.length).toBeGreaterThan(0);
+    const diKeyframes = keyframes.flatMap((k) => k.anak.flatMap((l) => l.deklarasi.map(([p]) => p)));
+    expect(diKeyframes.filter((p) => !["transform", "opacity"].includes(p))).toEqual([]);
+  });
+
+  it("gerak saat :hover hanya di dalam @media (hover: hover)", () => {
+    const bocor = (blok, dalam) =>
+      blok.flatMap((b) => [
+        ...(!dalam && b.kepala.includes(":hover") && b.deklarasi.some(([p, v]) => p === "transform" && v !== "none")
+          ? [b.kepala]
+          : []),
+        ...bocor(b.anak, dalam || b.kepala.includes("(hover: hover)")),
+      ]);
+    expect(bocor(akar, false)).toEqual([]);
+  });
+
+  it("semua tombol ber-clip-path miring: transform none dan ::before mati saat hover dan tekan", () => {
+    const AKHIRAN = ":is(:hover, :active):not(:disabled)";
+    const miring = biasa.find((b) => jabarkan(b.kepala).includes(".primary-action") && b.deklarasi.some(([p]) => p === "clip-path"));
+    expect(jabarkan(miring.kepala)).toEqual(TOMBOL_MIRING);
+    // Di tingkat teratas (bukan dalam @media): berlaku juga untuk tekan di layar sentuh.
+    const aturanAkhiran = (akhiran, properti) =>
+      akar
+        .filter((b) => Object.fromEntries(b.deklarasi)[properti] === "none")
+        .flatMap((b) => jabarkan(b.kepala))
+        .filter((s) => s.endsWith(akhiran));
+    expect(aturanAkhiran(AKHIRAN, "transform")).toEqual(TOMBOL_MIRING.map((s) => s + AKHIRAN));
+    expect(aturanAkhiran(`${AKHIRAN}::before`, "content")).toEqual(TOMBOL_MIRING.map((s) => `${s}${AKHIRAN}::before`));
+    // animasi.css memakai :where() (spesifisitas nol) untuk tombol ini, jadi aturan di atas selalu menang.
+    const tandingan = aturan.filter(
+      (b) =>
+        /:(hover|active)/.test(b.kepala) &&
+        /\.(primary-action|tombol-utama|merch-pesan|beranda-aksi)/.test(b.kepala) &&
+        !b.kepala.startsWith(":where("),
+    );
+    expect(tandingan.map((b) => b.kepala)).toEqual([]);
   });
 });
 

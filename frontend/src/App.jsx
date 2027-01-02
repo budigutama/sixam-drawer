@@ -15,6 +15,7 @@ import {
 } from "react-router-dom";
 import "./App.css";
 import "./animasi.css";
+import "./gaya-sixam.css";
 import BerandaPage from "./BerandaPage";
 import DrawingTimPage from "./DrawingTimPage";
 import LoginPage from "./LoginPage";
@@ -35,6 +36,7 @@ import LeaderboardPage from "./LeaderboardPage";
 import ChangePasswordPage from "./ChangePasswordPage";
 import PembaruanAplikasi from "./PembaruanAplikasi";
 import NavigasiBawah from "./NavigasiBawah";
+import { IkonNav } from "./ikonNav";
 import MerchandisePage from "./MerchandisePage";
 import PesananSayaPage from "./PesananSayaPage";
 import MerchandiseOrdersPage from "./MerchandiseOrdersPage";
@@ -472,7 +474,7 @@ function App() {
         <div className="app-content">
           <header className="topbar topbar-member">
             <img src="/icons/icon-192.png" alt="" className="topbar-logo" />
-            <span className="topbar-title">6 AM Fun Football</span>
+            <span className="topbar-title">6AM Football Community</span>
           </header>
           <main className="app-main">{routes}</main>
         </div>
@@ -493,49 +495,58 @@ function App() {
         <div className="sidebar-brand">
           <img
             src="/icons/icon-192.png"
-            alt="6AM Fun Football"
+            alt="6AM Football Community"
             className="sidebar-logo"
           />
-          <span className="sidebar-title">6 AM Fun Football</span>
+          <span className="sidebar-title">6AM Football Community</span>
         </div>
         <nav className="sidebar-nav" ref={navRef}>
           {/* Selama wajib ganti password, menu lain disembunyikan. */}
           {!mustChangePassword && (
             <>
               <NavLink to="/" end className={navClass} onClick={onNavClick}>
+                <IkonNav nama="beranda" />
                 Beranda
               </NavLink>
               {/* Drawing Tim tanpa event (drawingGenerik); drawing tim per event ada di /events/:id/tim. */}
               {bisaDrawing && (
                 <NavLink to="/drawing" className={navClass} onClick={onNavClick}>
+                  <IkonNav nama="drawing" />
                   Drawing Tim
                 </NavLink>
               )}
               <NavLink to="/players" className={navClass} onClick={onNavClick}>
+                <IkonNav nama="pemain" />
                 Pemain
               </NavLink>
               <NavLink to="/events" className={navClass} onClick={onNavClick}>
+                <IkonNav nama="event" />
                 Event
               </NavLink>
               <NavLink to="/leaderboard" className={navClass} onClick={onNavClick}>
+                <IkonNav nama="leaderboard" />
                 Leaderboard
               </NavLink>
               <NavLink to="/merchandise" className={navClass} onClick={onNavClick}>
+                <IkonNav nama="po" />
                 Merchandise
               </NavLink>
               {bisaLaporanKeuangan && (
                 <NavLink to="/keuangan" className={navClass} onClick={onNavClick}>
+                  <IkonNav nama="keuangan" />
                   Keuangan
                 </NavLink>
               )}
               {/* Kelola User tetap khusus admin (rute adminOnly). */}
               {isAdmin && (
                 <NavLink to="/users" className={navClass} onClick={onNavClick}>
+                  <IkonNav nama="user" />
                   Kelola User
                 </NavLink>
               )}
               {user && (
                 <NavLink to="/profile" className={navClass} onClick={onNavClick}>
+                  <IkonNav nama="profil" />
                   Profil Saya
                 </NavLink>
               )}

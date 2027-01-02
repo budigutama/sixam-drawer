@@ -17,7 +17,7 @@ import {
 } from "./api";
 import BannerBelumTerverifikasi from "./BannerBelumTerverifikasi";
 import { BadgeJenisDokumentasi, DokumentasiLink } from "./EventDocsPage";
-import { formatRupiah, htmBerlaku, minPoinEvent } from "./format";
+import { formatRupiah, htmBerlaku, minPoinEvent, labelWarna } from "./format";
 import { hitungPerluVerifikasi, hitungPermintaanReset } from "./saringUser";
 import { ALASAN_BELUM_TERVERIFIKASI, belumTerverifikasi } from "./statusAkun";
 import { gabungEventSaya, labelDaftarTunggu } from "./daftarTunggu";
@@ -61,7 +61,10 @@ const tahunWib = () =>
   Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jakarta", year: "numeric" }).format(new Date())) ||
   new Date().getFullYear();
 
+// null/undefined/"" = tidak diisi -> null. Tanpa cek ini new Date(null) = 1 Jan 1970, sehingga event
+// tanpa batas daftar salah dianggap sudah ditutup.
 const waktuOf = (value) => {
+  if (value === null || value === undefined || value === "") return null;
   const t = new Date(value).getTime();
   return Number.isNaN(t) ? null : t;
 };
@@ -259,6 +262,14 @@ function Kartu({ judul, tautan, sumber, className, sebelum, children }) {
   );
 }
 
+/** Bar kuota (dekoratif; angkanya selalu tertulis di dekatnya). Tidak tampil bila tanpa batas. */
+function BarKuota({ event }) {
+  const total = kuotaTotal(event);
+  if (!total) return null;
+  const terisi = Math.min(total, event._count?.participants || 0);
+  return <progress className="bar-kuota" value={terisi} max={total} aria-hidden="true" />;
+}
+
 function BadgeStatus({ status }) {
   return <span className={`badge badge-status-${status}`}>{statusLabel(status)}</span>;
 }
@@ -374,6 +385,7 @@ function BerandaAdmin({ user }) {
                   <span className="beranda-item-info">
                     {formatTanggal(event.tglEvent)} - Peserta {kuotaRingkas(event)}
                   </span>
+                  <BarKuota event={event} />
                   <div className="beranda-aksi">
                     <Link to={`/events/${event.id}`}>Detail</Link>
                     {bisaKelolaEvent && isFootball(event) && (
@@ -495,7 +507,7 @@ function KartuSapaan({ user, profil, papan }) {
       : null;
 
   return (
-    <Kartu judul="Poin saya" sumber={profil} className="beranda-kartu-lebar">
+    <Kartu judul="Poin saya" sumber={profil}>
       {!profil.data ? (
         <p className="registration-muted">
           Halo, {user.username}. Akun Anda belum terhubung ke data pemain; hubungi admin.
@@ -575,7 +587,7 @@ function KartuEventSaya({ profil }) {
   if (!profil.memuat && !profil.galat && !profil.data) return null;
 
   return (
-    <Kartu judul="Event saya berikutnya" sumber={profil}>
+    <Kartu judul="Event saya berikutnya" sumber={profil} className="beranda-kartu-lebar beranda-sorotan">
       {!berikut ? (
         <p className="registration-muted">
           Anda belum terdaftar di event mendatang. Lihat event yang dibuka di bawah atau di halaman{" "}
@@ -590,7 +602,7 @@ function KartuEventSaya({ profil }) {
               <span className="badge-warning badge-daftar-tunggu">{labelDaftarTunggu(berikut.urutan)}</span>
             )}
           </div>
-          <p className="beranda-item-info">{formatTanggal(berikut.tglEvent)}</p>
+          <p className="beranda-sorotan-waktu">{formatTanggal(berikut.tglEvent)}</p>
           {berikut.posisiUntukEvent && <p className="beranda-item-info">Posisi: {berikut.posisiUntukEvent}</p>}
           {berikut.menunggu && berikut.posisi && (
             <p className="beranda-item-info">Menunggu posisi: {berikut.posisi}</p>
@@ -605,7 +617,7 @@ function KartuEventSaya({ profil }) {
           {berikut.tim && (
             <p className="beranda-item-info">
               Tim {berikut.tim.teamNumber}
-              {berikut.tim.teamColor ? ` (${berikut.tim.teamColor})` : ""}
+              {berikut.tim.teamColor ? ` (${labelWarna(berikut.tim.teamColor)})` : ""}
             </p>
           )}
           {!berikut.menunggu && Number(htmBerlaku(berikut)) > 0 && (
@@ -619,7 +631,7 @@ function KartuEventSaya({ profil }) {
             </p>
           )}
           <div className="beranda-aksi">
-            <Link to={`/events/${berikut.eventId}`}>Lihat detail</Link>
+            <Link to={`/events/${berikut.eventId}`}>Lihat event saya</Link>
           </div>
           {mendatang.length > 1 && (
             <p className="form-hint">
@@ -644,6 +656,7 @@ function KartuEventTerbuka({ sumber, profil, belumVerifikasi }) {
       judul="Event yang bisa didaftar"
       tautan={<Link to="/events?status=open&waktu=akan&urut=terlama">Lihat semua</Link>}
       sumber={sumber}
+      className="beranda-kartu-dua"
     >
       {sumber.data && sumber.data.events.length === 0 && (
         <p className="registration-muted">Belum ada event yang membuka pendaftaran.</p>
@@ -671,6 +684,7 @@ function KartuEventTerbuka({ sumber, profil, belumVerifikasi }) {
                 <span className="beranda-item-info">
                   {formatTanggal(event.tglEvent)} - Peserta {kuotaRingkas(event)}
                 </span>
+                <BarKuota event={event} />
                 <div className="beranda-aksi">
                   <Link to={`/events/${event.id}`}>{sudahDaftar || antre || alasan ? "Lihat" : "Lihat / Daftar"}</Link>
                 </div>
@@ -683,7 +697,7 @@ function KartuEventTerbuka({ sumber, profil, belumVerifikasi }) {
   );
 }
 
-const namaTim = (nomor, warna) => `Tim ${nomor}${warna ? ` (${warna})` : ""}`;
+const namaTim = (nomor, warna) => `Tim ${nomor}${warna ? ` (${labelWarna(warna)})` : ""}`;
 const formatSelisih = (n) => (n > 0 ? `+${n}` : String(n ?? 0));
 
 /**
@@ -793,7 +807,7 @@ function KartuHasilTerakhir({ sumber }) {
   // dokumentasi sama-sama gagal, tombol hanya di bagian dokumentasi (paling bawah).
 
   return (
-    <Kartu judul="Hasil event terakhir" sumber={sumber}>
+    <Kartu judul="Hasil event terakhir" sumber={sumber} className="beranda-kartu-dua">
       {sumber.data && !event && <p className="registration-muted">Belum ada event yang selesai.</p>}
       {event && (
         <>
@@ -808,8 +822,8 @@ function KartuHasilTerakhir({ sumber }) {
             <ul className="beranda-daftar beranda-skor">
               {selesai.slice(0, 4).map((m) => (
                 <li key={m.id}>
-                  {namaTim(m.timA, m.warnaA)} <strong>{m.skorA ?? 0} - {m.skorB ?? 0}</strong>{" "}
-                  {namaTim(m.timB, m.warnaB)}
+                  <span>{namaTim(m.timA, m.warnaA)}</span> <strong>{m.skorA ?? 0} - {m.skorB ?? 0}</strong>{" "}
+                  <span className="tim-kanan">{namaTim(m.timB, m.warnaB)}</span>
                 </li>
               ))}
             </ul>
@@ -848,10 +862,11 @@ function BerandaMember({ user }) {
       <h2>Beranda</h2>
       {belumVerifikasi && <BannerBelumTerverifikasi />}
       <div className="beranda-grid">
-        <KartuSapaan user={user} profil={profil} papan={papan} />
-        <KartuStatistikSaya profil={profil} />
+        {/* Urutan: yang perlu dilakukan dulu (event), baru angka. */}
         <KartuEventSaya profil={profil} />
         <KartuEventTerbuka sumber={terbuka} profil={profil} belumVerifikasi={belumVerifikasi} />
+        <KartuSapaan user={user} profil={profil} papan={papan} />
+        <KartuStatistikSaya profil={profil} />
         <KartuHasilTerakhir sumber={hasil} />
         <KartuLeaderboard sumber={papan} myPlayerId={user.playerId ?? null} />
       </div>

@@ -78,8 +78,8 @@ const MEDIA_GELAP = "(prefers-color-scheme: dark)";
 function buatDokumen() {
   const root = buatElemen();
   const metas = [
-    buatElemen({ name: "theme-color", content: "#f6f8fb", media: MEDIA_TERANG }),
-    buatElemen({ name: "theme-color", content: "#0f1623", media: MEDIA_GELAP }),
+    buatElemen({ name: "theme-color", content: "#e9ebee", media: MEDIA_TERANG }),
+    buatElemen({ name: "theme-color", content: "#0d0e10", media: MEDIA_GELAP }),
   ];
   const lain = buatElemen({ name: "description", content: "x" });
   return {
@@ -142,7 +142,7 @@ describe("tema.js: konstanta", () => {
     expect(mod.KUNCI_TEMA).toBe("temaTampilan");
     expect(mod.PILIHAN_TEMA).toEqual(["otomatis", "terang", "gelap"]);
     expect(mod.LABEL_TEMA).toEqual({ otomatis: "Otomatis", terang: "Terang", gelap: "Gelap" });
-    expect(mod.WARNA_THEME_COLOR).toEqual({ terang: "#f6f8fb", gelap: "#0f1623" });
+    expect(mod.WARNA_THEME_COLOR).toEqual({ terang: "#e9ebee", gelap: "#0d0e10" });
   });
 });
 
@@ -197,7 +197,7 @@ describe("tema.js: simpanTema + terapkanTema", () => {
     expect(mod.simpanTema("terang")).toBe("terang");
     expect(storage.map.get("temaTampilan")).toBe("terang");
     expect(doc.documentElement.getAttribute("data-tema")).toBe("terang");
-    expect(doc.metas.map((m) => m.getAttribute("content"))).toEqual(["#f6f8fb", "#f6f8fb"]);
+    expect(doc.metas.map((m) => m.getAttribute("content"))).toEqual(["#e9ebee", "#e9ebee"]);
     expect(mod.bacaTema()).toBe("terang");
   });
 
@@ -206,7 +206,7 @@ describe("tema.js: simpanTema + terapkanTema", () => {
     mod.simpanTema("gelap");
     expect(storage.map.get("temaTampilan")).toBe("gelap");
     expect(doc.documentElement.getAttribute("data-tema")).toBe("gelap");
-    expect(doc.metas.map((m) => m.getAttribute("content"))).toEqual(["#0f1623", "#0f1623"]);
+    expect(doc.metas.map((m) => m.getAttribute("content"))).toEqual(["#0d0e10", "#0d0e10"]);
     // atribut lain pada meta (media) tidak diubah
     expect(doc.metas.map((m) => m.getAttribute("media"))).toEqual([MEDIA_TERANG, MEDIA_GELAP]);
   });
@@ -219,7 +219,7 @@ describe("tema.js: simpanTema + terapkanTema", () => {
     expect(storage.log.remove).toEqual(["temaTampilan"]);
     expect(storage.log.set.filter(([, v]) => v === "otomatis")).toEqual([]);
     expect(doc.documentElement.hasAttribute("data-tema")).toBe(false);
-    expect(doc.metas.map((m) => m.getAttribute("content"))).toEqual(["#f6f8fb", "#0f1623"]);
+    expect(doc.metas.map((m) => m.getAttribute("content"))).toEqual(["#e9ebee", "#0d0e10"]);
     expect(mod.bacaTema()).toBe("otomatis");
   });
 
@@ -411,12 +411,12 @@ describe.each(Object.keys(HTML))("%s: skrip awal tema", (nama) => {
   ])("%s: tidak throw, tidak memasang atribut, meta tidak diubah", (_n, opsi) => {
     const doc = jalankanSkrip(kode, opsi);
     expect(doc.documentElement.hasAttribute("data-tema")).toBe(false);
-    expect(doc.metas.map((m) => m.getAttribute("content"))).toEqual(["#f6f8fb", "#0f1623"]);
+    expect(doc.metas.map((m) => m.getAttribute("content"))).toEqual(["#e9ebee", "#0d0e10"]);
   });
 
   it.each([
-    ["terang", "#f6f8fb"],
-    ["gelap", "#0f1623"],
+    ["terang", "#e9ebee"],
+    ["gelap", "#0d0e10"],
   ])("nilai valid %s: memasang data-tema dan semua meta theme-color = %s", (nilai, warna) => {
     const doc = jalankanSkrip(kode, { nilai });
     expect(doc.documentElement.getAttribute("data-tema")).toBe(nilai);
@@ -428,7 +428,7 @@ describe.each(Object.keys(HTML))("%s: skrip awal tema", (nama) => {
     expect(metas).toHaveLength(2);
     const ambil = (tag, a) => (tag.match(new RegExp(`${a}="([^"]*)"`)) || [])[1];
     const peta = Object.fromEntries(metas.map((t) => [ambil(t, "media"), ambil(t, "content")]));
-    expect(peta).toEqual({ [MEDIA_TERANG]: "#f6f8fb", [MEDIA_GELAP]: "#0f1623" });
+    expect(peta).toEqual({ [MEDIA_TERANG]: "#e9ebee", [MEDIA_GELAP]: "#0d0e10" });
   });
 });
 
@@ -464,8 +464,8 @@ describe("Konsistensi tema antar-file", () => {
   it("index.css: --warna-latar tiap tema = WARNA_THEME_COLOR", () => {
     const terang = varsBlok(/:root,\s*\[data-tema="terang"\]\s*\{/);
     const gelap = varsBlok(/\[data-tema="gelap"\]\s*\{/);
-    expect(terang["--warna-latar"]).toBe("#f6f8fb");
-    expect(gelap["--warna-latar"]).toBe("#0f1623");
+    expect(terang["--warna-latar"]).toBe("#e9ebee");
+    expect(gelap["--warna-latar"]).toBe("#0d0e10");
   });
 
   it("index.css: token gelap otomatis (@media dark) identik dengan [data-tema=\"gelap\"]", () => {
@@ -484,8 +484,8 @@ describe("Konsistensi tema antar-file", () => {
   it("manifest: theme_color dan background_color terang, sama di frontend dan backend", () => {
     const f = JSON.parse(baca("frontend", "public", "manifest.webmanifest"));
     const b = JSON.parse(baca("backend", "public", "manifest.webmanifest"));
-    expect(f.theme_color).toBe("#f6f8fb");
-    expect(f.background_color).toBe("#f6f8fb");
+    expect(f.theme_color).toBe("#e9ebee");
+    expect(f.background_color).toBe("#e9ebee");
     expect(b).toEqual(f);
   });
 
